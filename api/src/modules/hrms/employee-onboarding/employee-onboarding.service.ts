@@ -1,11 +1,4 @@
-import {
-  Injectable,
-  Inject,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { DbInstance } from '@/db';
 import { DRIZZLE } from '@/db/database.module';
 import {
@@ -19,7 +12,7 @@ import {
   onboardingExperience,
   onboardingBankDetails,
   onboardingInduction,
-} from '@/db/schemas/hrms/onboarding';
+} from '@/db/schemas/hrms/onboarding.schema';
 import { users } from '@/db/schemas/auth/users.schema';
 import { roles } from '@/db/schemas/auth/roles.schema';
 import { teams } from '@/db/schemas/master/teams.schema';

@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
 import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { createHash, randomInt, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { DRIZZLE } from "@/db/database.module";
@@ -11,6 +11,7 @@ import { users } from "@/db/schemas/auth/users.schema";
 import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddresses, woShippingAddresses } from "@/db/schemas/operations/work-order.schema";
 import { saleInvoices, saleInvoiceItems } from "@/db/schemas/operations/sale-invoices.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
+import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { sandboxEInvoices } from "@/db/schemas/integrations/sandbox.schema";
@@ -22,6 +23,7 @@ import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
 import {
     formatPendingSaleInvoiceNumber,
     formatSaleInvoiceNumber,
+    getSaleInvoiceFinancialYear,
     isFinalSaleInvoiceNumber,
     SALE_INVOICE_NUMBER_PREFIX,
 } from "./sale-invoice-number.util";
@@ -287,6 +289,7 @@ type BoqPricingRow = {
     quantity: string | number | null;
     rate: string | number | null;
     gstRate: string | number | null;
+    hsnSac?: string | null;
 };
 
 type PoProductPricingRow = {
@@ -397,7 +400,7 @@ export const resolveSaleInvoiceItems = (
                 purchaseAmount: roundCurrency(item.qty * purchaseRate),
                 itemDescription: boq.itemDescription || item.itemDescription,
                 unit: item.unit || prod?.unit || null,
-                hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac),
+                hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac, boq?.hsnSac),
                 srNo: item.srNo || item.lineItemSrNo || null,
             });
         });
@@ -505,12 +508,225 @@ export class SaleInvoiceService {
         };
     }
 
+    private async getProjectWoDetailId(projectId: number): Promise<number | null> {
+        const [project] = await this.db
+            .select({ tenderId: projects.tenderId })
+            .from(projects)
+            .where(eq(projects.id, projectId))
+            .limit(1);
+        if (!project) throw new NotFoundException("Project not found");
+        if (!project.tenderId) return null;
+
+        const [basicDetail] = await this.db
+            .select({ id: woBasicDetails.id })
+            .from(woBasicDetails)
+            .where(eq(woBasicDetails.tenderId, project.tenderId))
+            .limit(1);
+        if (!basicDetail) return null;
+
+        const [woDetail] = await this.db
+            .select({ id: woDetails.id })
+            .from(woDetails)
+            .where(eq(woDetails.woBasicDetailId, basicDetail.id))
+            .limit(1);
+        return woDetail?.id ?? null;
+    }
+
+    async getItemCodeReadiness(projectId: number) {
+        const woDetailId = await this.getProjectWoDetailId(projectId);
+
+        const boqRows = woDetailId
+            ? await this.db
+                  .select({
+                      id: woBillingBoq.id,
+                      srNo: woBillingBoq.srNo,
+                      itemDescription: woBillingBoq.itemDescription,
+                      itemCode: sql<string | null>`COALESCE(NULLIF(${inventoryItems.itemCode}, ''), ${woBillingBoq.itemCode})`,
+                      hsnSac: sql<string | null>`COALESCE(NULLIF(${inventoryItems.hsnCode}, ''), ${woBillingBoq.hsnSac})`,
+                      quantity: woBillingBoq.quantity,
+                      rate: woBillingBoq.rate,
+                      inventoryItemId: woBillingBoq.inventoryItemId,
+                  })
+                  .from(woBillingBoq)
+                  .leftJoin(inventoryItems, eq(woBillingBoq.inventoryItemId, inventoryItems.id))
+                  .where(eq(woBillingBoq.woDetailId, woDetailId))
+                  .orderBy(woBillingBoq.srNo)
+            : [];
+
+        const poRows = await this.db
+            .select({
+                id: purchaseOrderProducts.id,
+                poId: purchaseOrders.id,
+                poNumber: purchaseOrders.poNumber,
+                description: purchaseOrderProducts.description,
+                itemCode: sql<string | null>`COALESCE(NULLIF(${inventoryItems.itemCode}, ''), ${purchaseOrderProducts.itemCode})`,
+                hsnSac: sql<string | null>`COALESCE(NULLIF(${inventoryItems.hsnCode}, ''), ${purchaseOrderProducts.hsnSac})`,
+                inventoryItemId: purchaseOrderProducts.inventoryItemId,
+                unit: purchaseOrderProducts.unit,
+                qty: purchaseOrderProducts.qty,
+                invoicedQty: sql<number>`
+                    COALESCE((
+                        SELECT SUM(sii.quantity::numeric) FROM sale_invoice_items sii
+                        JOIN sale_invoices si ON si.id = sii.sale_invoice_id
+                        WHERE sii.purchase_order_product_id = ${purchaseOrderProducts.id}
+                          AND si.status IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed', 'cancelled')
+                    ), 0)
+                    -
+                    COALESCE((
+                        SELECT SUM(sii.quantity::numeric) FROM sale_invoice_items sii
+                        JOIN sale_invoices si ON si.id = sii.sale_invoice_id
+                        WHERE sii.purchase_order_product_id = ${purchaseOrderProducts.id}
+                          AND si.status = 'credit_note'
+                    ), 0)`,
+            })
+            .from(purchaseOrderProducts)
+            .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
+            .leftJoin(
+                inventoryItems,
+                or(
+                    eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id),
+                    and(isNull(purchaseOrderProducts.inventoryItemId), eq(purchaseOrderProducts.itemCode, inventoryItems.itemCode))
+                )
+            )
+            .where(and(eq(purchaseOrders.projectId, projectId), eq(purchaseOrders.poApproved, true)))
+            .orderBy(desc(purchaseOrders.createdAt), purchaseOrderProducts.id);
+
+        const poItems = poRows
+            .map((row) => {
+                const qty = Number(row.qty ?? 0);
+                const invoicedQty = Number(row.invoicedQty ?? 0);
+                return {
+                    ...row,
+                    qty,
+                    invoicedQty,
+                    remainingQty: Math.min(qty, Math.max(0, qty - invoicedQty)),
+                };
+            })
+            .filter((row) => row.remainingQty > 0);
+
+        const missingBoqItems = boqRows.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
+        const missingPoItems = poItems.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
+
+        return {
+            ready: missingBoqItems.length === 0 && missingPoItems.length === 0,
+            boqItems: boqRows,
+            poItems,
+            missingBoqItems,
+            missingPoItems,
+        };
+    }
+
+    async saveItemCodes(
+        projectId: number,
+        body: {
+            boqItems?: Array<{ id: number; inventoryItemId: number }>;
+            poItems?: Array<{ id: number; inventoryItemId: number }>;
+        },
+    ) {
+        const boqMappings = body.boqItems ?? [];
+        const poMappings = body.poItems ?? [];
+        if (boqMappings.length === 0 && poMappings.length === 0) {
+            return this.getItemCodeReadiness(projectId);
+        }
+
+        const duplicateKeys = new Set<string>();
+        for (const [source, rows] of [
+            ["boq", boqMappings],
+            ["po", poMappings],
+        ] as const) {
+            for (const row of rows) {
+                const key = `${source}:${row.id}`;
+                if (duplicateKeys.has(key)) {
+                    throw new BadRequestException("Duplicate item mapping in request");
+                }
+                duplicateKeys.add(key);
+            }
+        }
+
+        const inventoryItemIds = [...new Set([...boqMappings, ...poMappings].map((row) => Number(row.inventoryItemId)))];
+        const inventoryRows = await this.db
+            .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, hsnCode: inventoryItems.hsnCode })
+            .from(inventoryItems)
+            .where(and(inArray(inventoryItems.id, inventoryItemIds), eq(inventoryItems.isActive, true)));
+        const inventoryById = new Map(inventoryRows.map((row) => [row.id, row]));
+
+        for (const id of inventoryItemIds) {
+            const item = inventoryById.get(id);
+            if (!item) {
+                throw new BadRequestException(`Selected item code #${id} was not found or is inactive`);
+            }
+            if (!item.itemCode?.trim() || !item.hsnCode?.trim()) {
+                throw new BadRequestException(`Selected item "${item.itemCode || id}" must have both item code and HSN/SAC`);
+            }
+        }
+
+        if (boqMappings.length > 0) {
+            const woDetailId = await this.getProjectWoDetailId(projectId);
+            if (!woDetailId) {
+                throw new BadRequestException("WO billing BOQ is not available for this project");
+            }
+            const ids = boqMappings.map((row) => Number(row.id));
+            const matching = await this.db
+                .select({ id: woBillingBoq.id })
+                .from(woBillingBoq)
+                .where(and(eq(woBillingBoq.woDetailId, woDetailId), inArray(woBillingBoq.id, ids)));
+            if (matching.length !== new Set(ids).size) {
+                throw new BadRequestException("One or more BOQ items do not belong to this project");
+            }
+        }
+
+        if (poMappings.length > 0) {
+            const ids = poMappings.map((row) => Number(row.id));
+            const matching = await this.db
+                .select({ id: purchaseOrderProducts.id })
+                .from(purchaseOrderProducts)
+                .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
+                .where(
+                    and(
+                        eq(purchaseOrders.projectId, projectId),
+                        eq(purchaseOrders.poApproved, true),
+                        inArray(purchaseOrderProducts.id, ids),
+                    ),
+                );
+            if (matching.length !== new Set(ids).size) {
+                throw new BadRequestException("One or more PO items do not belong to an approved PO of this project");
+            }
+        }
+
+        await this.db.transaction(async (tx) => {
+            const now = new Date();
+            for (const row of boqMappings) {
+                const item = inventoryById.get(Number(row.inventoryItemId))!;
+                await tx
+                    .update(woBillingBoq)
+                    .set({
+                        inventoryItemId: item.id,
+                        itemCode: item.itemCode.trim(),
+                        hsnSac: item.hsnCode?.trim() || null,
+                        updatedAt: now,
+                    })
+                    .where(eq(woBillingBoq.id, row.id));
+            }
+            for (const row of poMappings) {
+                const item = inventoryById.get(Number(row.inventoryItemId))!;
+                await tx
+                    .update(purchaseOrderProducts)
+                    .set({
+                        inventoryItemId: item.id,
+                        itemCode: item.itemCode.trim(),
+                        hsnSac: item.hsnCode?.trim() || null,
+                        updatedAt: now,
+                    })
+                    .where(eq(purchaseOrderProducts.id, row.id));
+            }
+        });
+
+        return this.getItemCodeReadiness(projectId);
+    }
+
     async generateInvoiceNumber(_projectName?: string): Promise<string> {
         const now = new Date();
-        const year = now.getFullYear();
-        const fy = year % 100;
-        const nextFy = (year + 1) % 100;
-        const fyString = `${String(fy).padStart(2, "0")}${String(nextFy).padStart(2, "0")}`;
+        const fyString = getSaleInvoiceFinancialYear(now);
         const prefix = `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/`;
 
         const [last] = await this.db
@@ -533,83 +749,67 @@ export class SaleInvoiceService {
         return formatSaleInvoiceNumber(fyString, seq);
     }
 
-    private async generatePendingInvoiceNumber(): Promise<string> {
-        for (let attempt = 0; attempt < 25; attempt++) {
-            const candidate = formatPendingSaleInvoiceNumber(randomInt(10000, 100000));
-            const [existing] = await this.db
-                .select({ id: saleInvoices.id })
-                .from(saleInvoices)
-                .where(eq(saleInvoices.invoiceNumber, candidate))
-                .limit(1);
-            if (!existing) return candidate;
-        }
-        throw new InternalServerErrorException("Unable to allocate a pending sale invoice number. Please retry.");
+    private generatePendingInvoiceNumber(invoiceDate?: string | null): string {
+        return formatPendingSaleInvoiceNumber(getSaleInvoiceFinancialYear(invoiceDate || new Date()));
     }
 
     /**
-     * Assigns the final VE/T/{FY}/{seq} number right before the GST e-invoice call.
-     * Idempotent: once a final number exists the same number is returned on retries.
+     * Stores the e-invoice document number/date entered by Accounts before the
+     * billable GST/Sandbox call.
      */
-    async assignFinalInvoiceNumber(id: number, actorId?: number) {
-        const result = await this.db.transaction(async tx => {
-            const [si] = await tx
-                .select()
-                .from(saleInvoices)
-                .where(eq(saleInvoices.id, id))
-                .limit(1)
-                .for("update");
-            if (!si) throw new NotFoundException("Sale invoice not found");
-            if (isFinalSaleInvoiceNumber(si.invoiceNumber)) {
-                return { updated: si, assigned: false };
-            }
+    async updateEInvoiceDocument(
+        id: number,
+        body: { invoiceNumber: string; invoiceDate: string },
+        actorId?: number,
+    ) {
+        const invoiceNumber = body.invoiceNumber.trim();
+        const invoiceDate = body.invoiceDate.trim();
 
-            const now = new Date();
-            const year = now.getFullYear();
-            const fyString = `${String(year % 100).padStart(2, "0")}${String((year + 1) % 100).padStart(2, "0")}`;
-            const prefix = `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/`;
-            await tx.execute(
-                sql`SELECT pg_advisory_xact_lock(hashtext(${`sale-invoice-number|${fyString}`})::bigint)`,
-            );
+        if (!isFinalSaleInvoiceNumber(invoiceNumber)) {
+            throw new BadRequestException("Invoice number must match VE/T/YY-YY/xxxx (e.g. VE/T/26-27/0001)");
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate) || Number.isNaN(new Date(`${invoiceDate}T00:00:00Z`).getTime())) {
+            throw new BadRequestException("Invoice date must be a valid YYYY-MM-DD date");
+        }
 
-            const [last] = await tx
-                .select({ num: saleInvoices.invoiceNumber })
-                .from(saleInvoices)
-                .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
-                .orderBy(desc(saleInvoices.id))
-                .limit(1);
+        const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+        if (!existing) throw new NotFoundException("Sale invoice not found");
 
-            let seq = 1;
-            if (last?.num) {
-                const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
-                seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
-            }
-            if (seq > 999999) {
-                throw new BadRequestException(
-                    `Sale invoice sequence for FY ${fyString} exceeds the 6-digit e-invoice limit`,
-                );
-            }
-            const finalNumber = formatSaleInvoiceNumber(fyString, seq);
-            const actionEntry = {
-                action: "invoice_number_assigned",
-                data: { previousInvoiceNumber: si.invoiceNumber, invoiceNumber: finalNumber },
-                updatedBy: actorId ?? 0,
-                updatedAt: now.toISOString(),
-            };
-            const [updated] = await tx
-                .update(saleInvoices)
-                .set({
-                    invoiceNumber: finalNumber,
-                    updatedAt: now,
-                    actionLogs: [...(si.actionLogs ?? []), actionEntry],
-                })
-                .where(eq(saleInvoices.id, id))
-                .returning();
-            return { updated, assigned: true };
-        });
+        const [duplicate] = await this.db
+            .select({ id: saleInvoices.id })
+            .from(saleInvoices)
+            .where(and(eq(saleInvoices.invoiceNumber, invoiceNumber), ne(saleInvoices.id, id)))
+            .limit(1);
+        if (duplicate) {
+            throw new BadRequestException("Another sale invoice already uses this invoice number");
+        }
 
-        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
-        await this.generateSiPdf(result.updated, items);
-        return result.updated;
+        const now = new Date();
+        const unchanged = existing.invoiceNumber === invoiceNumber && existing.invoiceDate === invoiceDate;
+        const actionLogs = unchanged
+            ? existing.actionLogs ?? []
+            : [
+                  ...(existing.actionLogs ?? []),
+                  {
+                      action: "e_invoice_document_updated",
+                      data: {
+                          previousInvoiceNumber: existing.invoiceNumber,
+                          invoiceNumber,
+                          previousInvoiceDate: existing.invoiceDate,
+                          invoiceDate,
+                      },
+                      updatedBy: actorId ?? 0,
+                      updatedAt: now.toISOString(),
+                  },
+              ];
+
+        const [updated] = await this.db
+            .update(saleInvoices)
+            .set({ invoiceNumber, invoiceDate, updatedAt: now, actionLogs })
+            .where(eq(saleInvoices.id, id))
+            .returning();
+
+        return updated;
     }
 
     async create(body: CreateSaleInvoiceDto, userId: number) {
@@ -632,16 +832,17 @@ export class SaleInvoiceService {
             teamId = woBasic?.team ?? null;
         }
 
-        const invoiceNumber = await this.generatePendingInvoiceNumber();
+        const invoiceNumber = this.generatePendingInvoiceNumber(body.invoiceDate);
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
-        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null }>();
+        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null }>();
         if (body.woDetailId) {
             const boqRows = await this.db
                 .select({
                     srNo: woBillingBoq.srNo,
                     itemDescription: woBillingBoq.itemDescription,
                     itemCode: woBillingBoq.itemCode,
+                    hsnSac: woBillingBoq.hsnSac,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -711,7 +912,8 @@ export class SaleInvoiceService {
                         `Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`,
                     );
                 }
-                const boqItemCode = boqBySrNo.get(item.lineItemSrNo)?.itemCode;
+                const boqRow = boqBySrNo.get(item.lineItemSrNo);
+                const boqItemCode = boqRow?.itemCode;
                 const hasItemCode = Boolean(
                     prod.poItemCode?.trim() ||
                     prod.masterItemCode?.trim() ||
@@ -720,6 +922,17 @@ export class SaleInvoiceService {
                 if (!hasItemCode) {
                     throw new BadRequestException(
                         `Item "${item.itemDescription || "unknown"}" does not have an item code selected`,
+                    );
+                }
+                const hasHsnSac = Boolean(
+                    prod.hsnSac?.trim() ||
+                    prod.masterHsnSac?.trim() ||
+                    boqRow?.hsnSac?.trim() ||
+                    item.hsnSac?.trim(),
+                );
+                if (!hasHsnSac) {
+                    throw new BadRequestException(
+                        `Item "${item.itemDescription || "unknown"}" does not have an HSN/SAC selected`,
                     );
                 }
             }
@@ -2074,6 +2287,7 @@ export class SaleInvoiceService {
                 totalAmount: saleInvoiceItems.totalAmount,
                 createdAt: saleInvoiceItems.createdAt,
                 updatedAt: saleInvoiceItems.updatedAt,
+                purchaseOrderId: purchaseOrders.id,
                 poNumber: purchaseOrders.poNumber,
             })
             .from(saleInvoiceItems)
@@ -2081,6 +2295,41 @@ export class SaleInvoiceService {
             .leftJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
             .where(eq(saleInvoiceItems.saleInvoiceId, id))
             .orderBy(saleInvoiceItems.srNo);
+
+        const referencedPoIds = [
+            ...new Set(
+                items
+                    .map((item) => item.purchaseOrderId)
+                    .filter((poId): poId is number => poId != null),
+            ),
+        ];
+        const invoiceRows = referencedPoIds.length
+            ? await this.db
+                  .select({
+                      id: purchaseInvoices.id,
+                      purchaseOrderId: purchaseInvoices.purchaseOrderId,
+                      invoiceNo: purchaseInvoices.invoiceNo,
+                      invoiceFile: purchaseInvoices.invoiceFile,
+                  })
+                  .from(purchaseInvoices)
+                  .where(inArray(purchaseInvoices.purchaseOrderId, referencedPoIds))
+                  .orderBy(desc(purchaseInvoices.createdAt))
+            : [];
+        const invoicesByPoId = new Map<number, Array<{ id: number; invoiceNo: string | null; invoiceFile: string | null }>>();
+        for (const invoice of invoiceRows) {
+            if (invoice.purchaseOrderId == null) continue;
+            const list = invoicesByPoId.get(invoice.purchaseOrderId) ?? [];
+            list.push({
+                id: invoice.id,
+                invoiceNo: invoice.invoiceNo,
+                invoiceFile: invoice.invoiceFile,
+            });
+            invoicesByPoId.set(invoice.purchaseOrderId, list);
+        }
+        const itemsWithInvoices = items.map((item) => ({
+            ...item,
+            purchaseInvoices: item.purchaseOrderId != null ? invoicesByPoId.get(item.purchaseOrderId) ?? [] : [],
+        }));
 
         const creatorTeamId =
             raiserRow?.primaryTeamId != null ? Number(raiserRow.primaryTeamId) : raiserRow?.team != null ? Number(raiserRow.team) : row.team;
@@ -2094,7 +2343,7 @@ export class SaleInvoiceService {
                       { raisedById: row.raisedBy, raiserRoleId: raiserRow?.roleId ?? null, creatorTeamId }
                   ).allowed
                 : undefined,
-            items,
+            items: itemsWithInvoices,
         };
     }
 }

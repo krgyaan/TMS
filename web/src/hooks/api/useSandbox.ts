@@ -29,7 +29,7 @@ export const useGenerateEInvoice = (saleInvoiceId: number) => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: () => sandboxService.generateEInvoice(saleInvoiceId),
+        mutationFn: (data?: { invoiceNumber?: string; invoiceDate?: string }) => sandboxService.generateEInvoice(saleInvoiceId, data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: sandboxKey.einvoice(saleInvoiceId) });
             queryClient.invalidateQueries({ queryKey: ["sale-invoices"] });

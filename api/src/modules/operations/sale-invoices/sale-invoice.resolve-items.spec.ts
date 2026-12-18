@@ -34,4 +34,12 @@ describe("resolveSaleInvoiceItems HSN precedence", () => {
 
         expect(resolved.hsnSac).toBe("85076000");
     });
+
+    it("falls back to the BOQ HSN when PO and client HSN values are absent", () => {
+        const boq = new Map([[0, { itemDescription: "BOQ Battery", quantity: 1, rate: 100, gstRate: 18, hsnSac: "85072000" }]]);
+        const products = new Map([[10, { rate: 80, unit: "NOS", hsnSac: null, masterHsnSac: null }]]);
+        const [resolved] = resolveSaleInvoiceItems([{ ...item, hsnSac: null }], boq, products);
+
+        expect(resolved.hsnSac).toBe("85072000");
+    });
 });

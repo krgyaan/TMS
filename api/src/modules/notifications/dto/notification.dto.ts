@@ -49,6 +49,9 @@ export interface NotificationRequest {
 
     fromUserId: number;
 
+    /** Optional team whose Team Leader should send when `fromUserId` lacks Gmail OAuth. */
+    fallbackTeamId?: number;
+
     to: RecipientSource[];
     cc?: RecipientSource[];
 

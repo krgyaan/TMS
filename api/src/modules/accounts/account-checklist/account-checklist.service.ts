@@ -1,21 +1,18 @@
+import { MailAudienceService } from "@/core/mail/mail-audience.service";
+import type { DbInstance } from "@/db";
+import { DRIZZLE } from "@/db/database.module";
+import { accountChecklistReport } from "@/db/schemas/accounts/account-checklist-report.schema";
+import { accountChecklist } from "@/db/schemas/accounts/account-checklist.schema";
+import { users } from "@/db/schemas/auth/users.schema";
+import { MailerService } from "@/mailer/mailer.service";
+import { GoogleService } from "@/modules/integrations/google/google.service";
+import { getIstDateKey } from "@/utils/ist-date";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { format } from "date-fns";
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
-
-import type { DbInstance } from "@/db";
-import { DRIZZLE } from "@/db/database.module";
-import { accountChecklist } from "@/db/schemas/accounts/account-checklist";
-import { accountChecklistReport } from "@/db/schemas/accounts/account-checklist-report";
-import { users } from "@/db/schemas/auth/users.schema";
-
 import type { AccountabilityRemarkDto, CreateChecklistDto, GetTasksDto, ResponsibilityRemarkDto, UpdateChecklistInput } from "./account-checklist.controller";
-
-import { MailAudienceService } from "@/core/mail/mail-audience.service";
-import { MailerService } from "@/mailer/mailer.service";
-import { GoogleService } from "@/modules/integrations/google/google.service";
-import { getIstDateKey } from "@/utils/ist-date";
 
 
 // Helper types

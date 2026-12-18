@@ -9,10 +9,10 @@ import { employeeDocuments } from '@/db/schemas/hrms/employee-documents.schema';
 import { employeeEducation } from '@/db/schemas/hrms/employee-education.schema';
 import { employeeExperience } from '@/db/schemas/hrms/employee-experience.schema';
 import { employeeProfiles } from '@/db/schemas/hrms/employee-profiles.schema';
-import { 
-  onboardingActivityLogs, onboardingBankDetails, onboardingDocuments, onboardingEducation, 
-  onboardingExperience, onboardingInduction, onboardingProfiles, OnboardingRequest, onboardingRequests 
-} from '@/db/schemas/hrms/onboarding';
+import {
+  onboardingActivityLogs, onboardingBankDetails, onboardingDocuments, onboardingEducation,
+  onboardingExperience, onboardingInduction, onboardingProfiles, OnboardingRequest, onboardingRequests
+} from '@/db/schemas/hrms/onboarding.schema';
 import { teams } from '@/db/schemas/master/teams.schema';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import * as argon2 from 'argon2';

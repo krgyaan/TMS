@@ -1,12 +1,10 @@
-import { pgTable, bigint, varchar, boolean, timestamp, text, uniqueIndex, integer, numeric } from "drizzle-orm/pg-core";
+import { pgTable, bigint, bigserial, varchar, boolean, timestamp, text, uniqueIndex, integer, numeric } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 export const vendorOrganizations = pgTable(
     "vendor_organizations",
     {
-        id: bigint("id", { mode: "number" })
-            .primaryKey()
-            .default(sql`nextval('vendor_organizations_id_seq')`),
+        id: bigserial("id", { mode: "number" }).primaryKey(),
         name: varchar("name", { length: 255 }).notNull().unique(),
         category: varchar("category", { length: 50 }),
         msme: varchar("msme", { length: 50 }),
