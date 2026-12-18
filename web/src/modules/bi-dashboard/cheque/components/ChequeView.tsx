@@ -95,7 +95,7 @@ export function ChequeView({
         return expiryDate < new Date() ? 'Expired' : 'Valid';
     };
 
-    const expiryStatus = getExpiryStatus(data.dueDate || data.chequeDate, data.chequeReason, data.linkedDdStatus);
+    const expiryStatus = getExpiryStatus(data.dueDate, data.chequeReason, data.linkedDdStatus);
 
     const getChequeStatus = (status: string | null): string => {
         if (status === 'ACCOUNTS_FORM_ACCEPTED') {
