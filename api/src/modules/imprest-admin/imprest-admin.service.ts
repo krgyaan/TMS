@@ -1110,16 +1110,59 @@ export class ImprestAdminService {
         try {
             const result = await this.tallyQueue.enqueue(voucherId);
 
+            if (!result.queued) {
+                const current = await this.tallySyncStore.findByVoucher(company, voucherId);
+
+                switch (current?.status) {
+                    case "queued":
+                    case "processing":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: "queued",
+                            jobId: null,
+                            message: "Voucher is already queued for Tally posting",
+                        };
+                    case "posted":
+                    case "posted_optional":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: current.status,
+                            message:
+                                current.status === "posted_optional"
+                                    ? "Voucher is already created as optional in Tally; regularize it in the Day Book"
+                                    : "Voucher is already posted to Tally",
+                            tallyVoucherNumber: current.tallyVoucherNumber,
+                            tallyVoucherGuid: current.tallyVoucherGuid,
+                        };
+                    case "unknown_outcome":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: "unknown_outcome",
+                            message: "A previous post has an unknown outcome; run Tally reconciliation before retrying",
+                            errorCode: current.lastErrorCode,
+                        };
+                    case "failed":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: "failed",
+                            message: "Voucher posting failed; review the error and retry",
+                            errorCode: current.lastErrorCode,
+                        };
+                    default:
+                        throw new BadRequestException(result.reason ?? "Voucher could not be queued for Tally posting");
+                }
+            }
+
             return {
                 voucherId,
                 voucherCode: preflight.voucherCode,
                 status: "queued",
                 jobId: result.jobId,
-                message: result.queued
-                    ? settings.voucherOptional
-                        ? "Voucher queued for optional posting to Tally"
-                        : "Voucher queued for posting to Tally"
-                    : (result.reason ?? "Voucher is already queued for Tally posting"),
+                message: settings.voucherOptional ? "Voucher queued for optional posting to Tally" : "Voucher queued for posting to Tally",
             };
         } catch (error) {
             if (error instanceof TallyValidationError) {

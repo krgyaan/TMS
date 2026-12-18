@@ -57,7 +57,17 @@ export function evaluatePreflight(snapshot: VoucherSnapshot, ledgerRows: LedgerL
         imprestId: problem.imprestId,
     }));
 
-    const rowsByKey = new Map(ledgerRows.map(row => [ledgerNameKey(row.name), row] as const));
+    const rowsByKey = new Map<string, LedgerLookupRow>();
+
+    for (const row of ledgerRows) {
+        const key = ledgerNameKey(row.name);
+        const current = rowsByKey.get(key);
+
+        if (!current || (!current.isActive && row.isActive)) {
+            rowsByKey.set(key, row);
+        }
+    }
+
     const ledgers: PreflightLedgerCheck[] = [];
 
     for (const rawName of collectLedgerNames(snapshot)) {

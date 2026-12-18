@@ -3,7 +3,7 @@ import { DRIZZLE } from "@/db/database.module";
 import { employeeImprests, employeeImprestVoucherItems, tallySyncLedger } from "@/db/schemas";
 import type { TallySyncLedgerStatus } from "@/db/schemas/integrations/tally-sync.schema";
 import type { DbInstance } from "@db";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, lt, notInArray } from "drizzle-orm";
 
 type Tx = Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
 
@@ -130,7 +130,7 @@ export class TallySyncLedgerStore {
                     postedAt: null,
                     updatedAt: now,
                 },
-                setWhere: notInArray(tallySyncLedger.status, ["queued", "processing", ...COMPLETED_STATUSES]),
+                setWhere: notInArray(tallySyncLedger.status, ["queued", "processing", "unknown_outcome", ...COMPLETED_STATUSES]),
             })
             .returning({ id: tallySyncLedger.id });
 
@@ -191,6 +191,28 @@ export class TallySyncLedgerStore {
             })
             .from(tallySyncLedger)
             .where(and(eq(tallySyncLedger.company, company), eq(tallySyncLedger.entityType, ENTITY_TYPE), inArray(tallySyncLedger.status, [...statuses])));
+
+        return rows.map(row => ({ ...row, status: row.status as TallySyncLedgerStatus }));
+    }
+
+    async listStaleQueued(company: string, updatedBefore: Date): Promise<TallySyncLedgerRow[]> {
+        const rows = await this.db
+            .select({
+                entityId: tallySyncLedger.entityId,
+                status: tallySyncLedger.status,
+                sourceFingerprint: tallySyncLedger.sourceFingerprint,
+                amountPaise: tallySyncLedger.amountPaise,
+                attempts: tallySyncLedger.attempts,
+            })
+            .from(tallySyncLedger)
+            .where(
+                and(
+                    eq(tallySyncLedger.company, company),
+                    eq(tallySyncLedger.entityType, ENTITY_TYPE),
+                    eq(tallySyncLedger.status, "queued"),
+                    lt(tallySyncLedger.updatedAt, updatedBefore)
+                )
+            );
 
         return rows.map(row => ({ ...row, status: row.status as TallySyncLedgerStatus }));
     }

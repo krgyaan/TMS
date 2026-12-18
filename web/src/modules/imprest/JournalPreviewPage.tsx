@@ -70,6 +70,7 @@ const JournalPreviewPage: React.FC = () => {
     const outcomeUnknown = data.syncStatus === "unknown_outcome";
     const syncFailed = data.syncStatus === "failed";
     const ledgerIssues = data.preflight.ledgers.filter(ledger => ledger.status !== "ok");
+    const ledgerCheckNotRun = !data.tallyEnabled && !data.preflight.ready;
     const postQueued = result?.status === "queued" && !alreadyCreated && !syncFailed && !outcomeUnknown;
     const queued = data.syncStatus === "queued" || data.syncStatus === "processing" || postQueued;
     const postingBlocked =
@@ -106,8 +107,12 @@ const JournalPreviewPage: React.FC = () => {
                                 <Badge variant="secondary">Journal</Badge>
                                 <Badge variant={data.balanced ? "secondary" : "destructive"}>{data.balanced ? "Balanced" : "Unbalanced"}</Badge>
                                 <Badge variant={data.postable ? "secondary" : "destructive"}>{data.postable ? "Postable" : "Not postable"}</Badge>
-                                <Badge variant={ledgerIssues.length > 0 ? "destructive" : "secondary"}>
-                                    {ledgerIssues.length > 0 ? `Ledger check: ${ledgerIssues.length} issue(s)` : "Ledger check passed"}
+                                <Badge variant={ledgerIssues.length > 0 ? "destructive" : ledgerCheckNotRun ? "outline" : "secondary"}>
+                                    {ledgerIssues.length > 0
+                                        ? `Ledger check: ${ledgerIssues.length} issue(s)`
+                                        : ledgerCheckNotRun
+                                          ? "Ledger check not run"
+                                          : "Ledger check passed"}
                                 </Badge>
                                 <Badge variant={data.tallyEnabled ? "secondary" : "destructive"}>{data.tallyEnabled ? "Tally enabled" : "Tally disabled"}</Badge>
                                 {data.syncStatus && (

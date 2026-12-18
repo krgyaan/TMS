@@ -28,9 +28,10 @@ const snapshot = {
     postable: true,
 };
 
-function build(overrides: { ready?: boolean; marked?: boolean; existing?: unknown } = {}) {
+function build(overrides: { ready?: boolean; marked?: boolean; existing?: unknown; stale?: unknown[]; existingJob?: unknown } = {}) {
     const queueAdd = jest.fn().mockResolvedValue({ id: "job-1" });
-    const queue = { add: queueAdd } as unknown as Queue;
+    const queueGetJob = jest.fn().mockResolvedValue(overrides.existingJob ?? null);
+    const queue = { add: queueAdd, getJob: queueGetJob } as unknown as Queue;
     const source = { getSnapshot: jest.fn().mockResolvedValue(snapshot) };
     const preflight = {
         check: jest.fn().mockResolvedValue({
@@ -45,11 +46,12 @@ function build(overrides: { ready?: boolean; marked?: boolean; existing?: unknow
         findByVoucher: jest.fn().mockResolvedValue(overrides.existing ?? null),
         tryMarkQueued: jest.fn().mockResolvedValue(overrides.marked ?? true),
         recordFailure: jest.fn().mockResolvedValue(undefined),
+        listStaleQueued: jest.fn().mockResolvedValue(overrides.stale ?? []),
     };
 
     const service = new TallyVoucherQueueService(queue, source as never, preflight as never, store as never, config);
 
-    return { service, queueAdd, source, preflight, store };
+    return { service, queueAdd, queueGetJob, source, preflight, store };
 }
 
 describe("TallyVoucherQueueService", () => {
@@ -66,7 +68,7 @@ describe("TallyVoucherQueueService", () => {
         await expect(service.enqueue(42)).resolves.toEqual({
             queued: false,
             jobId: null,
-            reason: "Voucher is already queued, processing, or posted",
+            reason: "Voucher is already queued, processing, posted, or awaiting reconciliation",
         });
         expect(queueAdd).not.toHaveBeenCalled();
     });
@@ -87,7 +89,44 @@ describe("TallyVoucherQueueService", () => {
         const [jobName, jobData, jobOptions] = queueAdd.mock.calls[0] as [string, { voucherId: number }, { jobId: string }];
         expect(jobName).toBe("post-voucher");
         expect(jobData).toEqual({ voucherId: 42 });
-        expect(jobOptions.jobId).toContain("tally-voucher-42-fp");
+        expect(queueAdd.mock.calls[0]?.[2]).toMatchObject({
+            jobId: "tally-voucher-42-fp-0",
+            attempts: 3,
+        });
+    });
+
+    it("removes a retained terminal job before retrying the same deterministic job id", async () => {
+        const existingJob = { getState: jest.fn().mockResolvedValue("failed"), remove: jest.fn().mockResolvedValue(undefined) };
+        const { service, queueAdd } = build({ existingJob });
+
+        await service.enqueue(42);
+
+        expect(existingJob.remove).toHaveBeenCalled();
+        expect(queueAdd).toHaveBeenCalled();
+    });
+
+    it("recovers a stale queued claim without changing its identity", async () => {
+        const { service, queueAdd, store } = build({
+            stale: [{ entityId: "42", sourceFingerprint: "fp", amountPaise: 10_000, attempts: 1, status: "queued" }],
+        });
+
+        await expect(service.recoverStaleClaims(0)).resolves.toBe(1);
+        expect(store.listStaleQueued).toHaveBeenCalledWith(config.company, expect.any(Date));
+        expect(queueAdd).toHaveBeenCalledWith(
+            "post-voucher",
+            { voucherId: 42 },
+            expect.objectContaining({ jobId: "tally-voucher-42-fp-1" })
+        );
+    });
+
+    it("leaves a stale claim queued when republishing fails", async () => {
+        const { service, queueAdd, store } = build({
+            stale: [{ entityId: "42", sourceFingerprint: "fp", amountPaise: 10_000, attempts: 0, status: "queued" }],
+        });
+        queueAdd.mockRejectedValueOnce(new Error("redis down"));
+
+        await expect(service.recoverStaleClaims(0)).resolves.toBe(0);
+        expect(store.recordFailure).not.toHaveBeenCalled();
     });
 
     it("rejects an unknown outcome before queueing", async () => {

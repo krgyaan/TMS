@@ -124,4 +124,17 @@ describe("evaluatePreflight", () => {
         expect(result.ready).toBe(true);
         expect(result.ledgers.find(ledger => ledger.name === "Food & Meals")?.status).toBe("ok");
     });
+
+    it("prefers an active alias over a later inactive row with the same key", () => {
+        const result = evaluatePreflight(
+            snapshot({
+                lines: [{ imprestId: 1, ledger: "Food & Meals", ledgerGroup: "Direct Expenses", costCentre: "C", amountPaise: 1 }],
+            }),
+            [...activeRows, { name: "Food & Meals", isActive: true }, { name: "Food &amp; Meals", isActive: false }]
+        );
+
+        expect(result.ready).toBe(true);
+        expect(result.problems).toEqual([]);
+        expect(result.ledgers.find(ledger => ledger.name === "Food & Meals")?.status).toBe("ok");
+    });
 });

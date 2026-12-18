@@ -10,9 +10,11 @@ import type { DbInstance } from "@db";
 import { toIstIsoDate } from "../dates/ist-date";
 import { TALLY_CONFIG } from "../tally.constants";
 import { TALLY_RECONCILE_JOB, TALLY_SYNC_LEDGERS_JOB, TALLY_VOUCHER_QUEUE } from "./tally-queue.constants";
+import { TallyVoucherQueueService } from "./tally-voucher-queue.service";
 
 const RECONCILE_LOCK = "tally-reconcile-cron";
 const LEDGER_SYNC_LOCK = "tally-ledger-sync-cron";
+const RECONCILE_SLOT_MS = 10 * 60 * 1000;
 
 /**
  * Periodic Tally maintenance jobs. Enqueueing is guarded by a Postgres
@@ -25,15 +27,35 @@ export class TallySyncScheduler {
         @Optional() @Inject(TALLY_VOUCHER_QUEUE) private readonly queue: Queue | null,
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(TALLY_CONFIG) private readonly config: TallyConfig,
-        @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
+        @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
+        @Optional() private readonly voucherQueue?: TallyVoucherQueueService
     ) {}
 
     /** Optional regularization: promotes optionals that were made regular in Tally. */
     @Cron("*/10 * * * *")
     async handleReconcile(): Promise<void> {
-        const slot = Math.floor(Date.now() / (60 * 60 * 1000));
+        const slot = Math.floor(Date.now() / RECONCILE_SLOT_MS);
 
+        await this.recoverStaleClaims();
         await this.enqueue(TALLY_RECONCILE_JOB, `tally-reconcile-${slot}`, RECONCILE_LOCK);
+    }
+
+    private async recoverStaleClaims(): Promise<void> {
+        if (!this.voucherQueue) {
+            return;
+        }
+
+        try {
+            const recovered = await this.voucherQueue.recoverStaleClaims();
+
+            if (recovered > 0) {
+                this.logger.info("Tally scheduler recovered stale voucher queue claims", { recovered });
+            }
+        } catch (error) {
+            this.logger.error("Tally scheduler failed to recover stale voucher queue claims", {
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
     }
 
     /** Refreshes `tally_ledgers` so preflight sees current masters. */

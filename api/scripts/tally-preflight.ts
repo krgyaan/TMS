@@ -5,6 +5,7 @@ import { tallyLedgers } from "../src/db/schemas";
 import { toIstIsoDate } from "../src/modules/integrations/tally/dates/ist-date";
 import { collectLedgerNames, evaluatePreflight, ledgerLookupKeys } from "../src/modules/integrations/tally/preflight/preflight.plan";
 import { ImprestVoucherSource } from "../src/modules/integrations/tally/sources/imprest-voucher.source";
+import type { VoucherSnapshot } from "../src/modules/integrations/tally/sources/voucher-snapshot.builder";
 
 const USAGE = `Usage:
   pnpm tally:preflight --from=YYYY-MM-DD --to=YYYY-MM-DD
@@ -114,12 +115,22 @@ async function main(): Promise<void> {
     try {
         const source = new ImprestVoucherSource(db);
         const voucherId = args.voucher;
-        const snapshots = voucherId
-            ? [await source.getSnapshot(voucherId)].filter((snapshot): snapshot is NonNullable<typeof snapshot> => snapshot !== null)
-            : await source.listSnapshots({
-                  from: new Date(`${args.from}T00:00:00.000+05:30`),
-                  to: new Date(`${args.to}T23:59:59.999+05:30`),
-              });
+        let snapshots: VoucherSnapshot[];
+
+        if (voucherId !== undefined) {
+            const snapshot = await source.getSnapshot(voucherId);
+
+            if (!snapshot) {
+                throw new Error(`Voucher ${voucherId} not found`);
+            }
+
+            snapshots = [snapshot];
+        } else {
+            snapshots = await source.listSnapshots({
+                from: new Date(`${args.from}T00:00:00.000+05:30`),
+                to: new Date(`${args.to}T23:59:59.999+05:30`),
+            });
+        }
 
         const keys = [...new Set(snapshots.flatMap(collectLedgerNames).flatMap(ledgerLookupKeys))];
         const ledgerRows =

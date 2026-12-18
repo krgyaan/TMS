@@ -90,16 +90,63 @@ describe("TallyVoucherWorker", () => {
         await expect(worker.processJob(job("post-voucher", { voucherId: "abc" }))).rejects.toThrow(/Invalid voucher id/);
     });
 
-    it("defers a retry after an interrupted attempt to reconciliation", async () => {
-        const { worker, store, posting } = build();
-        store.findByVoucher.mockResolvedValueOnce({ status: "processing", attempts: 1 });
+    it("defers an in-flight row to reconciliation on any activation", async () => {
+        const { worker, store, posting, source } = build();
+        store.findByVoucher.mockResolvedValueOnce({
+            status: "processing",
+            sourceFingerprint: "stored-fp",
+            amountPaise: 999,
+            attempts: 1,
+        });
 
-        await expect(worker.processJob(job("post-voucher", { voucherId: 42 }, 1))).resolves.toMatchObject({
+        await expect(worker.processJob(job("post-voucher", { voucherId: 42 }))).resolves.toMatchObject({
             status: "unknown_outcome",
             reason: "INTERRUPTED",
         });
-        expect(store.recordFailure).toHaveBeenCalledWith(expect.objectContaining({ status: "unknown_outcome", errorCode: "INTERRUPTED" }));
+        expect(store.recordFailure).toHaveBeenCalledWith(
+            expect.objectContaining({
+                fingerprint: "stored-fp",
+                amountPaise: 999,
+                status: "unknown_outcome",
+                errorCode: "INTERRUPTED",
+                attempts: 1,
+            })
+        );
+        expect(source.getSnapshot).not.toHaveBeenCalled();
         expect(posting.postVoucher).not.toHaveBeenCalled();
+    });
+
+    it("marks an unclaimed row failed when the terminal activation cannot load the snapshot", async () => {
+        const { worker, store, source } = build();
+        source.getSnapshot.mockRejectedValueOnce(new Error("db down"));
+
+        await expect(worker.processJob(job("post-voucher", { voucherId: 42 }, 2))).rejects.toThrow("db down");
+        expect(store.failQueued).toHaveBeenCalledWith(config.company, 42, "WORKER_ERROR");
+        expect(store.recordFailure).not.toHaveBeenCalled();
+    });
+
+    it("does not mark an unclaimed row failed while retries remain", async () => {
+        const { worker, store, source } = build();
+        source.getSnapshot.mockRejectedValueOnce(new Error("db down"));
+
+        await expect(worker.processJob(job("post-voucher", { voucherId: 42 }, 0))).rejects.toThrow("db down");
+        expect(store.failQueued).not.toHaveBeenCalled();
+    });
+
+    it("records unknown_outcome when a terminal posting attempt throws", async () => {
+        const { worker, store, posting } = build();
+        posting.postVoucher.mockRejectedValueOnce(new Error("worker crashed"));
+
+        await expect(worker.processJob(job("post-voucher", { voucherId: 42 }, 2))).rejects.toThrow("worker crashed");
+        expect(store.recordFailure).toHaveBeenCalledWith(
+            expect.objectContaining({
+                fingerprint: snapshot.fingerprint,
+                amountPaise: snapshot.totalPaise,
+                status: "unknown_outcome",
+                errorCode: "WORKER_ERROR",
+                attempts: 3,
+            })
+        );
     });
 
     it("runs the reconcile job", async () => {

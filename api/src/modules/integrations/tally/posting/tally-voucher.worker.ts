@@ -12,6 +12,7 @@ import { TALLY_POST_VOUCHER_JOB, TALLY_RECONCILE_JOB, TALLY_SYNC_LEDGERS_JOB, TA
 import { TallyVoucherReconciler } from "./tally-voucher-reconciler";
 import { TallySyncLedgerStore } from "./tally-sync-ledger.store";
 import { ImprestVoucherSource } from "../sources/imprest-voucher.source";
+import type { VoucherSnapshot } from "../sources/voucher-snapshot.builder";
 import { TALLY_CONFIG } from "../tally.constants";
 import { TallyDisabledError, TallyValidationError } from "../errors/tally.errors";
 
@@ -80,50 +81,57 @@ export class TallyVoucherWorker implements OnModuleInit {
         }
 
         const company = this.requireCompany();
-        const snapshot = await this.source.getSnapshot(voucherId);
+        const attempts = job.attemptsMade + 1;
+        const maxAttempts = job.opts.attempts ?? 1;
+        const terminalAttempt = attempts >= maxAttempts;
+        let phase: "unclaimed" | "posting" | "reconciling" = "unclaimed";
+        let snapshot: VoucherSnapshot | undefined;
 
-        if (!snapshot) {
-            throw new TallyValidationError(`Voucher ${voucherId} not found`);
-        }
-
-        const preflight = await this.preflight.checkSnapshot(snapshot);
-
-        // A retry means the previous worker attempt stopped after claiming the
-        // row. It may have reached Tally, so never resend blindly: defer to the
-        // reconciler, which looks the voucher up before changing state.
-        if (job.attemptsMade > 0) {
+        try {
             const existing = await this.store.findByVoucher(company, voucherId);
 
+            // On every activation, an in-flight row means a previous worker
+            // attempt stopped after claiming it. It may have reached Tally, so
+            // never resend blindly: defer to reconciliation.
             if (existing?.status === "processing") {
+                phase = "reconciling";
+
                 await this.store.recordFailure({
                     company,
                     voucherId,
-                    fingerprint: snapshot.fingerprint,
-                    amountPaise: snapshot.totalPaise,
+                    fingerprint: existing.sourceFingerprint,
+                    amountPaise: existing.amountPaise,
                     status: "unknown_outcome",
                     errorCode: "INTERRUPTED",
                     attempts: existing.attempts,
                 });
 
-                this.logger.warn("Tally voucher retry deferred to reconciliation", { voucherId });
+                this.logger.warn("Tally voucher attempt deferred to reconciliation", { voucherId });
 
                 return { voucherId, status: "unknown_outcome", reason: "INTERRUPTED" };
             }
-        }
 
-        if (!preflight.ready) {
-            const detail = preflight.problems.map(problem => problem.code).join(", ");
+            snapshot = await this.source.getSnapshot(voucherId);
 
-            await this.store.failQueued(company, voucherId, "PREFLIGHT_FAILED");
+            if (!snapshot) {
+                throw new TallyValidationError(`Voucher ${voucherId} not found`);
+            }
 
-            this.logger.warn("Tally voucher blocked by preflight", { voucherId, problems: detail });
+            const preflight = await this.preflight.checkSnapshot(snapshot);
 
-            return { voucherId, status: "failed", reason: "PREFLIGHT_FAILED", detail };
-        }
+            if (!preflight.ready) {
+                const detail = preflight.problems.map(problem => problem.code).join(", ");
 
-        await this.store.markProcessing(company, voucherId);
+                await this.store.failQueued(company, voucherId, "PREFLIGHT_FAILED");
 
-        try {
+                this.logger.warn("Tally voucher blocked by preflight", { voucherId, problems: detail });
+
+                return { voucherId, status: "failed", reason: "PREFLIGHT_FAILED", detail };
+            }
+
+            await this.store.markProcessing(company, voucherId);
+            phase = "posting";
+
             const result = await this.posting.postVoucher(voucherId);
 
             if (result.status === "refused" || result.status === "blocked") {
@@ -132,21 +140,33 @@ export class TallyVoucherWorker implements OnModuleInit {
 
             return result;
         } catch (error) {
-            const attempts = job.attemptsMade + 1;
-            const maxAttempts = job.opts.attempts ?? 1;
-
-            if (attempts >= maxAttempts) {
-                // The throw may have happened after Tally accepted the voucher,
-                // so keep the safe terminal state and let reconciliation decide.
-                await this.store.recordFailure({
-                    company,
-                    voucherId,
-                    fingerprint: snapshot.fingerprint,
-                    amountPaise: snapshot.totalPaise,
-                    status: "unknown_outcome",
-                    errorCode: "WORKER_ERROR",
-                    attempts,
-                });
+            if (terminalAttempt && phase !== "reconciling") {
+                try {
+                    if (phase === "posting") {
+                        // The throw may have happened after Tally accepted the
+                        // voucher, so keep the safe terminal state and let
+                        // reconciliation decide.
+                        await this.store.recordFailure({
+                            company,
+                            voucherId,
+                            fingerprint: snapshot?.fingerprint ?? "",
+                            amountPaise: snapshot?.totalPaise ?? 0,
+                            status: "unknown_outcome",
+                            errorCode: "WORKER_ERROR",
+                            attempts,
+                        });
+                    } else {
+                        // No post was attempted; only fail the unclaimed row.
+                        // The store predicate leaves posted/unknown rows alone.
+                        await this.store.failQueued(company, voucherId, "WORKER_ERROR");
+                    }
+                } catch (recoveryError) {
+                    this.logger.error("Tally worker failed to record terminal state", {
+                        voucherId,
+                        phase,
+                        error: recoveryError instanceof Error ? recoveryError.message : String(recoveryError),
+                    });
+                }
             }
 
             throw error;
