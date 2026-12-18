@@ -62,7 +62,7 @@ export const PAYMENT_AGAINST_LABELS: Record<string, string> = {
 export const PAYMENT_MODE_LABELS: Record<string, string> = {
     BANK_TRANSFER: "Bank Transfer",
     PORTAL: "Pay on Portal",
-    CHEQUE: "Payment Cheque",
+    CHEQUE: "Cheque",
 };
 
 export const STATUS_CONFIG: Record<string, { label: string; color: string }> = {

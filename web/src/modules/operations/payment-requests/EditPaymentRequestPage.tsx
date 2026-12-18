@@ -192,7 +192,7 @@ export default function EditPaymentRequestPage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <RadioGroupItem value="CHEQUE" id="payment-cheque" />
-                                    <Label htmlFor="payment-cheque" className="cursor-pointer">Payment Cheque</Label>
+                                    <Label htmlFor="payment-cheque" className="cursor-pointer">Cheque</Label>
                                 </div>
                             </RadioGroup>
 

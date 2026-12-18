@@ -284,7 +284,7 @@ export default function CreatePaymentRequestPage() {
                             </div>
                             <div className="flex items-center gap-2">
                                 <RadioGroupItem value="CHEQUE" id="payment-cheque" />
-                                <Label htmlFor="payment-cheque" className="cursor-pointer">Payment Cheque</Label>
+                                <Label htmlFor="payment-cheque" className="cursor-pointer">Cheque</Label>
                             </div>
                         </RadioGroup>
                         <div className="border rounded-lg border-dashed p-4 grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
