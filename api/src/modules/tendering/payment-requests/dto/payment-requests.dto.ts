@@ -167,12 +167,16 @@ const bgDetails = z.object({
 const chequeDetails = z.object({
     chequeAmount: optionalNumber(z.coerce.number().min(0)),
     chequeFavouring: optionalString,
-    chequeDate: optionalString,
+    chequeDate: nullableOptionalString,
     chequeNeededIn: optionalString,
     chequePurpose: optionalString,
     chequeAccount: optionalString,
     chequeDeliveryMethod: optionalString,
     chequeHandoverTo: optionalString,
+    // PO/VWO payment links (BI-only payment cheques)
+    paymentAgainst: optionalString,
+    purchaseOrderId: optionalNumber(z.coerce.number().int().positive()),
+    vendorWorkOrderId: optionalNumber(z.coerce.number().int().positive()),
     chequeCourierName: optionalString,
     chequeCourierPhone: optionalString,
     chequeCourierAddressLine1: optionalString,
@@ -385,6 +389,7 @@ export const CreatePaymentRequestSchema = z.object({
     projectId: z.coerce.number().int().positive().optional(),
     preserveBgPurpose: z.boolean().optional(),
     preserveFdrPurpose: z.boolean().optional(),
+    remarks: nullableOptionalString,
 
     EMD: emdSection,
     TENDER_FEES: tenderFeeSection,

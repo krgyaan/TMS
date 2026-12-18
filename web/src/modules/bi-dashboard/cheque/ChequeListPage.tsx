@@ -137,7 +137,7 @@ const ChequeListPage = () => {
             'Cheque No': r.chequeNo || '',
             'Payee name': r.payeeName || '',
             'Requested By': r.requestedBy || '',
-            'Bid Validity': r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
+            'Bid Validity': r.requestType === 'Other Than Tender' ? 'Other Than Tender' : r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
             'Amount': r.amount || '',
             'Type': r.type || '',
             'Due Date': r.dueDate ? new Date(r.dueDate).toLocaleDateString('en-GB') : '',
@@ -153,7 +153,7 @@ const ChequeListPage = () => {
                 'Cheque No': r.chequeNo || '',
                 'Payee name': r.payeeName || '',
                 'Requested By': r.requestedBy || '',
-                'Bid Validity': r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
+                'Bid Validity': r.requestType === 'Other Than Tender' ? 'Other Than Tender' : r.bidValidity ? new Date(r.bidValidity).toLocaleDateString('en-GB') : '',
                 'Amount': r.amount || '',
                 'Type': r.type || '',
                 'Due Date': r.dueDate ? new Date(r.dueDate).toLocaleDateString('en-GB') : '',
@@ -286,7 +286,14 @@ const ChequeListPage = () => {
                 maxWidth: 120,
                 colId: 'bidValidity',
                 sortable: true,
-                valueFormatter: (params) => params.value ? formatDate(params.value) : '—',
+                cellRenderer: (params: any) => {
+                    const data = params.data;
+                    if (!data) return '—';
+                    if (data.requestType === 'Other Than Tender') {
+                        return <Badge variant="outline">Other Than Tender</Badge>;
+                    }
+                    return data.bidValidity ? formatDate(data.bidValidity) : '—';
+                },
                 comparator: (dateA, dateB) => {
                     if (!dateA && !dateB) return 0;
                     if (!dateA) return 1;
