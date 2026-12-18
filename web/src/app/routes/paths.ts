@@ -373,6 +373,7 @@ export const paths = {
         itemMaster: "/master/item-master",
         itemMasterNew: "/master/item-master/new",
         itemMasterEdit: (id: number | string) => `/master/item-master/${id}/edit`,
+        itemMasterCatalog: "/master/item-master/catalog",
         users: "/master/users",
         users_create: "/master/users/create",
         users_edit: (id: number | string) => `/master/users/${id}/edit`,

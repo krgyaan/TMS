@@ -1,11 +1,142 @@
 import type { ItemTemplate, ItemTemplateField } from "@db/schemas/accounts/inventory-items.schema";
-import type { CatalogCategory, CatalogField, CatalogItem, CatalogOption } from "./item-catalog";
+
+export type CatalogOption = { value: string; codeToken?: string; helper?: string };
+export type CatalogField = {
+    key: string;
+    label: string;
+    kind: "select" | "number" | "text";
+    required?: boolean;
+    options?: CatalogOption[];
+    min?: number;
+    minExclusive?: boolean;
+    max?: number;
+    integer?: boolean;
+    suffix?: string;
+    showWhen?: { field: string; value: string };
+    listColumn?: "type";
+    hideWhen?: { field: string; value: string }[];
+    showWhenAll?: { field: string; value: string }[];
+    showWhenAny?: { field: string; value: string }[];
+};
+export type CatalogItem = {
+    name: string;
+    pending?: boolean;
+    hsnNotApplicable?: boolean;
+    fields: CatalogField[];
+    codeTemplate?: string;
+    defaultUnit?: string;
+    legacyTypes?: string[];
+    defaultHsn?: string;
+    defaultHsnByField?: Record<string, Record<string, string>>;
+    unitOptions?: readonly string[];
+    unitOptionsByField?: Record<string, Record<string, readonly string[]>>;
+    defaultUnitByField?: Record<string, Record<string, string>>;
+    conversionPairs?: { from: string; to: string }[];
+    conversionPairsByField?: Record<string, Record<string, { from: string; to: string }[]>>;
+};
+export type CatalogCategory = { name: string; items: CatalogItem[] };
+
+export const UNIT_OPTIONS = [
+    "Kg", "Kgs.", "Mtr", "Mtrs.", "Ft", "Length (3M)", "Length (6M)",
+    "Nos.", "Pcs", "RMtr", "RMtr.", "Sq. Mtr.", "Sq. Mtrs.",
+    "Litre", "Ltrs.", "Can", "Container", "Pair", "Pairs", "Set",
+] as const;
+
+export const DEFAULT_UNIT = "Nos.";
+
+const aliases: Record<string, string> = {
+    "Solar Photovoltaic": "SPV (Solar Photovoltaic)",
+    "Power Conditioning Unit": "PCU (Power Conditioning Unit)",
+    ACDB: "ACDB (AC Distribution Box)",
+    DCDB: "DCDB (DC Distribution Box)",
+    "Flooded Lead-Acid Battery": "Flooded Lead-Acid (FLA) Battery",
+    "Strout Bristles": "Shroud Bristles",
+    "Safety Goggles": "Goggles",
+    "Safety Gloves": "Gloves",
+    "Safety Apron": "Apron",
+    "Safety Shoes": "Shoes",
+    "Refrigerant Gas Cyllinder": "Refrigerant Gas Cylinder",
+};
+
+const resolvedItemName = (name: string) => aliases[name] || name;
+
+export const findCatalogItem = (categoryName: string, itemName: string, catalog: CatalogCategory[] = []) =>
+    catalog.find(category => category.name === categoryName)?.items.find(item => item.name === resolvedItemName(itemName));
+
+export const getAllowedUnits = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = []) => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
+    if (item?.unitOptionsByField) {
+        const [fieldKey, optionsByValue] = Object.entries(item.unitOptionsByField)[0] || [];
+        return optionsByValue?.[specifications[fieldKey] || ""] || UNIT_OPTIONS;
+    }
+    return item?.unitOptions || UNIT_OPTIONS;
+};
+
+export const getDefaultUnit = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = []) => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
+    if (item?.defaultUnitByField) {
+        const [fieldKey, defaultsByValue] = Object.entries(item.defaultUnitByField)[0] || [];
+        const configured = defaultsByValue?.[specifications[fieldKey] || ""];
+        if (configured) return configured;
+    }
+    return item?.defaultUnit || getAllowedUnits(categoryName, itemName, specifications, catalog)[0] || DEFAULT_UNIT;
+};
+
+export const getDefaultHsn = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = []): string | undefined => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
+    if (!item) return undefined;
+    if (item.defaultHsnByField) {
+        const [fieldKey, hsnByValue] = Object.entries(item.defaultHsnByField)[0] || [];
+        const configured = hsnByValue?.[specifications[fieldKey] || ""];
+        if (configured) return configured;
+    }
+    return item.defaultHsn;
+};
+
+export const getConfiguredHsnCodes = (categoryName: string, itemName: string, catalog: CatalogCategory[] = []): string[] => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
+    if (!item) return [];
+    const codes = new Set<string>();
+    if (item.defaultHsn) codes.add(item.defaultHsn);
+    if (item.defaultHsnByField) {
+        for (const hsnByValue of Object.values(item.defaultHsnByField)) {
+            for (const code of Object.values(hsnByValue)) codes.add(code);
+        }
+    }
+    return [...codes];
+};
+
+export const getAllowedConversionPairs = (categoryName: string, itemName: string, specifications: Record<string, string> = {}, catalog: CatalogCategory[] = []) => {
+    const item = findCatalogItem(categoryName, itemName, catalog);
+    if (!item) return undefined;
+    if (item.conversionPairsByField) {
+        const [fieldKey, pairsByValue] = Object.entries(item.conversionPairsByField)[0] || [];
+        return pairsByValue?.[specifications[fieldKey] || ""] || [];
+    }
+    return item.conversionPairs;
+};
+
+export const resolveCatalogItemByName = (name: string, catalog: CatalogCategory[] = []) =>
+    catalog.flatMap(category => category.items).find(item => item.name === resolvedItemName(name));
+
+export const getItemMainCategory = (itemName: string, fallback?: string | null, catalog: CatalogCategory[] = []) =>
+    catalog.find(category => category.items.some(item => item.name === resolvedItemName(itemName)))?.name || fallback || "AC Accessories";
+
+export const categoryForItem = (itemName: string, catalog: CatalogCategory[] = []) =>
+    catalog.find(category => category.items.some(item => item.name === resolvedItemName(itemName)));
+
+export const fieldIsVisible = (specifications: Record<string, string>, itemField: CatalogField) =>
+    (!itemField.showWhen || specifications[itemField.showWhen.field] === itemField.showWhen.value)
+    && (itemField.showWhenAll || []).every(condition => specifications[condition.field] === condition.value)
+    && (!itemField.showWhenAny?.length || itemField.showWhenAny.some(condition => specifications[condition.field] === condition.value))
+    && !(itemField.hideWhen || []).some(condition => specifications[condition.field] === condition.value);
 
 export const formatFieldOptions = (options?: CatalogOption[]): string | null => {
     if (!options?.length) return null;
     return options
         .map(option => {
-            const base = option.codeToken ? `${option.value}:${option.codeToken}` : option.value;
+            const sep = option.value.includes(":") ? "::" : ":";
+            const base = option.codeToken ? `${option.value}${sep}${option.codeToken}` : option.value;
             return option.helper ? `${base}||${option.helper}` : base;
         })
         .join("; ");
@@ -19,9 +150,20 @@ export const parseFieldOptions = (raw?: string | null): CatalogOption[] | undefi
         .filter(Boolean)
         .map((entry): CatalogOption => {
             const [mainPart, helperPart] = entry.split("||");
-            const colonIndex = mainPart.indexOf(":");
-            const value = (colonIndex >= 0 ? mainPart.slice(0, colonIndex) : mainPart).trim();
-            const codeToken = colonIndex >= 0 ? mainPart.slice(colonIndex + 1).trim() : undefined;
+            const doubleColonIdx = mainPart.indexOf("::");
+            let value: string;
+            let codeToken: string | undefined;
+            if (doubleColonIdx >= 0) {
+                value = mainPart.slice(0, doubleColonIdx).trim();
+                codeToken = mainPart.slice(doubleColonIdx + 2).trim() || undefined;
+            } else if (/^\d+:\d+$/.test(mainPart.trim())) {
+                value = mainPart.trim();
+                codeToken = undefined;
+            } else {
+                const colonIndex = mainPart.indexOf(":");
+                value = (colonIndex >= 0 ? mainPart.slice(0, colonIndex) : mainPart).trim();
+                codeToken = colonIndex >= 0 ? mainPart.slice(colonIndex + 1).trim() : undefined;
+            }
             const helper = helperPart?.trim() || undefined;
             return {
                 value,

@@ -3,6 +3,7 @@ export interface InventoryItem {
     itemCode: string;
     itemGroup?: string | null;
     teamId: number | null;
+    teamName?: string | null;
     category: string | null;
     modelNumber: string | null;
     makeBrand: string | null;
@@ -107,3 +108,42 @@ export interface ItemCatalogResponse {
     categories: CatalogCategory[];
     units: readonly string[];
 }
+
+export interface ItemTemplateFieldRecord {
+    id?: number;
+    templateId?: number;
+    fieldKey: string;
+    label: string;
+    kind: "select" | "number" | "text";
+    isRequired: boolean;
+    options?: string | null;
+    minValue?: string | number | null;
+    minExclusive?: boolean;
+    maxValue?: string | number | null;
+    isInteger?: boolean;
+    suffix?: string | null;
+    listColumn?: "type" | null;
+    visibilityRules?: string | null;
+    sortOrder?: number;
+}
+
+export interface ItemTemplateRecord {
+    id: number;
+    itemGroup: "AC" | "DC";
+    category: string;
+    itemName: string;
+    codeTemplate: string | null;
+    defaultHsn: string | null;
+    defaultUnit: string | null;
+    unitOptions: string | null;
+    conversionPairs: string | null;
+    pending: boolean;
+    hsnNotApplicable: boolean;
+    sortOrder: number;
+    isActive: boolean;
+    fields: ItemTemplateFieldRecord[];
+}
+
+export type ItemTemplatePayload = Omit<ItemTemplateRecord, "id" | "sortOrder"> & {
+    sortOrder?: number;
+};
