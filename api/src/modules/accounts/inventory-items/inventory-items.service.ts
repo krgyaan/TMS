@@ -12,7 +12,6 @@ import { teams } from "@db/schemas/master/teams.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { resolveConversion } from "./conversion-rules";
 import {
-    ITEM_CATALOG,
     fieldIsVisible,
     findCatalogItem,
     getAllowedConversionPairs,
@@ -21,7 +20,7 @@ import {
     getItemMainCategory,
     type CatalogCategory,
     type CatalogItem,
-} from "./item-catalog";
+} from "./item-catalog-mapper";
 import { ItemCatalogService } from "./item-catalog.service";
 import { generateTemplatedItemCode } from "./item-code-generator";
 import { validateCatalogItemValues } from "./item-catalog-validation";
@@ -68,7 +67,7 @@ export class InventoryItemsService {
     ) {}
 
     private async getActiveCatalog(): Promise<CatalogCategory[]> {
-        return this.catalogService ? this.catalogService.getCategories() : ITEM_CATALOG;
+        return this.catalogService ? this.catalogService.getCategories() : [];
     }
 
     private async resolveTeamIdForItem(
@@ -535,7 +534,7 @@ export class InventoryItemsService {
         }
     }
 
-    private applicableSpecifications(category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = ITEM_CATALOG) {
+    private applicableSpecifications(category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = []) {
         const catalogItem = findCatalogItem(category, itemName, catalog);
         if (!catalogItem) return specifications;
         return Object.fromEntries(Object.entries(specifications).filter(([key]) => {

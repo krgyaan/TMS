@@ -8,8 +8,7 @@ import {
     type ItemTemplate,
     type ItemTemplateField,
 } from "@db/schemas/accounts/inventory-items.schema";
-import { UNIT_OPTIONS, type CatalogCategory } from "./item-catalog";
-import { buildCatalogFromRows } from "./item-catalog-mapper";
+import { UNIT_OPTIONS, buildCatalogFromRows, type CatalogCategory } from "./item-catalog-mapper";
 import type { CreateTemplateInput, UpdateTemplateInput } from "./dto/item-template.dto";
 
 export type ItemCatalogResponse = {

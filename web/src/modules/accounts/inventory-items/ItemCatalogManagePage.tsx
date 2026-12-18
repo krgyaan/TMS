@@ -15,7 +15,7 @@ import {
     useItemTemplates,
     useUpdateItemTemplate,
 } from "@/hooks/api/useInventoryItems";
-import { UNIT_OPTIONS } from "./helpers/inventoryItem.catalog";
+import { UNIT_OPTIONS } from "./helpers/inventoryItem.config";
 import { paths } from "@/app/routes/paths";
 import type { ItemTemplateFieldRecord, ItemTemplatePayload, ItemTemplateRecord } from "@/types/inventory-item.types";
 

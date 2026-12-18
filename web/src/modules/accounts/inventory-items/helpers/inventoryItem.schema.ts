@@ -1,6 +1,6 @@
 import { z } from "zod";
 // @ts-expect-error Node's test loader needs the explicit TypeScript extension.
-import { findCatalogItem, fieldIsVisible, getAllowedUnits, type CatalogCategory } from "./inventoryItem.catalog.ts";
+import { findCatalogItem, fieldIsVisible, getAllowedUnits, type CatalogCategory } from "./inventoryItem.config.ts";
 
 export const buildInventoryItemFormSchema = (catalog: CatalogCategory[] = []) => z.object({
     category: z.string().min(1, "Category is required"),

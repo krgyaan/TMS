@@ -36,6 +36,13 @@
       "when": 1817100000000,
       "tag": "0219_backfill_inventory_items_team_id",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1817200000000,
+      "tag": "0220_seed_item_catalog_templates",
+      "breakpoints": true
     }
   ]
 }

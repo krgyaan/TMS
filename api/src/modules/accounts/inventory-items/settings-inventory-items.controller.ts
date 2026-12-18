@@ -8,7 +8,7 @@ import { ItemCatalogService } from "./item-catalog.service";
 import { itemSchema, parseItemBody, updateItemSchema } from "./inventory-items.controller";
 import { createTemplateSchema, updateTemplateSchema } from "./dto/item-template.dto";
 import { getConversionOptions } from "./conversion-rules";
-import { getAllowedConversionPairs } from "./item-catalog";
+import { getAllowedConversionPairs } from "./item-catalog-mapper";
 import { z } from "zod";
 
 const itemCodePreviewSchema = z.object({

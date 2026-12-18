@@ -1,15 +1,169 @@
-import { AC_ITEM_CATALOG, DC_ITEM_CATALOG, ITEM_CATALOG } from "./item-catalog";
 import {
     buildCatalogFromRows,
     formatConversionPairs,
     formatFieldOptions,
     formatUnitOptions,
     formatVisibilityRules,
+    type CatalogCategory,
 } from "./item-catalog-mapper";
 import type { ItemTemplate, ItemTemplateField } from "@db/schemas/accounts/inventory-items.schema";
 
+const SAMPLE_DC_CATALOG: CatalogCategory[] = [
+    {
+        name: "Batteries",
+        items: [
+            {
+                name: "Ni-Cd Battery",
+                codeTemplate: "NICD/{type}{discharge}/{capacity}",
+                defaultHsn: "85073000",
+                defaultUnit: "Nos.",
+                unitOptions: ["Nos."],
+                conversionPairs: [],
+                fields: [
+                    {
+                        key: "type",
+                        label: "Type",
+                        kind: "select",
+                        required: true,
+                        options: [
+                            { value: "KP", codeToken: "KP", helper: "Pocket Plate" },
+                            { value: "RGS", codeToken: "RGS" },
+                        ],
+                    },
+                    {
+                        key: "discharge",
+                        label: "Discharge",
+                        kind: "select",
+                        required: true,
+                        options: [
+                            { value: "L", codeToken: "L" },
+                            { value: "M", codeToken: "M" },
+                        ],
+                    },
+                    {
+                        key: "capacity",
+                        label: "Capacity",
+                        kind: "number",
+                        required: true,
+                        min: 0,
+                        minExclusive: true,
+                        suffix: "Ah",
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        name: "UPS",
+        items: [
+            {
+                name: "UPS",
+                codeTemplate: "UPS/{topology}/{phaseConfiguration}/{capacity}",
+                defaultHsn: "85044090",
+                defaultUnit: "Nos.",
+                unitOptions: ["Nos."],
+                conversionPairs: [],
+                fields: [
+                    {
+                        key: "topology",
+                        label: "Topology / Type",
+                        kind: "select",
+                        required: true,
+                        listColumn: "type",
+                        options: [
+                            { value: "Offline", codeToken: "OF" },
+                            { value: "Online (Double Conversion)", codeToken: "ON" },
+                        ],
+                    },
+                    {
+                        key: "phaseConfiguration",
+                        label: "Phase Configuration",
+                        kind: "select",
+                        required: true,
+                        options: [
+                            { value: "1:1", codeToken: "1:1" },
+                            { value: "3:1", codeToken: "3:1" },
+                            { value: "3:3", codeToken: "3:3" },
+                        ],
+                    },
+                    {
+                        key: "capacity",
+                        label: "Capacity (kVA)",
+                        kind: "number",
+                        required: true,
+                        min: 0,
+                        minExclusive: true,
+                        suffix: "kVA",
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        name: "Glands",
+        items: [
+            {
+                name: "Gland",
+                pending: true,
+                hsnNotApplicable: true,
+                fields: [],
+            },
+        ],
+    },
+];
+
+const SAMPLE_AC_CATALOG: CatalogCategory[] = [
+    {
+        name: "AC Accessories",
+        items: [
+            {
+                name: "Copper",
+                codeTemplate: "CU/{type}/{strength}/{thickness}/{diameter}",
+                defaultHsnByField: { type: { Pipe: "74111000", Elbow: "74121000" } },
+                defaultUnitByField: { type: { Pipe: "Kg", Elbow: "Nos." } },
+                unitOptionsByField: { type: { Pipe: ["Kg", "Mtr"], Elbow: ["Nos."] } },
+                conversionPairsByField: {
+                    type: { Pipe: [{ from: "Kg", to: "Mtr" }], Elbow: [] },
+                },
+                fields: [
+                    {
+                        key: "type",
+                        label: "Type",
+                        kind: "select",
+                        required: true,
+                        options: [
+                            { value: "Pipe", codeToken: "Pipe" },
+                            { value: "Elbow", codeToken: "Elbow" },
+                        ],
+                    },
+                    {
+                        key: "strength",
+                        label: "Strength",
+                        kind: "select",
+                        required: true,
+                        showWhen: { field: "type", value: "Pipe" },
+                        options: [
+                            { value: "Hard", codeToken: "H" },
+                            { value: "Soft", codeToken: "S" },
+                        ],
+                    },
+                    {
+                        key: "thickness",
+                        label: "Thickness",
+                        kind: "number",
+                        required: true,
+                        hideWhen: [{ field: "type", value: "None" }],
+                        min: 0,
+                        minExclusive: true,
+                    },
+                ],
+            },
+        ],
+    },
+];
+
 describe("item-catalog-mapper round-trip", () => {
-    it("round-trips the entire DC and AC catalog losslessly through the 2 catalog tables", () => {
+    it("round-trips DC and AC catalog structures losslessly through the 2 catalog tables", () => {
         const templates: ItemTemplate[] = [];
         const fields: ItemTemplateField[] = [];
         const now = new Date("2026-01-01T00:00:00.000Z");
@@ -17,8 +171,8 @@ describe("item-catalog-mapper round-trip", () => {
         let fieldId = 0;
 
         for (const [group, categories] of [
-            ["DC", DC_ITEM_CATALOG] as const,
-            ["AC", AC_ITEM_CATALOG] as const,
+            ["DC", SAMPLE_DC_CATALOG] as const,
+            ["AC", SAMPLE_AC_CATALOG] as const,
         ]) {
             for (const category of categories) {
                 for (const item of category.items) {
@@ -79,8 +233,8 @@ describe("item-catalog-mapper round-trip", () => {
         }
 
         const rebuilt = buildCatalogFromRows(templates, fields);
-        expect(rebuilt.dc).toEqual(DC_ITEM_CATALOG);
-        expect(rebuilt.ac).toEqual(AC_ITEM_CATALOG);
-        expect(rebuilt.all).toEqual(ITEM_CATALOG);
+        expect(rebuilt.dc).toEqual(SAMPLE_DC_CATALOG);
+        expect(rebuilt.ac).toEqual(SAMPLE_AC_CATALOG);
+        expect(rebuilt.all).toEqual([...SAMPLE_DC_CATALOG, ...SAMPLE_AC_CATALOG]);
     });
 });

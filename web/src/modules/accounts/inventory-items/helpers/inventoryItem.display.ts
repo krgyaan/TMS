@@ -1,5 +1,5 @@
 // @ts-expect-error Node's test loader needs the explicit TypeScript extension.
-import { resolveCatalogItemByName, type CatalogCategory } from "./inventoryItem.catalog.ts";
+import { resolveCatalogItemByName, type CatalogCategory } from "./inventoryItem.config.ts";
 
 export type KeySpecificationAttribute = { key: string; label: string; value: string };
 

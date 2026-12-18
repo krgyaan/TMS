@@ -11,7 +11,7 @@ import { useCreateInventoryItem, useItemCatalog, useItemCodePreview, useItemConv
 import { handleQueryError } from "@/lib/react-query";
 import { paths } from "@/app/routes/paths";
 import type { InventoryItem, InventoryItemPayload } from "@/types/inventory-item.types";
-import { fieldIsVisible, findCatalogItem, getAllowedConversionPairs, getAllowedUnits, getConfiguredHsnCodes, getDefaultHsn, getDefaultUnit, getItemMainCategory } from "../helpers/inventoryItem.catalog";
+import { fieldIsVisible, findCatalogItem, getAllowedConversionPairs, getAllowedUnits, getConfiguredHsnCodes, getDefaultHsn, getDefaultUnit, getItemMainCategory } from "../helpers/inventoryItem.config";
 import { type Unit } from "../helpers/inventoryItem.config";
 import { buildInventoryItemFormSchema, type InventoryItemFormValues } from "../helpers/inventoryItem.schema";
 

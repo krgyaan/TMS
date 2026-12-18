@@ -15,7 +15,7 @@ import { useDeleteInventoryItem, useInventoryItems, useItemCatalog, useUpdateInv
 import { useTeams } from "@/hooks/api/useTeams";
 import type { CatalogCategory, InventoryItem } from "@/types/inventory-item.types";
 import { formatKeySpecification, itemMasterColumnsForViewport, keySpecificationAttributes } from "./helpers/inventoryItem.display";
-import { getItemMainCategory } from "./helpers/inventoryItem.catalog";
+import { getItemMainCategory } from "./helpers/inventoryItem.config";
 import { toast } from "sonner";
 import { paths } from "@/app/routes/paths";
 
