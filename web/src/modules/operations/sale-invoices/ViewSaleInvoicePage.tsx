@@ -1,5 +1,4 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { paths } from "@/app/routes/paths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +15,7 @@ import {
     useUpdateSaleInvoiceBillingDetails,
 } from "@/hooks/api/useSaleInvoices";
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
+import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
@@ -126,6 +126,10 @@ const ViewSaleInvoicePage = () => {
 
     const latestPdfVersion = Object.keys(pdfVersions ?? {}).sort().at(-1);
     const orderedPdfVersions = Object.entries(pdfVersions ?? {}).sort(([a], [b]) => b.localeCompare(a));
+
+    const openPoPdf = (poId: number) => {
+        window.open(purchaseOrderApi.getPurchaseOrderPdfUrl(poId), "_blank", "noopener,noreferrer");
+    };
 
     const handleDeletePdfVersion = async (version: string) => {
         if (version === latestPdfVersion) {
@@ -767,15 +771,8 @@ const ViewSaleInvoicePage = () => {
                                                         item.purchaseOrderId != null ? (
                                                             <button
                                                                 type="button"
-                                                                onClick={() =>
-                                                                    navigate(
-                                                                        paths.operations.viewPoPage(
-                                                                            item.purchaseOrderId,
-                                                                            si.projectId,
-                                                                        ),
-                                                                    )
-                                                                }
-                                                                title={item.poNumber}
+                                                                onClick={() => openPoPdf(item.purchaseOrderId)}
+                                                                title={`Open latest PO PDF — ${item.poNumber}`}
                                                                 className="inline-flex cursor-pointer"
                                                             >
                                                                 <Badge
@@ -885,10 +882,8 @@ const ViewSaleInvoicePage = () => {
                                                 <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     <button
                                                         type="button"
-                                                        onClick={() =>
-                                                            navigate(paths.operations.viewPoPage(inv.poId, si.projectId))
-                                                        }
-                                                        title={inv.poNumber}
+                                                        onClick={() => openPoPdf(inv.poId)}
+                                                        title={`Open latest PO PDF — ${inv.poNumber}`}
                                                         className="inline-flex cursor-pointer"
                                                     >
                                                         <Badge
