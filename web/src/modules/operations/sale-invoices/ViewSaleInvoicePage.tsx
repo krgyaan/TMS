@@ -1,4 +1,5 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { paths } from "@/app/routes/paths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useProjectInventory } from "@/hooks/api/usePurchaseOrders";
 import {
     useDeleteSaleInvoicePdfVersion,
     useRetrySaleInvoicePdf,
@@ -74,6 +76,7 @@ const ViewSaleInvoicePage = () => {
 
     const { data: si, isLoading, isError, error } = useSaleInvoice(siId);
     const { data: pdfVersions, isLoading: isPdfVersionsLoading } = useSaleInvoicePdfVersions(siId);
+    const { data: inventoryData, isLoading: isInventoryLoading, isError: isInventoryError } = useProjectInventory(si?.projectId ?? null);
     const deletePdfVersionMutation = useDeleteSaleInvoicePdfVersion();
     const retryPdfMutation = useRetrySaleInvoicePdf();
     const updateBillingDetailsMutation = useUpdateSaleInvoiceBillingDetails();
@@ -631,13 +634,36 @@ const ViewSaleInvoicePage = () => {
                                                 <TableCell className="text-sm font-mono text-muted-foreground">{item.hsnSac || "—"}</TableCell>
                                                 <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     {item.poNumber ? (
-                                                        <Badge
-                                                            variant="outline"
-                                                            className="font-mono text-xs"
-                                                            title={item.poNumber}
-                                                        >
-                                                            {getShortId(item.poNumber)}
-                                                        </Badge>
+                                                        item.purchaseOrderId != null ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    navigate(
+                                                                        paths.operations.viewPoPage(
+                                                                            item.purchaseOrderId,
+                                                                            si.projectId,
+                                                                        ),
+                                                                    )
+                                                                }
+                                                                title={item.poNumber}
+                                                                className="inline-flex cursor-pointer"
+                                                            >
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="font-mono text-xs hover:bg-primary/10"
+                                                                >
+                                                                    {getShortId(item.poNumber)}
+                                                                </Badge>
+                                                            </button>
+                                                        ) : (
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="font-mono text-xs"
+                                                                title={item.poNumber}
+                                                            >
+                                                                {getShortId(item.poNumber)}
+                                                            </Badge>
+                                                        )
                                                     ) : (
                                                         <span className="text-muted-foreground">—</span>
                                                     )}
@@ -680,6 +706,89 @@ const ViewSaleInvoicePage = () => {
                                                 <TableCell className="text-sm text-right">{Number(item.discountPercent || 0)}%</TableCell>
                                                 <TableCell className="text-sm text-right">{formatINR(Number(item.discountAmount || 0))}</TableCell>
                                                 <TableCell className="text-sm text-right font-medium">{formatINR(Number(item.totalAmount || 0))}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+                {/* Project Inventory */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <Package className="h-5 w-5" />
+                            Project Inventory
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        {isInventoryLoading ? (
+                            <div className="space-y-2">
+                                {[1, 2, 3].map((i) => (
+                                    <Skeleton key={i} className="h-8 w-full" />
+                                ))}
+                            </div>
+                        ) : isInventoryError ? (
+                            <p className="text-sm text-destructive">Failed to load project inventory.</p>
+                        ) : (inventoryData?.items ?? []).length === 0 ? (
+                            <p className="text-sm text-muted-foreground italic">No project inventory found.</p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="bg-muted/50">
+                                            <TableHead className="text-xs uppercase font-semibold">PO Number</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Item Code</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Description</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">HSN/SAC</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Unit</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Qty</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Rate</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Invoiced Qty</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Remaining Qty</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {(inventoryData?.items ?? []).map((inv: any) => (
+                                            <TableRow key={inv.id} className="hover:bg-muted/30">
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            navigate(paths.operations.viewPoPage(inv.poId, si.projectId))
+                                                        }
+                                                        title={inv.poNumber}
+                                                        className="inline-flex cursor-pointer"
+                                                    >
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="font-mono text-xs hover:bg-primary/10"
+                                                        >
+                                                            {getShortId(inv.poNumber)}
+                                                        </Badge>
+                                                    </button>
+                                                </TableCell>
+                                                <TableCell className="text-sm font-mono text-muted-foreground">
+                                                    {inv.itemCode || "—"}
+                                                </TableCell>
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                                    {inv.description || "—"}
+                                                </TableCell>
+                                                <TableCell className="text-sm font-mono text-muted-foreground">
+                                                    {inv.hsnSac || "—"}
+                                                </TableCell>
+                                                <TableCell className="text-sm">{inv.unit || "—"}</TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums">{inv.qty}</TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums">
+                                                    {formatINR(Number(inv.rate || 0))}
+                                                </TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums">
+                                                    {Number(inv.invoicedQty || 0)}
+                                                </TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums font-medium">
+                                                    {Number(inv.remainingQty || 0)}
+                                                </TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>
