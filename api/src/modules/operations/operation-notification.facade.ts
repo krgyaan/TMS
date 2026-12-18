@@ -100,6 +100,14 @@ export class OperationNotificationService {
         return this.enqueue("notifyChequeCreated", args);
     }
 
+    notifyChequeAccepted(...args: Parameters<OperationNotificationSender["notifyChequeAccepted"]>): Promise<void> {
+        return this.enqueue("notifyChequeAccepted", args);
+    }
+
+    notifyChequeRejected(...args: Parameters<OperationNotificationSender["notifyChequeRejected"]>): Promise<void> {
+        return this.enqueue("notifyChequeRejected", args);
+    }
+
     notifyBgCreated(...args: Parameters<OperationNotificationSender["notifyBgCreated"]>): Promise<void> {
         return this.enqueue("notifyBgCreated", args);
     }

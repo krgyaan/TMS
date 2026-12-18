@@ -12,6 +12,14 @@ import { DRIZZLE } from '@db/database.module';
 import { users } from '@db/schemas/auth/users.schema';
 import { projects } from '@db/schemas/master/projects.schema';
 import { statuses } from '@db/schemas/master/statuses.schema';
+import { purchaseOrders } from '@db/schemas/operations/purchase-orders.schema';
+import { vendorWorkOrders } from '@db/schemas/operations/vendor-work-orders.schema';
+import { GROUPS } from '@/config/groups';
+import { OpenwaService } from '@/openwa/openwa.service';
+import {
+    buildChequeActionMessage,
+    buildChequeDetailsAppUrl,
+} from '@/modules/operations/operation-notification.service';
 import {
     instrumentChequeDetails,
     instrumentDdDetails,
@@ -35,6 +43,7 @@ export class ChequeService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(forwardRef(() => PaymentRequestsNotificationService)) private readonly notificationService: PaymentRequestsNotificationService,
         private readonly followUpService: FollowUpService,
+        private readonly openwa: OpenwaService,
     ) {
         this.logger = this.appLogger.withContext(ChequeService.name);
     }
@@ -767,6 +776,8 @@ export class ChequeService {
             } catch (error) {
                 this.logger.error(`Failed to send mail after cheque action for cheque ${instrumentId}:`, error);
             }
+
+            await this.sendChequeActionWhatsAppDirect(instrumentId, body, user);
         }
 
         if (body.action === 'initiate-followup' && body.emailBody) {
@@ -815,6 +826,90 @@ export class ChequeService {
             action: body.action,
             actionNumber,
         };
+    }
+
+    /**
+     * Temporary testing path: send Cheque Created / Cheque Rejected WhatsApp
+     * directly from the API process using the shared message builders.
+     */
+    private async sendChequeActionWhatsAppDirect(
+        instrumentId: number,
+        body: any,
+        user: any,
+    ): Promise<void> {
+        try {
+            if (body.cheque_req !== 'Accepted' && body.cheque_req !== 'Rejected') {
+                return;
+            }
+
+            const [row] = await this.db
+                .select({
+                    amount: paymentInstruments.amount,
+                    requestId: paymentRequests.id,
+                    projectId: paymentRequests.projectId,
+                    projectName: projects.projectName,
+                    requestProjectName: paymentRequests.projectName,
+                    requestedByName: users.name,
+                    chequeNeededIn: instrumentChequeDetails.chequeNeeds,
+                    chequeNo: instrumentChequeDetails.chequeNo,
+                    paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                    poNumber: purchaseOrders.poNumber,
+                    woNumber: vendorWorkOrders.woNumber,
+                    linkedDdId: instrumentChequeDetails.linkedDdId,
+                    linkedFdrId: instrumentChequeDetails.linkedFdrId,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+                .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+                .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
+                .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+                .where(and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Cheque'),
+                ))
+                .limit(1);
+
+            if (!row) {
+                this.logger.warn(`[Cheque WhatsApp test] Instrument ${instrumentId} not found`);
+                return;
+            }
+            if (!row.projectId) {
+                this.logger.log(`[Cheque WhatsApp test] Skipping instrument ${instrumentId}: not a project cheque`);
+                return;
+            }
+            if (row.linkedDdId || row.linkedFdrId) {
+                this.logger.log(`[Cheque WhatsApp test] Skipping auto-created DD/FDR cheque ${instrumentId}`);
+                return;
+            }
+
+            const isAccepted = body.cheque_req === 'Accepted';
+            const kind = isAccepted ? 'accepted' : 'rejected';
+            const actorName = user?.name || user?.sub || 'Unknown';
+            const reason = isAccepted ? undefined : (body.reason_req || '');
+            const detailsUrl = buildChequeDetailsAppUrl(row.requestId);
+            const text = buildChequeActionMessage(kind, row, actorName, detailsUrl, reason);
+            const label = isAccepted ? 'Cheque Created' : 'Cheque Rejected';
+
+            this.logger.log(
+                `[Cheque WhatsApp test] Sending ${label} for instrument ${instrumentId} to ${GROUPS.PAYMENTS}:\n${text}`
+            );
+
+            const result = await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
+                eventType: isAccepted ? 'cheque_created' : 'cheque_rejected',
+                referenceType: 'payment_instrument',
+                referenceId: instrumentId,
+                sentBy: user?.id ?? user?.sub ?? null,
+            });
+            this.logger.log(
+                `[Cheque WhatsApp test] Sent ${label} for instrument ${instrumentId}: messageId=${result?.messageId ?? 'n/a'} simulated=${result?.simulated ?? false}`
+            );
+        } catch (error) {
+            this.logger.error(
+                `[Cheque WhatsApp test] Failed to send cheque action WhatsApp for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`
+            );
+        }
     }
 
     async getById(id: number) {

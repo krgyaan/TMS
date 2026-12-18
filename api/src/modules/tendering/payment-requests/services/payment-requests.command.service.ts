@@ -9,6 +9,12 @@ import { DRIZZLE } from '@db/database.module';
 import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentStatusHistory, instrumentTransferDetails, paymentInstruments, paymentRequestMom, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
 import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
+import { projects } from '@db/schemas/master/projects.schema';
+import { purchaseOrders } from '@db/schemas/operations/purchase-orders.schema';
+import { vendorWorkOrders } from '@db/schemas/operations/vendor-work-orders.schema';
+import { GROUPS } from '@/config/groups';
+import { OpenwaService } from '@/openwa/openwa.service';
+import { buildChequeActionAppUrl, buildChequeRequestMessage } from '@/modules/operations/operation-notification.service';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { PaymentRequestService } from '@/modules/operations/payment-requests/payment-request.service';
 import { OperationNotificationService } from '@/modules/operations/operation-notification.service';
@@ -32,6 +38,7 @@ export class PaymentRequestsCommandService {
         @Inject(forwardRef(() => PaymentRequestService))
         private readonly paymentRequestService: PaymentRequestService,
         private readonly operationNotification: OperationNotificationService,
+        private readonly openwa: OpenwaService,
     ) {
         this.logger = this.appLogger.withContext(PaymentRequestsCommandService.name);
     }
@@ -371,7 +378,7 @@ export class PaymentRequestsCommandService {
 
                     if (!isAutoCreatedCheque && mode === 'Cheque') {
                         this.logger.log(`Sending new cheque WhatsApp notification for instrument ${instrument.id}`);
-                        await this.operationNotification.notifyChequeCreated(instrument.id);
+                        await this.sendNewChequeWhatsAppDirect(instrument.id);
                     }
 
                     if (!isAutoCreatedCheque && mode === 'DD') {
@@ -447,6 +454,68 @@ export class PaymentRequestsCommandService {
         } catch (error) {
             this.logger.error('Unexpected error in background operations:', error);
             throw error;
+        }
+    }
+
+    /**
+     * Temporary testing path: send the New Cheque Requested WhatsApp directly
+     * from the API process (bypassing the BullMQ operation-notification queue).
+     */
+    private async sendNewChequeWhatsAppDirect(instrumentId: number): Promise<void> {
+        try {
+            const [row] = await this.db
+                .select({
+                    amount: paymentInstruments.amount,
+                    requestId: paymentRequests.id,
+                    projectId: paymentRequests.projectId,
+                    projectName: projects.projectName,
+                    requestProjectName: paymentRequests.projectName,
+                    requestedByName: users.name,
+                    chequeNeededIn: instrumentChequeDetails.chequeNeeds,
+                    chequeNo: instrumentChequeDetails.chequeNo,
+                    paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                    poNumber: purchaseOrders.poNumber,
+                    woNumber: vendorWorkOrders.woNumber,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+                .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+                .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
+                .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+                .where(and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Cheque'),
+                ))
+                .limit(1);
+
+            if (!row) {
+                this.logger.warn(`[Cheque WhatsApp test] Instrument ${instrumentId} not found`);
+                return;
+            }
+            if (!row.projectId) {
+                this.logger.log(`[Cheque WhatsApp test] Skipping instrument ${instrumentId}: not a project cheque`);
+                return;
+            }
+
+            const text = buildChequeRequestMessage(row, buildChequeActionAppUrl(instrumentId));
+            this.logger.log(
+                `[Cheque WhatsApp test] Sending New Cheque Requested for instrument ${instrumentId} to ${GROUPS.PAYMENTS}:\n${text}`
+            );
+
+            const result = await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
+                eventType: 'cheque_requested',
+                referenceType: 'payment_instrument',
+                referenceId: instrumentId,
+            });
+            this.logger.log(
+                `[Cheque WhatsApp test] Sent New Cheque Requested for instrument ${instrumentId}: messageId=${result?.messageId ?? 'n/a'} simulated=${result?.simulated ?? false}`
+            );
+        } catch (error) {
+            this.logger.error(
+                `[Cheque WhatsApp test] Failed to send New Cheque Requested for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`
+            );
         }
     }
 
