@@ -932,6 +932,9 @@ export class ChequeService {
                 requestId: paymentRequests.id,
                 tenderId: paymentRequests.tenderId,
                 requestType: paymentRequests.type,
+                projectId: paymentRequests.projectId,
+                projectCode: projects.projectCode,
+                projectMasterName: projects.projectName,
                 tenderNo: paymentRequests.tenderNo,
                 projectName: paymentRequests.projectName,
                 requestDueDate: paymentRequests.dueDate,
@@ -964,6 +967,15 @@ export class ChequeService {
                 reference: instrumentChequeDetails.reference,
                 stopReasonText: instrumentChequeDetails.stopReasonText,
                 chequeAmount: instrumentChequeDetails.amount,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                purchaseOrderId: instrumentChequeDetails.purchaseOrderId,
+                vendorWorkOrderId: instrumentChequeDetails.vendorWorkOrderId,
+                poNumber: purchaseOrders.poNumber,
+                woNumber: vendorWorkOrders.woNumber,
+                handoverTo: instrumentChequeDetails.handoverTo,
+                deliveryMethod: instrumentChequeDetails.deliveryMethod,
+                chequeRemarks: instrumentChequeDetails.remarks,
+                rejectionReason: paymentInstruments.rejectionReason,
                 chequeDetailsCreatedAt: instrumentChequeDetails.createdAt,
                 chequeDetailsUpdatedAt: instrumentChequeDetails.updatedAt,
 
@@ -986,6 +998,9 @@ export class ChequeService {
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(this.linkedDdInstrument, eq(this.linkedDdInstrument.id, instrumentChequeDetails.linkedDdId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+            .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+            .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
             .where(and(
