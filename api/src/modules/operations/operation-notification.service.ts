@@ -392,10 +392,10 @@ export function buildChequeActionLines(
   const heading = kind === 'accepted' ? '*Cheque Created*' : '*Cheque Rejected*';
   const lines: string[] = [
     actor ? `${heading} @${actor}` : heading,
-    ...buildChequeRequestLines(row),
+    ...buildChequeRequestLines(row).filter((line) => !line.startsWith('Required Time:')),
   ];
 
-  if (row.chequeNo?.trim()) {
+  if (kind === 'rejected' && row.chequeNo?.trim()) {
     lines.push(`Cheque No.: ${row.chequeNo.trim()}`);
   }
   if (kind === 'rejected') {
