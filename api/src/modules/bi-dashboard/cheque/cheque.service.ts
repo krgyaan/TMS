@@ -10,6 +10,7 @@ import { wrapPaginatedResponse } from '@/utils/responseWrapper';
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
 import { users } from '@db/schemas/auth/users.schema';
+import { projects } from '@db/schemas/master/projects.schema';
 import { statuses } from '@db/schemas/master/statuses.schema';
 import {
     instrumentChequeDetails,
@@ -177,6 +178,8 @@ export class ChequeService {
             conditions.push(or(
                 ilike(tenderInfos.tenderName, searchStr),
                 ilike(tenderInfos.tenderNo, searchStr),
+                ilike(projects.projectName, searchStr),
+                ilike(projects.projectCode, searchStr),
                 ilike(instrumentChequeDetails.chequeNo, searchStr),
                 ilike(instrumentChequeDetails.chequeReason, searchStr),
                 ilike(paymentInstruments.favouring, searchStr),
@@ -216,8 +219,8 @@ export class ChequeService {
                 requestId: paymentRequests.id,
                 purpose: paymentRequests.purpose,
                 requestType: paymentRequests.type,
-                tenderNo: tenderInfos.tenderNo,
-                tenderName: tenderInfos.tenderName,
+                tenderNo: sql<string | null>`COALESCE(${tenderInfos.tenderNo}, ${projects.projectCode})`,
+                tenderName: sql<string | null>`COALESCE(${tenderInfos.tenderName}, ${projects.projectName})`,
                 tenderStatus: statuses.name,
                 chequeNo: instrumentChequeDetails.chequeNo,
                 payeeName: paymentInstruments.favouring,
@@ -233,6 +236,7 @@ export class ChequeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(this.linkedDdInstrument, eq(this.linkedDdInstrument.id, instrumentChequeDetails.linkedDdId))
             .leftJoin(users, eq(users.id, tenderInfos.teamMember))
@@ -250,6 +254,7 @@ export class ChequeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id));
         if (teamId) {
             countQueryBuilder = countQueryBuilder
@@ -303,8 +308,8 @@ export class ChequeService {
                 requestId: paymentRequests.id,
                 purpose: paymentRequests.purpose,
                 requestType: paymentRequests.type,
-                projectName: paymentRequests.projectName,
-                projectNo: paymentRequests.tenderNo,
+                projectName: sql<string | null>`COALESCE(${tenderInfos.tenderName}, ${projects.projectName})`,
+                projectNo: sql<string | null>`COALESCE(${tenderInfos.tenderNo}, ${projects.projectCode})`,
                 tenderStatus: statuses.name,
                 chequeNo: instrumentChequeDetails.chequeNo,
                 payeeName: paymentInstruments.favouring,
@@ -325,6 +330,7 @@ export class ChequeService {
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
             .leftJoin(tenderInfos, eq(tenderInfos.id, paymentRequests.tenderId))
+            .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
             .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
             .leftJoin(this.linkedDdInstrument, eq(this.linkedDdInstrument.id, instrumentChequeDetails.linkedDdId))
             .leftJoin(this.requestedByUser, eq(this.requestedByUser.id, paymentRequests.requestedBy))
