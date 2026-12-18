@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useItemCatalog, type ItemMasterTeam } from "@/hooks/api/useInventoryItems";
 import { paths } from "@/app/routes/paths";
 import type { InventoryItem } from "@/types/inventory-item.types";
-import { findCatalogItem } from "../helpers/inventoryItem.catalog";
+import { findCatalogItem } from "../helpers/inventoryItem.config";
 
 const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString("en-IN") : "—";
 const formatFactor = (value?: string | null) => {
@@ -44,6 +44,7 @@ export default function InventoryItemView({ item, team }: { item: InventoryItem;
                     <DetailField label="Record ID">{item.id}</DetailField>
                     <DetailField label="Item code">{item.itemCode}</DetailField>
                     <DetailField label="Category">{category}</DetailField>
+                    <DetailField label="Team">{item.teamName}</DetailField>
                     <DetailField label="Item group">{item.itemGroup}</DetailField>
                     <DetailField label="Item name">{item.itemName}</DetailField>
                     <DetailField label="Type">{item.itemType}</DetailField>

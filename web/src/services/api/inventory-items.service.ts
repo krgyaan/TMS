@@ -1,12 +1,12 @@
 import { BaseApiService } from "./base.service";
-import type { InventoryItem, InventoryItemLookupResponse, InventoryItemPayload, InventoryItemsResponse, ItemCatalogResponse, ItemCodePreview, ItemConversionOption } from "@/types/inventory-item.types";
+import type { InventoryItem, InventoryItemLookupResponse, InventoryItemPayload, InventoryItemsResponse, ItemCatalogResponse, ItemCodePreview, ItemConversionOption, ItemTemplatePayload, ItemTemplateRecord } from "@/types/inventory-item.types";
 
 export type ItemMasterApi = "accounts" | "operations" | "master";
 
 class InventoryItemsReadService extends BaseApiService {
     constructor(team: ItemMasterApi) { super(`/${team}/item-master`); }
 
-    getAll(params?: { search?: string; page?: number; limit?: number; teamId?: number; itemGroup?: string; itemName?: string; unit?: string; isActive?: string }): Promise<InventoryItemsResponse> {
+    getAll(params?: { search?: string; page?: number; limit?: number; teamId?: number; itemGroup?: string; category?: string; itemName?: string; unit?: string; isActive?: string }): Promise<InventoryItemsResponse> {
         return this.get<InventoryItemsResponse>("", { params });
     }
     getCatalog(): Promise<ItemCatalogResponse> { return this.get<ItemCatalogResponse>("/catalog"); }
@@ -23,6 +23,10 @@ class SettingsInventoryItemsService extends InventoryItemsReadService {
     create(data: InventoryItemPayload): Promise<InventoryItem> { return this.post<InventoryItem>("", data); }
     update(id: number, data: Partial<InventoryItemPayload>): Promise<InventoryItem> { return this.patch<InventoryItem>(`/${id}`, data); }
     deleteItem(id: number): Promise<void> { return this.delete<void>(`/${id}`); }
+    listTemplates(): Promise<ItemTemplateRecord[]> { return this.get<ItemTemplateRecord[]>("/templates"); }
+    createTemplate(data: ItemTemplatePayload): Promise<ItemTemplateRecord> { return this.post<ItemTemplateRecord>("/templates", data); }
+    updateTemplate(id: number, data: Partial<ItemTemplatePayload>): Promise<ItemTemplateRecord> { return this.patch<ItemTemplateRecord>(`/templates/${id}`, data); }
+    deactivateTemplate(id: number): Promise<void> { return this.delete<void>(`/templates/${id}`); }
 }
 
 class InventoryLookupService extends BaseApiService {

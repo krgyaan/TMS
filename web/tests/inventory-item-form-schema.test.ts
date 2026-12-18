@@ -1,11 +1,127 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { UNIT_OPTIONS, fieldIsVisible, findCatalogItem, getAllowedConversionPairs, getAllowedUnits, getDefaultHsn, type CatalogCategory } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.catalog.ts";
+import { UNIT_OPTIONS, fieldIsVisible, findCatalogItem, getAllowedConversionPairs, getAllowedUnits, getDefaultHsn, type CatalogCategory } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.config.ts";
 import { buildInventoryItemFormSchema } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.schema.ts";
 import { formatKeySpecification, itemMasterColumnsForViewport } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.display.ts";
-import { ITEM_CATALOG as API_ITEM_CATALOG } from "../../api/src/modules/accounts/inventory-items/item-catalog.ts";
 
-const catalog = [...API_ITEM_CATALOG];
+const catalog: CatalogCategory[] = [
+    {
+        name: "Batteries",
+        items: [
+            {
+                name: "Ni-Cd Battery",
+                defaultUnit: "Nos.",
+                unitOptions: ["Nos."],
+                fields: [
+                    { key: "type", label: "Type", kind: "select", required: true, options: [{ value: "KP", label: "KP" }] },
+                    { key: "discharge", label: "Discharge", kind: "select", required: true, options: [{ value: "L", label: "L" }] },
+                    { key: "capacity", label: "Capacity", kind: "number", required: true, min: 0, minExclusive: true, suffix: "Ah" },
+                ],
+            },
+        ],
+    },
+    {
+        name: "Battery Accessories",
+        items: [
+            { name: "Eye Wash Bottle", defaultHsn: "39269099", defaultUnit: "Nos.", unitOptions: ["Nos."], fields: [] },
+            { name: "Helmet", defaultHsn: "65061010", defaultUnit: "Nos.", unitOptions: ["Nos."], fields: [] },
+        ],
+    },
+    {
+        name: "Battery Chargers",
+        items: [
+            {
+                name: "Battery Charger",
+                defaultUnit: "Nos.",
+                unitOptions: ["Nos."],
+                fields: [
+                    { key: "chargerType", label: "Charger Type", kind: "select", required: true, options: [{ value: "FCBC", label: "FCBC" }] },
+                    { key: "technology", label: "Technology", kind: "select", required: true, options: [{ value: "SCR", label: "SCR" }, { value: "IGBT", label: "IGBT" }] },
+                    { key: "regulationType", label: "Regulation Type", kind: "select", required: true, options: [{ value: "CC", label: "CC" }] },
+                    { key: "voltage", label: "Voltage", kind: "number", required: true, min: 0, minExclusive: true },
+                    { key: "current", label: "Current", kind: "number", required: true, min: 0, minExclusive: true },
+                    { key: "pulse", label: "Pulse", kind: "select", required: true, showWhen: { field: "technology", value: "IGBT" }, options: [{ value: "6", label: "6" }, { value: "12", label: "12" }] },
+                ],
+            },
+        ],
+    },
+    {
+        name: "UPS",
+        items: [
+            {
+                name: "UPS",
+                defaultHsn: "85044090",
+                defaultUnit: "Nos.",
+                unitOptions: ["Nos."],
+                fields: [
+                    { key: "topology", label: "Topology / Type", kind: "select", required: true, options: [{ value: "Offline", label: "Offline (OF)" }, { value: "Online (Double Conversion)", label: "Online (Double Conversion) (ON)" }] },
+                    { key: "phaseConfiguration", label: "Phase Configuration", kind: "select", required: true, options: [{ value: "1:1", label: "1:1" }, { value: "3:1", label: "3:1" }, { value: "3:3", label: "3:3" }] },
+                    { key: "capacity", label: "Capacity (kVA)", kind: "number", required: true, min: 0, minExclusive: true },
+                ],
+            },
+        ],
+    },
+    {
+        name: "HVAC",
+        items: ["Split AC", "Window AC", "Tower AC", "Cassette AC"].map(name => ({
+            name,
+            defaultUnit: "Nos.",
+            unitOptions: ["Nos."],
+            fields: [
+                { key: "type", label: "Type", kind: "select" as const, required: true, options: [{ value: "Fixed Speed", label: "Fixed Speed" }, { value: "Inverter", label: "Inverter" }] },
+                { key: "operation", label: "Operation", kind: "select" as const, required: true, options: [{ value: "Cooling", label: "Cooling" }, { value: "Hot & Cold", label: "Hot & Cold" }] },
+                { key: "tonnage", label: "Tonnage", kind: "number" as const, required: true, min: 0, minExclusive: true },
+                { key: "btu", label: "BTU", kind: "number" as const, required: true, min: 0, minExclusive: true },
+                { key: "starRating", label: "Star Rating", kind: "number" as const, required: true, min: 1, max: 5 },
+            ],
+        })),
+    },
+    {
+        name: "AC Accessories",
+        items: [
+            {
+                name: "Round Duct with Aluminium Foil",
+                defaultUnit: "Mtrs.",
+                unitOptions: ["Mtrs."],
+                fields: [
+                    { key: "construction", label: "Construction", kind: "select", required: true, options: [{ value: "Rigid", label: "Rigid" }, { value: "Soft", label: "Soft" }] },
+                    { key: "insulationStatus", label: "Insulation Status", kind: "select", required: true, options: [{ value: "Insulated", label: "Insulated" }, { value: "Non-Insulated", label: "Non-Insulated" }] },
+                    { key: "insulationThickness", label: "Insulation Thickness", kind: "select", required: true, showWhen: { field: "insulationStatus", value: "Insulated" }, options: [{ value: "25", label: "25" }, { value: "50", label: "50" }] },
+                    { key: "diameter", label: "Diameter", kind: "number", required: true, min: 0, minExclusive: true },
+                ],
+            },
+            {
+                name: "PVC Pipe",
+                unitOptionsByField: { type: { Pipe: ["Mtr", "Ft", "Length (3M)", "Length (6M)"], Elbow: ["Nos."] } },
+                fields: [{ key: "type", label: "Type", kind: "select", required: true, options: [{ value: "Pipe", label: "Pipe" }, { value: "Elbow", label: "Elbow" }] }],
+            },
+            {
+                name: "Rubber Pad",
+                defaultUnit: "Nos.",
+                unitOptions: ["Nos."],
+                fields: [
+                    { key: "thickness", label: "Thickness", kind: "number", required: true, min: 0, minExclusive: true },
+                    { key: "size", label: "Size", kind: "number", required: true, min: 0, minExclusive: true },
+                ],
+            },
+            {
+                name: "Copper",
+                defaultHsnByField: { type: { Pipe: "74111000", Tee: "74121000" } },
+                fields: [
+                    { key: "type", label: "Type", kind: "select", required: true, options: [{ value: "Pipe", label: "Pipe" }, { value: "Tee", label: "Tee" }] },
+                    { key: "diameter", label: "Diameter", kind: "number", required: true },
+                    { key: "thickness", label: "Thickness", kind: "number", required: true },
+                    { key: "strength", label: "Strength", kind: "select", required: false, options: [{ value: "Hard", label: "Hard" }, { value: "Soft", label: "Soft" }] },
+                ],
+            },
+            {
+                name: "GI Sheet / MS Sheet",
+                defaultHsnByField: { material: { GI: "72104900", MS: "72085290" } },
+                fields: [{ key: "material", label: "Material", kind: "select", required: true, options: [{ value: "GI", label: "GI" }, { value: "MS", label: "MS" }] }],
+            },
+        ],
+    },
+];
 
 const base = (overrides: Record<string, unknown> = {}) => ({
     category: "Batteries",
@@ -78,12 +194,11 @@ test("form validation follows catalog required, optional, conditional and range 
     assert.equal(schema.safeParse({ ...chargerBase, specifications: { ...chargerBase.specifications, technology: "IGBT", pulse: "6" } }).success, true);
 
     const ups = findCatalogItem("UPS", "UPS", catalog);
-    const zeroTransfer = ups?.fields.find(field => field.key === "zeroTransferTime");
-    assert.ok(zeroTransfer);
-    assert.equal(fieldIsVisible({ topology: "Offline" }, zeroTransfer), false);
-    assert.equal(fieldIsVisible({ topology: "Online (Double Conversion)" }, zeroTransfer), true);
-    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Offline", specifications: { topology: "Offline", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%" } }).success, false);
-    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Online (Double Conversion)", specifications: { topology: "Online (Double Conversion)", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%", zeroTransferTime: "Yes" } }).success, false);
+    assert.equal(ups?.pending, undefined);
+    assert.equal(getDefaultHsn("UPS", "UPS", {}, catalog), "85044090");
+    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Offline", specifications: { topology: "Offline", phaseConfiguration: "1:1", capacity: "5" }, hsnCode: "85044090" }).success, true);
+    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Online (Double Conversion)", specifications: { topology: "Online (Double Conversion)", phaseConfiguration: "3:3", capacity: "15" }, hsnCode: "85044090" }).success, true);
+    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Offline", specifications: { topology: "Offline", phaseConfiguration: "1:1" }, hsnCode: "85044090" }).success, false);
 });
 
 test("HSN requires 4 to 8 digits and preserves leading zeroes", () => {
