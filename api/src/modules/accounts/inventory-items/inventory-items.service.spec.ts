@@ -1,9 +1,11 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
-import { inventoryItemSpecifications, inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
+import { inventoryItemSpecifications, inventoryItems, type ItemTemplate, type ItemTemplateField } from "@db/schemas/accounts/inventory-items.schema";
 import { InventoryItemsService } from "./inventory-items.service";
 import { itemSchema, updateItemSchema } from "./inventory-items.controller";
 import { generateTemplatedItemCode } from "./item-code-generator";
 import { validateCatalogItemValues } from "./item-catalog-validation";
+import { buildCatalogFromRows } from "./item-catalog-mapper";
+import type { CatalogCategory } from "./item-catalog";
 
 const row = (overrides: Record<string, unknown> = {}) => ({
     id: 1, itemCode: "ITM-0001", itemGroup: null, teamId: null, category: null, makeBrand: null,
@@ -29,7 +31,7 @@ const serviceForTeam = (name?: string) => {
     return new InventoryItemsService(db as never);
 };
 
-const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates?: ReturnType<typeof row>[] } = {}) => {
+const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates?: ReturnType<typeof row>[]; catalog?: CatalogCategory[] } = {}) => {
     const existing = options.existing;
     const candidates = options.candidates || [];
     let inserted: Record<string, unknown> | undefined;
@@ -80,8 +82,9 @@ const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates
         execute: async () => ({ rows: [{ nextval: "7" }] }),
     };
     Object.assign(db, { transaction: (callback: (tx: unknown) => unknown) => callback(db) });
+    const catalogService = options.catalog ? { getCategories: async () => options.catalog! } : undefined;
     return {
-        service: new InventoryItemsService(db as never),
+        service: new InventoryItemsService(db as never, catalogService as never),
         inserted: () => inserted,
         updated: () => updated,
         savedSpecs: () => savedSpecRows,
@@ -381,5 +384,147 @@ describe("InventoryItemsService.lookup", () => {
         const capped = {};
         await lookupService([], capped).lookup({ limit: 5000 });
         expect(capped).toEqual({ limit: 100 });
+    });
+});
+
+describe("VRF category and LED Light catalog items (migration 0218)", () => {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    const templates: ItemTemplate[] = [
+        {
+            id: 80, itemGroup: "AC", category: "VRF", itemName: "VRF ODU",
+            codeTemplate: "VRFODU/{operation}/{discharge}/{modular}/{horsepower}Hp",
+            defaultHsn: null, defaultHsnByField: null, defaultUnit: "Nos.", unitOptions: "Nos.",
+            unitOptionsByField: null, defaultUnitByField: null, conversionPairs: "NONE",
+            conversionPairsByField: null, pending: false, hsnNotApplicable: false,
+            sortOrder: 80, isActive: true, createdAt: now, updatedAt: now,
+        },
+        {
+            id: 81, itemGroup: "AC", category: "VRF", itemName: "VRF IDU",
+            codeTemplate: "VRFIDU/{type}/{grill}/{remote}/{tonnage}TR",
+            defaultHsn: null, defaultHsnByField: null, defaultUnit: "Nos.", unitOptions: "Nos.",
+            unitOptionsByField: null, defaultUnitByField: null, conversionPairs: "NONE",
+            conversionPairsByField: null, pending: false, hsnNotApplicable: false,
+            sortOrder: 81, isActive: true, createdAt: now, updatedAt: now,
+        },
+        {
+            id: 82, itemGroup: "AC", category: "AC Accessories", itemName: "LED Light",
+            codeTemplate: "LED/{type}/{fixtureType}/{wattage}W",
+            defaultHsn: "9405", defaultHsnByField: null, defaultUnit: "Nos.", unitOptions: "Nos.",
+            unitOptionsByField: null, defaultUnitByField: null, conversionPairs: "NONE",
+            conversionPairsByField: null, pending: false, hsnNotApplicable: false,
+            sortOrder: 82, isActive: true, createdAt: now, updatedAt: now,
+        },
+    ];
+    const fields: ItemTemplateField[] = [
+        { id: 201, templateId: 80, fieldKey: "operation", label: "Operation", kind: "select", isRequired: true, options: "Cooling:C; Hot & Cold:HC", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: null, visibilityRules: null, sortOrder: 1, createdAt: now, updatedAt: now },
+        { id: 202, templateId: 80, fieldKey: "discharge", label: "Discharge", kind: "select", isRequired: true, options: "Top:T; Side:S", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: null, visibilityRules: null, sortOrder: 2, createdAt: now, updatedAt: now },
+        { id: 203, templateId: 80, fieldKey: "modular", label: "Modular", kind: "select", isRequired: true, options: "Modular:M; Non-Modular:NM", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: null, visibilityRules: null, sortOrder: 3, createdAt: now, updatedAt: now },
+        { id: 204, templateId: 80, fieldKey: "horsepower", label: "Horsepower (HP)", kind: "number", isRequired: true, options: null, minValue: "0", minExclusive: true, maxValue: null, isInteger: false, suffix: "Hp", listColumn: null, visibilityRules: null, sortOrder: 4, createdAt: now, updatedAt: now },
+        { id: 205, templateId: 81, fieldKey: "type", label: "Type", kind: "select", isRequired: true, options: "Wall Mounted:WM; One Way Cassette:1WC; Two Way Cassette:2WC; Three Way Cassette:3WC; Four Way Cassette Compact:4WC-c; Four Way Cassette Standard:4WC-s; Ductable - Low:D-LS; Ductable - Medium:D-MS; Ductable - High:D-HS; Treated Fresh Air:TFA", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: "type", visibilityRules: null, sortOrder: 1, createdAt: now, updatedAt: now },
+        { id: 206, templateId: 81, fieldKey: "grill", label: "Grill", kind: "select", isRequired: true, options: "Grill:G; Without Grill:WG", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: null, visibilityRules: null, sortOrder: 2, createdAt: now, updatedAt: now },
+        { id: 207, templateId: 81, fieldKey: "remote", label: "Remote", kind: "select", isRequired: true, options: "Remote Cordless:RC; Remote Corded:R; Without Remote:WR", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: null, visibilityRules: null, sortOrder: 3, createdAt: now, updatedAt: now },
+        { id: 208, templateId: 81, fieldKey: "tonnage", label: "Tonnage (TR)", kind: "number", isRequired: true, options: null, minValue: "0", minExclusive: true, maxValue: null, isInteger: false, suffix: "TR", listColumn: null, visibilityRules: null, sortOrder: 4, createdAt: now, updatedAt: now },
+        { id: 209, templateId: 82, fieldKey: "type", label: "Mounting Type", kind: "select", isRequired: true, options: "Recessed:R; Wall Mounted:WM", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: "type", visibilityRules: null, sortOrder: 1, createdAt: now, updatedAt: now },
+        { id: 210, templateId: 82, fieldKey: "fixtureType", label: "Fixture Type", kind: "select", isRequired: true, options: "Panel 2x2:P2x2", minValue: null, minExclusive: false, maxValue: null, isInteger: false, suffix: null, listColumn: null, visibilityRules: null, sortOrder: 2, createdAt: now, updatedAt: now },
+        { id: 211, templateId: 82, fieldKey: "wattage", label: "Wattage (W)", kind: "number", isRequired: true, options: null, minValue: "0", minExclusive: true, maxValue: null, isInteger: false, suffix: "W", listColumn: null, visibilityRules: null, sortOrder: 3, createdAt: now, updatedAt: now },
+    ];
+    const vrfAndLedCatalog = buildCatalogFromRows(templates, fields).all;
+
+    it.each([
+        [{ operation: "Hot & Cold", discharge: "Top", modular: "Modular", horsepower: "34" }, "VRFODU/HC/T/M/34Hp"],
+        [{ operation: "Hot & Cold", discharge: "Side", modular: "Modular", horsepower: "18" }, "VRFODU/HC/S/M/18Hp"],
+        [{ operation: "Hot & Cold", discharge: "Side", modular: "Non-Modular", horsepower: "10" }, "VRFODU/HC/S/NM/10Hp"],
+        [{ operation: "Hot & Cold", discharge: "Side", modular: "Non-Modular", horsepower: "6.3" }, "VRFODU/HC/S/NM/6.3Hp"],
+        [{ operation: "Cooling", discharge: "Top", modular: "Modular", horsepower: "30" }, "VRFODU/C/T/M/30Hp"],
+        [{ operation: "Cooling", discharge: "Side", modular: "Non-Modular", horsepower: "8" }, "VRFODU/C/S/NM/8Hp"],
+        [{ operation: "Cooling", discharge: "Side", modular: "Non-Modular", horsepower: "6.30" }, "VRFODU/C/S/NM/6.3Hp"],
+    ])("generates exact VRF ODU item code %s -> %s", (specs, expected) => {
+        expect(validateCatalogItemValues("VRF", "VRF ODU", null, specs, [], false, vrfAndLedCatalog)).toBeUndefined();
+        expect(generateTemplatedItemCode("VRF", "VRF ODU", specs, vrfAndLedCatalog)).toBe(expected);
+    });
+
+    it.each([
+        [{ type: "Ductable - High", grill: "Without Grill", remote: "Remote Corded", tonnage: "5.7" }, "VRFIDU/D-HS/WG/R/5.7TR"],
+        [{ type: "Treated Fresh Air", grill: "Without Grill", remote: "Remote Corded", tonnage: "5.7" }, "VRFIDU/TFA/WG/R/5.7TR"],
+        [{ type: "Four Way Cassette Compact", grill: "Grill", remote: "Remote Cordless", tonnage: "1.3" }, "VRFIDU/4WC-c/G/RC/1.3TR"],
+        [{ type: "Four Way Cassette Standard", grill: "Grill", remote: "Without Remote", tonnage: "2.2" }, "VRFIDU/4WC-s/G/WR/2.2TR"],
+        [{ type: "Wall Mounted", grill: "Without Grill", remote: "Remote Cordless", tonnage: "1.5" }, "VRFIDU/WM/WG/RC/1.5TR"],
+        [{ type: "One Way Cassette", grill: "Grill", remote: "Remote Corded", tonnage: "1.0" }, "VRFIDU/1WC/G/R/1TR"],
+        [{ type: "Two Way Cassette", grill: "Grill", remote: "Remote Corded", tonnage: "2" }, "VRFIDU/2WC/G/R/2TR"],
+        [{ type: "Three Way Cassette", grill: "Grill", remote: "Remote Corded", tonnage: "3" }, "VRFIDU/3WC/G/R/3TR"],
+        [{ type: "Ductable - Low", grill: "Without Grill", remote: "Without Remote", tonnage: "2.5" }, "VRFIDU/D-LS/WG/WR/2.5TR"],
+        [{ type: "Ductable - Medium", grill: "Without Grill", remote: "Remote Corded", tonnage: "4.2" }, "VRFIDU/D-MS/WG/R/4.2TR"],
+    ])("generates exact VRF IDU item code %s -> %s", (specs, expected) => {
+        expect(validateCatalogItemValues("VRF", "VRF IDU", null, specs, [], false, vrfAndLedCatalog)).toBeUndefined();
+        expect(generateTemplatedItemCode("VRF", "VRF IDU", specs, vrfAndLedCatalog)).toBe(expected);
+    });
+
+    it.each([
+        [{ type: "Recessed", fixtureType: "Panel 2x2", wattage: "24" }, "LED/R/P2x2/24W"],
+        [{ type: "Wall Mounted", fixtureType: "Panel 2x2", wattage: "24" }, "LED/WM/P2x2/24W"],
+    ])("generates exact LED Light item code %s -> %s", (specs, expected) => {
+        expect(validateCatalogItemValues("AC Accessories", "LED Light", null, specs, [], false, vrfAndLedCatalog)).toBeUndefined();
+        expect(generateTemplatedItemCode("AC Accessories", "LED Light", specs, vrfAndLedCatalog)).toBe(expected);
+    });
+
+    it("rejects invalid dropdowns, missing required fields, and non-positive numbers for VRF and LED Light", () => {
+        expect(validateCatalogItemValues("VRF", "VRF ODU", null, { operation: "Heating", discharge: "Top", modular: "Modular", horsepower: "10" }, [], false, vrfAndLedCatalog)).toMatch(/Operation has an invalid option/);
+        expect(validateCatalogItemValues("VRF", "VRF ODU", null, { operation: "Cooling", discharge: "Top", modular: "Modular", horsepower: "0" }, [], false, vrfAndLedCatalog)).toMatch(/Horsepower.*greater than 0/);
+        expect(validateCatalogItemValues("VRF", "VRF IDU", null, { type: "Split", grill: "Grill", remote: "Remote Corded", tonnage: "1.3" }, [], false, vrfAndLedCatalog)).toMatch(/Type has an invalid option/);
+        expect(validateCatalogItemValues("VRF", "VRF IDU", null, { type: "Treated Fresh Air", grill: "Without Grill", tonnage: "5.7" }, [], false, vrfAndLedCatalog)).toBe("Remote is required");
+        expect(validateCatalogItemValues("AC Accessories", "LED Light", null, { type: "Suspended", fixtureType: "Panel 2x2", wattage: "24" }, [], false, vrfAndLedCatalog)).toMatch(/Mounting Type has an invalid option/);
+        expect(validateCatalogItemValues("AC Accessories", "LED Light", null, { type: "Recessed", fixtureType: "Panel 2x2", wattage: "0" }, [], false, vrfAndLedCatalog)).toMatch(/Wattage.*greater than 0/);
+    });
+
+    it("creates, persists specs, validates uniqueness, and edits VRF ODU, VRF IDU, and LED Light via InventoryItemsService", async () => {
+        const oduCreate = serviceForCrud({ catalog: vrfAndLedCatalog });
+        await oduCreate.service.create(itemSchema.parse(payload({
+            category: "VRF", itemName: "VRF ODU",
+            specifications: { operation: "Hot & Cold", discharge: "Side", modular: "Non-Modular", horsepower: "6.3" },
+            unit: "Nos.", hsnCode: "84151010",
+        })), 7);
+        expect(oduCreate.inserted()).toMatchObject({ itemCode: "VRFODU/HC/S/NM/6.3Hp", category: "VRF", unit: "Nos.", conversionUnit: null });
+        expect(oduCreate.savedSpecs()).toEqual(expect.arrayContaining([
+            expect.objectContaining({ specKey: "horsepower", specValue: "6.3", numericValue: "6.3", unitSuffix: "Hp" }),
+        ]));
+
+        const iduCreate = serviceForCrud({ catalog: vrfAndLedCatalog });
+        await iduCreate.service.create(itemSchema.parse(payload({
+            category: "VRF", itemName: "VRF IDU",
+            specifications: { type: "Four Way Cassette Compact", grill: "Grill", remote: "Remote Cordless", tonnage: "1.3" },
+            unit: "Nos.", hsnCode: "84151010",
+        })), 7);
+        expect(iduCreate.inserted()).toMatchObject({ itemCode: "VRFIDU/4WC-c/G/RC/1.3TR", category: "VRF", itemType: "Four Way Cassette Compact", unit: "Nos.", conversionUnit: null });
+
+        const iduDuplicate = row({
+            itemCode: "VRFIDU/4WC-c/G/RC/1.3TR", category: "VRF", itemName: "VRF IDU",
+            itemType: "Four Way Cassette Compact", unit: "Nos.",
+            specifications: { type: "Four Way Cassette Compact", grill: "Grill", remote: "Remote Cordless", tonnage: "1.3" },
+        });
+        const dupCrud = serviceForCrud({ candidates: [iduDuplicate], catalog: vrfAndLedCatalog });
+        await expect(dupCrud.service.create(itemSchema.parse(payload({
+            category: "VRF", itemName: "VRF IDU",
+            specifications: { type: "Four Way Cassette Compact", grill: "Grill", remote: "Remote Cordless", tonnage: "1.3" },
+            unit: "Nos.", hsnCode: "84151010",
+        })), 7)).rejects.toThrow("code VRFIDU/4WC-c/G/RC/1.3TR");
+
+        const ledCreate = serviceForCrud({ catalog: vrfAndLedCatalog });
+        await ledCreate.service.create(itemSchema.parse(payload({
+            category: "AC Accessories", itemName: "LED Light",
+            specifications: { type: "Recessed", fixtureType: "Panel 2x2", wattage: "24" },
+            unit: "Nos.", hsnCode: "",
+        })), 7);
+        expect(ledCreate.inserted()).toMatchObject({ itemCode: "LED/R/P2x2/24W", category: "AC Accessories", itemType: "Recessed", hsnCode: "9405", unit: "Nos.", conversionUnit: null });
+
+        const ledEdit = serviceForCrud({
+            existing: row({
+                itemCode: "LED/R/P2x2/24W", category: "AC Accessories", itemName: "LED Light",
+                itemType: "Recessed", unit: "Nos.", hsnCode: "9405",
+                specifications: { type: "Recessed", fixtureType: "Panel 2x2", wattage: "24" },
+            }),
+            catalog: vrfAndLedCatalog,
+        });
+        await ledEdit.service.update(1, { specifications: { type: "Wall Mounted", fixtureType: "Panel 2x2", wattage: "36" } }, 42);
+        expect(ledEdit.updated()).toMatchObject({ itemCode: "LED/WM/P2x2/36W", itemType: "Wall Mounted" });
     });
 });
