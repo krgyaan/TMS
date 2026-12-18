@@ -9,6 +9,8 @@ import type {
     ImprestVoucherView,
     LedgerOptionsPage,
     TallyJournalPreview,
+    TallyLedgerSyncResult,
+    TallyReconcileResult,
     TallyVoucherPostResult,
     VoucherLedgerReview,
     VoucherLedgerSaveEntry,
@@ -132,6 +134,14 @@ class ImprestService extends BaseApiService {
 
     async postVoucherToTally(voucherId: number): Promise<TallyVoucherPostResult> {
         return this.post<TallyVoucherPostResult>(`/voucher/${voucherId}/post-tally`);
+    }
+
+    async syncTallyLedgers(): Promise<TallyLedgerSyncResult> {
+        return this.post<TallyLedgerSyncResult>('/tally/sync-ledgers', undefined, { timeout: 120000 });
+    }
+
+    async reconcileTallyVouchers(): Promise<TallyReconcileResult[]> {
+        return this.post<TallyReconcileResult[]>('/tally/reconcile', undefined, { timeout: 120000 });
     }
 
     async saveVoucherLedgers(voucherId: number, entries: VoucherLedgerSaveEntry[]): Promise<VoucherLedgerReview> {

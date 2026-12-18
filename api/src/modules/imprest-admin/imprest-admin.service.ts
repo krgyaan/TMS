@@ -1,9 +1,14 @@
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { toIstDateParts } from "@/modules/integrations/tally/dates/ist-date";
+import { TallyLedgersService, type LedgerSyncSummary } from "@/modules/integrations/tally/ledgers/tally-ledgers.service";
 import { sumPaise } from "@/modules/integrations/tally/money/paise";
 import { TallySyncLedgerStore } from "@/modules/integrations/tally/posting/tally-sync-ledger.store";
-import { TallyVoucherPostingService, type TallyVoucherPostResult } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
+import { TallyVoucherPostingService } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
+import { TallyVoucherQueueService } from "@/modules/integrations/tally/posting/tally-voucher-queue.service";
+import { TallyVoucherReconciler, type TallyReconcileResult } from "@/modules/integrations/tally/posting/tally-voucher-reconciler";
+import { TallyVoucherPreflightService } from "@/modules/integrations/tally/preflight/tally-voucher-preflight.service";
+import { TallyValidationError } from "@/modules/integrations/tally/errors/tally.errors";
 import { ImprestVoucherSource } from "@/modules/integrations/tally/sources/imprest-voucher.source";
 import { buildJournalEntries, buildVoucherNarration } from "@/modules/integrations/tally/xml/voucher-xml.builder";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
@@ -15,6 +20,7 @@ import { join } from "node:path";
 import type {
     DbOrTx,
     TallyLedgerInfo,
+    TallyPostVoucherResponse,
     VoucherJournalPreview,
     VoucherLedgerReview,
     VoucherLedgerReviewItem,
@@ -58,7 +64,11 @@ export class ImprestAdminService {
         private readonly pdfGenerator: PdfGeneratorService,
         private readonly voucherSource: ImprestVoucherSource,
         private readonly tallyPosting: TallyVoucherPostingService,
-        private readonly tallySyncStore: TallySyncLedgerStore
+        private readonly tallyQueue: TallyVoucherQueueService,
+        private readonly tallyPreflight: TallyVoucherPreflightService,
+        private readonly tallySyncStore: TallySyncLedgerStore,
+        private readonly tallyLedgers: TallyLedgersService,
+        private readonly tallyReconciler: TallyVoucherReconciler
     ) {}
 
     /**
@@ -1025,6 +1035,7 @@ export class ImprestAdminService {
         const totalCreditPaise = sumPaise(entries.filter(entry => entry.side === "credit").map(entry => entry.amountPaise));
         const company = this.getTallySettings().company;
         const sync = company ? await this.tallySyncStore.findByVoucher(company, voucherId) : null;
+        const preflight = await this.tallyPreflight.checkSnapshot(snapshot);
 
         return {
             voucher: {
@@ -1041,23 +1052,125 @@ export class ImprestAdminService {
             totalDebitPaise,
             totalCreditPaise,
             balanced: totalDebitPaise === totalCreditPaise,
-            postable: snapshot.postable,
-            problems: snapshot.problems,
+            postable: snapshot.postable && preflight.ready,
+            problems: preflight.problems,
             tallyEnabled: this.isTallyIntegrationEnabled(),
+            queueEnabled: this.getTallySettings().voucherQueueEnabled,
             optional: this.getTallySettings().voucherOptional,
             narration: buildVoucherNarration(snapshot),
             reference: snapshot.voucherCode,
             syncStatus: sync?.status ?? null,
             tallyVoucherNumber: sync?.tallyVoucherNumber ?? null,
+            preflight: {
+                ready: preflight.ready,
+                ledgers: preflight.ledgers,
+            },
         };
     }
 
-    async postVoucherToTally(voucherId: number): Promise<TallyVoucherPostResult> {
+    async postVoucherToTally(voucherId: number): Promise<TallyPostVoucherResponse> {
         if (!this.isTallyIntegrationEnabled()) {
             throw new BadRequestException("Tally integration is disabled");
         }
 
-        return this.tallyPosting.postVoucher(voucherId);
+        const settings = this.getTallySettings();
+        const preflight = await this.tallyPreflight.check(voucherId);
+
+        if (!preflight.ready) {
+            const detail = preflight.problems.map(problem => `${problem.code}: ${problem.message}`).join("; ");
+
+            throw new BadRequestException(`Voucher ${preflight.voucherCode} cannot be posted: ${detail}`);
+        }
+
+        const company = this.requireTallyCompany();
+        const existing = await this.tallySyncStore.findByVoucher(company, voucherId);
+
+        // A queued/processing row is owned by the worker. Even if the queue flag
+        // is turned off mid-flight, never post the same voucher synchronously.
+        if (existing?.status === "queued" || existing?.status === "processing") {
+            return {
+                voucherId,
+                voucherCode: preflight.voucherCode,
+                status: "queued",
+                jobId: null,
+                message: "Voucher is already queued for Tally posting",
+            };
+        }
+
+        if (!settings.voucherQueueEnabled) {
+            return this.tallyPosting.postVoucher(voucherId);
+        }
+
+        // Already created: reuse the synchronous path so the caller sees the
+        // real Tally outcome (and the changed-source guard).
+        if (existing?.status === "posted" || existing?.status === "posted_optional") {
+            return this.tallyPosting.postVoucher(voucherId);
+        }
+
+        try {
+            const result = await this.tallyQueue.enqueue(voucherId);
+
+            if (!result.queued) {
+                const current = await this.tallySyncStore.findByVoucher(company, voucherId);
+
+                switch (current?.status) {
+                    case "queued":
+                    case "processing":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: "queued",
+                            jobId: null,
+                            message: "Voucher is already queued for Tally posting",
+                        };
+                    case "posted":
+                    case "posted_optional":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: current.status,
+                            message:
+                                current.status === "posted_optional"
+                                    ? "Voucher is already created as optional in Tally; regularize it in the Day Book"
+                                    : "Voucher is already posted to Tally",
+                            tallyVoucherNumber: current.tallyVoucherNumber,
+                            tallyVoucherGuid: current.tallyVoucherGuid,
+                        };
+                    case "unknown_outcome":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: "unknown_outcome",
+                            message: "A previous post has an unknown outcome; run Tally reconciliation before retrying",
+                            errorCode: current.lastErrorCode,
+                        };
+                    case "failed":
+                        return {
+                            voucherId,
+                            voucherCode: preflight.voucherCode,
+                            status: "failed",
+                            message: "Voucher posting failed; review the error and retry",
+                            errorCode: current.lastErrorCode,
+                        };
+                    default:
+                        throw new BadRequestException(result.reason ?? "Voucher could not be queued for Tally posting");
+                }
+            }
+
+            return {
+                voucherId,
+                voucherCode: preflight.voucherCode,
+                status: "queued",
+                jobId: result.jobId,
+                message: settings.voucherOptional ? "Voucher queued for optional posting to Tally" : "Voucher queued for posting to Tally",
+            };
+        } catch (error) {
+            if (error instanceof TallyValidationError) {
+                throw new BadRequestException(error.message);
+            }
+
+            throw error;
+        }
     }
 
     /**
@@ -1472,8 +1585,68 @@ export class ImprestAdminService {
         };
     }
 
-    private getTallySettings(): { enabled: boolean; company: string | null; voucherOptional: boolean } {
-        return this.config.get<{ enabled: boolean; company: string | null; voucherOptional: boolean }>("tally") ?? { enabled: false, company: null, voucherOptional: true };
+    /** Manual ledger master refresh from TallyPrime (same work as `pnpm tally:sync-ledgers`). */
+    async syncTallyLedgers(): Promise<LedgerSyncSummary> {
+        if (!this.isTallyIntegrationEnabled()) {
+            throw new BadRequestException("Tally integration is disabled");
+        }
+
+        const company = this.requireTallyCompany();
+
+        this.logger.info("Manual Tally ledger sync triggered", { company });
+
+        try {
+            const result = await this.tallyLedgers.sync(company);
+
+            this.logger.info("Manual Tally ledger sync completed", {
+                inserted: result.inserted,
+                updated: result.updated,
+                reactivated: result.reactivated,
+                deactivated: result.deactivated,
+                conflicts: result.conflicts.length,
+            });
+
+            return result;
+        } catch (error) {
+            if (error instanceof TallyValidationError) {
+                throw new BadRequestException(error.message);
+            }
+
+            throw error;
+        }
+    }
+
+    /** Manual unknown-outcome/optional reconciliation (same work as `pnpm tally:reconcile`). */
+    async reconcileTallyVouchers(): Promise<TallyReconcileResult[]> {
+        if (!this.isTallyIntegrationEnabled()) {
+            throw new BadRequestException("Tally integration is disabled");
+        }
+
+        const company = this.requireTallyCompany();
+
+        this.logger.info("Manual Tally voucher reconciliation triggered", { company });
+
+        const results = await this.tallyReconciler.reconcileUnknownOutcomes();
+
+        this.logger.info("Manual Tally voucher reconciliation completed", {
+            scanned: results.length,
+            posted: results.filter(result => result.status === "posted").length,
+            postedOptional: results.filter(result => result.status === "posted_optional").length,
+            failed: results.filter(result => result.status === "failed").length,
+        });
+
+        return results;
+    }
+
+    private getTallySettings(): { enabled: boolean; company: string | null; voucherOptional: boolean; voucherQueueEnabled: boolean } {
+        return (
+            this.config.get<{ enabled: boolean; company: string | null; voucherOptional: boolean; voucherQueueEnabled: boolean }>("tally") ?? {
+                enabled: false,
+                company: null,
+                voucherOptional: true,
+                voucherQueueEnabled: false,
+            }
+        );
     }
 
     private isTallyIntegrationEnabled(): boolean {
