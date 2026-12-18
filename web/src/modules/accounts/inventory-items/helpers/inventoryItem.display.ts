@@ -1,5 +1,5 @@
 // @ts-expect-error Node's test loader needs the explicit TypeScript extension.
-import { ITEM_CATALOG, resolveCatalogItemByName, type CatalogCategory } from "./inventoryItem.catalog.ts";
+import { resolveCatalogItemByName, type CatalogCategory } from "./inventoryItem.catalog.ts";
 
 export type KeySpecificationAttribute = { key: string; label: string; value: string };
 
@@ -8,7 +8,7 @@ export function keySpecificationAttributes(
     itemName: string,
     specifications: Record<string, string> = {},
     itemType?: string | null,
-    catalog: CatalogCategory[] = ITEM_CATALOG,
+    catalog: CatalogCategory[] = [],
 ): KeySpecificationAttribute[] {
     void category;
     const item = resolveCatalogItemByName(itemName, catalog);
@@ -29,7 +29,7 @@ export function keySpecificationAttributes(
     return result;
 }
 
-export function formatKeySpecification(category: string | null | undefined, itemName: string, specifications: Record<string, string> = {}, itemType?: string | null, catalog: CatalogCategory[] = ITEM_CATALOG): string {
+export function formatKeySpecification(category: string | null | undefined, itemName: string, specifications: Record<string, string> = {}, itemType?: string | null, catalog: CatalogCategory[] = []): string {
     return keySpecificationAttributes(category, itemName, specifications, itemType, catalog)
         .map(attribute => `${attribute.label}: ${attribute.value}`).join("\n") || "—";
 }

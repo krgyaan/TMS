@@ -14,7 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useDeleteInventoryItem, useInventoryItems, useItemCatalog, useUpdateInventoryItem, type ItemMasterTeam } from "@/hooks/api/useInventoryItems";
 import type { CatalogCategory, InventoryItem } from "@/types/inventory-item.types";
 import { formatKeySpecification, itemMasterColumnsForViewport, keySpecificationAttributes } from "./helpers/inventoryItem.display";
-import { ITEM_CATALOG, getItemMainCategory } from "./helpers/inventoryItem.catalog";
+import { getItemMainCategory } from "./helpers/inventoryItem.catalog";
 import { toast } from "sonner";
 import { paths } from "@/app/routes/paths";
 
@@ -54,7 +54,7 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
     }), [search, pagination]);
     const { data, isLoading, isFetching, error, refetch } = useInventoryItems(team, queryFilters);
     const catalogQuery = useItemCatalog(team);
-    const catalog = catalogQuery.data?.categories ?? ITEM_CATALOG;
+    const catalog = catalogQuery.data?.categories ?? [];
     const deleteItem = useDeleteInventoryItem();
     const updateItem = useUpdateInventoryItem();
 

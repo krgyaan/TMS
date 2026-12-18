@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ITEM_CATALOG, UNIT_OPTIONS, fieldIsVisible, findCatalogItem, getAllowedUnits, getDefaultHsn } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.catalog.ts";
+import { UNIT_OPTIONS, fieldIsVisible, findCatalogItem, getAllowedUnits, getDefaultHsn } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.catalog.ts";
 import { buildInventoryItemFormSchema } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.schema.ts";
 import { formatKeySpecification, itemMasterColumnsForViewport } from "../src/modules/accounts/inventory-items/helpers/inventoryItem.display.ts";
 import { ITEM_CATALOG as API_ITEM_CATALOG } from "../../api/src/modules/accounts/inventory-items/item-catalog.ts";
+
+const catalog = [...API_ITEM_CATALOG];
 
 const base = (overrides: Record<string, unknown> = {}) => ({
     category: "Batteries",
@@ -21,18 +23,14 @@ const base = (overrides: Record<string, unknown> = {}) => ({
     ...overrides,
 });
 
-test("web catalog content matches the API catalog", () => {
-    assert.deepEqual(ITEM_CATALOG, API_ITEM_CATALOG);
-});
-
 test("AC conditional fields, N/A exclusion, numeric values and Pipe unit restrictions", () => {
-    const duct = findCatalogItem("AC Accessories", "Round Duct with Aluminium Foil");
+    const duct = findCatalogItem("AC Accessories", "Round Duct with Aluminium Foil", catalog);
     const insulationThickness = duct?.fields.find(field => field.key === "insulationThickness");
     assert.ok(insulationThickness);
     const nonInsulated = { construction: "Rigid", insulationStatus: "Non-Insulated", diameter: "300" };
     assert.equal(fieldIsVisible(nonInsulated, insulationThickness), false);
-    assert.deepEqual(getAllowedUnits("AC Accessories", "PVC Pipe", { type: "Pipe" }), ["Mtr", "Ft", "Length (3M)", "Length (6M)"]);
-    assert.equal(buildInventoryItemFormSchema().safeParse(base({
+    assert.deepEqual(getAllowedUnits("AC Accessories", "PVC Pipe", { type: "Pipe" }, catalog), ["Mtr", "Ft", "Length (3M)", "Length (6M)"]);
+    assert.equal(buildInventoryItemFormSchema(catalog).safeParse(base({
         category: "AC Accessories", itemName: "Rubber Pad", unit: "Nos.", storedUnit: "",
         specifications: { thickness: "three", size: "4" },
     })).success, false);
@@ -46,26 +44,26 @@ test("HVAC entries validate specified dropdown and numeric attributes", () => {
         ["Cassette AC", { type: "Inverter", operation: "Hot & Cold", tonnage: "3", btu: "36000", starRating: "5" }],
     ] as const;
     for (const [itemName, specifications] of examples) {
-        assert.equal(buildInventoryItemFormSchema().safeParse(base({ category: "HVAC", itemName, specifications, unit: "Nos." })).success, true);
+        assert.equal(buildInventoryItemFormSchema(catalog).safeParse(base({ category: "HVAC", itemName, specifications, unit: "Nos." })).success, true);
     }
-    assert.equal(buildInventoryItemFormSchema().safeParse(base({ category: "HVAC", itemName: "Split AC", specifications: { type: "Fixed Speed", operation: "Cooling", tonnage: "1.5T", btu: "18000", starRating: "5" } })).success, false);
+    assert.equal(buildInventoryItemFormSchema(catalog).safeParse(base({ category: "HVAC", itemName: "Split AC", specifications: { type: "Fixed Speed", operation: "Cooling", tonnage: "1.5T", btu: "18000", starRating: "5" } })).success, false);
 });
 
 test("form validation follows catalog required, optional, conditional and range rules", () => {
-    const schema = buildInventoryItemFormSchema();
+    const schema = buildInventoryItemFormSchema(catalog);
     assert.equal(schema.safeParse(base()).success, true);
     assert.equal(schema.safeParse(base({ specifications: { discharge: "L", capacity: "100" } })).success, false);
     assert.equal(schema.safeParse(base({ specifications: { type: "KP", discharge: "L", capacity: "0" } })).success, false);
     assert.equal(schema.safeParse(base({ specifications: { type: "KP", discharge: "L", capacity: "100", unknown: "x" } })).success, false);
     assert.equal(schema.safeParse(base({ itemName: "Eye Wash Bottle", category: "Battery Accessories", specifications: {}, hsnCode: "39269099" })).success, true);
-    assert.equal(getDefaultHsn("Battery Accessories", "Eye Wash Bottle"), "39269099");
-    assert.equal(getDefaultHsn("Battery Accessories", "Helmet"), "65061010");
-    assert.equal(getDefaultHsn("AC Accessories", "Copper", { type: "Pipe" }), "74111000");
-    assert.equal(getDefaultHsn("AC Accessories", "Copper", { type: "Tee" }), "74121000");
-    assert.equal(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "GI" }), "72104900");
-    assert.equal(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "MS" }), "72085290");
+    assert.equal(getDefaultHsn("Battery Accessories", "Eye Wash Bottle", {}, catalog), "39269099");
+    assert.equal(getDefaultHsn("Battery Accessories", "Helmet", {}, catalog), "65061010");
+    assert.equal(getDefaultHsn("AC Accessories", "Copper", { type: "Pipe" }, catalog), "74111000");
+    assert.equal(getDefaultHsn("AC Accessories", "Copper", { type: "Tee" }, catalog), "74121000");
+    assert.equal(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "GI" }, catalog), "72104900");
+    assert.equal(getDefaultHsn("AC Accessories", "GI Sheet / MS Sheet", { material: "MS" }, catalog), "72085290");
 
-    const charger = findCatalogItem("Battery Chargers", "Battery Charger");
+    const charger = findCatalogItem("Battery Chargers", "Battery Charger", catalog);
     const pulse = charger?.fields.find(field => field.key === "pulse");
     assert.ok(pulse);
     assert.equal(fieldIsVisible({ technology: "SCR" }, pulse), false);
@@ -79,7 +77,7 @@ test("form validation follows catalog required, optional, conditional and range 
     assert.equal(schema.safeParse({ ...chargerBase, specifications: { ...chargerBase.specifications, technology: "IGBT" } }).success, false);
     assert.equal(schema.safeParse({ ...chargerBase, specifications: { ...chargerBase.specifications, technology: "IGBT", pulse: "6" } }).success, true);
 
-    const ups = findCatalogItem("UPS", "UPS");
+    const ups = findCatalogItem("UPS", "UPS", catalog);
     const zeroTransfer = ups?.fields.find(field => field.key === "zeroTransferTime");
     assert.ok(zeroTransfer);
     assert.equal(fieldIsVisible({ topology: "Offline" }, zeroTransfer), false);
@@ -89,7 +87,7 @@ test("form validation follows catalog required, optional, conditional and range 
 });
 
 test("HSN requires 4 to 8 digits and preserves leading zeroes", () => {
-    const schema = buildInventoryItemFormSchema();
+    const schema = buildInventoryItemFormSchema(catalog);
     for (const hsnCode of ["0009997", "2232", "122332"]) {
         assert.equal(schema.safeParse(base({ hsnCode })).success, true, hsnCode);
     }
@@ -99,8 +97,8 @@ test("HSN requires 4 to 8 digits and preserves leading zeroes", () => {
 });
 
 test("key specification formatting uses catalog labels and units", () => {
-    assert.equal(formatKeySpecification("Batteries", "Ni-Cd Battery", { type: "KP", discharge: "L", capacity: "100" }), "Type: KP\nDischarge: L\nCapacity: 100 Ah");
-    assert.equal(formatKeySpecification("Legacy", "Copper", { diameter: "12", thickness: "18", strength: "Hard" }), "Diameter: 12\nThickness: 18\nStrength: Hard");
+    assert.equal(formatKeySpecification("Batteries", "Ni-Cd Battery", { type: "KP", discharge: "L", capacity: "100" }, null, catalog), "Type: KP\nDischarge: L\nCapacity: 100 Ah");
+    assert.equal(formatKeySpecification("Legacy", "Copper", { diameter: "12", thickness: "18", strength: "Hard" }, null, catalog), "Diameter: 12\nThickness: 18\nStrength: Hard");
 });
 
 test("Item Master columns hide Type then Created By as the grid narrows", () => {
@@ -108,5 +106,5 @@ test("Item Master columns hide Type then Created By as the grid narrows", () => 
     assert.deepEqual(itemMasterColumnsForViewport(1200), { mobile: false, createdBy: false, category: true, unit: true });
     assert.deepEqual(itemMasterColumnsForViewport(1000), { mobile: false, createdBy: false, category: false, unit: true });
     assert.deepEqual(itemMasterColumnsForViewport(375), { mobile: true, createdBy: false, category: false, unit: false });
-    assert.deepEqual(UNIT_OPTIONS, ["Kg", "Kgs.", "Mtr", "Mtrs.", "Ft", "Length (3M)", "Length (6M)", "Nos.", "Pcs", "RMtr", "RMtr.", "Sq. Mtr.", "Sq. Mtrs.", "Litre", "Can", "Container", "Pair", "Pairs", "Set"]);
+    assert.deepEqual(UNIT_OPTIONS, ["Kg", "Kgs.", "Mtr", "Mtrs.", "Ft", "Length (3M)", "Length (6M)", "Nos.", "Pcs", "RMtr", "RMtr.", "Sq. Mtr.", "Sq. Mtrs.", "Litre", "Ltrs.", "Can", "Container", "Pair", "Pairs", "Set"]);
 });
