@@ -6,11 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import DataTable from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
-import { useEmployeeImprestSummary } from "@/hooks/api/imprest.hooks";
+import { useEmployeeImprestSummary, useReconcileTallyVouchers, useSyncTallyLedgers } from "@/hooks/api/imprest.hooks";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { formatINR } from "@/hooks/useINRFormatter";
 import type { ColDef, GridApi } from "ag-grid-community";
-import { ExternalLink, FileText, IndianRupee, LayoutDashboard, Loader2, Plus, Receipt } from "lucide-react";
+import { ExternalLink, FileText, IndianRupee, LayoutDashboard, Loader2, Plus, Receipt, RefreshCw, Scale } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PayImprestDialog } from "./components/PayImprestDialog";
@@ -34,7 +34,7 @@ const ImprestAdminIndex: React.FC = () => {
         userName: string;
     } | null>(null);
 
-    const { canRead } = useAuth();
+    const { canRead, canUpdate } = useAuth();
     const navigate = useNavigate();
     const currentFinancialYear = useMemo(() => {
         const now = new Date();
@@ -44,8 +44,12 @@ const ImprestAdminIndex: React.FC = () => {
         return `${startYear}-${String(endYear).padStart(2, "0")}`;
     }, []);
     const { data = [], isLoading, error } = useEmployeeImprestSummary();
+    const syncLedgersMutation = useSyncTallyLedgers();
+    const reconcileMutation = useReconcileTallyVouchers();
 
     const canView = canRead("accounts.imprests");
+    const canManageTally = canUpdate("accounts.imprests");
+    const tallyBusy = syncLedgersMutation.isPending || reconcileMutation.isPending;
 
     useEffect(() => {
         if (!canView) {
@@ -483,6 +487,38 @@ const ImprestAdminIndex: React.FC = () => {
                             className="w-64"
                         />
 
+                        {canManageTally && (
+                            <>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    title="Refresh the Tally ledger master"
+                                    onClick={() => syncLedgersMutation.mutate()}
+                                    disabled={tallyBusy}
+                                >
+                                    {syncLedgersMutation.isPending ? (
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    ) : (
+                                        <RefreshCw className="h-4 w-4 mr-2" />
+                                    )}
+                                    Sync Ledgers
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    title="Resolve unknown Tally voucher outcomes and refresh optional vouchers"
+                                    onClick={() => reconcileMutation.mutate()}
+                                    disabled={tallyBusy}
+                                >
+                                    {reconcileMutation.isPending ? (
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    ) : (
+                                        <Scale className="h-4 w-4 mr-2" />
+                                    )}
+                                    Reconcile Tally
+                                </Button>
+                            </>
+                        )}
                         <Button size="sm" onClick={() => navigate(paths.accounts.imprestsPaymentHistory)}>
                             <Plus className="h-4 w-4 mr-2" />
                             All Payment History

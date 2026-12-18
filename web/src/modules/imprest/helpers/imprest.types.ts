@@ -217,6 +217,23 @@ export interface TallyVoucherPostResult {
     errorCode?: string | null;
 }
 
+export interface TallyLedgerSyncResult {
+    inserted: number;
+    updated: number;
+    reactivated: number;
+    deactivated: number;
+    conflicts: { name: string; reason: string }[];
+}
+
+export interface TallyReconcileResult {
+    voucherId: number;
+    voucherCode: string | null;
+    status: "posted" | "posted_optional" | "failed" | "skipped";
+    message: string;
+    tallyVoucherNumber?: string | null;
+    tallyVoucherGuid?: string | null;
+}
+
 export interface LedgerOption {
     id: number;
     name: string;

@@ -1,10 +1,12 @@
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { toIstDateParts } from "@/modules/integrations/tally/dates/ist-date";
+import { TallyLedgersService, type LedgerSyncSummary } from "@/modules/integrations/tally/ledgers/tally-ledgers.service";
 import { sumPaise } from "@/modules/integrations/tally/money/paise";
 import { TallySyncLedgerStore } from "@/modules/integrations/tally/posting/tally-sync-ledger.store";
 import { TallyVoucherPostingService } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
 import { TallyVoucherQueueService } from "@/modules/integrations/tally/posting/tally-voucher-queue.service";
+import { TallyVoucherReconciler, type TallyReconcileResult } from "@/modules/integrations/tally/posting/tally-voucher-reconciler";
 import { TallyVoucherPreflightService } from "@/modules/integrations/tally/preflight/tally-voucher-preflight.service";
 import { TallyValidationError } from "@/modules/integrations/tally/errors/tally.errors";
 import { ImprestVoucherSource } from "@/modules/integrations/tally/sources/imprest-voucher.source";
@@ -64,7 +66,9 @@ export class ImprestAdminService {
         private readonly tallyPosting: TallyVoucherPostingService,
         private readonly tallyQueue: TallyVoucherQueueService,
         private readonly tallyPreflight: TallyVoucherPreflightService,
-        private readonly tallySyncStore: TallySyncLedgerStore
+        private readonly tallySyncStore: TallySyncLedgerStore,
+        private readonly tallyLedgers: TallyLedgersService,
+        private readonly tallyReconciler: TallyVoucherReconciler
     ) {}
 
     /**
@@ -1536,6 +1540,59 @@ export class ImprestAdminService {
                 inactive: items.filter(item => item.problem === "INACTIVE").length,
             },
         };
+    }
+
+    /** Manual ledger master refresh from TallyPrime (same work as `pnpm tally:sync-ledgers`). */
+    async syncTallyLedgers(): Promise<LedgerSyncSummary> {
+        if (!this.isTallyIntegrationEnabled()) {
+            throw new BadRequestException("Tally integration is disabled");
+        }
+
+        const company = this.requireTallyCompany();
+
+        this.logger.info("Manual Tally ledger sync triggered", { company });
+
+        try {
+            const result = await this.tallyLedgers.sync(company);
+
+            this.logger.info("Manual Tally ledger sync completed", {
+                inserted: result.inserted,
+                updated: result.updated,
+                reactivated: result.reactivated,
+                deactivated: result.deactivated,
+                conflicts: result.conflicts.length,
+            });
+
+            return result;
+        } catch (error) {
+            if (error instanceof TallyValidationError) {
+                throw new BadRequestException(error.message);
+            }
+
+            throw error;
+        }
+    }
+
+    /** Manual unknown-outcome/optional reconciliation (same work as `pnpm tally:reconcile`). */
+    async reconcileTallyVouchers(): Promise<TallyReconcileResult[]> {
+        if (!this.isTallyIntegrationEnabled()) {
+            throw new BadRequestException("Tally integration is disabled");
+        }
+
+        const company = this.requireTallyCompany();
+
+        this.logger.info("Manual Tally voucher reconciliation triggered", { company });
+
+        const results = await this.tallyReconciler.reconcileUnknownOutcomes();
+
+        this.logger.info("Manual Tally voucher reconciliation completed", {
+            scanned: results.length,
+            posted: results.filter(result => result.status === "posted").length,
+            postedOptional: results.filter(result => result.status === "posted_optional").length,
+            failed: results.filter(result => result.status === "failed").length,
+        });
+
+        return results;
     }
 
     private getTallySettings(): { enabled: boolean; company: string | null; voucherOptional: boolean; voucherQueueEnabled: boolean } {
