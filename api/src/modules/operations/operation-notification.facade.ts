@@ -25,9 +25,10 @@ export class OperationNotificationService {
     private async enqueue(method: OperationNotificationMethod, args: unknown[]): Promise<void> {
         const data: OperationNotificationJobData = { method, args };
         try {
-            await this.queue.add(method, data);
+            const job = await this.queue.add(method, data);
+            this.logger.log(`Queued operation notification: method=${method} jobId=${job?.id}`);
         } catch (err) {
-            this.logger.warn(`Failed to enqueue ${method} notification: ${err instanceof Error ? err.message : String(err)}`);
+            this.logger.error(`Failed to enqueue ${method} notification: ${err instanceof Error ? err.message : String(err)}`);
         }
     }
 
@@ -93,6 +94,10 @@ export class OperationNotificationService {
 
     notifyDdAccountsRejected(...args: Parameters<OperationNotificationSender["notifyDdAccountsRejected"]>): Promise<void> {
         return this.enqueue("notifyDdAccountsRejected", args);
+    }
+
+    notifyChequeCreated(...args: Parameters<OperationNotificationSender["notifyChequeCreated"]>): Promise<void> {
+        return this.enqueue("notifyChequeCreated", args);
     }
 
     notifyBgCreated(...args: Parameters<OperationNotificationSender["notifyBgCreated"]>): Promise<void> {

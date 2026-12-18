@@ -369,6 +369,11 @@ export class PaymentRequestsCommandService {
                 try {
                     const mode = instrument.instrumentType;
 
+                    if (!isAutoCreatedCheque && mode === 'Cheque') {
+                        this.logger.log(`Sending new cheque WhatsApp notification for instrument ${instrument.id}`);
+                        await this.operationNotification.notifyChequeCreated(instrument.id);
+                    }
+
                     if (!isAutoCreatedCheque && mode === 'DD') {
                         await this.operationNotification.notifyDdCreated(instrument.id);
                         continue;

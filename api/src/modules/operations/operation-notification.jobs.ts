@@ -24,6 +24,7 @@ export const OPERATION_NOTIFICATION_METHODS = [
     "notifyDdUpdated",
     "notifyDdAccountsApproved",
     "notifyDdAccountsRejected",
+    "notifyChequeCreated",
     "notifyBgCreated",
     "notifyBgApproved",
     "notifyBgRejected",
