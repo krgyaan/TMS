@@ -14,7 +14,7 @@ import { users } from "@/db/schemas";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { paymentRequests, purchaseInvoices } from "@/db/schemas/operations";
-import { instrumentChequeDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
+import { instrumentChequeDetails, paymentInstruments, paymentRequests as biPaymentRequests } from "@/db/schemas/tendering/payment-requests.schema";
 import { projectParties } from "@/db/schemas/operations/project-parties.schema";
 import { vendorOrganizations } from "@/db/schemas/vendors/vendor-organizations.schema";
 import { vendors } from "@/db/schemas/vendors/vendors.schema";
@@ -775,6 +775,38 @@ export class PurchaseOrderService {
             .where(eq(paymentRequests.purchaseOrderId, id))
             .orderBy(desc(paymentRequests.createdAt));
 
+        // BI payment cheques raised from Operations > Raise Payment are not
+        // stored in operations.payment_requests; surface them alongside the
+        // maker entries in the PO's Payment Requests section.
+        const chequePaymentRequestsData = await this.db
+            .select({
+                id: paymentInstruments.id,
+                requestNo: sql<string>`'CHQ-' || ${paymentInstruments.id}`,
+                partyName: paymentInstruments.favouring,
+                amount: paymentInstruments.amount,
+                status: sql<string>`CASE
+                    WHEN ${paymentInstruments.status} = 'PENDING' THEN 'pending'
+                    WHEN ${paymentInstruments.status} = 'ACCOUNTS_FORM_REJECTED' THEN 'rejected'
+                    WHEN ${paymentInstruments.status} IN ('CANCELLED_TORN', 'CANCELLED') THEN 'rejected'
+                    ELSE 'payment_done'
+                END`,
+                actualTdsDeducted: sql<string>`'0'`,
+                requestedByName: users.name,
+                createdAt: paymentInstruments.createdAt,
+                paymentMode: sql<string>`'CHEQUE'`,
+                requestId: biPaymentRequests.id,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .innerJoin(biPaymentRequests, eq(biPaymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(users, eq(users.id, biPaymentRequests.requestedBy))
+            .where(and(
+                eq(paymentInstruments.instrumentType, 'Cheque'),
+                isNull(paymentInstruments.makerRequestId),
+                eq(instrumentChequeDetails.purchaseOrderId, id),
+            ))
+            .orderBy(desc(paymentInstruments.createdAt));
+
         const purchaseInvoicesData = await this.db
             .select({
                 id: purchaseInvoices.id,
@@ -814,7 +846,9 @@ export class PurchaseOrderService {
             extraCharges,
             extraChargesTotals,
             raisedByName,
-            paymentRequests: paymentRequestsData,
+            paymentRequests: [...paymentRequestsData, ...chequePaymentRequestsData].sort(
+                (a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
+            ),
             purchaseInvoices: purchaseInvoicesData,
         };
     }

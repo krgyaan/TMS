@@ -37,6 +37,8 @@ export interface OrderPaymentRequestRow {
     actualTdsDeducted?: number | string;
     requestedByName: string;
     createdAt: string;
+    paymentMode?: string | null;
+    requestId?: number | null;
 }
 
 export interface OrderPurchaseInvoiceRow {
