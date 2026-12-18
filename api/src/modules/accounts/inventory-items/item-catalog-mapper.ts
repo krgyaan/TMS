@@ -5,7 +5,8 @@ export const formatFieldOptions = (options?: CatalogOption[]): string | null => 
     if (!options?.length) return null;
     return options
         .map(option => {
-            const base = option.codeToken ? `${option.value}:${option.codeToken}` : option.value;
+            const sep = option.value.includes(":") ? "::" : ":";
+            const base = option.codeToken ? `${option.value}${sep}${option.codeToken}` : option.value;
             return option.helper ? `${base}||${option.helper}` : base;
         })
         .join("; ");
@@ -19,9 +20,20 @@ export const parseFieldOptions = (raw?: string | null): CatalogOption[] | undefi
         .filter(Boolean)
         .map((entry): CatalogOption => {
             const [mainPart, helperPart] = entry.split("||");
-            const colonIndex = mainPart.indexOf(":");
-            const value = (colonIndex >= 0 ? mainPart.slice(0, colonIndex) : mainPart).trim();
-            const codeToken = colonIndex >= 0 ? mainPart.slice(colonIndex + 1).trim() : undefined;
+            const doubleColonIdx = mainPart.indexOf("::");
+            let value: string;
+            let codeToken: string | undefined;
+            if (doubleColonIdx >= 0) {
+                value = mainPart.slice(0, doubleColonIdx).trim();
+                codeToken = mainPart.slice(doubleColonIdx + 2).trim() || undefined;
+            } else if (/^\d+:\d+$/.test(mainPart.trim())) {
+                value = mainPart.trim();
+                codeToken = undefined;
+            } else {
+                const colonIndex = mainPart.indexOf(":");
+                value = (colonIndex >= 0 ? mainPart.slice(0, colonIndex) : mainPart).trim();
+                codeToken = colonIndex >= 0 ? mainPart.slice(colonIndex + 1).trim() : undefined;
+            }
             const helper = helperPart?.trim() || undefined;
             return {
                 value,

@@ -43,7 +43,7 @@ type ItemInput = {
     hsnCode?: string | null;
     isActive: boolean;
 };
-type ItemMasterResponse = InventoryItem & { createdByName: string };
+type ItemMasterResponse = InventoryItem & { createdByName: string; teamName?: string | null };
 type ItemCodePreviewInput = { category: string; itemName: string; specifications: Record<string, string> };
 type ItemCodeQueryDb = Pick<DbInstance, "select" | "execute">;
 type SpecWriteDb = Pick<DbInstance, "delete" | "insert">;
@@ -69,6 +69,27 @@ export class InventoryItemsService {
 
     private async getActiveCatalog(): Promise<CatalogCategory[]> {
         return this.catalogService ? this.catalogService.getCategories() : ITEM_CATALOG;
+    }
+
+    private async resolveTeamIdForItem(
+        category: string | null | undefined,
+        itemName: string,
+        explicitTeamId?: number | null,
+        db: Pick<DbInstance, "select"> = this.db,
+    ): Promise<number | null> {
+        if (explicitTeamId !== undefined && explicitTeamId !== null) {
+            await this.validateTeamId(explicitTeamId);
+            return explicitTeamId;
+        }
+        if (!this.catalogService) return null;
+        const group = await this.catalogService.getItemGroup(category, itemName);
+        if (!group) return null;
+        const [team] = await db
+            .select({ id: teams.id })
+            .from(teams)
+            .where(eq(teams.name, group))
+            .limit(1);
+        return team?.id ?? null;
     }
 
     private async loadSpecificationsMap(
@@ -159,9 +180,14 @@ export class InventoryItemsService {
         ].filter((filter): filter is SQL => Boolean(filter));
         const where = filters.length ? and(...filters) : undefined;
         const [rawData, count] = await Promise.all([
-            this.db.select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
+            this.db.select({
+                ...getTableColumns(inventoryItems),
+                createdByName: sql<string>`coalesce(${users.name}, '—')`,
+                teamName: sql<string | null>`${teams.name}`,
+            })
                 .from(inventoryItems)
                 .leftJoin(users, eq(inventoryItems.createdBy, users.id))
+                .leftJoin(teams, eq(inventoryItems.teamId, teams.id))
                 .where(where)
                 .orderBy(desc(inventoryItems.createdAt))
                 .limit(limit)
@@ -208,9 +234,14 @@ export class InventoryItemsService {
     }
 
     async findById(id: number, db: Pick<DbInstance, "select"> = this.db): Promise<ItemMasterResponse> {
-        const [item] = await db.select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
+        const [item] = await db.select({
+            ...getTableColumns(inventoryItems),
+            createdByName: sql<string>`coalesce(${users.name}, '—')`,
+            teamName: sql<string | null>`${teams.name}`,
+        })
             .from(inventoryItems)
             .leftJoin(users, eq(inventoryItems.createdBy, users.id))
+            .leftJoin(teams, eq(inventoryItems.teamId, teams.id))
             .where(and(eq(inventoryItems.id, id), isNull(inventoryItems.deletedAt)))
             .limit(1);
         if (!item) throw new NotFoundException(`Inventory item with ID ${id} not found`);
@@ -230,8 +261,7 @@ export class InventoryItemsService {
 
     async create(data: ItemInput, authenticatedUserId: number): Promise<ItemMasterResponse> {
         const catalog = await this.getActiveCatalog();
-        const { teamId: _ignoredTeamId, ...itemData } = data;
-        void _ignoredTeamId;
+        const { teamId: requestedTeamId, ...itemData } = data;
         const catalogItem = findCatalogItem(itemData.category, itemData.itemName, catalog);
         if (catalogItem?.pending) throw new BadRequestException(`${catalogItem.name} is pending finalization and cannot be created`);
         if (!getAllowedUnits(itemData.category, itemData.itemName, itemData.specifications, catalog).some(unit => unit === itemData.unit)) throw new BadRequestException(`Unit ${itemData.unit} is not valid for ${itemData.itemName}`);
@@ -257,6 +287,7 @@ export class InventoryItemsService {
             cleanSpecifications,
             getAllowedConversionPairs(itemData.category, itemData.itemName, cleanSpecifications, catalog),
         );
+        const resolvedTeamId = await this.resolveTeamIdForItem(itemData.category, itemData.itemName, requestedTeamId);
         const itemCode = generatedCode || await this.nextItemCode();
         await this.ensureUnique({ ...itemData, specifications: cleanSpecifications }, itemCode, undefined, this.db, true);
 
@@ -265,7 +296,7 @@ export class InventoryItemsService {
             try {
                 [inserted] = await tx.insert(inventoryItems).values({
                     itemGroup: itemData.itemGroup ?? null,
-                    teamId: null,
+                    teamId: resolvedTeamId,
                     category: itemData.category,
                     modelNumber: itemData.modelNumber?.trim() || null,
                     makeBrand: itemData.makeBrand?.trim() || null,
@@ -373,6 +404,13 @@ export class InventoryItemsService {
             specifications,
             getAllowedConversionPairs(category, updatedValues.itemName, specifications, catalog),
         );
+        const shouldResolveTeamId = data.teamId !== undefined
+            || current.teamId === null
+            || (itemData.category !== undefined && itemData.category !== current.category)
+            || (itemData.itemName !== undefined && itemData.itemName !== current.itemName);
+        const resolvedTeamId = shouldResolveTeamId
+            ? await this.resolveTeamIdForItem(updatedValues.category ?? category, updatedValues.itemName, data.teamId, tx)
+            : undefined;
         const values = {
             itemName: updatedValues.itemName,
             itemType: resolvedItemType,
@@ -386,6 +424,7 @@ export class InventoryItemsService {
             hsnCode,
             isActive: updatedValues.isActive,
             itemGroup: updatedValues.itemGroup ?? null,
+            ...(resolvedTeamId !== undefined ? { teamId: resolvedTeamId } : {}),
             updatedBy: authenticatedUserId,
             updatedAt: new Date(),
             itemCode: nextItemCode,

@@ -1002,6 +1002,20 @@
       "when": 1816800000000,
       "tag": "0216_add_threading_rod_paint_brush_pcb",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1816900000000,
+      "tag": "0217_finalize_ups_catalog_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1817000000000,
+      "tag": "0218_backfill_inventory_items_team_id",
+      "breakpoints": true
     }
   ]
 }

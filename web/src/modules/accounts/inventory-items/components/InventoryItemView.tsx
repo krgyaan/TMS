@@ -44,6 +44,7 @@ export default function InventoryItemView({ item, team }: { item: InventoryItem;
                     <DetailField label="Record ID">{item.id}</DetailField>
                     <DetailField label="Item code">{item.itemCode}</DetailField>
                     <DetailField label="Category">{category}</DetailField>
+                    <DetailField label="Team">{item.teamName}</DetailField>
                     <DetailField label="Item group">{item.itemGroup}</DetailField>
                     <DetailField label="Item name">{item.itemName}</DetailField>
                     <DetailField label="Type">{item.itemType}</DetailField>

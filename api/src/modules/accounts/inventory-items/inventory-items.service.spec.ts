@@ -54,10 +54,12 @@ const serviceForCrud = (options: { existing?: ReturnType<typeof row>; candidates
     };
     const db = {
         select: () => ({ from: (table: unknown) => ({
-            leftJoin: () => ({ where: () => ({ limit: async () => {
-                const current = inserted ? { ...row(), ...inserted, createdByName: "Creator" } : existing ? { ...existing, createdByName: "Creator" } : undefined;
-                return current ? [current] : [];
-            } }) }),
+            leftJoin: () => ({
+                leftJoin: () => ({ where: () => ({ limit: async () => {
+                    const current = inserted ? { ...row(), ...inserted, createdByName: "Creator" } : existing ? { ...existing, createdByName: "Creator" } : undefined;
+                    return current ? [current] : [];
+                } }) }),
+            }),
             where: () => selectQuery(table),
         }) }),
         insert: (table: unknown) => ({ values: (values: Record<string, unknown> | Array<Record<string, unknown>>) => {
@@ -180,11 +182,11 @@ describe("Item Master catalog codes and validation", () => {
             chargerType: "FCBC", technology: "SCR", regulationType: "CC", voltage: "48", current: "10", moduleType: "Modular", pulse: "6",
         })).toMatch(/Pulse is not available/);
         expect(validateCatalogItemValues("UPS", "UPS", null, {
-            topology: "Online (Double Conversion)", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%",
+            topology: "Online (Double Conversion)", phaseConfiguration: "3:3", capacity: "15",
         })).toBeUndefined();
         expect(validateCatalogItemValues("UPS", "UPS", null, {
-            topology: "Offline", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%", zeroTransferTime: "No",
-        })).toMatch(/Zero Transfer Time is not available/);
+            topology: "Offline", phaseConfiguration: "1:1", capacity: "0",
+        })).toMatch(/Capacity.*greater than 0/);
         expect(validateCatalogItemValues("Testing & Measuring Instruments", "Multimeter", null, {
             measurementType: "AC", voltageRange: "0", currentRange: "1",
         })).toBe("Voltage Range (V) must be at least 1");
@@ -278,10 +280,20 @@ describe("Item Master create, update, and audit behavior", () => {
         expect(inserted()).toMatchObject({ itemCode: "EyeWashBottle", hsnCode: "39269099" });
     });
 
-    it("keeps UPS unavailable until its code and mandatory fields are finalized", async () => {
-        const { service } = serviceForCrud();
-        const body = itemSchema.parse(payload({ category: "UPS", itemName: "UPS", specifications: {} }));
-        await expect(service.create(body, 7)).rejects.toBeInstanceOf(BadRequestException);
+    it("generates UPS item codes and enforces mandatory topology, phase configuration, and capacity", async () => {
+        const { service, inserted } = serviceForCrud();
+        const invalidBody = itemSchema.parse(payload({ category: "UPS", itemName: "UPS", specifications: {} }));
+        await expect(service.create(invalidBody, 7)).rejects.toBeInstanceOf(BadRequestException);
+
+        const validBody = itemSchema.parse(payload({
+            category: "UPS",
+            itemName: "UPS",
+            specifications: { topology: "Offline", phaseConfiguration: "1:1", capacity: "5" },
+            unit: "Nos.",
+            hsnCode: "",
+        }));
+        await service.create(validBody, 7);
+        expect(inserted()).toMatchObject({ itemCode: "UPS/OF/1:1/5", itemType: "Offline", hsnCode: "85044090" });
     });
 
     it("rejects items whose technical configuration is pending", async () => {
@@ -314,7 +326,7 @@ describe("Item Master create, update, and audit behavior", () => {
             select: () => {
                 selection += 1;
                 return { from: (table: unknown) => ({
-                    leftJoin: () => ({ where: () => ({ orderBy: () => ({ limit: () => ({ offset: async () => [legacy] }) }) }) }),
+                    leftJoin: () => ({ leftJoin: () => ({ where: () => ({ orderBy: () => ({ limit: () => ({ offset: async () => [legacy] }) }) }) }) }),
                     where: () => table === inventoryItemSpecifications
                         ? ({ orderBy: async () => specRowsFor(legacy) })
                         : ({ then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => Promise.resolve([{ count: 1 }]).then(resolve, reject) }),

@@ -67,13 +67,17 @@ export const DC_ITEM_CATALOG: CatalogCategory[] = [
         { name: "Nut", codeTemplate: "Nut/{material}/{mRating}", defaultHsn: "73181600", fields: [select("material", "Material", ["SS", "GI"]), select("mRating", "M Rating", ["M6", "M8", "M10", "M12", "M20"])] },
     ] },
     { name: "Battery Chargers", items: [{ name: "Battery Charger", codeTemplate: "{chargerType}/{technology}/{regulationType}/{voltage}V/{current}A/{pulse}/{moduleType}", defaultHsn: "85044030", fields: [select("chargerType", "Charger Type", ["FCBC", "FC", "BC", "GC"], { listColumn: "type" }), select("technology", "Technology", ["SCR", "IGBT", "SMPS"]), select("regulationType", "Regulation Type", ["CC", "CV"]), select("voltage", "Voltage (V)", ["24", "30", "48", "96", "110", "220", "440"]), field("current", "Current (A)", "number", { required: true, min: 0, minExclusive: true }), field("pulse", "Pulse", "select", { required: true, showWhen: { field: "technology", value: "IGBT" }, options: options("6", "12") }), field("moduleType", "Module Type", "select", { required: true, showWhen: { field: "technology", value: "SMPS" }, options: [{ value: "Non-Modular", codeToken: "NM" }, { value: "Modular", codeToken: "M" }, { value: "Hot-Swappable", codeToken: "HS" }] })] }] },
-    { name: "UPS", items: [{ name: "UPS", pending: true, defaultHsn: "85044090", fields: [field("topology", "Topology / Type", "select", { options: [
-        { value: "Offline", helper: "Switches to battery operation during power failure." },
-        { value: "Line-Interactive", helper: "AVR + Battery Backup." },
-        { value: "Online (Double Conversion)", helper: "AC to DC to AC." },
-        { value: "Delta Conversion", helper: "Online UPS with Delta Conversion Technology." },
-        { value: "Modular", helper: "Rack-based power modules with hot-swappable modules, N+1 redundancy and scalability." },
-    ] }), field("zeroTransferTime", "Zero Transfer Time", "select", { showWhen: { field: "topology", value: "Online (Double Conversion)" }, options: options("Yes", "No") }), select("outputPowerFactor", "Output Power Factor", ["0.8", "0.9", "1.0"]), select("phaseConfiguration", "Phase Configuration", ["1/1", "3/1", "3/3"]), select("efficiency", "Efficiency", ["90%", "95%", "Eco Mode"]), field("monitoring", "Monitoring", "select", { options: options("SNMP Card") })] }] },
+    { name: "UPS", items: [{ name: "UPS", codeTemplate: "UPS/{topology}/{phaseConfiguration}/{capacity}", defaultHsn: "85044090", defaultUnit: "Nos.", unitOptions: ["Nos."], conversionPairs: [], fields: [
+        field("topology", "Topology / Type", "select", { required: true, listColumn: "type", options: [
+            { value: "Offline", codeToken: "OF", helper: "Switches to battery operation during power failure." },
+            { value: "Line-Interactive", codeToken: "LI", helper: "AVR + Battery Backup." },
+            { value: "Online (Double Conversion)", codeToken: "ON", helper: "AC to DC to AC." },
+            { value: "Delta Conversion", codeToken: "DC", helper: "Online UPS with Delta Conversion Technology." },
+            { value: "Modular", codeToken: "M", helper: "Rack-based power modules with hot-swappable modules, N+1 redundancy and scalability." },
+        ] }),
+        select("phaseConfiguration", "Phase Configuration", ["1:1", "3:1", "3:3"]),
+        field("capacity", "Capacity (kVA)", "number", { required: true, min: 0, minExclusive: true, suffix: "kVA" }),
+    ] }] },
     { name: "Solar Power", items: [
         { name: "SPV (Solar Photovoltaic)", codeTemplate: "SPV/{type}/{manufacturing}/{wattage}", defaultHsn: "85414300", fields: [field("type", "Type", "select", { required: true, options: [{ value: "N-Topcon (NT)", codeToken: "NT" }, { value: "Mono Perc (MP)", codeToken: "MP" }] }), field("manufacturing", "Manufacturing", "select", { required: true, options: [{ value: "DCR", codeToken: "D" }, { value: "Non-DCR", codeToken: "ND" }, { value: "Imported", codeToken: "I" }] }), field("wattage", "Wattage (Wp)", "number", { required: true, min: 0, minExclusive: true })] },
         noCode("MC4 Connector (in Pairs)", { codeTemplate: "MC4", defaultUnit: "Pairs", unitOptions: ["Pairs", "Pair"] }), noCode("Earthing Insulator", { codeTemplate: "EarthingInsulator", defaultHsn: "85469090" }), noCode("PCU (Power Conditioning Unit)", { pending: true, defaultHsn: "85044010" }), noCode("Structure", { pending: true, defaultHsn: "76109010" }), noCode("ACDB (AC Distribution Box)", { pending: true, defaultHsn: "85371000" }), noCode("DCDB (DC Distribution Box)", { pending: true, defaultHsn: "85371000" }),

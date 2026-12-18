@@ -1,0 +1,636 @@
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, Copy, Loader2, Pencil, Plus, Search, ShieldAlert, Trash2, X } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+    useCreateItemTemplate,
+    useDeactivateItemTemplate,
+    useItemTemplates,
+    useUpdateItemTemplate,
+} from "@/hooks/api/useInventoryItems";
+import { UNIT_OPTIONS } from "./helpers/inventoryItem.catalog";
+import { paths } from "@/app/routes/paths";
+import type { ItemTemplateFieldRecord, ItemTemplatePayload, ItemTemplateRecord } from "@/types/inventory-item.types";
+
+const controlClass = "h-9 w-full rounded-md border border-slate-400 bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600";
+
+type OptionDraft = { value: string; codeToken: string; helper?: string };
+type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[] };
+type TemplateFormState = Omit<ItemTemplatePayload, "fields"> & { fields: FieldDraft[] };
+
+const toCamelKey = (label: string): string => {
+    const cleaned = label.replace(/\([^)]*\)/g, "").replace(/[^A-Za-z0-9 ]+/g, " ").trim();
+    if (!cleaned) return "";
+    return cleaned
+        .split(/\s+/)
+        .map((word, idx) => (idx === 0 ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()))
+        .join("");
+};
+
+const parseOptionsToDrafts = (raw?: string | null): OptionDraft[] => {
+    if (!raw?.trim()) return [{ value: "", codeToken: "" }];
+    const parsed = raw
+        .split(";")
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(entry => {
+            const [mainPart, helperPart] = entry.split("||");
+            const doubleColon = mainPart.indexOf("::");
+            if (doubleColon >= 0) {
+                return {
+                    value: mainPart.slice(0, doubleColon).trim(),
+                    codeToken: mainPart.slice(doubleColon + 2).trim(),
+                    helper: helperPart?.trim(),
+                };
+            }
+            if (/^\d+:\d+$/.test(mainPart.trim())) {
+                return { value: mainPart.trim(), codeToken: "", helper: helperPart?.trim() };
+            }
+            const colon = mainPart.indexOf(":");
+            return {
+                value: (colon >= 0 ? mainPart.slice(0, colon) : mainPart).trim(),
+                codeToken: colon >= 0 ? mainPart.slice(colon + 1).trim() : "",
+                helper: helperPart?.trim(),
+            };
+        });
+    return parsed.length ? parsed : [{ value: "", codeToken: "" }];
+};
+
+const serializeDraftsToOptions = (drafts: OptionDraft[]): string | null => {
+    const valid = drafts.filter(d => d.value.trim());
+    if (!valid.length) return null;
+    return valid
+        .map(d => {
+            const val = d.value.trim();
+            const tok = d.codeToken.trim();
+            const sep = val.includes(":") ? "::" : ":";
+            const base = tok ? `${val}${sep}${tok}` : val;
+            return d.helper?.trim() ? `${base}||${d.helper.trim()}` : base;
+        })
+        .join("; ");
+};
+
+const emptyField = (): FieldDraft => ({
+    fieldKey: "",
+    label: "",
+    kind: "select",
+    isRequired: true,
+    options: "",
+    optionDrafts: [{ value: "", codeToken: "" }],
+    minValue: null,
+    minExclusive: false,
+    maxValue: null,
+    isInteger: false,
+    suffix: "",
+    listColumn: null,
+    visibilityRules: "",
+});
+
+const emptyForm = (): TemplateFormState => ({
+    itemGroup: "DC",
+    category: "",
+    itemName: "",
+    codeTemplate: "",
+    defaultHsn: "",
+    defaultUnit: "Nos.",
+    unitOptions: "Nos.",
+    conversionPairs: "NONE",
+    pending: false,
+    hsnNotApplicable: false,
+    isActive: true,
+    fields: [],
+});
+
+export default function ItemCatalogManagePage() {
+    const navigate = useNavigate();
+    const { isAdmin, isSuperUser, canCreate, canUpdate, canDelete } = useAuth();
+    const { data: templates = [], isLoading, error, refetch } = useItemTemplates();
+    const createTemplate = useCreateItemTemplate();
+    const updateTemplate = useUpdateItemTemplate();
+    const deactivateTemplate = useDeactivateItemTemplate();
+
+    const [search, setSearch] = useState("");
+    const [groupFilter, setGroupFilter] = useState<string>("");
+    const [categoryFilter, setCategoryFilter] = useState<string>("");
+    const [editingId, setEditingId] = useState<number | "new" | null>(null);
+    const [form, setForm] = useState<TemplateFormState>(emptyForm());
+    const [keyEditedManually, setKeyEditedManually] = useState<Record<number, boolean>>({});
+    const [formError, setFormError] = useState<string | null>(null);
+
+    const categories = useMemo(
+        () => [...new Set(templates.map(t => t.category))].sort(),
+        [templates],
+    );
+
+    const filteredTemplates = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return templates.filter(t => {
+            if (groupFilter && t.itemGroup !== groupFilter) return false;
+            if (categoryFilter && t.category !== categoryFilter) return false;
+            if (!q) return true;
+            return (
+                t.itemName.toLowerCase().includes(q)
+                || t.category.toLowerCase().includes(q)
+                || (t.codeTemplate || "").toLowerCase().includes(q)
+                || (t.defaultHsn || "").toLowerCase().includes(q)
+            );
+        });
+    }, [templates, groupFilter, categoryFilter, search]);
+
+    const codePreviewSample = useMemo(() => {
+        const tpl = (form.codeTemplate || "").trim();
+        if (!tpl) return "ITM-0001 (auto sequence)";
+        return tpl.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
+            const field = form.fields.find(f => f.fieldKey === key);
+            if (!field) return `{${key}}`;
+            if (field.kind === "select") {
+                const firstOpt = field.optionDrafts.find(o => o.value.trim()) || field.optionDrafts[0];
+                return firstOpt?.codeToken?.trim() || firstOpt?.value?.trim() || `{${key}}`;
+            }
+            if (field.kind === "number") return "100";
+            return "ABC";
+        });
+    }, [form.codeTemplate, form.fields]);
+
+    if (!isAdmin && !isSuperUser) {
+        return (
+            <Card>
+                <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+                    <ShieldAlert className="h-10 w-10 text-destructive" />
+                    <CardTitle>Access Denied</CardTitle>
+                    <p className="text-sm text-muted-foreground">Only Admins and Superusers can manage the Item Catalog.</p>
+                </CardContent>
+            </Card>
+        );
+    }
+
+    const startCreate = () => {
+        setEditingId("new");
+        setForm(emptyForm());
+        setKeyEditedManually({});
+        setFormError(null);
+    };
+
+    const loadTemplateIntoForm = (template: ItemTemplateRecord, asClone: boolean) => {
+        setEditingId(asClone ? "new" : template.id);
+        const manualMap: Record<number, boolean> = {};
+        template.fields.forEach((_, idx) => {
+            manualMap[idx] = !asClone;
+        });
+        setKeyEditedManually(manualMap);
+        setForm({
+            itemGroup: template.itemGroup,
+            category: template.category,
+            itemName: asClone ? `${template.itemName} Copy` : template.itemName,
+            codeTemplate: template.codeTemplate || "",
+            defaultHsn: template.defaultHsn || "",
+            defaultUnit: template.defaultUnit || "Nos.",
+            unitOptions: template.unitOptions || template.defaultUnit || "Nos.",
+            conversionPairs: template.conversionPairs ?? "NONE",
+            pending: template.pending,
+            hsnNotApplicable: template.hsnNotApplicable,
+            sortOrder: template.sortOrder,
+            isActive: template.isActive,
+            fields: template.fields.map(f => ({
+                fieldKey: f.fieldKey,
+                label: f.label,
+                kind: f.kind,
+                isRequired: f.isRequired,
+                options: f.options || "",
+                optionDrafts: parseOptionsToDrafts(f.options),
+                minValue: f.minValue ?? null,
+                minExclusive: Boolean(f.minExclusive),
+                maxValue: f.maxValue ?? null,
+                isInteger: Boolean(f.isInteger),
+                suffix: f.suffix || "",
+                listColumn: f.listColumn ?? null,
+                visibilityRules: f.visibilityRules || "",
+            })),
+        });
+        setFormError(null);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const updateField = (index: number, patch: Partial<FieldDraft>) => {
+        setForm(current => ({
+            ...current,
+            fields: current.fields.map((f, i) => {
+                if (i !== index) return f;
+                const next = { ...f, ...patch };
+                if (patch.label !== undefined && !keyEditedManually[index]) {
+                    next.fieldKey = toCamelKey(patch.label);
+                }
+                return next;
+            }),
+        }));
+    };
+
+    const updateFieldOptionDrafts = (fieldIndex: number, drafts: OptionDraft[]) => {
+        updateField(fieldIndex, { optionDrafts: drafts.length ? drafts : [{ value: "", codeToken: "" }] });
+    };
+
+    const appendTokenToCodeTemplate = (fieldKey: string) => {
+        if (!fieldKey) return;
+        const token = `{${fieldKey}}`;
+        setForm(current => {
+            const existing = (current.codeTemplate || "").trim();
+            if (existing.includes(token)) return current;
+            const next = existing ? `${existing.replace(/\/+$/, "")}/${token}` : token;
+            return { ...current, codeTemplate: next };
+        });
+    };
+
+    const saveTemplate = async () => {
+        setFormError(null);
+        if (!form.category.trim() || !form.itemName.trim()) {
+            setFormError("Category and Item Name are required.");
+            return;
+        }
+        for (const f of form.fields) {
+            if (!f.label.trim() || !f.fieldKey.trim()) {
+                setFormError("Every specification field needs a Label and Key.");
+                return;
+            }
+            if (f.kind === "select" && !f.optionDrafts.some(o => o.value.trim())) {
+                setFormError(`Dropdown field "${f.label}" needs at least one option.`);
+                return;
+            }
+        }
+        const payload: ItemTemplatePayload = {
+            itemGroup: form.itemGroup,
+            category: form.category.trim(),
+            itemName: form.itemName.trim(),
+            codeTemplate: form.codeTemplate?.trim() || null,
+            defaultHsn: form.defaultHsn?.trim() || null,
+            defaultUnit: form.defaultUnit?.trim() || null,
+            unitOptions: (form.unitOptions?.trim() || form.defaultUnit?.trim() || null),
+            conversionPairs: form.conversionPairs?.trim() || "NONE",
+            pending: form.pending,
+            hsnNotApplicable: form.hsnNotApplicable,
+            sortOrder: form.sortOrder,
+            isActive: form.isActive,
+            fields: form.fields.map((f, idx) => ({
+                fieldKey: f.fieldKey.trim(),
+                label: f.label.trim(),
+                kind: f.kind,
+                isRequired: f.isRequired,
+                options: f.kind === "select" ? serializeDraftsToOptions(f.optionDrafts) : null,
+                suffix: f.suffix?.trim() || null,
+                listColumn: f.listColumn ?? null,
+                visibilityRules: f.visibilityRules?.trim() || null,
+                minValue: f.minValue === "" || f.minValue === null || f.minValue === undefined ? null : Number(f.minValue),
+                minExclusive: Boolean(f.minExclusive),
+                maxValue: f.maxValue === "" || f.maxValue === null || f.maxValue === undefined ? null : Number(f.maxValue),
+                isInteger: Boolean(f.isInteger),
+                sortOrder: idx + 1,
+            })),
+        };
+        try {
+            if (editingId === "new") {
+                await createTemplate.mutateAsync(payload);
+            } else if (typeof editingId === "number") {
+                await updateTemplate.mutateAsync({ id: editingId, data: payload });
+            }
+            setEditingId(null);
+        } catch (err) {
+            setFormError(err instanceof Error ? err.message : "Failed to save template");
+        }
+    };
+
+    const saving = createTemplate.isPending || updateTemplate.isPending;
+
+    return (
+        <div className="w-full space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p className="text-xs text-muted-foreground">Settings / Item Master / Catalog</p>
+                    <h1 className="text-xl font-semibold">Item Catalog Templates</h1>
+                    <p className="text-xs text-muted-foreground">Manage DC/AC categories, item code formats, default HSNs, units, and dynamic specifications.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" className="h-9" onClick={() => navigate(paths.master.itemMaster)}>
+                        <ArrowLeft className="mr-1.5 h-4 w-4" />Back to Item Master
+                    </Button>
+                    {canCreate("master.item-master") && (
+                        <Button size="sm" className="h-9" onClick={startCreate}>
+                            <Plus className="mr-1.5 h-4 w-4" />Add Template
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {editingId !== null && (
+                <Card className="border-primary/40">
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-base">{editingId === "new" ? "New Catalog Template" : `Edit Template: ${form.itemName}`}</CardTitle>
+                        <CardDescription>Tip: You can also click the Clone icon on any existing item below (like SPV) to copy its fields.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {formError && <Alert variant="destructive"><AlertDescription>{formError}</AlertDescription></Alert>}
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="space-y-1">
+                                <Label className="text-xs">Team (Group) *</Label>
+                                <select className={controlClass} value={form.itemGroup} onChange={e => setForm(f => ({ ...f, itemGroup: e.target.value as "AC" | "DC" }))}>
+                                    <option value="DC">DC</option>
+                                    <option value="AC">AC</option>
+                                </select>
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-xs">Category *</Label>
+                                <Input list="catalog-categories" className={controlClass} placeholder="e.g. Solar Power" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} />
+                                <datalist id="catalog-categories">
+                                    {categories.map(c => <option key={c} value={c} />)}
+                                </datalist>
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-xs">Item Name *</Label>
+                                <Input className={controlClass} placeholder="e.g. SPV (Solar Photovoltaic Cable)" value={form.itemName} onChange={e => setForm(f => ({ ...f, itemName: e.target.value }))} />
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-xs">Default HSN (4–8 digits)</Label>
+                                <Input className={controlClass} maxLength={8} placeholder="e.g. 85414301" value={form.defaultHsn || ""} onChange={e => setForm(f => ({ ...f, defaultHsn: e.target.value }))} />
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-xs">Default Unit (UOM)</Label>
+                                <Input
+                                    list="catalog-units"
+                                    className={controlClass}
+                                    placeholder="e.g. Nos."
+                                    value={form.defaultUnit || ""}
+                                    onChange={e => {
+                                        const val = e.target.value;
+                                        setForm(f => ({
+                                            ...f,
+                                            defaultUnit: val,
+                                            unitOptions: f.unitOptions === f.defaultUnit || !f.unitOptions ? val : f.unitOptions,
+                                        }));
+                                    }}
+                                />
+                                <datalist id="catalog-units">
+                                    {UNIT_OPTIONS.map(u => <option key={u} value={u} />)}
+                                </datalist>
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-xs">Allowed Units (comma-separated)</Label>
+                                <Input className={controlClass} placeholder="e.g. Nos." value={form.unitOptions || ""} onChange={e => setForm(f => ({ ...f, unitOptions: e.target.value }))} />
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-xs">Conversions (`NONE` or `From-&gt;To`)</Label>
+                                <Input className={controlClass} placeholder="NONE" value={form.conversionPairs || ""} onChange={e => setForm(f => ({ ...f, conversionPairs: e.target.value }))} />
+                            </div>
+                            <div className="flex flex-wrap items-end gap-4 pb-2 text-xs">
+                                <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.isActive} onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))} />Active</label>
+                                <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.pending} onChange={e => setForm(f => ({ ...f, pending: e.target.checked }))} />Pending</label>
+                                <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.hsnNotApplicable} onChange={e => setForm(f => ({ ...f, hsnNotApplicable: e.target.checked }))} />No HSN</label>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2 border-t pt-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h3 className="text-sm font-semibold">1. Specification Fields ({form.fields.length})</h3>
+                                    <p className="text-xs text-muted-foreground">Add the dropdowns or number inputs first, then click them below to build your Item Code.</p>
+                                </div>
+                                <Button type="button" variant="outline" size="sm" onClick={() => setForm(f => ({ ...f, fields: [...f.fields, emptyField()] }))}>
+                                    <Plus className="mr-1 h-3.5 w-3.5" />Add Field
+                                </Button>
+                            </div>
+
+                            {form.fields.map((field, index) => (
+                                <div key={index} className="space-y-2 rounded-md border bg-muted/20 p-3">
+                                    <div className="grid gap-2 sm:grid-cols-12">
+                                        <div className="sm:col-span-4">
+                                            <Label className="text-[11px] text-muted-foreground">Field Label *</Label>
+                                            <Input className={controlClass} placeholder="e.g. Type, Manufacturing, Wattage (Wp)" value={field.label} onChange={e => updateField(index, { label: e.target.value })} />
+                                        </div>
+                                        <div className="sm:col-span-3">
+                                            <Label className="text-[11px] text-muted-foreground">Field Key (auto)</Label>
+                                            <Input
+                                                className={`${controlClass} font-mono text-xs`}
+                                                placeholder="e.g. type"
+                                                value={field.fieldKey}
+                                                onChange={e => {
+                                                    setKeyEditedManually(m => ({ ...m, [index]: true }));
+                                                    updateField(index, { fieldKey: e.target.value });
+                                                }}
+                                            />
+                                        </div>
+                                        <div className="sm:col-span-3">
+                                            <Label className="text-[11px] text-muted-foreground">Input Type</Label>
+                                            <select className={controlClass} value={field.kind} onChange={e => updateField(index, { kind: e.target.value as "select" | "number" | "text" })}>
+                                                <option value="select">Dropdown (select)</option>
+                                                <option value="number">Number</option>
+                                                <option value="text">Text</option>
+                                            </select>
+                                        </div>
+                                        <div className="flex items-end justify-between gap-2 pb-1 sm:col-span-2">
+                                            <label className="flex items-center gap-1.5 text-xs">
+                                                <input type="checkbox" checked={field.isRequired} onChange={e => updateField(index, { isRequired: e.target.checked })} />Required
+                                            </label>
+                                            <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-destructive" onClick={() => setForm(f => ({ ...f, fields: f.fields.filter((_, i) => i !== index) }))}>
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    {field.kind === "select" ? (
+                                        <div className="space-y-1.5 pl-1">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-[11px] font-medium text-muted-foreground">Dropdown Options (Option Name → Short Code in Item Code)</span>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-7 px-2.5 text-xs"
+                                                    onClick={() => updateFieldOptionDrafts(index, [...field.optionDrafts, { value: "", codeToken: "" }])}
+                                                >
+                                                    <Plus className="mr-1 h-3 w-3" />Add Option
+                                                </Button>
+                                            </div>
+                                            <div className="grid gap-2 sm:grid-cols-2">
+                                                {field.optionDrafts.map((opt, optIdx) => (
+                                                    <div key={optIdx} className="flex items-center gap-1.5">
+                                                        <Input
+                                                            className={`${controlClass} flex-1`}
+                                                            placeholder="Option (e.g. DCR)"
+                                                            value={opt.value}
+                                                            onChange={e => {
+                                                                const next = field.optionDrafts.map((d, j) => (j === optIdx ? { ...d, value: e.target.value } : d));
+                                                                updateFieldOptionDrafts(index, next);
+                                                            }}
+                                                        />
+                                                        <Input
+                                                            className={`${controlClass} w-32 shrink-0 font-mono text-xs`}
+                                                            placeholder="Code (e.g. D)"
+                                                            value={opt.codeToken}
+                                                            onChange={e => {
+                                                                const next = field.optionDrafts.map((d, j) => (j === optIdx ? { ...d, codeToken: e.target.value } : d));
+                                                                updateFieldOptionDrafts(index, next);
+                                                            }}
+                                                        />
+                                                        {field.optionDrafts.length > 1 && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="h-8 shrink-0 px-1.5 text-muted-foreground hover:text-destructive"
+                                                                onClick={() => updateFieldOptionDrafts(index, field.optionDrafts.filter((_, j) => j !== optIdx))}
+                                                            >
+                                                                <X className="h-3.5 w-3.5" />
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="grid gap-2 sm:grid-cols-3">
+                                            <Input type="number" className={controlClass} placeholder="Min value (optional)" value={field.minValue ?? ""} onChange={e => updateField(index, { minValue: e.target.value === "" ? null : e.target.value })} />
+                                            <Input type="number" className={controlClass} placeholder="Max value (optional)" value={field.maxValue ?? ""} onChange={e => updateField(index, { maxValue: e.target.value === "" ? null : e.target.value })} />
+                                            <Input className={controlClass} placeholder="Unit suffix (e.g. Wp, Ah, mm)" value={field.suffix || ""} onChange={e => updateField(index, { suffix: e.target.value })} />
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="space-y-2 border-t pt-3">
+                            <h3 className="text-sm font-semibold">2. Item Code Format</h3>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">Code Template (use <code>{"{fieldKey}"}</code> for dynamic parts)</Label>
+                                    <Input
+                                        className={`${controlClass} font-mono`}
+                                        placeholder="e.g. SPV/{type}/{manufacturing}/{wattage}"
+                                        value={form.codeTemplate || ""}
+                                        onChange={e => setForm(f => ({ ...f, codeTemplate: e.target.value }))}
+                                    />
+                                    {form.fields.some(f => f.fieldKey) && (
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="text-[11px] text-muted-foreground">Click to insert:</span>
+                                            {form.fields.filter(f => f.fieldKey).map(f => (
+                                                <Button
+                                                    key={f.fieldKey}
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-6 px-2 font-mono text-[11px]"
+                                                    onClick={() => appendTokenToCodeTemplate(f.fieldKey)}
+                                                >
+                                                    +{`{${f.fieldKey}}`}
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">Live Code Preview</Label>
+                                    <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 font-mono text-sm font-medium">
+                                        {codePreviewSample}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-2 border-t pt-3">
+                            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setEditingId(null)}>Cancel</Button>
+                            <Button type="button" size="sm" disabled={saving} onClick={() => void saveTemplate()}>
+                                {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Save Template
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
+
+            <Card>
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-base">Configured Templates ({filteredTemplates.length})</CardTitle>
+                    <CardAction>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input className="h-9 w-52 pl-8 text-sm" placeholder="Search templates..." value={search} onChange={e => setSearch(e.target.value)} />
+                            </div>
+                            <select className="h-9 rounded-md border border-input bg-background px-2.5 text-sm" value={groupFilter} onChange={e => setGroupFilter(e.target.value)}>
+                                <option value="">All Teams</option>
+                                <option value="DC">DC</option>
+                                <option value="AC">AC</option>
+                            </select>
+                            <select className="h-9 rounded-md border border-input bg-background px-2.5 text-sm" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
+                                <option value="">All Categories</option>
+                                {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                        </div>
+                    </CardAction>
+                </CardHeader>
+                <CardContent>
+                    {isLoading ? (
+                        <Skeleton className="h-64 w-full" />
+                    ) : error ? (
+                        <Alert variant="destructive"><AlertDescription>Unable to load templates. <Button variant="outline" size="sm" onClick={() => void refetch()}>Retry</Button></AlertDescription></Alert>
+                    ) : (
+                        <div className="w-full overflow-x-auto">
+                            <table className="w-full table-fixed text-left text-sm">
+                                <thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground">
+                                    <tr>
+                                        <th className="w-[6%] px-2 py-2">Team</th>
+                                        <th className="w-[14%] px-2 py-2">Category</th>
+                                        <th className="w-[16%] px-2 py-2">Item Name</th>
+                                        <th className="w-[24%] px-2 py-2">Code Template</th>
+                                        <th className="w-[9%] px-2 py-2">HSN</th>
+                                        <th className="w-[8%] px-2 py-2">Unit</th>
+                                        <th className="w-[6%] px-2 py-2 text-center">Fields</th>
+                                        <th className="w-[8%] px-2 py-2">Status</th>
+                                        <th className="w-[9%] px-2 py-2 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y">
+                                    {filteredTemplates.map(t => (
+                                        <tr key={t.id} className={t.isActive ? "" : "opacity-60"}>
+                                            <td className="px-2 py-2 font-medium whitespace-nowrap">{t.itemGroup}</td>
+                                            <td className="px-2 py-2 break-words">{t.category}</td>
+                                            <td className="px-2 py-2 font-medium break-words">{t.itemName}</td>
+                                            <td className="px-2 py-2 font-mono text-xs truncate" title={t.codeTemplate || "ITM sequence"}>{t.codeTemplate || "ITM sequence"}</td>
+                                            <td className="px-2 py-2 text-xs whitespace-nowrap">{t.defaultHsn || "Dynamic"}</td>
+                                            <td className="px-2 py-2 text-xs truncate" title={t.defaultUnit || t.unitOptions || "Any"}>{t.defaultUnit || t.unitOptions || "Any"}</td>
+                                            <td className="px-2 py-2 text-center text-xs">{t.fields.length}</td>
+                                            <td className="px-2 py-2 whitespace-nowrap">
+                                                {t.pending ? <Badge variant="secondary">Pending</Badge> : t.isActive ? <Badge>Active</Badge> : <Badge variant="outline">Inactive</Badge>}
+                                            </td>
+                                            <td className="px-2 py-2 text-right whitespace-nowrap">
+                                                <div className="inline-flex items-center gap-0.5">
+                                                    {canCreate("master.item-master") && (
+                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title="Clone template" onClick={() => loadTemplateIntoForm(t, true)}>
+                                                            <Copy className="h-3.5 w-3.5" />
+                                                        </Button>
+                                                    )}
+                                                    {canUpdate("master.item-master") && (
+                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title="Edit template" onClick={() => loadTemplateIntoForm(t, false)}>
+                                                            <Pencil className="h-3.5 w-3.5" />
+                                                        </Button>
+                                                    )}
+                                                    {canDelete("master.item-master") && t.isActive && (
+                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive" title="Deactivate template" onClick={() => { if (window.confirm(`Deactivate template "${t.itemName}"?`)) void deactivateTemplate.mutateAsync(t.id); }}>
+                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+        </div>
+    );
+}

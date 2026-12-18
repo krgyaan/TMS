@@ -6,6 +6,7 @@ import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
 import { InventoryItemsService } from "./inventory-items.service";
 import { ItemCatalogService } from "./item-catalog.service";
 import { itemSchema, parseItemBody, updateItemSchema } from "./inventory-items.controller";
+import { createTemplateSchema, updateTemplateSchema } from "./dto/item-template.dto";
 import { getConversionOptions } from "./conversion-rules";
 import { getAllowedConversionPairs } from "./item-catalog";
 import { z } from "zod";
@@ -26,14 +27,40 @@ export class SettingsInventoryItemsController {
 
     @Get()
     @CanRead("master.item-master")
-    list(@Query("search") search?: string, @Query("page") page?: string, @Query("limit") limit?: string, @Query("teamId") teamId?: string, @Query("itemGroup") itemGroup?: string, @Query("itemName") itemName?: string, @Query("unit") unit?: string, @Query("isActive") isActive?: string) {
-        return this.service.findAll({ teamId: teamId ? Number(teamId) : undefined, itemGroup, search, page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined, itemName, unit, isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true" });
+    list(@Query("search") search?: string, @Query("page") page?: string, @Query("limit") limit?: string, @Query("teamId") teamId?: string, @Query("itemGroup") itemGroup?: string, @Query("category") category?: string, @Query("itemName") itemName?: string, @Query("unit") unit?: string, @Query("isActive") isActive?: string) {
+        return this.service.findAll({ teamId: teamId ? Number(teamId) : undefined, itemGroup, category, search, page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined, itemName, unit, isActive: isActive === undefined || isActive === "" ? undefined : isActive === "true" });
     }
 
     @Get("catalog")
     @CanRead("master.item-master")
     catalog() {
         return this.catalogService.getCatalog();
+    }
+
+    @Get("templates")
+    @CanRead("master.item-master")
+    listTemplates() {
+        return this.catalogService.listTemplates();
+    }
+
+    @Post("templates")
+    @CanCreate("master.item-master")
+    @HttpCode(HttpStatus.CREATED)
+    createTemplate(@Body() body: unknown) {
+        return this.catalogService.createTemplate(parseItemBody(createTemplateSchema, body));
+    }
+
+    @Patch("templates/:id")
+    @CanUpdate("master.item-master")
+    updateTemplate(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
+        return this.catalogService.updateTemplate(id, parseItemBody(updateTemplateSchema, body));
+    }
+
+    @Delete("templates/:id")
+    @CanDelete("master.item-master")
+    @HttpCode(HttpStatus.NO_CONTENT)
+    async deactivateTemplate(@Param("id", ParseIntPipe) id: number) {
+        await this.catalogService.deactivateTemplate(id);
     }
 
     @Get("conversion-options")

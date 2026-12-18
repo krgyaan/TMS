@@ -78,12 +78,11 @@ test("form validation follows catalog required, optional, conditional and range 
     assert.equal(schema.safeParse({ ...chargerBase, specifications: { ...chargerBase.specifications, technology: "IGBT", pulse: "6" } }).success, true);
 
     const ups = findCatalogItem("UPS", "UPS", catalog);
-    const zeroTransfer = ups?.fields.find(field => field.key === "zeroTransferTime");
-    assert.ok(zeroTransfer);
-    assert.equal(fieldIsVisible({ topology: "Offline" }, zeroTransfer), false);
-    assert.equal(fieldIsVisible({ topology: "Online (Double Conversion)" }, zeroTransfer), true);
-    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Offline", specifications: { topology: "Offline", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%" } }).success, false);
-    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Online (Double Conversion)", specifications: { topology: "Online (Double Conversion)", outputPowerFactor: "0.9", phaseConfiguration: "3/3", efficiency: "95%", zeroTransferTime: "Yes" } }).success, false);
+    assert.equal(ups?.pending, undefined);
+    assert.equal(getDefaultHsn("UPS", "UPS", {}, catalog), "85044090");
+    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Offline", specifications: { topology: "Offline", phaseConfiguration: "1:1", capacity: "5" }, hsnCode: "85044090" }).success, true);
+    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Online (Double Conversion)", specifications: { topology: "Online (Double Conversion)", phaseConfiguration: "3:3", capacity: "15" }, hsnCode: "85044090" }).success, true);
+    assert.equal(schema.safeParse({ ...base(), category: "UPS", itemName: "UPS", itemType: "Offline", specifications: { topology: "Offline", phaseConfiguration: "1:1" }, hsnCode: "85044090" }).success, false);
 });
 
 test("HSN requires 4 to 8 digits and preserves leading zeroes", () => {

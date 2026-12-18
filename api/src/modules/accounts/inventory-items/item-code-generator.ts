@@ -1,6 +1,6 @@
 import { ITEM_CATALOG, fieldIsVisible, findCatalogItem, type CatalogCategory } from "./item-catalog";
 
-const safeTokenPattern = /^[A-Za-z0-9.+%-]+$/;
+const safeTokenPattern = /^[A-Za-z0-9.+%:-]+$/;
 export const normalizeCapacityToken = (raw: string): string | undefined => {
     const match = raw.trim().match(/^(\d+)(?:\.(\d+))?$/);
     if (!match) return undefined;
