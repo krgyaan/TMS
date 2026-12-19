@@ -1827,6 +1827,10 @@ export class SaleInvoiceService {
                 invoiceNumber: saleInvoices.invoiceNumber,
                 invoiceDate: saleInvoices.invoiceDate,
                 billingCustomerName: saleInvoices.billingCustomerName,
+                billingGst: saleInvoices.billingGst,
+                billingContactPerson: saleInvoices.billingContactPerson,
+                billingPhone: saleInvoices.billingPhone,
+                billingEmail: saleInvoices.billingEmail,
                 totalPreGst: saleInvoices.totalPreGst,
                 totalGst: saleInvoices.totalGst,
                 grandTotal: saleInvoices.grandTotal,
@@ -1840,6 +1844,7 @@ export class SaleInvoiceService {
                 team: saleInvoices.team,
                 invoiceDocPaths: saleInvoices.invoiceDocPaths,
                 projectName: projects.projectName,
+                projectCode: projects.projectCode,
                 raisedByName: users.name,
                 createdAt: saleInvoices.createdAt,
             })

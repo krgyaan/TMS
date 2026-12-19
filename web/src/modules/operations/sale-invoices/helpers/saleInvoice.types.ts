@@ -155,9 +155,15 @@ export interface SaleInvoiceRow {
 export interface SaleInvoiceListRow {
     id: number;
     projectId: number;
+    projectName: string;
+    projectCode: string;
     invoiceNumber: string;
     invoiceDate: string;
     billingCustomerName: string;
+    billingGst?: string | null;
+    billingContactPerson?: string | null;
+    billingPhone?: string | null;
+    billingEmail?: string | null;
     totalPreGst: string;
     totalGst: string;
     grandTotal: string;
@@ -167,7 +173,6 @@ export interface SaleInvoiceListRow {
     accountsApprovalRemark?: string | null;
     canTlApprove?: boolean;
     invoiceDocPaths?: string[];
-    projectName: string;
     raisedByName: string;
     createdAt: string;
 }
