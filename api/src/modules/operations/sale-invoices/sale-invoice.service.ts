@@ -1814,7 +1814,12 @@ export class SaleInvoiceService {
         });
     }
 
-    async getAll(actor?: ValidatedUser) {
+    async getAll(actor?: ValidatedUser, section?: string) {
+        const conditions: any[] = [];
+        if (section === "operations" && actor && actor.dataScope !== "all" && actor.teamId) {
+            conditions.push(eq(saleInvoices.team, actor.teamId));
+        }
+
         const rows = await this.db
             .select({
                 id: saleInvoices.id,
@@ -1841,6 +1846,7 @@ export class SaleInvoiceService {
             .from(saleInvoices)
             .leftJoin(projects, eq(saleInvoices.projectId, projects.id))
             .leftJoin(users, eq(saleInvoices.raisedBy, users.id))
+            .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(saleInvoices.createdAt));
 
         if (!actor) return { saleInvoices: rows };

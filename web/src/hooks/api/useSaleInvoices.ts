@@ -85,10 +85,10 @@ export const useProjectSaleInvoices = (projectId: number | null) => {
     });
 };
 
-export const useAllSaleInvoices = () => {
+export const useAllSaleInvoices = (section?: string) => {
     return useQuery({
-        queryKey: saleInvoiceKeys.allSaleInvoices(),
-        queryFn: () => saleInvoiceApi.getAllSaleInvoices(),
+        queryKey: [...saleInvoiceKeys.all, "all", section] as const,
+        queryFn: () => saleInvoiceApi.getAllSaleInvoices(section),
     });
 };
 

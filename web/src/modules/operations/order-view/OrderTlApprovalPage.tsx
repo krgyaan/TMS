@@ -314,10 +314,17 @@ const OrderTlApprovalPage: React.FC = () => {
             : normalizedType === "si"
               ? "accounts.sale-invoices"
               : "accounts.vendor-work-orders";
+    const tlModule =
+        normalizedType === "po"
+            ? "ops.purchase-orders"
+            : normalizedType === "si"
+              ? "ops.sale-invoices"
+              : "ops.vendor-work-orders";
     const canAccountsApprove = canApprove(accountsModule);
+    const tlPermissionOk = normalizedType === "si" ? canApprove(tlModule) : true;
     const tlStageAvailable =
         normalizedType === "si"
-            ? canTlApprove && ["tl_pending", "changes_requested"].includes(orderSummary?.status ?? "")
+            ? tlPermissionOk && canTlApprove && ["tl_pending", "changes_requested"].includes(orderSummary?.status ?? "")
             : canTlApprove && orderSummary?.approved !== true;
     // Accounts keeps the panel after approval so it can still reject/correct TDS,
     // and Accounts-only users can reject a pending PO before TL approval.
