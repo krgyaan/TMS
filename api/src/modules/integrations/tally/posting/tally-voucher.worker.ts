@@ -85,7 +85,7 @@ export class TallyVoucherWorker implements OnModuleInit {
         const maxAttempts = job.opts.attempts ?? 1;
         const terminalAttempt = attempts >= maxAttempts;
         let phase: "unclaimed" | "posting" | "reconciling" = "unclaimed";
-        let snapshot: VoucherSnapshot | undefined;
+        let snapshot: VoucherSnapshot | null | undefined;
 
         try {
             const existing = await this.store.findByVoucher(company, voucherId);
