@@ -113,7 +113,6 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
 import { join } from "path";
 import { AllExceptionsFilter } from "./logger/all-exception.filter";
-import { ObserveModule, observeOptions } from "./observe";
 import { AccountChecklistModule } from "./modules/accounts/account-checklist/account-checklist.module";
 import { LoanAdvanceModule } from "./modules/accounts/loan-advance/loan-advance.module";
 import { FixedExpensesModule } from "./modules/accounts/fixed-expenses/fixed-expenses.module";
@@ -159,7 +158,6 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
 
 @Module({
     imports: [
-        ObserveModule.forRootAsync({ useFactory: observeOptions }),
         SentryModule.forRoot(),
         ServeStaticModule.forRoot({
             rootPath: join(process.cwd(), "uploads"),
