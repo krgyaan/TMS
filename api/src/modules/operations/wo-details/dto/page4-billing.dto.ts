@@ -45,7 +45,6 @@ export type SrNosDto = z.infer<typeof SrNosSchema>;
 /**
  * GST Number Schema
  */
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const GSTSchema = z
   .string()
   .trim()
@@ -54,8 +53,9 @@ export const GSTSchema = z
 export const RequiredGSTSchema = z
   .string()
   .trim()
-  .transform((value) => value.toUpperCase())
-  .refine((value) => GSTIN_PATTERN.test(value), "Enter a valid 15-character GSTIN");
+  .min(1, "GST number is required")
+  .max(15, "GST must be at most 15 characters")
+  .transform((value) => value.toUpperCase());
 /**
  * Address Schema
  */
