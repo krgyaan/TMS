@@ -3,7 +3,7 @@ import { SandboxNotConfiguredError, SandboxValidationError } from "../../errors/
 import { round2 } from "./einvoice-payload.builder";
 import type { EInvoiceInput } from "./einvoice.types";
 
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
 const HSN_PATTERN = /^(?:[0-9]{4}|[0-9]{6}|[0-9]{8})$/;
 const PIN_PATTERN = /^[1-9][0-9]{5}$/;
 const DOC_NO_PATTERN = /^VE\/T\/\d{2}-\d{2}\/\d{4,}$/;

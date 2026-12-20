@@ -108,7 +108,7 @@ export const GST_STATE_NAMES: Record<string, string> = {
 
 export const getGstStateCode = (gstin: string | null | undefined): string | null => {
     const normalized = gstin?.trim().toUpperCase() ?? "";
-    const match = /^(0[1-9]|[12][0-9]|3[0-8]|97)[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.exec(normalized);
+    const match = /^(0[1-9]|[12][0-9]|3[0-8]|97)[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/.exec(normalized);
     if (!match) return null;
 
     const characters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -1126,7 +1126,7 @@ export class SaleInvoiceService {
         if (!woDetailId) throw new BadRequestException("woDetailId is required");
         if (!customerName) throw new BadRequestException("Customer name is required");
         if (!address) throw new BadRequestException("Address is required");
-        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) {
+        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/.test(gst)) {
             throw new BadRequestException("Enter a valid 15-character GSTIN");
         }
 
