@@ -1,7 +1,8 @@
 import type { DbInstance } from "@/db";
 import type { TallySyncLedgerStatus } from "@/db/schemas/integrations/tally-sync.schema";
 import type { CategoryLedgerContext } from "@/modules/integrations/tally/ledgers/category-ledger-resolver";
-import type { VoucherProblem } from "@/modules/integrations/tally/sources/voucher-snapshot.builder";
+import type { PreflightLedgerCheck, PreflightProblem } from "@/modules/integrations/tally/preflight/preflight.plan";
+import type { TallyVoucherPostResult } from "@/modules/integrations/tally/posting/tally-voucher-posting.service";
 import type { JournalEntry } from "@/modules/integrations/tally/xml/voucher-xml.builder";
 
 /** A Drizzle db handle or an in-flight transaction handle. */
@@ -96,11 +97,26 @@ export interface VoucherJournalPreview {
     totalCreditPaise: number;
     balanced: boolean;
     postable: boolean;
-    problems: VoucherProblem[];
+    problems: PreflightProblem[];
     tallyEnabled: boolean;
+    queueEnabled: boolean;
     optional: boolean;
     narration: string;
     reference: string;
     syncStatus: TallySyncLedgerStatus | null;
     tallyVoucherNumber: string | null;
+    preflight: {
+        ready: boolean;
+        ledgers: PreflightLedgerCheck[];
+    };
 }
+
+export interface TallyQueuedPostResult {
+    voucherId: number;
+    voucherCode: string;
+    status: "queued";
+    message: string;
+    jobId: string | null;
+}
+
+export type TallyPostVoucherResponse = TallyVoucherPostResult | TallyQueuedPostResult;

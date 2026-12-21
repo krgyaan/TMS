@@ -3,7 +3,7 @@ import { DRIZZLE } from "@/db/database.module";
 import { employeeImprests, employeeImprestVoucherItems, tallySyncLedger } from "@/db/schemas";
 import type { TallySyncLedgerStatus } from "@/db/schemas/integrations/tally-sync.schema";
 import type { DbInstance } from "@db";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, lt, notInArray } from "drizzle-orm";
 
 type Tx = Parameters<Parameters<DbInstance["transaction"]>[0]>[0];
 
@@ -101,6 +101,60 @@ export class TallySyncLedgerStore {
         });
     }
 
+    async tryMarkQueued(params: RecordSyncLedgerParams): Promise<boolean> {
+        const now = new Date();
+        const [row] = await this.db
+            .insert(tallySyncLedger)
+            .values({
+                company: params.company,
+                entityType: ENTITY_TYPE,
+                entityId: String(params.voucherId),
+                sourceFingerprint: params.fingerprint,
+                amountPaise: params.amountPaise,
+                status: "queued",
+                tallyVoucherNumber: null,
+                tallyVoucherGuid: null,
+                attempts: params.attempts,
+                lastErrorCode: null,
+                postedAt: null,
+                createdAt: now,
+                updatedAt: now,
+            })
+            .onConflictDoUpdate({
+                target: [tallySyncLedger.company, tallySyncLedger.entityType, tallySyncLedger.entityId],
+                set: {
+                    sourceFingerprint: params.fingerprint,
+                    amountPaise: params.amountPaise,
+                    status: "queued",
+                    lastErrorCode: null,
+                    postedAt: null,
+                    updatedAt: now,
+                },
+                setWhere: notInArray(tallySyncLedger.status, ["queued", "processing", "unknown_outcome", ...COMPLETED_STATUSES]),
+            })
+            .returning({ id: tallySyncLedger.id });
+
+        return Boolean(row);
+    }
+
+    async markProcessing(company: string, voucherId: number): Promise<void> {
+        await this.db
+            .update(tallySyncLedger)
+            .set({ status: "processing", updatedAt: new Date() })
+            .where(and(this.whereVoucher(company, voucherId), eq(tallySyncLedger.status, "queued")));
+    }
+
+    /**
+     * Marks only an in-flight queue row as failed. A late worker error must not
+     * overwrite a posted or unknown_outcome row written by another attempt.
+     */
+    async failQueued(company: string, voucherId: number, errorCode: string): Promise<void> {
+        await this.db
+            .update(tallySyncLedger)
+            .set({ status: "failed", lastErrorCode: errorCode, updatedAt: new Date() })
+            .where(and(this.whereVoucher(company, voucherId), inArray(tallySyncLedger.status, ["queued", "processing"])));
+    }
+
     async recordFailure(params: RecordSyncLedgerParams & { status: "failed" | "unknown_outcome"; errorCode: string | null }): Promise<void> {
         await this.upsert(
             this.db,
@@ -137,6 +191,28 @@ export class TallySyncLedgerStore {
             })
             .from(tallySyncLedger)
             .where(and(eq(tallySyncLedger.company, company), eq(tallySyncLedger.entityType, ENTITY_TYPE), inArray(tallySyncLedger.status, [...statuses])));
+
+        return rows.map(row => ({ ...row, status: row.status as TallySyncLedgerStatus }));
+    }
+
+    async listStaleQueued(company: string, updatedBefore: Date): Promise<TallySyncLedgerRow[]> {
+        const rows = await this.db
+            .select({
+                entityId: tallySyncLedger.entityId,
+                status: tallySyncLedger.status,
+                sourceFingerprint: tallySyncLedger.sourceFingerprint,
+                amountPaise: tallySyncLedger.amountPaise,
+                attempts: tallySyncLedger.attempts,
+            })
+            .from(tallySyncLedger)
+            .where(
+                and(
+                    eq(tallySyncLedger.company, company),
+                    eq(tallySyncLedger.entityType, ENTITY_TYPE),
+                    eq(tallySyncLedger.status, "queued"),
+                    lt(tallySyncLedger.updatedAt, updatedBefore)
+                )
+            );
 
         return rows.map(row => ({ ...row, status: row.status as TallySyncLedgerStatus }));
     }

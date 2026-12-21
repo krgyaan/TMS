@@ -1,7 +1,7 @@
-import { Module, Global } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
-import { ConfigService } from "@nestjs/config";
 
 @Global()
 @Module({
@@ -129,4 +129,4 @@ import { ConfigService } from "@nestjs/config";
         "REDIS_CONNECTION",
     ],
 })
-export class QueueModule { }
+export class QueueModule {}
