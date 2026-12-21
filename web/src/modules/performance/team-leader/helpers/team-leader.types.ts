@@ -1,6 +1,6 @@
 /* ===================== TYPES ===================== */
 
-import type { TenderKpiKey } from "../tender-executive/helpers/tender-executive.types";
+import type { TenderKpiKey } from "../../tender-executive/helpers/tender-executive.types";
 
 export interface PerformanceQuery {
     userId: number | null;
