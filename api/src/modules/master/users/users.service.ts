@@ -782,15 +782,10 @@ export class UsersService {
     }
 
     async getTeamMembers(teamId: number): Promise<User[]> {
-        const conditions = [
-            isNull(users.deletedAt),
-            eq(users.isActive, true),
-        ];
+        const conditions = [isNull(users.deletedAt)];
 
         if (teamId !== 0) {
-            conditions.push(
-                eq(sql<number>`COALESCE(${users.primaryTeamId}, ${users.team})`, teamId)
-            );
+            conditions.push(eq(users.team, teamId));
         }
 
         const result = await this.db
