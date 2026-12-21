@@ -30,7 +30,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { POFormPreview } from "../components/POFormPreview";
 import { ProductsField } from "../components/ProductsField";
-import { DEFAULT_TERMS_ROWS, TermsField } from "../components/TermsField";
+import { createDefaultTermsRows } from "../helpers/purchaseOrderTerms";
+import { TermsField } from "../components/TermsField";
 import { formatDateForInput, mapFormToCreateDTO } from "../helpers/purchaseOrder.mapper";
 import type { CreatePartyDTO } from "../helpers/purchaseOrder.types";
 import { purchaseOrderFormSchema, type PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
@@ -73,7 +74,7 @@ const defaultFormValues: PurchaseOrderFormValues = {
     quotationDate: "",
     technicalSpecsAttachments: [],
     accessoriesPackagingListAttachments: [],
-    termsAndConditions: DEFAULT_TERMS_ROWS,
+    termsAndConditions: createDefaultTermsRows(),
     remarks: "",
 };
 

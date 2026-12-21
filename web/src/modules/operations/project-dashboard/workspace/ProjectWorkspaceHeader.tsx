@@ -137,17 +137,11 @@ export function ProjectWorkspaceHeader({
                     ),
                 },
                 {
-                    label: "New Purchase Invoice",
+                    label: "Upload Purchase Invoice",
                     path: paths.operations.raiseProjectPurchaseInvoiceForm(
                         resolvedProjectId,
                     ),
-                },
-                {
-                    label: "Raise Payment Request",
-                    path: paths.operations.raiseProjectPaymentRequestForm(
-                        resolvedProjectId,
-                    ),
-                },
+                }
             ],
         },
         {

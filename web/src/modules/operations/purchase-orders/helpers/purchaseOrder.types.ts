@@ -1,6 +1,11 @@
 export interface TermRow {
+    /** Stable key for the fixed PO terms template. Absent on legacy POs. */
+    key?: string;
     field: string;
+    /** Display value used by the PO preview and PDF. */
     value: string;
+    /** Selected labels for multi-value terms such as invoice documents. */
+    values?: string[];
 }
 
 export interface CreatePurchaseOrderDTO {
