@@ -1,5 +1,8 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
+import type { VideoProcessingJobData } from "./worker/video-processing.worker";
 import { and, eq, inArray } from "drizzle-orm";
 import { unlink } from "fs/promises";
 
@@ -28,7 +31,7 @@ export class TrainingService {
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        @Inject("VIDEO_PROCESSING_QUEUE") private readonly videoQueue: Queue,
+        @InjectQueue(QUEUE_NAMES.videoProcessing) private readonly videoQueue: Queue<VideoProcessingJobData>,
         private readonly appLogger: AppLogger
     ) {
         this.logger = this.appLogger.withContext(TrainingService.name);
