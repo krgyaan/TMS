@@ -317,12 +317,14 @@ export default function TeamLeaderPerformance() {
                                         <TableHead>Role</TableHead>
                                         <TableHead className="text-right">Tenders Assigned</TableHead>
                                         <TableHead className="text-right">Tenders Bid</TableHead>
+                                        <TableHead className="text-right">Assigned Value</TableHead>
+                                        <TableHead className="text-right">Bid Value</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {teamMembers.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
+                                            <TableCell colSpan={6} className="text-center text-muted-foreground py-6">
                                                 No executive members found for this team.
                                             </TableCell>
                                         </TableRow>
@@ -333,6 +335,8 @@ export default function TeamLeaderPerformance() {
                                                 <TableCell>{member.role}</TableCell>
                                                 <TableCell className="text-right">{member.assigned}</TableCell>
                                                 <TableCell className="text-right font-semibold">{member.bid}</TableCell>
+                                                <TableCell className="text-right">{formatCurrency(member.assignedValue)}</TableCell>
+                                                <TableCell className="text-right font-semibold">{formatCurrency(member.bidValue)}</TableCell>
                                             </TableRow>
                                         ))
                                     )}

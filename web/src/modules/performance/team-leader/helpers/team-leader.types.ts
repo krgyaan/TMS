@@ -97,4 +97,6 @@ export interface TeamMemberBidRow {
     role: string;
     assigned: number;
     bid: number;
+    assignedValue: number;
+    bidValue: number;
 }

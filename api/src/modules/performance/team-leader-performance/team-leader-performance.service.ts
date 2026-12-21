@@ -56,6 +56,8 @@ export interface TeamMemberBidRow {
     role: string;
     assigned: number;
     bid: number;
+    assignedValue: number;
+    bidValue: number;
 }
 
 const BID_STATUS_BUCKETS: TenderKpiBucket[] = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"];
@@ -892,6 +894,7 @@ export class TeamLeaderPerformanceService {
             .select({
                 teamMember: tenderInfos.teamMember,
                 status: tenderInfos.status,
+                value: tenderInfos.gstValues,
             })
             .from(tenderInfos)
             .where(and(inArray(tenderInfos.teamMember, memberIds), eq(tenderInfos.deleteStatus, 0), gte(tenderInfos.createdAt, from), lte(tenderInfos.createdAt, to)));
@@ -908,6 +911,8 @@ export class TeamLeaderPerformanceService {
                 role: member.role,
                 assigned: 0,
                 bid: 0,
+                assignedValue: 0,
+                bidValue: 0,
             });
         }
 
@@ -916,9 +921,13 @@ export class TeamLeaderPerformanceService {
             const row = stats.get(tender.teamMember);
             if (!row) continue;
 
+            const value = Number(tender.value ?? 0);
+
             row.assigned++;
+            row.assignedValue += value;
             if (BID_STATUS_BUCKETS.includes(mapStatusToKpi(Number(tender.status)))) {
                 row.bid++;
+                row.bidValue += value;
             }
         }
 
