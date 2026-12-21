@@ -48,19 +48,11 @@ export const PRE_DISPATCH_INSPECTION_OPTIONS = [
 
 export const MATERIAL_UNLOADING_OPTIONS = FREIGHT_OPTIONS;
 
-/**
- * Central list for "Documents needed with Invoice".
- * The first three entries are shown directly; any additional entries appear
- * under the Add More picker.
- */
 export const INVOICE_DOCUMENT_OPTIONS: readonly string[] = [
     "Warranty Certificate",
     "Factory Acceptance Test",
     "Serial Nos.",
 ];
-
-export const PRIMARY_INVOICE_DOCUMENT_OPTIONS: readonly string[] =
-    INVOICE_DOCUMENT_OPTIONS.slice(0, 3);
 
 export const PO_TERM_DEFINITIONS: readonly PoTermDefinition[] = [
     {

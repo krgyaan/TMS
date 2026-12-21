@@ -7,20 +7,21 @@ import {
     type Control,
 } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import SelectField from "@/components/form/SelectField";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Plus, Trash2, AlertCircle, FileText, X, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Trash2, AlertCircle, FileText, X } from "lucide-react";
 import type { PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
 import {
     buildInvoiceDocumentsValue,
     getTermDefinition,
     INVOICE_DOCUMENT_OPTIONS,
     isFixedTermsTemplate,
-    PRIMARY_INVOICE_DOCUMENT_OPTIONS,
     type PoTermDefinition,
 } from "../helpers/purchaseOrderTerms";
 
@@ -124,28 +125,16 @@ function FixedTermValue({ control, index, definition }: FixedTermValueProps) {
 
     if (definition.input === "select") {
         return (
-            <Controller
+            <SelectField
                 control={control}
                 name={`termsAndConditions.${index}.value`}
-                render={({ field, fieldState }) => (
-                    <div className="space-y-1">
-                        <Select value={field.value || ""} onValueChange={field.onChange}>
-                            <SelectTrigger className="h-9" aria-invalid={Boolean(fieldState.error)}>
-                                <SelectValue placeholder={`Select ${definition.label.toLowerCase()}...`} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {definition.options?.map(option => (
-                                    <SelectItem key={option} value={option}>
-                                        {option}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {fieldState.error && (
-                            <p className="text-xs text-destructive">{fieldState.error.message}</p>
-                        )}
-                    </div>
-                )}
+                label=""
+                valueType="string"
+                options={(definition.options ?? []).map(option => ({
+                    value: option,
+                    label: option,
+                }))}
+                placeholder={`Select ${definition.label.toLowerCase()}...`}
             />
         );
     }
@@ -186,7 +175,7 @@ function InvoiceDocumentsField({ control, index }: InvoiceDocumentsFieldProps) {
         control,
         name: `termsAndConditions.${index}.value`,
     });
-    const [showMore, setShowMore] = useState(false);
+    const [newDocumentName, setNewDocumentName] = useState("");
 
     const selected = valuesField.value?.length
         ? valuesField.value
@@ -194,52 +183,66 @@ function InvoiceDocumentsField({ control, index }: InvoiceDocumentsFieldProps) {
             ? valueField.value.split(",").map(name => name.trim()).filter(Boolean)
             : [];
 
-    const coreNames = [...PRIMARY_INVOICE_DOCUMENT_OPTIONS];
-    const moreDocumentNames = INVOICE_DOCUMENT_OPTIONS.filter(name => !coreNames.includes(name));
-    const extraSelected = selected.filter(name => !coreNames.includes(name));
+    const presetNames = [...INVOICE_DOCUMENT_OPTIONS];
+    const customSelected = selected.filter(
+        name => !presetNames.some(preset => preset.toLowerCase() === name.toLowerCase()),
+    );
 
     const updateSelection = (nextValues: string[]) => {
-        const ordered = [
-            ...coreNames.filter(name => nextValues.includes(name)),
-            ...nextValues.filter(name => !coreNames.includes(name)),
-        ];
-        valuesField.onChange(ordered);
-        valueField.onChange(buildInvoiceDocumentsValue(ordered));
+        valuesField.onChange(nextValues);
+        valueField.onChange(buildInvoiceDocumentsValue(nextValues));
     };
 
-    const toggleDocument = (name: string, checked: boolean) => {
+    const togglePresetDocument = (name: string, checked: boolean) => {
         const next = checked
-            ? selected.includes(name)
+            ? selected.some(selectedName => selectedName.toLowerCase() === name.toLowerCase())
                 ? selected
                 : [...selected, name]
-            : selected.filter(selectedName => selectedName !== name);
+            : selected.filter(selectedName => selectedName.toLowerCase() !== name.toLowerCase());
         updateSelection(next);
+    };
+
+    const addDocument = () => {
+        const name = newDocumentName.trim();
+        if (!name) return;
+
+        const alreadyAdded = selected.some(
+            selectedName => selectedName.toLowerCase() === name.toLowerCase(),
+        );
+        if (!alreadyAdded) {
+            updateSelection([...selected, name]);
+        }
+        setNewDocumentName("");
     };
 
     return (
         <div className="space-y-3 py-1">
             <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {coreNames.map(name => (
+                {presetNames.map(name => (
                     <label key={name} className="flex items-center gap-2 text-sm cursor-pointer">
                         <Checkbox
-                            checked={selected.includes(name)}
-                            onCheckedChange={checked => toggleDocument(name, checked === true)}
+                            checked={selected.some(
+                                selectedName => selectedName.toLowerCase() === name.toLowerCase(),
+                            )}
+                            onCheckedChange={checked => togglePresetDocument(name, checked === true)}
                         />
                         {name}
                     </label>
                 ))}
             </div>
 
-            {extraSelected.length > 0 && (
+            {customSelected.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                    {extraSelected.map(name => (
+                    {customSelected.map(name => (
                         <Badge key={name} variant="secondary" className="gap-1 pr-1">
                             {name}
                             <button
                                 type="button"
                                 aria-label={`Remove ${name}`}
                                 className="rounded-full p-0.5 hover:bg-muted"
-                                onClick={() => toggleDocument(name, false)}
+                                onClick={() =>
+                                    updateSelection(selected.filter(selectedName => selectedName !== name))
+                                }
                             >
                                 <X className="h-3 w-3" />
                             </button>
@@ -248,42 +251,29 @@ function InvoiceDocumentsField({ control, index }: InvoiceDocumentsFieldProps) {
                 </div>
             )}
 
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowMore(open => !open)}
-            >
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                Add More
-                {showMore ? (
-                    <ChevronUp className="ml-1 h-3.5 w-3.5" />
-                ) : (
-                    <ChevronDown className="ml-1 h-3.5 w-3.5" />
-                )}
-            </Button>
-
-            {showMore && (
-                <div className="rounded-md border bg-muted/20 p-3">
-                    {moreDocumentNames.length > 0 ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {moreDocumentNames.map(name => (
-                                <label key={name} className="flex items-center gap-2 text-sm cursor-pointer">
-                                    <Checkbox
-                                        checked={selected.includes(name)}
-                                        onCheckedChange={checked => toggleDocument(name, checked === true)}
-                                    />
-                                    {name}
-                                </label>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="text-xs text-muted-foreground">
-                            No additional document options are configured.
-                        </p>
-                    )}
-                </div>
-            )}
+            <div className="flex flex-col sm:flex-row gap-2">
+                <Input
+                    value={newDocumentName}
+                    onChange={event => setNewDocumentName(event.target.value)}
+                    placeholder="Add another document name"
+                    maxLength={150}
+                    onKeyDown={event => {
+                        if (event.key === "Enter") {
+                            event.preventDefault();
+                            addDocument();
+                        }
+                    }}
+                />
+                <Button
+                    type="button"
+                    size="sm"
+                    onClick={addDocument}
+                    disabled={!newDocumentName.trim()}
+                >
+                    <Plus className="mr-1 h-3.5 w-3.5" />
+                    Add
+                </Button>
+            </div>
 
             {fieldState.error && (
                 <p className="text-xs text-destructive">{fieldState.error.message}</p>
