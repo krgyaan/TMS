@@ -4,8 +4,9 @@ import { sql } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import type IORedis from "ioredis";
-import { Queue } from "bullmq";
 import { ClaudeUsageService } from "@/modules/master/claude-usage/claude-usage.service";
+import { QUEUE_DEFINITIONS, QUEUE_REGISTRY, type QueueRegistry } from "@/infra/queue/queue.constants";
+import { REDIS_CONNECTION } from "@/infra/redis/redis.module";
 
 export interface WorkerHeartbeat {
     pid?: number;
@@ -19,32 +20,14 @@ export interface HealthResult {
     data: Record<string, unknown>;
 }
 
-const WORKER_KEYS: Record<string, string> = {
-    followup: "worker:followup",
-    accountChecklist: "worker:account-checklist",
-    videoProcessing: "worker:video-processing",
-    genericMail: "worker:generic-mail",
-    tally: "worker:tally",
-};
-
-const QUEUE_DEFINITIONS: { key: string; token: string }[] = [
-    { key: "followup-mail-queue", token: "FOLLOWUP_QUEUE" },
-    { key: "checklist-mail-queue", token: "CHECKLIST_QUEUE" },
-    { key: "video-processing-queue", token: "VIDEO_PROCESSING_QUEUE" },
-    { key: "generic-mail-queue", token: "GENERIC_QUEUE" },
-];
-
 @Injectable()
 export class HealthService implements OnApplicationBootstrap {
     private readonly logger = new Logger(HealthService.name);
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        @Inject("REDIS_CONNECTION") private readonly redis: IORedis | null,
-        @Inject("FOLLOWUP_QUEUE") private readonly followupQueue: Queue,
-        @Inject("CHECKLIST_QUEUE") private readonly checklistQueue: Queue,
-        @Inject("VIDEO_PROCESSING_QUEUE") private readonly videoProcessingQueue: Queue,
-        @Inject("GENERIC_QUEUE") private readonly genericQueue: Queue,
+        @Inject(REDIS_CONNECTION) private readonly redis: IORedis | null,
+        @Inject(QUEUE_REGISTRY) private readonly queueRegistry: QueueRegistry,
         private readonly claudeUsageService: ClaudeUsageService,
         private readonly configService: ConfigService,
     ) {}
@@ -90,13 +73,8 @@ export class HealthService implements OnApplicationBootstrap {
         }
     }
 
-    private queues(): Record<string, Queue> {
-        return {
-            "followup-mail-queue": this.followupQueue,
-            "checklist-mail-queue": this.checklistQueue,
-            "video-processing-queue": this.videoProcessingQueue,
-            "generic-mail-queue": this.genericQueue,
-        };
+    private queues(): QueueRegistry {
+        return this.queueRegistry;
     }
 
     async getHealth(): Promise<HealthResult> {
@@ -238,7 +216,7 @@ export class HealthService implements OnApplicationBootstrap {
         if (!this.redis || this.redis.status !== 'ready') {
             const details: Record<string, { status: string; error: string }> = {};
             for (const def of QUEUE_DEFINITIONS) {
-                details[def.key] = { status: "down", error: "redis connection unavailable" };
+                details[def.name] = { status: "down", error: "redis connection unavailable" };
             }
             return { status: "down", data: details };
         }
@@ -248,15 +226,21 @@ export class HealthService implements OnApplicationBootstrap {
         let degraded = false;
 
         for (const def of QUEUE_DEFINITIONS) {
-            const queue = queues[def.key];
+            const queue = queues.get(def.name);
+            if (!queue) {
+                details[def.name] = { error: "queue not registered" };
+                degraded = true;
+                continue;
+            }
             try {
                 const counts = (await queue.getJobCounts("waiting", "active", "delayed", "failed", "completed")) as Record<string, number | undefined>;
-                details[def.key] = { ...counts };
-                if ((counts.failed ?? 0) > 0 || (counts.active ?? 0) > 0) {
+                details[def.name] = { ...counts };
+                // Only flag genuine backlog; normal in-flight work or retained failed jobs are not degradation.
+                if ((counts.waiting ?? 0) > 100) {
                     degraded = true;
                 }
             } catch (err: unknown) {
-                details[def.key] = {
+                details[def.name] = {
                     error: err instanceof Error ? err.message : String(err),
                 };
                 degraded = true;
@@ -272,8 +256,8 @@ export class HealthService implements OnApplicationBootstrap {
     private async checkWorkers(): Promise<HealthResult> {
         if (!this.redis || this.redis.status !== 'ready') {
             const details: Record<string, { status: string; error: string }> = {};
-            for (const key of Object.keys(WORKER_KEYS)) {
-                details[key] = { status: "down", error: "redis connection unavailable" };
+            for (const def of QUEUE_DEFINITIONS) {
+                details[def.name] = { status: "down", error: "redis connection unavailable" };
             }
             return { status: "down", data: details };
         }
@@ -281,18 +265,18 @@ export class HealthService implements OnApplicationBootstrap {
         const details: Record<string, { status: "up" | "stale" | "down"; lastSeen?: string; pid?: number; queue?: string; error?: string }> = {};
         let degraded = false;
 
-        for (const [name, redisKey] of Object.entries(WORKER_KEYS)) {
+        for (const def of QUEUE_DEFINITIONS) {
             try {
-                const raw = await this.redis.get(redisKey);
+                const raw = await this.redis.get(def.heartbeatKey);
                 if (!raw) {
-                    details[name] = { status: "down" };
+                    details[def.name] = { status: "down" };
                     degraded = true;
                     continue;
                 }
                 const parsed = JSON.parse(raw) as WorkerHeartbeat;
                 const lastSeen = parsed.lastSeen ? Date.parse(parsed.lastSeen) : NaN;
                 const stale = Number.isNaN(lastSeen) || Date.now() - lastSeen > 30_000;
-                details[name] = {
+                details[def.name] = {
                     status: stale ? "stale" : "up",
                     lastSeen: parsed.lastSeen,
                     pid: parsed.pid,
@@ -300,7 +284,7 @@ export class HealthService implements OnApplicationBootstrap {
                 };
                 if (stale) degraded = true;
             } catch (err: unknown) {
-                details[name] = {
+                details[def.name] = {
                     status: "down",
                     error: err instanceof Error ? err.message : String(err),
                 };
