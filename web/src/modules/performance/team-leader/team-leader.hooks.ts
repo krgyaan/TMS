@@ -5,12 +5,12 @@ import type { PerformanceQuery } from "./team-leader.types";
 export const leaderPerformanceKeys = {
     root: ["performance"] as const,
 
-    summary: (q: any) => [...leaderPerformanceKeys.root, "summary", q] as const,
-    outcomes: (q: any) => [...leaderPerformanceKeys.root, "outcomes", q] as const,
-    stageMatrix: (q: any) => [...leaderPerformanceKeys.root, "stage-matrix", q] as const,
-    tenders: (q: any) => [...leaderPerformanceKeys.root, "tenders", q] as const,
-    trends: (q: any) => [...leaderPerformanceKeys.root, "trends", q] as const,
-    scoring: (q: any) => [...leaderPerformanceKeys.root, "scoring", q] as const,
+    summary: (q: PerformanceQuery) => [...leaderPerformanceKeys.root, "summary", q] as const,
+    outcomes: (q: PerformanceQuery) => [...leaderPerformanceKeys.root, "outcomes", q] as const,
+    stageMatrix: (q: PerformanceQuery) => [...leaderPerformanceKeys.root, "stage-matrix", q] as const,
+    tenders: (q: PerformanceQuery) => [...leaderPerformanceKeys.root, "tenders", q] as const,
+    trends: (q: PerformanceQuery) => [...leaderPerformanceKeys.root, "trends", q] as const,
+    scoring: (q: PerformanceQuery) => [...leaderPerformanceKeys.root, "scoring", q] as const,
 };
 
 /* ===================== SUMMARY ===================== */

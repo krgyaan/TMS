@@ -20,7 +20,6 @@ export const getStageMatrix = async (params: PerformanceQuery): Promise<StageMat
 
 export const getTenderList = async (params: PerformanceQuery): Promise<TenderListRow[]> => {
     const res = await api.get("/performance/team-leader/tenders", { params });
-    console.log("Tender List API Response:", res.data);
     return res.data;
 };
 
