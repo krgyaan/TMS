@@ -63,8 +63,8 @@ interface KpiItem {
 
 export default function TeamLeaderPerformance() {
     const [userId, setUserId] = useState<number | null>(null);
-    const [fromDate, setFromDate] = useState<string | null>("");
-    const [toDate, setToDate] = useState<string | null>("");
+    const [fromDate, setFromDate] = useState<string | null>(null);
+    const [toDate, setToDate] = useState<string | null>(null);
     const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
     const navigate = useNavigate();
 

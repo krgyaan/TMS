@@ -15,11 +15,13 @@ export const leaderPerformanceKeys = {
 
 /* ===================== SUMMARY ===================== */
 
+const isQueryReady = (q: PerformanceQuery) => !!q.userId && !!q.fromDate && !!q.toDate;
+
 export const usePerformanceSummary = (query: PerformanceQuery) => {
     return useQuery({
         queryKey: leaderPerformanceKeys.summary(query),
         queryFn: () => getPerformanceSummary(query),
-        enabled: !!query.userId,
+        enabled: isQueryReady(query),
     });
 };
 
@@ -29,7 +31,7 @@ export const usePerformanceOutcomes = (query: PerformanceQuery) => {
     return useQuery({
         queryKey: leaderPerformanceKeys.outcomes(query),
         queryFn: () => getPerformanceOutcomes(query),
-        enabled: !!query.userId,
+        enabled: isQueryReady(query),
     });
 };
 
@@ -39,7 +41,7 @@ export const useStageMatrix = (query: PerformanceQuery) => {
     return useQuery({
         queryKey: leaderPerformanceKeys.stageMatrix(query),
         queryFn: () => getStageMatrix(query),
-        enabled: !!query.userId,
+        enabled: isQueryReady(query),
     });
 };
 
@@ -47,19 +49,19 @@ export const useTenderList = (query: PerformanceQuery) =>
     useQuery({
         queryKey: leaderPerformanceKeys.tenders(query),
         queryFn: () => getTenderList(query),
-        enabled: !!query.userId,
+        enabled: isQueryReady(query),
     });
 
 export const usePerformanceTrends = (query: PerformanceQuery) =>
     useQuery({
         queryKey: leaderPerformanceKeys.trends(query),
         queryFn: () => getPerformanceTrends(query),
-        enabled: !!query.userId,
+        enabled: isQueryReady(query),
     });
 
 export const useExecutiveScoring = (query: PerformanceQuery) =>
     useQuery({
         queryKey: leaderPerformanceKeys.scoring(query),
         queryFn: () => getExecutiveScoring(query),
-        enabled: !!query.userId,
+        enabled: isQueryReady(query),
     });
