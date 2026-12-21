@@ -125,6 +125,7 @@ export default function EditPurchaseOrderPage() {
     const [isAddPartyOpen, setIsAddPartyOpen] = useState(false);
     const [isShipToPartyOpen, setIsShipToPartyOpen] = useState(false);
     const [partyCreationType, setPartyCreationType] = useState<"seller" | "ship_to">("seller");
+    const [autoSelectSellerId, setAutoSelectSellerId] = useState<string | null>(null);
 
     const form = useForm<PurchaseOrderFormValues>({
         resolver: zodResolver(purchaseOrderFormSchema),
@@ -150,8 +151,19 @@ export default function EditPurchaseOrderPage() {
     const selectedUserId = form.watch("selectedUserId");
     const activeTeamMembers = useMemo(() => (teamMembers || []).filter((u: any) => u.isActive), [teamMembers]);
 
-    const { sellerPersons, seedInitialSelection: seedVendorPerson } = useSellerContactPerson(form, { autoSelectFirstOnLoad: false });
-    const { sellerGsts, isLoading: isSellerGstsLoading, seedInitialSelection: seedSellerGst } = useSellerGstSelection(form);
+    const selectedSellerRow = sellerRows.find(p => String(p.id) === selectedSellerId);
+
+    const { sellerPersons, seedInitialSelection: seedVendorPerson } = useSellerContactPerson(form, {
+        autoSelectFirstOnLoad: false,
+        autoSelectFirstForSellerId: autoSelectSellerId,
+    });
+    const { sellerGsts, isLoading: isSellerGstsLoading, seedInitialSelection: seedSellerGst } = useSellerGstSelection(form, {
+        autoSelectFirstForSellerId: autoSelectSellerId,
+        fallbackAddress:
+            autoSelectSellerId && autoSelectSellerId === selectedSellerId
+                ? selectedSellerRow?.address || ""
+                : undefined,
+    });
 
     const sellerPersonOptions = useMemo(() => sellerPersons.map(p => ({ id: String(p.id), name: p.name || "Unnamed person" })), [sellerPersons]);
     const sellerGstOptions = useMemo(
@@ -171,14 +183,16 @@ export default function EditPurchaseOrderPage() {
         if (!party) return;
         autoFilledSellerRef.current = selectedSellerId;
         form.setValue("sellerName", formatVendorName(party.name || ""));
-        form.setValue("sellerAddress", party.address || "");
+        if (autoSelectSellerId !== selectedSellerId) {
+            form.setValue("sellerAddress", party.address || "");
+        }
         form.setValue("sellerPanNo", party.pan || "");
         form.setValue("sellerMsmeNo", party.msme || "");
         // Contact person is deliberately not written here: the seller effect used
         // to fill the same fields as "Quick Fill from Team Member", and whichever
         // ran last won. Vendor-side contact now lives in vendorContactPerson* and
         // is handled by useSellerContactPerson.
-    }, [selectedSellerId, sellerRows, form]);
+    }, [selectedSellerId, sellerRows, form, autoSelectSellerId]);
 
     useEffect(() => {
         if (!selectedPartyId || selectedPartyId === "__create_new__") return;
@@ -290,7 +304,14 @@ export default function EditPurchaseOrderPage() {
             // Select the just-created (or de-duplicated) party so the user does
             // not add the same seller again from the picker.
             if (created?.id != null) {
-                form.setValue(partyCreationType === "seller" ? "sellerId" : "partyId", String(created.id));
+                const createdId = String(created.id);
+                if (partyCreationType === "seller") {
+                    setAutoSelectSellerId(createdId);
+                    form.setValue("sellerId", createdId);
+                    form.setValue("sellerName", formatVendorName(created.name || partyData.name));
+                } else {
+                    form.setValue("partyId", createdId);
+                }
             }
             toast.success(`Party "${partyData.name}" has been added successfully.`);
             setIsAddPartyOpen(false);
@@ -481,6 +502,7 @@ export default function EditPurchaseOrderPage() {
                                     title="Add New Seller"
                                     description="Add a new party to use as a seller."
                                     showAlias={false}
+                                    variant="seller"
                                     open={isAddPartyOpen}
                                     onOpenChange={open => {
                                         setIsAddPartyOpen(open);
@@ -489,128 +511,130 @@ export default function EditPurchaseOrderPage() {
                                     onSubmit={handleAddNewParty}
                                     isLoading={createPartyMutation.isPending}
                                 />
-                                <AsyncSelectField
-                                    control={form.control}
-                                    name="sellerId"
-                                    label="Select Existing Seller"
-                                    options={sellerOptions}
-                                    placeholder="Choose a seller..."
-                                    onSearch={onSellerSearch}
-                                    isLoading={isSellerLoading}
-                                />
-                                <SelectField
-                                    control={form.control}
-                                    name="sellerGstId"
-                                    label="GST Registration"
-                                    options={sellerGstOptions}
-                                    placeholder={
-                                        !selectedSellerId
-                                            ? "Select a vendor first"
-                                            : isSellerGstsLoading
-                                              ? "Loading GSTs..."
-                                              : sellerGsts.length === 0
-                                                ? "No GSTs saved for this vendor"
-                                                : "Select a GST..."
-                                    }
-                                    disabled={!selectedSellerId || sellerGsts.length === 0}
-                                    valueType="string"
-                                />
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                                    <FieldWrapper
+                                <div className="space-y-4">
+                                    <AsyncSelectField
                                         control={form.control}
-                                        name="sellerName"
-                                        label={
-                                            <>
-                                                Seller Name <span className="text-destructive">*</span>
-                                            </>
-                                        }
-                                    >
-                                        {field => (
-                                            <Input
-                                                {...field}
-                                                placeholder="Enter seller name"
-                                                onBlur={() => {
-                                                    field.onChange(formatVendorName(field.value));
-                                                    field.onBlur();
-                                                }}
+                                        name="sellerId"
+                                        label="Select Existing Seller"
+                                        options={sellerOptions}
+                                        placeholder="Choose a seller..."
+                                        onSearch={onSellerSearch}
+                                        isLoading={isSellerLoading}
+                                    />
+                                    {selectedSellerId && selectedSellerId !== "" && (
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name="sellerName"
+                                                label={
+                                                    <>
+                                                        Seller Name <span className="text-destructive">*</span>
+                                                    </>
+                                                }
+                                            >
+                                                {field => (
+                                                    <Input
+                                                        {...field}
+                                                        placeholder="Enter seller name"
+                                                        onBlur={() => {
+                                                            field.onChange(formatVendorName(field.value));
+                                                            field.onBlur();
+                                                        }}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name="sellerAddress"
+                                                label={
+                                                    <>
+                                                        <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        Seller Address
+                                                    </>
+                                                }
+                                            >
+                                                {field => <Textarea {...field} placeholder="Enter complete address" rows={2} />}
+                                            </FieldWrapper>
+                                            <SelectField
+                                                control={form.control}
+                                                name="sellerGstId"
+                                                label="GST Registration"
+                                                options={sellerGstOptions}
+                                                placeholder={
+                                                    isSellerGstsLoading
+                                                        ? "Loading GSTs..."
+                                                        : sellerGsts.length === 0
+                                                          ? "No GSTs saved for this vendor"
+                                                          : "Select a GST..."
+                                                }
+                                                disabled={sellerGsts.length === 0}
+                                                valueType="string"
                                             />
-                                        )}
-                                    </FieldWrapper>
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="sellerEmail"
-                                        label={
-                                            <>
-                                                <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                Seller Email
-                                            </>
-                                        }
-                                    >
-                                        {field => <Input {...field} type="email" placeholder="seller@example.com" />}
-                                    </FieldWrapper>
-                                    <FieldWrapper control={form.control} name="sellerGstNo" label="GST Number">
-                                        {field => (
-                                            <Input
-                                                {...field}
-                                                placeholder="e.g. 27ABCDE1234F1Z5"
-                                                className="font-mono"
-                                                maxLength={15}
-                                                onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                            />
-                                        )}
-                                    </FieldWrapper>
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="sellerAddress"
-                                        label={
-                                            <>
-                                                <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                Seller Address
-                                            </>
-                                        }
-                                    >
-                                        {field => <Textarea {...field} placeholder="Enter complete address" rows={2} />}
-                                    </FieldWrapper>
-                                    <FieldWrapper control={form.control} name="sellerPanNo" label="PAN Number">
-                                        {field => (
-                                            <Input
-                                                {...field}
-                                                placeholder="e.g. ABCDE1234F"
-                                                className="font-mono"
-                                                maxLength={10}
-                                                onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                            />
-                                        )}
-                                    </FieldWrapper>
-                                    <FieldWrapper control={form.control} name="sellerMsmeNo" label="MSME Number">
-                                        {field => (
-                                            <Input
-                                                {...field}
-                                                placeholder="e.g. UDYAM-XX-00-0000000"
-                                                className="font-mono"
-                                                onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                            />
-                                        )}
-                                    </FieldWrapper>
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="sellerCinNo"
-                                        label={
-                                            <>
-                                                <Building2 className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                Seller CIN Number
-                                            </>
-                                        }
-                                    >
-                                        {field => (
-                                            <Input
-                                                {...field}
-                                                placeholder="e.g. U74999KA2020PTC123456"
-                                                className="font-mono"
-                                                onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                            />
-                                        )}
-                                    </FieldWrapper>
+                                            <FieldWrapper control={form.control} name="sellerGstNo" label="GST Number">
+                                                {field => (
+                                                    <Input
+                                                        {...field}
+                                                        placeholder="e.g. 27ABCDE1234F1Z5"
+                                                        className="font-mono"
+                                                        maxLength={15}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+                                            <FieldWrapper control={form.control} name="sellerPanNo" label="PAN Number">
+                                                {field => (
+                                                    <Input
+                                                        {...field}
+                                                        placeholder="e.g. ABCDE1234F"
+                                                        className="font-mono"
+                                                        maxLength={10}
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+                                            <FieldWrapper control={form.control} name="sellerMsmeNo" label="MSME Number">
+                                                {field => (
+                                                    <Input
+                                                        {...field}
+                                                        placeholder="e.g. UDYAM-XX-00-0000000"
+                                                        className="font-mono"
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name="sellerEmail"
+                                                label={
+                                                    <>
+                                                        <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        Seller Email
+                                                    </>
+                                                }
+                                            >
+                                                {field => <Input {...field} type="email" placeholder="seller@example.com" />}
+                                            </FieldWrapper>
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name="sellerCinNo"
+                                                label={
+                                                    <>
+                                                        <Building2 className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        Seller CIN Number
+                                                    </>
+                                                }
+                                            >
+                                                {field => (
+                                                    <Input
+                                                        {...field}
+                                                        placeholder="e.g. U74999KA2020PTC123456"
+                                                        className="font-mono"
+                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                             {/* ── Ship To Details ── */}

@@ -973,11 +973,15 @@ export class PurchaseOrderService {
                         address: null,
                     });
 
-                    await tx.insert(vendorGsts).values({
-                        orgId: created.id,
-                        gstState: body.gstState || null,
-                        gstNo: body.gstNo || null,
-                    });
+                    const gstNo = (body.gstNo || "").trim();
+                    if (gstNo) {
+                        await tx.insert(vendorGsts).values({
+                            orgId: created.id,
+                            gstState: body.gstState || null,
+                            gstNo,
+                            address: body.address || null,
+                        });
+                    }
 
                     return created;
                 });
@@ -2026,9 +2030,10 @@ export class PurchaseOrderService {
                 id: vendorGsts.id,
                 gstNo: vendorGsts.gstNo,
                 gstState: vendorGsts.gstState,
-                address: vendorGsts.address,
+                address: sql<string | null>`COALESCE(${vendorGsts.address}, ${vendorOrganizations.address})`,
             })
             .from(vendorGsts)
+            .leftJoin(vendorOrganizations, eq(vendorGsts.orgId, vendorOrganizations.id))
             .where(eq(vendorGsts.orgId, orgId))
             .orderBy(asc(vendorGsts.id));
     }

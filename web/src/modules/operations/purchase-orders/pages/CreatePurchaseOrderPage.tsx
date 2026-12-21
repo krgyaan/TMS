@@ -126,6 +126,7 @@ export default function CreatePurchaseOrderPage() {
     const [isAddPartyOpen, setIsAddPartyOpen] = useState(false);
     const [isShipToPartyOpen, setIsShipToPartyOpen] = useState(false);
     const [partyCreationType, setPartyCreationType] = useState<"seller" | "ship_to">("seller");
+    const [autoSelectSellerId, setAutoSelectSellerId] = useState<string | null>(null);
 
     const form = useForm<PurchaseOrderFormValues>({
         resolver: zodResolver(purchaseOrderFormSchema),
@@ -150,8 +151,15 @@ export default function CreatePurchaseOrderPage() {
     const selectedUserId = form.watch("selectedUserId");
     const activeTeamMembers = useMemo(() => (teamMembers || []).filter((u: any) => u.isActive), [teamMembers]);
 
-    const { sellerPersons } = useSellerContactPerson(form);
-    const { sellerGsts, isLoading: isSellerGstsLoading } = useSellerGstSelection(form);
+    const selectedSellerRow = sellerRows.find(p => String(p.id) === selectedSellerId);
+
+    const { sellerPersons } = useSellerContactPerson(form, {
+        autoSelectFirstForSellerId: autoSelectSellerId,
+    });
+    const { sellerGsts, isLoading: isSellerGstsLoading } = useSellerGstSelection(form, {
+        autoSelectFirstForSellerId: autoSelectSellerId,
+        fallbackAddress: selectedSellerRow?.address || "",
+    });
 
     const sellerPersonOptions = useMemo(() => sellerPersons.map(p => ({ id: String(p.id), name: p.name || "Unnamed person" })), [sellerPersons]);
     const sellerGstOptions = useMemo(
@@ -171,7 +179,6 @@ export default function CreatePurchaseOrderPage() {
         if (!party) return;
         autoFilledSellerRef.current = selectedSellerId;
         form.setValue("sellerName", formatVendorName(party.name || ""));
-        form.setValue("sellerAddress", party.address || "");
         form.setValue("sellerPanNo", party.pan || "");
         form.setValue("sellerMsmeNo", party.msme || "");
         // Contact person is deliberately not written here: the seller effect used
@@ -223,7 +230,14 @@ export default function CreatePurchaseOrderPage() {
             // Select the just-created (or de-duplicated) party so the user does
             // not add the same seller again from the picker.
             if (created?.id != null) {
-                form.setValue(partyCreationType === "seller" ? "sellerId" : "partyId", String(created.id));
+                const createdId = String(created.id);
+                if (partyCreationType === "seller") {
+                    setAutoSelectSellerId(createdId);
+                    form.setValue("sellerId", createdId);
+                    form.setValue("sellerName", formatVendorName(created.name || partyData.name));
+                } else {
+                    form.setValue("partyId", createdId);
+                }
             }
             toast.success(`Party "${partyData.name}" has been added successfully.`);
             setIsAddPartyOpen(false);
@@ -386,6 +400,7 @@ export default function CreatePurchaseOrderPage() {
                                     title="Add New Seller"
                                     description="Add a new party to use as a seller."
                                     showAlias={false}
+                                    variant="seller"
                                     open={isAddPartyOpen}
                                     onOpenChange={open => {
                                         setIsAddPartyOpen(open);
@@ -395,7 +410,7 @@ export default function CreatePurchaseOrderPage() {
                                     isLoading={createPartyMutation.isPending}
                                 />
                                 <p className="text-sm text-muted-foreground mb-4">Select or enter seller/vendor details</p>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-4">
                                     <AsyncSelectField
                                         control={form.control}
                                         name="sellerId"
@@ -405,25 +420,8 @@ export default function CreatePurchaseOrderPage() {
                                         onSearch={onSellerSearch}
                                         isLoading={isSellerLoading}
                                     />
-                                    <SelectField
-                                        control={form.control}
-                                        name="sellerGstId"
-                                        label="GST Registration"
-                                        options={sellerGstOptions}
-                                        placeholder={
-                                            !selectedSellerId
-                                                ? "Select a vendor first"
-                                                : isSellerGstsLoading
-                                                  ? "Loading GSTs..."
-                                                  : sellerGsts.length === 0
-                                                    ? "No GSTs saved for this vendor"
-                                                    : "Select a GST..."
-                                        }
-                                        disabled={!selectedSellerId || sellerGsts.length === 0}
-                                        valueType="string"
-                                    />
                                     {selectedSellerId && selectedSellerId !== "" && (
-                                        <>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                             <FieldWrapper
                                                 control={form.control}
                                                 name="sellerName"
@@ -446,16 +444,31 @@ export default function CreatePurchaseOrderPage() {
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
-                                                name="sellerEmail"
+                                                name="sellerAddress"
                                                 label={
                                                     <>
-                                                        <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Seller Email
+                                                        <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        Seller Address
                                                     </>
                                                 }
                                             >
-                                                {field => <Input {...field} type="email" placeholder="seller@example.com" />}
+                                                {field => <Textarea {...field} placeholder="Enter complete address" rows={2} />}
                                             </FieldWrapper>
+                                            <SelectField
+                                                control={form.control}
+                                                name="sellerGstId"
+                                                label="GST Registration"
+                                                options={sellerGstOptions}
+                                                placeholder={
+                                                    isSellerGstsLoading
+                                                        ? "Loading GSTs..."
+                                                        : sellerGsts.length === 0
+                                                          ? "No GSTs saved for this vendor"
+                                                          : "Select a GST..."
+                                                }
+                                                disabled={sellerGsts.length === 0}
+                                                valueType="string"
+                                            />
                                             <FieldWrapper control={form.control} name="sellerGstNo" label="GST Number">
                                                 {field => (
                                                     <Input
@@ -466,18 +479,6 @@ export default function CreatePurchaseOrderPage() {
                                                         onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
-                                            </FieldWrapper>
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name="sellerAddress"
-                                                label={
-                                                    <>
-                                                        <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Seller Address
-                                                    </>
-                                                }
-                                            >
-                                                {field => <Textarea {...field} placeholder="Enter complete address" rows={2} />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="sellerPanNo" label="PAN Number">
                                                 {field => (
@@ -502,6 +503,18 @@ export default function CreatePurchaseOrderPage() {
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
+                                                name="sellerEmail"
+                                                label={
+                                                    <>
+                                                        <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        Seller Email
+                                                    </>
+                                                }
+                                            >
+                                                {field => <Input {...field} type="email" placeholder="seller@example.com" />}
+                                            </FieldWrapper>
+                                            <FieldWrapper
+                                                control={form.control}
                                                 name="sellerCinNo"
                                                 label={
                                                     <>
@@ -519,7 +532,7 @@ export default function CreatePurchaseOrderPage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                        </>
+                                        </div>
                                     )}
                                 </div>
                             </div>
