@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import type { Queue } from "bullmq";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import type { Logger } from "winston";
@@ -7,8 +8,9 @@ import { TallyDisabledError, TallyValidationError } from "../errors/tally.errors
 import { ImprestVoucherSource } from "../sources/imprest-voucher.source";
 import { TALLY_CONFIG } from "../tally.constants";
 import { TallyVoucherPreflightService } from "../preflight/tally-voucher-preflight.service";
-import { TALLY_POST_VOUCHER_JOB, TALLY_VOUCHER_QUEUE } from "./tally-queue.constants";
+import { TALLY_POST_VOUCHER_JOB } from "./tally-queue.constants";
 import { TallySyncLedgerStore } from "./tally-sync-ledger.store";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
 
 const VOUCHER_JOB_ATTEMPTS = 3;
 const VOUCHER_JOB_BACKOFF_MS = 30_000;
@@ -27,7 +29,7 @@ export interface EnqueueVoucherResult {
 @Injectable()
 export class TallyVoucherQueueService {
     constructor(
-        @Optional() @Inject(TALLY_VOUCHER_QUEUE) private readonly queue: Queue | null,
+        @InjectQueue(QUEUE_NAMES.tallyVoucher) private readonly queue: Queue,
         private readonly source: ImprestVoucherSource,
         private readonly preflight: TallyVoucherPreflightService,
         private readonly store: TallySyncLedgerStore,

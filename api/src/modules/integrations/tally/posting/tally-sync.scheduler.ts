@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import { Cron } from "@nestjs/schedule";
 import type { Queue } from "bullmq";
 import { sql } from "drizzle-orm";
@@ -9,8 +10,9 @@ import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@db";
 import { toIstIsoDate } from "../dates/ist-date";
 import { TALLY_CONFIG } from "../tally.constants";
-import { TALLY_RECONCILE_JOB, TALLY_SYNC_LEDGERS_JOB, TALLY_VOUCHER_QUEUE } from "./tally-queue.constants";
+import { TALLY_RECONCILE_JOB, TALLY_SYNC_LEDGERS_JOB } from "./tally-queue.constants";
 import { TallyVoucherQueueService } from "./tally-voucher-queue.service";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
 
 const RECONCILE_LOCK = "tally-reconcile-cron";
 const LEDGER_SYNC_LOCK = "tally-ledger-sync-cron";
@@ -24,7 +26,7 @@ const RECONCILE_SLOT_MS = 10 * 60 * 1000;
 @Injectable()
 export class TallySyncScheduler {
     constructor(
-        @Optional() @Inject(TALLY_VOUCHER_QUEUE) private readonly queue: Queue | null,
+        @InjectQueue(QUEUE_NAMES.tallyVoucher) private readonly queue: Queue,
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(TALLY_CONFIG) private readonly config: TallyConfig,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
