@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle, CheckCircle2, Clock, FileText, Sparkles, XCircle } from "lucide-react";
+import { CheckCircle, CheckCircle2, Clock, FileText, XCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
@@ -7,7 +7,7 @@ import { useAllVendorWorkOrders, useVendorWorkOrderApprovalCounts } from "@/hook
 import { useLocation } from "react-router-dom";
 import VendorWorkOrderListPage from "@/modules/operations/vendor-work-orders/VendorWorkOrderListPage";
 
-type VwoTab = "pending" | "approved" | "rejected" | "new" | "closed" | "invoicePending";
+type VwoTab = "pending" | "approved" | "rejected" | "closed" | "invoicePending";
 
 interface TabConfig {
     key: VwoTab;
@@ -23,22 +23,15 @@ const VendorWorkOrderTabsPage: React.FC = () => {
 
     const isAccounts = isAccountsSection;
 
-    const tabsConfig: TabConfig[] = isAccounts
-        ? [
-            { key: "pending", label: "Pending", icon: <Clock className="h-4 w-4" />, status: "pending" },
-            { key: "approved", label: "Approved", icon: <CheckCircle className="h-4 w-4" />, status: "approved" },
-            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
-            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
-            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
-          ]
-        : [
-            { key: "new", label: "New", icon: <Sparkles className="h-4 w-4" />, status: undefined },
-            { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
-            { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
-            { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
-          ];
+    const tabsConfig: TabConfig[] = [
+        { key: "pending", label: "Pending", icon: <Clock className="h-4 w-4" />, status: "pending" },
+        { key: "approved", label: "Approved", icon: <CheckCircle className="h-4 w-4" />, status: "approved" },
+        { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
+        { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
+        { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
+    ];
 
-    const defaultTab: VwoTab = isAccounts ? "pending" : "new";
+    const defaultTab: VwoTab = "pending";
     const storageKey = isAccounts ? "vendor-work-orders-accounts" : "vendor-work-orders-operations";
 
     const { activeTab, setActiveTab, search, setSearch } = usePersistentTableState<VwoTab>({
@@ -46,7 +39,15 @@ const VendorWorkOrderTabsPage: React.FC = () => {
         defaultTab,
     });
 
-    const currentTab = tabsConfig.find((t) => t.key === activeTab) ?? tabsConfig[0];
+    const validActiveTab: VwoTab = tabsConfig.some((t) => t.key === activeTab) ? activeTab : defaultTab;
+
+    React.useEffect(() => {
+        if (validActiveTab !== activeTab) {
+            setActiveTab(validActiveTab);
+        }
+    }, [activeTab, validActiveTab, setActiveTab]);
+
+    const currentTab = tabsConfig.find((t) => t.key === validActiveTab) ?? tabsConfig[0];
 
     const { data: counts } = useVendorWorkOrderApprovalCounts(section);
     const { data: vwoData } = useAllVendorWorkOrders(currentTab.status, section);
@@ -54,7 +55,7 @@ const VendorWorkOrderTabsPage: React.FC = () => {
     const workOrders = vwoData ?? [];
 
     return (
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as VwoTab)}>
+        <Tabs value={validActiveTab} onValueChange={(value) => setActiveTab(value as VwoTab)}>
             <TabsList className="m-auto mb-4">
                 {tabsConfig.map((tab) => (
                     <TabsTrigger
@@ -72,7 +73,7 @@ const VendorWorkOrderTabsPage: React.FC = () => {
             </TabsList>
             {tabsConfig.map((tab) => (
                 <TabsContent key={tab.key} value={tab.key} className="m-0 data-[state=inactive]:hidden">
-                    {activeTab === tab.key && (
+                    {validActiveTab === tab.key && (
                         <VendorWorkOrderListPage
                             workOrders={workOrders}
                             search={search}
