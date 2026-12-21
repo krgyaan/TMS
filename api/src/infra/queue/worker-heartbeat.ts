@@ -12,30 +12,54 @@ export interface HeartbeatMeta {
 
 export interface StartHeartbeatOptions {
     key: string;
+    queue?: string;
+    /** Shared Redis client to reuse (preferred; avoids one socket per worker). */
+    redis?: IORedis | null;
+    /** Fallback connection options used only when `redis` is not supplied. */
     host?: string;
     port?: number;
-    queue?: string;
     ttlSeconds?: number;
     intervalMs?: number;
 }
 
-export function startHeartbeat(options: StartHeartbeatOptions): void {
-    const { key, host, port, queue, ttlSeconds = DEFAULT_TTL_SECONDS, intervalMs = DEFAULT_INTERVAL_MS } = options;
+export interface HeartbeatHandle {
+    stop(): void;
+}
 
-    if (!host || !port) {
-        return;
+/**
+ * Writes a best-effort liveness key (`worker:*`) to Redis on an interval.
+ * Returns a handle so the owning worker can stop the timer on shutdown.
+ */
+export function startHeartbeat(options: StartHeartbeatOptions): HeartbeatHandle {
+    const {
+        key,
+        queue,
+        redis,
+        host,
+        port,
+        ttlSeconds = DEFAULT_TTL_SECONDS,
+        intervalMs = DEFAULT_INTERVAL_MS,
+    } = options;
+
+    let client: IORedis | null = redis ?? null;
+    let ownsClient = false;
+
+    if (!client) {
+        if (!host || !port) {
+            return { stop: () => {} };
+        }
+        try {
+            client = new IORedis({ host, port, maxRetriesPerRequest: null });
+            ownsClient = true;
+            client.on("error", () => {
+                // Suppress unhandled error crash when Redis is offline in local development
+            });
+        } catch {
+            return { stop: () => {} };
+        }
     }
 
-    let client: IORedis | null = null;
-    try {
-        client = new IORedis({ host, port, maxRetriesPerRequest: null });
-        client.on('error', () => {
-            // Suppress unhandled error crash when Redis is offline in local development
-        });
-    } catch {
-        return;
-    }
-
+    const activeClient = client;
     const write = (): void => {
         const meta: HeartbeatMeta = {
             pid: process.pid,
@@ -44,7 +68,7 @@ export function startHeartbeat(options: StartHeartbeatOptions): void {
             ...(queue ? { queue } : {}),
         };
         try {
-            client?.set(key, JSON.stringify(meta), "EX", ttlSeconds).catch(() => {});
+            activeClient.set(key, JSON.stringify(meta), "EX", ttlSeconds).catch(() => {});
         } catch {
             // heartbeat write is best-effort; do not crash the worker
         }
@@ -54,16 +78,23 @@ export function startHeartbeat(options: StartHeartbeatOptions): void {
     const timer = setInterval(write, intervalMs);
     timer.unref();
 
-    const teardown = (): void => {
+    let stopped = false;
+    const stop = (): void => {
+        if (stopped) return;
+        stopped = true;
         clearInterval(timer);
-        try {
-            client?.disconnect();
-        } catch {
-            // ignore
+        if (ownsClient) {
+            try {
+                activeClient.disconnect();
+            } catch {
+                // ignore
+            }
         }
     };
 
-    process.once("exit", teardown);
-    process.once("SIGINT", teardown);
-    process.once("SIGTERM", teardown);
+    process.once("exit", stop);
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+
+    return { stop };
 }
