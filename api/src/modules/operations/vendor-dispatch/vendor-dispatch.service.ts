@@ -229,7 +229,7 @@ export class VendorDispatchService {
                     cc,
                     subject: this.copySubject(doc),
                     template: "vendor-document-copy",
-                    data: this.copyData(doc),
+                    data: this.copyTemplateData(doc),
                     attachments: { files: [doc.pdfPath] },
                 });
                 if (emailResult.success) {
@@ -987,58 +987,20 @@ export class VendorDispatchService {
         };
     }
 
-    private copyData(doc: VendorDocument) {
-        const grandTotal = sum(doc.items.map(item => item.totalAmount)) + sum(doc.charges.map(charge => charge.totalAmount));
-        const totalTaxable = sum(doc.items.map(item => item.taxableAmount)) + sum(doc.charges.map(charge => charge.taxableAmount));
-        const totalGst = sum(doc.items.map(item => item.gstAmount)) + sum(doc.charges.map(charge => charge.gstAmount));
-
+    private copyTemplateData(doc: VendorDocument) {
         return {
-            ...this.documentHeader(doc),
+            docLabel: DOC_CONFIG[doc.docType].label,
+            vendorName: doc.sellerName?.trim() || doc.vendorContactName?.trim() || "-",
             docShortLabel: doc.docType === "po" ? "PO" : doc.docType === "si" ? "SI" : "WO",
-            isSaleInvoice: doc.docType === "si",
-            docDate: formatDate(doc.docDate),
-            tenderRef: [doc.tenderNo, doc.tenderName].filter(Boolean).join(" – "),
+            docNo: doc.number,
             billingAddress: doc.sellerAddress?.trim() || "-",
             shippingAddress:
                 [doc.shipToName, doc.shippingAddress].filter(value => !!value?.trim()).join(", ") || "-",
-            deliveryTime: this.termValue(doc.terms, ["Delivery Period", "Delivery Time"]),
-            paymentTerms: this.termValue(doc.terms, ["Payment Terms"]),
             requesterName: doc.requesterName ?? "",
             requesterEmail: doc.requesterEmail ?? "",
             requesterPhone: doc.requesterPhone ?? "",
-            items: doc.items.map(item => ({
-                description: item.description ?? "",
-                qty: Number(item.qty),
-                unit: item.unit?.trim().toUpperCase() || "NOS",
-                rate: money(item.rate),
-                gstRate: Number(item.gstRate),
-                amount: money(item.taxableAmount),
-                gstAmount: money(item.gstAmount),
-                total: money(item.totalAmount),
-            })),
-            charges: doc.charges.map(charge => ({
-                label: charge.label,
-                amount: money(charge.taxableAmount),
-                gstAmount: money(charge.gstAmount),
-                total: money(charge.totalAmount),
-            })),
-            hasCharges: doc.charges.length > 0,
-            totalTaxable: money(totalTaxable),
-            totalGst: money(totalGst),
-            grandTotal: money(grandTotal),
-            shipToName: doc.shipToName ?? "",
+            companyName: COMPANY_NAME,
         };
-    }
-
-    /** First non-empty terms entry matching one of the given field names. */
-    private termValue(terms: VendorDocument["terms"], fieldNames: string[]): string {
-        const wanted = fieldNames.map(name => name.toLowerCase());
-        const entry = terms.find(term => {
-            const field = String(term.field ?? "").trim().toLowerCase();
-            const value = String(term.value ?? "").trim();
-            return wanted.includes(field) && value !== "";
-        });
-        return String(entry?.value ?? "").trim() || "-";
     }
 
     private paymentData(doc: VendorDocument, payment: PaymentRow) {
@@ -1057,7 +1019,7 @@ export class VendorDispatchService {
     }
 
     private copySubject(doc: VendorDocument) {
-        return `${DOC_CONFIG[doc.docType].label} ${doc.projectName ?? ""} - ${COMPANY_NAME}`;
+        return `Congratulations ${DOC_CONFIG[doc.docType].label} Released by ${COMPANY_NAME}`;
     }
 
     private paymentSubject(doc: VendorDocument, payment: PaymentRow) {
@@ -1065,11 +1027,12 @@ export class VendorDispatchService {
     }
 
     private copyCaption(doc: VendorDocument) {
-        const data = this.copyData(doc);
+        const header = this.documentHeader(doc);
+        const grandTotal = sum(doc.items.map(item => item.totalAmount)) + sum(doc.charges.map(charge => charge.totalAmount));
         return [
-            `Dear ${data.greetingName}, please find attached ${data.docLabel} ${data.docNo} dated ${data.docDate} for ${data.projectName}.`,
-            `Grand Total: ₹${data.grandTotal} (incl. GST). Kindly acknowledge receipt.`,
-            `- ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
+            `Dear ${header.greetingName}, please find attached ${header.docLabel} ${header.docNo} dated ${formatDate(doc.docDate)} for ${header.projectName}.`,
+            `Grand Total: ₹${money(grandTotal)} (incl. GST). Kindly acknowledge receipt.`,
+            `- ${header.oeName}, ${header.oePhone}, ${COMPANY_NAME}`,
         ].join("\n");
     }
 
