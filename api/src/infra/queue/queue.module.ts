@@ -6,7 +6,6 @@ import { RedisModule } from "@/infra/redis/redis.module";
 import {
     QUEUE_DEFINITIONS,
     QUEUE_REGISTRY,
-    type QueueName,
     type QueueRegistry,
 } from "./queue.constants";
 

@@ -1,6 +1,6 @@
 import { Global, Inject, Injectable, Module, OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import IORedis from "ioredis";
+import IORedis, { type RedisOptions } from "ioredis";
 
 /**
  * Application Redis connection used for cache, distributed locks and TPM
@@ -30,14 +30,14 @@ class RedisConnectionCloser implements OnModuleDestroy {
             provide: REDIS_CONNECTION,
             inject: [ConfigService],
             useFactory: (configService: ConfigService) => {
-                const options = configService.get<Record<string, unknown>>("redis.appClient") ?? {
+                const options = configService.get<RedisOptions>("redis.appClient") ?? {
                     host: configService.get<string>("redis.host") || "127.0.0.1",
                     port: configService.get<number>("redis.port") || 6379,
                     maxRetriesPerRequest: 3,
                     enableOfflineQueue: false,
                     connectTimeout: 2000,
                 };
-                const client = new IORedis(options as any);
+                const client = new IORedis(options);
                 client.on("error", () => {
                     // Suppress unhandled error crash when Redis is offline in local development
                 });
