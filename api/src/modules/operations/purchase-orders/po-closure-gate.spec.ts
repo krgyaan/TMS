@@ -79,7 +79,7 @@ describeDb("PO closure equality gate", () => {
         if (!PO_LIFECYCLE_TEST_DATABASE_URL) return;
         pool = createPool(PO_LIFECYCLE_TEST_DATABASE_URL, 5, false);
         db = createDb(pool);
-        service = new PurchaseOrderService(db, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+        service = new PurchaseOrderService(db, {} as any, {} as any, {} as any, {} as any, {} as any);
     });
 
     afterAll(async () => {

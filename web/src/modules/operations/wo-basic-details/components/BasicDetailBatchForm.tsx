@@ -593,9 +593,9 @@ export function BasicDetailBatchForm() {
                                                             <SelectField
                                                                 control={form.control}
                                                                 name={`orders.${index}.poReceivedStatus`}
-                                                                label="PO Received"
+                                                                label="SAP PO Received"
                                                                 options={PO_RECEIVED_OPTIONS}
-                                                                placeholder="Select PO status"
+                                                                placeholder="Select SAP PO status"
                                                                 valueType="string"
                                                             />
                                                             {errors[`${index}.poReceivedStatus`] && <p className="text-xs text-destructive">{errors[`${index}.poReceivedStatus`]}</p>}
