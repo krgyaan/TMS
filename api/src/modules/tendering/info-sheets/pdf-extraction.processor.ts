@@ -1,6 +1,8 @@
-import { Inject, Injectable, OnModuleInit, Optional, forwardRef } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Job, Worker } from 'bullmq';
+import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import type IORedis from 'ioredis';
 import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { Logger } from 'winston';
 import * as path from 'path';
@@ -11,14 +13,21 @@ import { tenderExtractions } from '@db/schemas/tendering';
 import { eq } from 'drizzle-orm';
 import { FileUploadService } from '@/modules/file-upload/file-upload.service';
 import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.service';
-import { startHeartbeat } from '@/infra/queue/worker-heartbeat';
+import { startHeartbeat, type HeartbeatHandle } from '@/infra/queue/worker-heartbeat';
+import { QUEUE_DEFINITION_BY_NAME, QUEUE_NAMES } from '@/infra/queue/queue.constants';
+import { REDIS_CONNECTION } from '@/infra/redis/redis.module';
 import { PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
 import { extractionFieldsUpsertValue } from './extraction-fields-merge';
 import { BiddingRequirementsService } from '@/modules/tendering/checklists/bidding-requirements.service';
 
+@Processor(QUEUE_NAMES.pdfExtraction, {
+    concurrency: 2,
+    lockDuration: 180000, // 3 minutes lock to cover long PDF processing
+    stalledInterval: 60000,
+})
 @Injectable()
-export class PdfExtractionProcessor implements OnModuleInit {
-    private worker: Worker<PdfExtractionJobData, PdfExtractionJobResult>;
+export class PdfExtractionProcessor extends WorkerHost implements OnModuleInit, OnModuleDestroy {
+    private heartbeat?: HeartbeatHandle;
 
     constructor(
         private readonly configService: ConfigService,
@@ -32,12 +41,25 @@ export class PdfExtractionProcessor implements OnModuleInit {
         @Optional()
         @Inject(forwardRef(() => BiddingRequirementsService))
         private readonly biddingRequirementsService?: BiddingRequirementsService,
-    ) {}
-
+        @Optional()
+        @Inject(REDIS_CONNECTION)
+        private readonly redis?: IORedis | null,
+    ) {
+        super();
+    }
 
     onModuleInit() {
         const host = this.configService.get<string>('redis.host') || '127.0.0.1';
         const port = this.configService.get<number>('redis.port') || 6379;
+        const def = QUEUE_DEFINITION_BY_NAME.get(QUEUE_NAMES.pdfExtraction);
+
+        this.heartbeat = startHeartbeat({
+            key: def?.heartbeatKey ?? 'worker:pdf-extraction',
+            queue: QUEUE_NAMES.pdfExtraction,
+            redis: this.redis,
+            host,
+            port,
+        });
 
         const serviceUrl =
             this.configService.get<string>('volksAi.serviceUrl') ||
@@ -49,42 +71,45 @@ export class PdfExtractionProcessor implements OnModuleInit {
             this.configService.get<number>('volksAi.VOLKS_AI_TIMEOUT_MS') ||
             120000;
 
-        startHeartbeat({
-            key: 'worker:pdf-extraction',
-            host,
-            port,
-            queue: 'pdf-extraction-queue',
-        });
-
-        this.worker = new Worker<PdfExtractionJobData, PdfExtractionJobResult>(
-            'pdf-extraction-queue',
-            async (job: Job<PdfExtractionJobData, PdfExtractionJobResult>) => {
-                return this.processJob(job, serviceUrl, timeoutMs);
-            },
-            {
-                connection: { host, port },
-                concurrency: 2,
-                lockDuration: 180000, // 3 minutes lock to cover long PDF processing
-                stalledInterval: 60000,
-            },
-        );
-
-        this.worker.on('failed', (job, err) => {
-            this.logger.error('[PdfExtractionProcessor] Job failed', {
-                jobId: job?.id,
-                tenderId: job?.data?.tenderId,
-                error: err.message,
-                attemptsMade: job?.attemptsMade,
-            });
-        });
-
-        this.worker.on('error', (err) => {
-            // Suppress unhandled error crash when Redis is offline in local development
-        });
-
         this.logger.info(
-            `[PdfExtractionProcessor] Worker initialized for 'pdf-extraction-queue' (target: ${serviceUrl}, timeout: ${timeoutMs}ms)`,
+            `[PdfExtractionProcessor] Worker initialized for '${QUEUE_NAMES.pdfExtraction}' (target: ${serviceUrl}, timeout: ${timeoutMs}ms)`,
         );
+    }
+
+    onModuleDestroy() {
+        this.heartbeat?.stop();
+    }
+
+    async process(job: Job<PdfExtractionJobData, PdfExtractionJobResult>): Promise<PdfExtractionJobResult> {
+        const serviceUrl =
+            this.configService.get<string>('volksAi.serviceUrl') ||
+            this.configService.get<string>('volksAi.VOLKS_AI_SERVICE_URL') ||
+            'http://localhost:8001';
+
+        const timeoutMs =
+            this.configService.get<number>('volksAi.timeoutMs') ||
+            this.configService.get<number>('volksAi.VOLKS_AI_TIMEOUT_MS') ||
+            120000;
+
+        return this.processJob(job, serviceUrl, timeoutMs);
+    }
+
+    @OnWorkerEvent('failed')
+    onFailed(job: Job<PdfExtractionJobData, PdfExtractionJobResult> | undefined, err: Error) {
+        this.logger.error('[PdfExtractionProcessor] Job failed', {
+            jobId: job?.id,
+            tenderId: job?.data?.tenderId,
+            error: err.message,
+            attemptsMade: job?.attemptsMade,
+        });
+    }
+
+    @OnWorkerEvent('error')
+    onError(err: Error) {
+        this.logger.error('[PdfExtractionProcessor] Worker error', {
+            queue: QUEUE_NAMES.pdfExtraction,
+            error: err.message,
+        });
     }
 
     /**

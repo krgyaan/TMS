@@ -2,8 +2,12 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { forwardRef, Inject, Injectable, Optional } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
+import type IORedis from 'ioredis';
+import { QUEUE_NAMES } from '@/infra/queue/queue.constants';
+import { REDIS_CONNECTION } from '@/infra/redis/redis.module';
 import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { Logger } from 'winston';
 import type { DbInstance } from '@db';
@@ -47,7 +51,7 @@ export class PdfExtractionProducer {
     private readonly inMemoryJobs = new Map<string, InMemoryJobRecord>();
 
     constructor(
-        @Inject('PDF_EXTRACTION_QUEUE')
+        @InjectQueue(QUEUE_NAMES.pdfExtraction)
         private readonly queue: Queue<PdfExtractionJobData, PdfExtractionJobResult>,
         @Inject(WINSTON_MODULE_PROVIDER)
         private readonly logger: Logger,
@@ -59,6 +63,9 @@ export class PdfExtractionProducer {
         @Optional()
         @Inject(DRIZZLE)
         private readonly db?: DbInstance,
+        @Optional()
+        @Inject(REDIS_CONNECTION)
+        private readonly redis?: IORedis | null,
     ) {}
 
     public static readonly EXTRACTION_VERSION = '1.1.0';
@@ -137,6 +144,9 @@ export class PdfExtractionProducer {
     }
 
     private isRedisReady(): boolean {
+        if (this.redis) {
+            return this.redis.status === 'ready';
+        }
         const client = (this.queue as any)?.opts?.connection;
         if (client && typeof client.status === 'string') {
             return client.status === 'ready';
