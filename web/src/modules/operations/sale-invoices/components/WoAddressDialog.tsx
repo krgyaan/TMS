@@ -12,7 +12,7 @@ export interface WoAddressPayload {
     gst: string;
 }
 
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
 
 interface WoAddressDialogProps {
     open: boolean;

@@ -65,6 +65,7 @@ const validInput: EInvoiceInput = {
 describe("isValidGstin", () => {
     it("accepts a valid GSTIN and rejects malformed values", () => {
         expect(isValidGstin("29AAACQ3770E1Z0")).toBe(true);
+        expect(isValidGstin("29AAAGA0049J1DV")).toBe(true);
         expect(isValidGstin("29AAACQ3770E00")).toBe(false);
         expect(isValidGstin(null)).toBe(false);
     });

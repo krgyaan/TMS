@@ -124,6 +124,8 @@ describe("sale invoice PDF data helpers", () => {
     it("extracts a valid GST state code and rejects malformed GSTINs", () => {
         expect(getGstStateCode("29ABCDE1234F1ZW")).toBe("29");
         expect(getGstStateCode("25ABCDE1234F1Z4")).toBe("25");
+        expect(getGstStateCode("29AAAGA0049J1DV")).toBe("29");
+        expect(getGstStateCode("29AAAGA0049J1DW")).toBeNull();
         expect(getGstStateCode("29ABCDE1234F1Z")).toBeNull();
         expect(getGstStateCode("29ABCDEAB34F1Z5")).toBeNull();
         expect(isValidGstin("29ABCDE1234F1Z5")).toBe(false);
