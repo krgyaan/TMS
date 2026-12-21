@@ -386,63 +386,8 @@ export default function EditPurchaseOrderPage() {
                 )}
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)}>
-                        {/* ── PO Type ── */}
-                        <div className="rounded-lg border p-4 space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <SelectField
-                                    control={form.control}
-                                    name="poType"
-                                    label="PO Type *"
-                                    options={[
-                                        { id: "new", name: "New PO" },
-                                        { id: "pi", name: "PI Based" },
-                                    ]}
-                                    placeholder="Select PO type..."
-                                />
-                                <SelectField
-                                    control={form.control}
-                                    name="category"
-                                    label={
-                                        <>
-                                            <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                            Category <span className="text-destructive">*</span>
-                                        </>
-                                    }
-                                    options={[
-                                        { id: "Supply", name: "Supply" },
-                                        { id: "Service", name: "Service" },
-                                        { id: "Freight", name: "Freight" },
-                                        { id: "Admin/Misc.", name: "Admin/Misc." },
-                                        { id: "Buyback/Sale", name: "Buyback/Sale" },
-                                        { id: "GEM Charges", name: "GEM Charges" },
-                                    ]}
-                                    placeholder="Select category..."
-                                />
-                                {poData?.poType === "pi" && poData?.piAttachments && (
-                                    <div className="space-y-1">
-                                        <p className="text-sm font-medium">Invoice Copy</p>
-                                        {(() => {
-                                            const attachments = typeof poData.piAttachments === "string" ? JSON.parse(poData.piAttachments) : poData.piAttachments;
-                                            return Array.isArray(attachments) && attachments.length > 0 ? (
-                                                <ul className="space-y-1">
-                                                    {attachments.map((path: string, i: number) => (
-                                                        <li key={i} className="text-sm text-muted-foreground flex items-center gap-2">
-                                                            <FileText className="h-4 w-4" />
-                                                            {path.split("/").pop()}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            ) : (
-                                                <p className="text-sm text-muted-foreground">No invoice copy uploaded</p>
-                                            );
-                                        })()}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
                         {/* ── PO Details ── */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start">
                             <div className="space-y-2">
                                 <Label className="flex items-center gap-2">
                                     <Hash className="h-3.5 w-3.5 text-muted-foreground" />
@@ -457,6 +402,25 @@ export default function EditPurchaseOrderPage() {
                                 </Label>
                                 <Input value={poData?.projectName || ""} disabled className="bg-muted" />
                             </div>
+                            <SelectField
+                                control={form.control}
+                                name="category"
+                                label={
+                                    <>
+                                        <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                        Category <span className="text-destructive">*</span>
+                                    </>
+                                }
+                                options={[
+                                    { id: "Supply", name: "Supply" },
+                                    { id: "Service", name: "Service" },
+                                    { id: "Freight", name: "Freight" },
+                                    { id: "Admin/Misc.", name: "Admin/Misc." },
+                                    { id: "Buyback/Sale", name: "Buyback/Sale" },
+                                    { id: "GEM Charges", name: "GEM Charges" },
+                                ]}
+                                placeholder="Select category..."
+                            />
                             <FieldWrapper
                                 control={form.control}
                                 name="poDate"
@@ -470,6 +434,27 @@ export default function EditPurchaseOrderPage() {
                                 {field => <DateInput value={field.value} onChange={field.onChange} />}
                             </FieldWrapper>
                         </div>
+
+                        {poData?.poType === "pi" && poData?.piAttachments && (
+                            <div className="mt-4 rounded-lg border p-3 space-y-1">
+                                <p className="text-sm font-medium">Invoice Copy</p>
+                                {(() => {
+                                    const attachments = typeof poData.piAttachments === "string" ? JSON.parse(poData.piAttachments) : poData.piAttachments;
+                                    return Array.isArray(attachments) && attachments.length > 0 ? (
+                                        <ul className="space-y-1">
+                                            {attachments.map((path: string, i: number) => (
+                                                <li key={i} className="text-sm text-muted-foreground flex items-center gap-2">
+                                                    <FileText className="h-4 w-4" />
+                                                    {path.split("/").pop()}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">No invoice copy uploaded</p>
+                                    );
+                                })()}
+                            </div>
+                        )}
 
                         <div className="flex flex-col md:flex-row gap-6 mt-6">
                             {/* ── Seller Information ── */}
