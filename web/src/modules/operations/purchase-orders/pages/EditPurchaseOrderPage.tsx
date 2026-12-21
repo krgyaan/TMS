@@ -602,37 +602,19 @@ export default function EditPurchaseOrderPage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <FieldWrapper
+                                            <SelectField
                                                 control={form.control}
-                                                name="sellerEmail"
+                                                name="vendorPersonId"
                                                 label={
                                                     <>
-                                                        <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Seller Email
+                                                        <Building2 className="h-3.5 w-3.5 inline mr-1" />
+                                                        Vendor Contact Person
                                                     </>
                                                 }
-                                            >
-                                                {field => <Input {...field} type="email" placeholder="seller@example.com" />}
-                                            </FieldWrapper>
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name="sellerCinNo"
-                                                label={
-                                                    <>
-                                                        <Building2 className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Seller CIN Number
-                                                    </>
-                                                }
-                                            >
-                                                {field => (
-                                                    <Input
-                                                        {...field}
-                                                        placeholder="e.g. U74999KA2020PTC123456"
-                                                        className="font-mono"
-                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                                    />
-                                                )}
-                                            </FieldWrapper>
+                                                options={sellerPersonOptions}
+                                                placeholder={sellerPersons.length ? "Select vendor contact person..." : "No persons saved for this vendor"}
+                                                disabled={!selectedSellerGstId && sellerGsts.length > 0}
+                                            />
                                         </div>
                                     )}
                                 </div>
@@ -730,52 +712,6 @@ export default function EditPurchaseOrderPage() {
                         </div>
 
                         <div className="space-y-6 my-6">
-                            <div>
-                                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-3">Vendor Contact Person</p>
-                                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                                    <SelectField
-                                        control={form.control}
-                                        name="vendorPersonId"
-                                        label={
-                                            <>
-                                                <Building2 className="h-3.5 w-3.5 inline mr-1" />
-                                                Vendor Contact Person
-                                            </>
-                                        }
-                                        options={sellerPersonOptions}
-                                        placeholder={sellerPersons.length ? "Select vendor contact person..." : "No persons saved for this vendor"}
-                                        disabled={!selectedSellerGstId && sellerGsts.length > 0}
-                                    />
-                                    <FieldWrapper control={form.control} name="vendorContactPersonName" label="Vendor Contact Name">
-                                        {field => <Input {...field} placeholder="Enter vendor contact name" />}
-                                    </FieldWrapper>
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="vendorContactPersonPhone"
-                                        label={
-                                            <>
-                                                <Phone className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                Vendor Contact Phone
-                                            </>
-                                        }
-                                    >
-                                        {field => <Input {...field} placeholder="e.g. +91-9876543210" />}
-                                    </FieldWrapper>
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="vendorContactPersonEmail"
-                                        label={
-                                            <>
-                                                <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                Vendor Contact Email
-                                            </>
-                                        }
-                                    >
-                                        {field => <Input {...field} type="email" placeholder="contact@example.com" />}
-                                    </FieldWrapper>
-                                </div>
-                            </div>
-
                             <div>
                                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-3">Our Contact Person (printed on the PO)</p>
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
