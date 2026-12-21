@@ -42,8 +42,62 @@ export interface InventoryItemsResponse {
     meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
-export type InventoryItemPayload = Omit<InventoryItem, "id" | "itemCode" | "deletedAt" | "createdAt" | "updatedAt" | "conversion" | "conversionUnit" | "conversionFactor" | "teamId" | "createdBy" | "updatedBy" | "makeBrand">
-    & { itemGroup?: string | null; makeBrand?: string | null; conversionUnit?: string | null; conversionFactor?: string | null; createdBy?: never; updatedBy?: never };
+export interface InventoryItemListParams {
+    search?: string;
+    page?: number;
+    limit?: number;
+    teamId?: number;
+    itemGroup?: string;
+    category?: string;
+    itemName?: string;
+    unit?: string;
+    isActive?: string;
+}
+
+export interface InventoryItemLookupParams {
+    search?: string;
+    limit?: number;
+}
+
+export interface ItemCodePreviewPayload {
+    category: string;
+    itemName: string;
+    specifications: Record<string, string>;
+}
+
+export interface ItemConversionOptionsParams {
+    unit: string;
+    width?: string;
+    category?: string;
+    itemName?: string;
+    type?: string;
+}
+
+export type InventoryItemPayload = Omit<
+    InventoryItem,
+    | "id"
+    | "itemCode"
+    | "deletedAt"
+    | "createdAt"
+    | "updatedAt"
+    | "conversion"
+    | "conversionUnit"
+    | "conversionFactor"
+    | "teamId"
+    | "teamName"
+    | "createdBy"
+    | "updatedBy"
+    | "createdByName"
+    | "updatedByName"
+    | "makeBrand"
+> & {
+    itemGroup?: string | null;
+    makeBrand?: string | null;
+    conversionUnit?: string | null;
+    conversionFactor?: string | null;
+    createdBy?: never;
+    updatedBy?: never;
+};
 
 /** Minimal item-master projection returned by the line-item picker lookup. */
 export interface InventoryItemLookup {

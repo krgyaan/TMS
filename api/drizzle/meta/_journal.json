@@ -50,6 +50,13 @@
       "when": 1817300000000,
       "tag": "0221_add_vrf_and_led_light",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1817400000000,
+      "tag": "0222_update_refrigerant_gas_cylinder_code",
+      "breakpoints": true
     }
   ]
 }
