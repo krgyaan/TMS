@@ -1,10 +1,13 @@
-import { Injectable, Inject } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import { Cron } from "@nestjs/schedule";
 import { FollowUpService } from "./follow-up.service";
 import { getFollowupWindow } from "./follow-up.windows";
 import { Queue } from "bullmq";
 import { AppLogger } from "@/logger/app-logger.service";
 import { getIstDateKey, getIstTimeKey } from "@/utils/ist-date";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
+import type { FollowupJobData } from "./follow-up.worker";
 
 @Injectable()
 export class FollowupScheduler {
@@ -12,8 +15,8 @@ export class FollowupScheduler {
     private running = false;
 
     constructor(
-        @Inject("FOLLOWUP_QUEUE")
-        private readonly queue: Queue,
+        @InjectQueue(QUEUE_NAMES.followup)
+        private readonly queue: Queue<FollowupJobData>,
         private followUpService: FollowUpService,
         private readonly appLogger: AppLogger
     ) {
