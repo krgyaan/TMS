@@ -1,56 +1,28 @@
-import { TALLY_VOUCHER_QUEUE } from "@/modules/integrations/tally/posting/tally-queue.constants";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Queue } from "bullmq";
 import { JobDetailDto, JobListResponseDto, JobState } from "./dtos/job-detail.dto";
 import { QueueCountsDto, QueueRatesDto, QueueStatsDto, QueueStatsResponseDto } from "./dtos/queue-stats-response.dto";
-
-interface QueueInfo {
-    name: string;
-    displayName: string;
-    provider: string; // Dependency injection token
-}
+import {
+    QUEUE_DEFINITIONS,
+    QUEUE_DEFINITION_BY_NAME,
+    QUEUE_REGISTRY,
+    type QueueName,
+    type QueueRegistry,
+} from "@/infra/queue/queue.constants";
 
 @Injectable()
 export class QueueMonitoringService {
     private readonly logger = new Logger(QueueMonitoringService.name);
-    private readonly queues: QueueInfo[] = [
-        { name: "followup-mail-queue", displayName: "Follow-up Mail", provider: "FOLLOWUP_QUEUE" },
-        { name: "checklist-mail-queue", displayName: "Account Checklist", provider: "CHECKLIST_QUEUE" },
-        { name: "video-processing-queue", displayName: "Video Processing", provider: "VIDEO_PROCESSING_QUEUE" },
-        { name: "generic-mail-queue", displayName: "Generic Mail", provider: "GENERIC_QUEUE" },
-        { name: "lead-followup-mail-queue", displayName: "Lead Follow-up Mail", provider: "LEAD_FOLLOWUP_QUEUE" },
-        { name: "pdf-extraction-queue", displayName: "PDF Extraction", provider: "PDF_EXTRACTION_QUEUE" },
-        { name: "tally-voucher-queue", displayName: "Tally Voucher", provider: TALLY_VOUCHER_QUEUE },
-        { name: "operation-notification-queue", displayName: "Operation Notifications", provider: "OPERATION_NOTIFICATION_QUEUE" },
-    ];
 
     constructor(
-        @Inject("FOLLOWUP_QUEUE") private followupQueue: Queue,
-        @Inject("CHECKLIST_QUEUE") private checklistQueue: Queue,
-        @Inject("VIDEO_PROCESSING_QUEUE") private videoProcessingQueue: Queue,
-        @Inject("GENERIC_QUEUE") private genericQueue: Queue,
-        @Inject("LEAD_FOLLOWUP_QUEUE") private leadFollowupQueue: Queue,
-        @Inject("PDF_EXTRACTION_QUEUE") private pdfExtractionQueue: Queue,
-        @Inject(TALLY_VOUCHER_QUEUE) private tallyVoucherQueue: Queue | null,
-        @Inject("OPERATION_NOTIFICATION_QUEUE") private operationNotificationQueue: Queue
+        @Inject(QUEUE_REGISTRY) private readonly queueRegistry: QueueRegistry,
     ) {}
 
     /**
      * Get map of queue name to queue instance for easy access
      */
-    private getQueueMap(): Map<string, Queue> {
-        const map = new Map<string, Queue>();
-        map.set("followup-mail-queue", this.followupQueue);
-        map.set("checklist-mail-queue", this.checklistQueue);
-        map.set("video-processing-queue", this.videoProcessingQueue);
-        map.set("generic-mail-queue", this.genericQueue);
-        map.set("lead-followup-mail-queue", this.leadFollowupQueue);
-        map.set("pdf-extraction-queue", this.pdfExtractionQueue);
-        if (this.tallyVoucherQueue) {
-            map.set("tally-voucher-queue", this.tallyVoucherQueue);
-        }
-        map.set("operation-notification-queue", this.operationNotificationQueue);
-        return map;
+    private getQueueMap(): QueueRegistry {
+        return this.queueRegistry;
     }
 
     /**
@@ -66,7 +38,7 @@ export class QueueMonitoringService {
         let degradedQueues = 0;
 
         // Fetch stats for all queues in parallel
-        const statPromises = this.queues.map(async queueInfo => {
+        const statPromises = QUEUE_DEFINITIONS.map(async queueInfo => {
             try {
                 const queue = queueMap.get(queueInfo.name);
                 if (!queue) {
@@ -139,7 +111,7 @@ export class QueueMonitoringService {
         offset: number = 0
     ): Promise<{ queueStats: QueueStatsDto; jobs: JobListResponseDto }> {
         const queueMap = this.getQueueMap();
-        const queue = queueMap.get(queueName);
+        const queue = queueMap.get(queueName as QueueName);
 
         if (!queue) {
             throw new Error(`Queue ${queueName} not found`);
@@ -152,7 +124,7 @@ export class QueueMonitoringService {
         const isPaused = await queue.isPaused();
         const isProcessing = counts.active > 0;
 
-        const queueInfo = this.queues.find(q => q.name === queueName);
+        const queueInfo = QUEUE_DEFINITION_BY_NAME.get(queueName as QueueName);
         const queueStats: QueueStatsDto = {
             name: queueName,
             displayName: queueInfo?.displayName || queueName,
@@ -243,7 +215,7 @@ export class QueueMonitoringService {
      */
     async getJobDetail(queueName: string, jobId: string): Promise<JobDetailDto> {
         const queueMap = this.getQueueMap();
-        const queue = queueMap.get(queueName);
+        const queue = queueMap.get(queueName as QueueName);
 
         if (!queue) {
             throw new Error(`Queue ${queueName} not found`);
