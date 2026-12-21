@@ -14,7 +14,7 @@ import { TallySyncLedgerStore } from "./posting/tally-sync-ledger.store";
 import { TallyVoucherPostingService } from "./posting/tally-voucher-posting.service";
 import { TallyVoucherQueueService } from "./posting/tally-voucher-queue.service";
 import { TallyVoucherReconciler } from "./posting/tally-voucher-reconciler";
-import { RateLimiter } from "./transport/rate-limiter";
+import { RateLimiter } from "../shared/rate-limiter";
 import { createNodeTallyRequester, type TallyRequester } from "./transport/tally-http.transport";
 
 /**
