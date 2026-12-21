@@ -9,6 +9,7 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import type { EInvoiceState } from "@/services/api/sandbox.service";
 import { sandboxService } from "@/services/api/sandbox.service";
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
+import { Input } from "@/components/ui/input";
 import { Download, Loader2, ReceiptText, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -38,29 +39,79 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
     const [cancelProcessing, setCancelProcessing] = useState(false);
     const [cancelError, setCancelError] = useState<string | null>(null);
     const [cancelResult, setCancelResult] = useState<{ pdfUrl: string | null; pdfError: string | null } | null>(null);
+    const [invoiceNumberInput, setInvoiceNumberInput] = useState("");
+    const [invoiceDateInput, setInvoiceDateInput] = useState("");
 
     const status = data?.status ?? "not_generated";
     const meta = STATUS_META[status];
     const canGenerateInvoice = invoiceStatus === "draft" || invoiceStatus === "e_invoiced" || invoiceStatus === "cancelled";
     const isCancelled = status === "cancelled";
     const invoiceNumber = (invoice as { invoiceNumber?: string | null } | undefined)?.invoiceNumber || "";
-    const isPendingNumber = invoiceNumber.startsWith("SI/PENDING/");
+
+    const getCurrentFinancialYear = () => {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth() + 1;
+        const startYear = month >= 4 ? year : year - 1;
+        return `${String(startYear % 100).padStart(2, "0")}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+    };
+
+    const getTodayInput = () => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    };
+
+    const openReviewDialog = () => {
+        setInvoiceDateInput(getTodayInput());
+        setInvoiceNumberInput(
+            invoiceNumber && !/\/xxxx$/.test(invoiceNumber)
+                ? invoiceNumber
+                : `VE/T/${getCurrentFinancialYear()}/`,
+        );
+        setReviewOpen(true);
+    };
 
     const handleGenerate = async () => {
         const wasGenerated = status === "generated";
+        if (wasGenerated) {
+            try {
+                const result = await generateMutation.mutateAsync({});
+                if (result.dryRun) {
+                    toast.info("Dry run built; no Sandbox call was made");
+                } else {
+                    toast.success("Sale invoice PDF refreshed with IRN, Ack and QR");
+                }
+            } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Failed to refresh sale-invoice PDF");
+            }
+            return;
+        }
+
+        const normalizedInvoiceNumber = invoiceNumberInput.trim();
+        const normalizedInvoiceDate = invoiceDateInput.trim();
+
+        if (!/^VE\/T\/\d{2}-\d{2}\/\d{4,}$/.test(normalizedInvoiceNumber)) {
+            toast.error("Invoice number must match VE/T/YY-YY/xxxx (e.g. VE/T/26-27/0001)");
+            return;
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedInvoiceDate)) {
+            toast.error("Invoice date is required");
+            return;
+        }
 
         try {
-            const result = await generateMutation.mutateAsync();
+            const result = await generateMutation.mutateAsync({
+                invoiceNumber: normalizedInvoiceNumber,
+                invoiceDate: normalizedInvoiceDate,
+            });
             if (result.dryRun) {
                 toast.info("Dry run built; no Sandbox call was made");
             } else {
                 setReviewOpen(false);
                 toast.success(
-                    wasGenerated
-                        ? "Sale invoice PDF refreshed with IRN, Ack and QR"
-                        : isCancelled
-                          ? "New e-Invoice generated and sale invoice PDF updated"
-                          : "e-Invoice generated and final invoice number assigned"
+                    isCancelled
+                        ? "New e-Invoice generated and sale invoice PDF updated"
+                        : "e-Invoice generated and sale invoice updated",
                 );
             }
         } catch (err) {
@@ -220,7 +271,7 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                     <div className="flex flex-wrap gap-2 pt-1">
                         <Button
                             size="sm"
-                            onClick={() => setReviewOpen(true)}
+                            onClick={openReviewDialog}
                             disabled={!canGenerateInvoice || generateMutation.isPending || status === "generated" || status === "pending"}
                         >
                             {generateMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -266,21 +317,34 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                         <DialogTitle>Review Sale Invoice before generating e-Invoice</DialogTitle>
                         <DialogDescription>
                             {isCancelled
-                                ? "Generate a new e-Invoice using the same invoice number and date. The cancelled IRN stays stored in history."
-                                : "Confirm the invoice details below. The final VE/T invoice number is assigned and the Sandbox e-Invoice API is called only after you confirm."}
+                                ? "Enter the invoice number and date for the new e-Invoice. The cancelled IRN stays stored in history."
+                                : "Enter or confirm the final invoice number and invoice date. The Sandbox e-Invoice API is called only after you confirm."}
                         </DialogDescription>
                     </DialogHeader>
 
                     <div className="space-y-3 text-sm">
-                        <div className="rounded-md border bg-muted/40 p-3">
-                            <p className="text-xs text-muted-foreground">Invoice Number</p>
-                            <p className="font-mono text-sm font-semibold">{invoiceNumber || "—"}</p>
-                            {isPendingNumber && (
-                                <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                                    The final VE/T/{`{FY}`}/xxxxx invoice number will be assigned on confirmation.
-                                </p>
-                            )}
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <label className="space-y-1 text-sm">
+                                <span className="text-xs text-muted-foreground">Invoice Number</span>
+                                <Input
+                                    value={invoiceNumberInput}
+                                    onChange={(event) => setInvoiceNumberInput(event.target.value.toUpperCase())}
+                                    placeholder={`VE/T/${getCurrentFinancialYear()}/0001`}
+                                    className="font-mono"
+                                />
+                            </label>
+                            <label className="space-y-1 text-sm">
+                                <span className="text-xs text-muted-foreground">Invoice Date</span>
+                                <Input
+                                    type="date"
+                                    value={invoiceDateInput}
+                                    onChange={(event) => setInvoiceDateInput(event.target.value)}
+                                />
+                            </label>
                         </div>
+                        <p className="text-xs text-muted-foreground">
+                            Format: VE/T/YY-YY/xxxx (e.g. VE/T/26-27/0001). The number and date are used for the GST e-invoice.
+                        </p>
 
                         <dl className="grid gap-2 sm:grid-cols-2">
                             <div>
@@ -290,10 +354,6 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
                             <div>
                                 <dt className="text-xs text-muted-foreground">Buyer GSTIN</dt>
                                 <dd className="font-mono">{(invoice as any)?.billingGst || "—"}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-xs text-muted-foreground">Invoice Date</dt>
-                                <dd>{(invoice as any)?.invoiceDate || "—"}</dd>
                             </div>
                             <div>
                                 <dt className="text-xs text-muted-foreground">Grand Total</dt>

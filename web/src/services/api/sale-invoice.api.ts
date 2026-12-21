@@ -1,5 +1,5 @@
 import { BaseApiService } from './base.service';
-import type { CreateSaleInvoiceDTO, WoBillingData } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
+import type { CreateSaleInvoiceDTO, ItemCodeReadiness, WoBillingData } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
 import axiosInstance from '@/lib/axios';
 
 class SaleInvoiceApiService extends BaseApiService {
@@ -26,8 +26,25 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.get(`/project/${projectId}`);
     }
 
-    async getAllSaleInvoices(): Promise<{ saleInvoices: any[] }> {
-        return this.get('/');
+    async getItemCodeReadiness(projectId: number): Promise<ItemCodeReadiness> {
+        return this.get(`/project/${projectId}/item-code-readiness`);
+    }
+
+    async saveItemCodes(
+        projectId: number,
+        data: {
+            boqItems?: Array<{ id: number; inventoryItemId: number }>;
+            poItems?: Array<{ id: number; inventoryItemId: number }>;
+        },
+    ): Promise<ItemCodeReadiness> {
+        return this.post(`/project/${projectId}/item-codes`, data);
+    }
+
+    async getAllSaleInvoices(section?: string): Promise<{ saleInvoices: any[] }> {
+        const searchParams = new URLSearchParams();
+        if (section) searchParams.set("section", section);
+        const qs = searchParams.toString();
+        return this.get(`/${qs ? `?${qs}` : ""}`);
     }
 
     async getSaleInvoiceById(id: number): Promise<any> {

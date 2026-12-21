@@ -15,6 +15,18 @@ import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notific
 
 const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
 
+const itemCodeMappingItemSchema = z.object({
+    id: z.number().int().positive(),
+    inventoryItemId: z.number().int().positive(),
+});
+
+const itemCodeMappingSchema = z
+    .object({
+        boqItems: z.array(itemCodeMappingItemSchema).optional().default([]),
+        poItems: z.array(itemCodeMappingItemSchema).optional().default([]),
+    })
+    .strict();
+
 const billingCorrectionSchema = z.object({
     billingCustomerName: z.string().trim().min(1),
     billingAddress: z.string().trim().min(1),
@@ -28,6 +40,7 @@ const billingCorrectionSchema = z.object({
 });
 
 @Controller("sale-invoices")
+@UseGuards(JwtAuthGuard, PermissionGuard)
 export class SaleInvoiceController {
     constructor(private readonly service: SaleInvoiceService) {}
 
@@ -58,13 +71,31 @@ export class SaleInvoiceController {
         return this.service.getByProject(projectId);
     }
 
+    @Get("project/:projectId/item-code-readiness")
+    getItemCodeReadiness(@Param("projectId", ParseIntPipe) projectId: number) {
+        return this.service.getItemCodeReadiness(projectId);
+    }
+
+    @Post("project/:projectId/item-codes")
+    @HttpCode(HttpStatus.OK)
+    saveItemCodes(
+        @Param("projectId", ParseIntPipe) projectId: number,
+        @Body() body: unknown,
+    ) {
+        return this.service.saveItemCodes(projectId, itemCodeMappingSchema.parse(body));
+    }
+
     @Get()
-    getAll(@CurrentUser() user: ValidatedUser) {
-        return this.service.getAll(user);
+    getAll(@CurrentUser() user: ValidatedUser, @Query("section") section?: string) {
+        return this.service.getAll(user, section);
     }
 
     @Patch(":id/tl-approval")
     @HttpCode(HttpStatus.OK)
+    @RequireAnyPermission(
+        { module: SALE_INVOICE_MODULES[0], action: "approve" },
+        { module: SALE_INVOICE_MODULES[1], action: "approve" },
+    )
     submitTlApproval(
         @Param("id", ParseIntPipe) id: number,
         @Body() body: SubmitTlApprovalDto,

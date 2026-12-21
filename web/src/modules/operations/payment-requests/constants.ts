@@ -59,6 +59,12 @@ export const PAYMENT_AGAINST_LABELS: Record<string, string> = {
     sd_landlord: 'Security Deposit - Landlord',
 };
 
+export const PAYMENT_MODE_LABELS: Record<string, string> = {
+    BANK_TRANSFER: "Bank Transfer",
+    PORTAL: "Pay on Portal",
+    CHEQUE: "Cheque",
+};
+
 export const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
     pending: { label: "Pending", color: "text-yellow-600 bg-yellow-50" },
     po_approval_pending: { label: "PO Approval Pending", color: "text-orange-600 bg-orange-50" },

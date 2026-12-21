@@ -15,6 +15,24 @@ const CancelSchema = z
     })
     .strict();
 
+const GenerateSchema = z
+    .object({
+        invoiceNumber: z
+            .string()
+            .trim()
+            .regex(/^VE\/T\/\d{2}-\d{2}\/\d{4,}$/, "Invoice number must match VE/T/YY-YY/xxxx (e.g. VE/T/26-27/0001)")
+            .optional(),
+        invoiceDate: z
+            .string()
+            .trim()
+            .regex(/^\d{4}-\d{2}-\d{2}$/, "Invoice date must be a YYYY-MM-DD date")
+            .optional(),
+    })
+    .strict()
+    .refine((value) => Boolean(value.invoiceNumber) === Boolean(value.invoiceDate), {
+        message: "Invoice number and invoice date are both required",
+    });
+
 @Controller("sale-invoices")
 @UseGuards(JwtAuthGuard, PermissionGuard)
 export class SandboxEInvoiceController {
@@ -33,9 +51,10 @@ export class SandboxEInvoiceController {
     @Post(":id/einvoice")
     @HttpCode(HttpStatus.OK)
     @RequireAnyPermission({ module: "ops.sale-invoices", action: "update" }, { module: "accounts.sale-invoices", action: "update" })
-    async generate(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+    async generate(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser, @Body() body: unknown) {
+        const parsed = GenerateSchema.parse(body);
         try {
-            return await this.service.generate(id, user.id);
+            return await this.service.generate(id, user.id, parsed);
         } catch (error) {
             throw toSandboxHttpException(error);
         }

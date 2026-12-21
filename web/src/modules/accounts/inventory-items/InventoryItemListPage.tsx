@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Plus } from "lucide-react";
+import { Search, Plus, SlidersHorizontal } from "lucide-react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,9 +12,10 @@ import type { ActionItem } from "@/components/ui/ActionMenu";
 import type { ColDef } from "ag-grid-community";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDeleteInventoryItem, useInventoryItems, useItemCatalog, useUpdateInventoryItem, type ItemMasterTeam } from "@/hooks/api/useInventoryItems";
+import { useTeams } from "@/hooks/api/useTeams";
 import type { CatalogCategory, InventoryItem } from "@/types/inventory-item.types";
 import { formatKeySpecification, itemMasterColumnsForViewport, keySpecificationAttributes } from "./helpers/inventoryItem.display";
-import { ITEM_CATALOG, getItemMainCategory } from "./helpers/inventoryItem.catalog";
+import { getItemMainCategory } from "./helpers/inventoryItem.config";
 import { toast } from "sonner";
 import { paths } from "@/app/routes/paths";
 
@@ -37,12 +38,14 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
     const isSettings = team === "master";
     const permissionModule = isSettings ? "master.item-master" : `${team}.item-master`;
     const navigate = useNavigate();
-    const { canCreate, canUpdate, canDelete } = useAuth();
+    const { canCreate, canUpdate, canDelete, isAdmin, isSuperUser } = useAuth();
     const [gridWidth, setGridWidth] = useState(0);
     const layoutContainerRef = useRef<HTMLDivElement>(null);
     const visibility = itemMasterColumnsForViewport(gridWidth);
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
+    const [teamFilter, setTeamFilter] = useState<string>("");
+    const [categoryFilter, setCategoryFilter] = useState<string>("");
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
     const [selectedRows, setSelectedRows] = useState<InventoryItem[]>([]);
     useEffect(() => {
@@ -50,11 +53,20 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
         return () => window.clearTimeout(timer);
     }, [searchInput]);
     const queryFilters = useMemo(() => ({
-        search, page: pagination.pageIndex + 1, limit: pagination.pageSize,
-    }), [search, pagination]);
+        search,
+        teamId: teamFilter ? Number(teamFilter) : undefined,
+        category: categoryFilter || undefined,
+        page: pagination.pageIndex + 1,
+        limit: pagination.pageSize,
+    }), [search, teamFilter, categoryFilter, pagination]);
     const { data, isLoading, isFetching, error, refetch } = useInventoryItems(team, queryFilters);
     const catalogQuery = useItemCatalog(team);
-    const catalog = catalogQuery.data?.categories ?? ITEM_CATALOG;
+    const catalog = catalogQuery.data?.categories ?? [];
+    const teamsQuery = useTeams();
+    const acDcTeams = useMemo(
+        () => (teamsQuery.data || []).filter(t => t.name === "AC" || t.name === "DC"),
+        [teamsQuery.data],
+    );
     const deleteItem = useDeleteInventoryItem();
     const updateItem = useUpdateInventoryItem();
 
@@ -81,6 +93,7 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
     const columns = useMemo<ColDef<InventoryItem>[]>(() => [
         { field: "itemCode", headerName: "Item Code", width: 140, minWidth: 120, maxWidth: 170, tooltipField: "itemCode", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string; data?: InventoryItem }) => <div className={`w-full whitespace-normal [overflow-wrap:anywhere] py-1.5 text-[12.5px] font-semibold leading-4 tracking-tight ${p.data?.isActive === false ? "text-muted-foreground" : "text-slate-950 dark:text-slate-50"}`}>{p.value}</div> },
         { field: "itemName", headerName: "Item Name", flex: 0.9, minWidth: 125, maxWidth: 195, tooltipField: "itemName", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 font-medium leading-4">{p.value}</div> },
+        { headerName: "Team", field: "teamName", width: 64, minWidth: 56, maxWidth: 76, valueGetter: (p: { data?: InventoryItem }) => p.data?.teamName || "—", tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellStyle: { display: "flex", alignItems: "center", paddingLeft: "6px", paddingRight: "6px" } as ColDef<InventoryItem>["cellStyle"], cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 font-medium leading-4">{p.value}</div> },
         ...(visibility.category ? [{ headerName: "Category", field: "category", flex: 0.75, minWidth: 110, maxWidth: 160, valueGetter: (p: { data?: InventoryItem }) => p.data ? p.data.category || "Legacy" : "", tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> } as ColDef<InventoryItem>] : []),
         { headerName: "Key Specification", flex: 4.8, minWidth: 340, valueGetter: (p: { data?: InventoryItem }) => formatKeySpecification(p.data?.category, p.data?.itemName || "", p.data?.specifications || {}, p.data?.itemType, catalog), tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellRenderer: (p: { data?: InventoryItem }) => p.data ? <KeySpecificationChips item={p.data} catalog={catalog} /> : <span>—</span> },
         ...(visibility.unit ? [{ field: "unit", headerName: "Unit", width: 56, minWidth: 50, maxWidth: 64, tooltipField: "unit", wrapText: true, autoHeight: true, cellStyle: { display: "flex", alignItems: "center", paddingLeft: "6px", paddingRight: "6px" } as ColDef<InventoryItem>["cellStyle"], cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> } as ColDef<InventoryItem>] : []),
@@ -117,12 +130,53 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
         <CardHeader>
             <CardTitle>{isSettings ? "Item Master" : `${team === "accounts" ? "Accounts" : "Operations"} Item Master`}</CardTitle>
             <CardDescription>{isSettings ? "Manage shared AC and DC items." : "View items shared across AC and DC. Items are added and edited in Settings by authorized users."}</CardDescription>
-            {isSettings && <CardAction>{canCreate(permissionModule) && <Button onClick={() => navigate(paths.master.itemMasterNew)} className="min-h-11"><Plus className="mr-2 h-4 w-4" />Add New Item</Button>}</CardAction>}
+            {isSettings && (
+                <CardAction>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {(isSuperUser || isAdmin) && canUpdate(permissionModule) && (
+                            <Button variant="outline" onClick={() => navigate(paths.master.itemMasterCatalog)} className="h-10">
+                                <SlidersHorizontal className="mr-2 h-4 w-4" />Manage Catalog
+                            </Button>
+                        )}
+                        {canCreate(permissionModule) && (
+                            <Button onClick={() => navigate(paths.master.itemMasterNew)} className="h-10">
+                                <Plus className="mr-2 h-4 w-4" />Add New Item
+                            </Button>
+                        )}
+                    </div>
+                </CardAction>
+            )}
         </CardHeader>
         <CardContent>
             {error && <Alert variant="destructive" className="mb-3"><AlertDescription>Unable to refresh items: {error.message}</AlertDescription></Alert>}
-            <div className="mb-4 w-full">
-                <div className="relative w-full"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="h-11 w-full pl-9 md:h-10" placeholder="Search code, name, category, HSN..." value={searchInput} onChange={event => setSearchValue(event.target.value)} /></div>
+            <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <div className="relative flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="h-10 w-full pl-9" placeholder="Search code, name, category, HSN..." value={searchInput} onChange={event => setSearchValue(event.target.value)} /></div>
+                <select
+                    aria-label="Filter by team"
+                    className="h-10 rounded-md border border-input bg-background px-3 text-sm sm:w-36"
+                    value={teamFilter}
+                    onChange={event => {
+                        setTeamFilter(event.target.value);
+                        setPagination(current => ({ ...current, pageIndex: 0 }));
+                        setSelectedRows([]);
+                    }}
+                >
+                    <option value="">All Teams</option>
+                    {acDcTeams.map(t => <option key={t.id} value={String(t.id)}>{t.name}</option>)}
+                </select>
+                <select
+                    aria-label="Filter by category"
+                    className="h-10 rounded-md border border-input bg-background px-3 text-sm sm:w-56"
+                    value={categoryFilter}
+                    onChange={event => {
+                        setCategoryFilter(event.target.value);
+                        setPagination(current => ({ ...current, pageIndex: 0 }));
+                        setSelectedRows([]);
+                    }}
+                >
+                    <option value="">All Categories</option>
+                    {catalog.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                </select>
             </div>
             {isSettings && selectedRows.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-2 text-sm">
                 <span>{selectedRows.length} selected</span>
@@ -136,6 +190,7 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
                             <div><span className="text-muted-foreground">Item Code</span><div className={`break-words [overflow-wrap:anywhere] text-[15px] font-semibold tracking-tight ${item.isActive ? "text-slate-950 dark:text-slate-50" : "text-muted-foreground"}`}>{item.itemCode}</div></div>
                             <div><span className="text-muted-foreground">Item Name</span><div className="break-words font-medium">{item.itemName}</div></div>
                             <div><span className="text-muted-foreground">Category</span><div className="break-words">{getItemMainCategory(item.itemName, item.category, catalog)}</div></div>
+                            <div><span className="text-muted-foreground">Team</span><div className="break-words">{item.teamName || "—"}</div></div>
                             <div className="col-span-2"><span className="text-muted-foreground">Key Specification</span><KeySpecificationChips item={item} catalog={catalog} compact /></div>
                             <div><span className="text-muted-foreground">HSN Code</span><div className="break-words">{item.hsnCode || "—"}</div></div>
                             <div><span className="text-muted-foreground">Created By</span><div className="break-words">{item.createdByName || "—"}</div></div>

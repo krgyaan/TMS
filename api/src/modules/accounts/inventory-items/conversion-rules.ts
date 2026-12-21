@@ -1,4 +1,4 @@
-import { UNIT_OPTIONS } from "./item-catalog";
+import { UNIT_OPTIONS } from "./item-catalog-mapper";
 
 export { UNIT_OPTIONS };
 export type Unit = typeof UNIT_OPTIONS[number];

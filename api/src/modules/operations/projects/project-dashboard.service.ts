@@ -8,6 +8,7 @@ import { woBasicDetails, woDetails } from "@/db/schemas/operations/work-order.sc
 import { employeeImprests } from "@/db/schemas/shared/employee-imprest.schema";
 import { tenderInfos } from "@/db/schemas/tendering/tenders.schema";
 import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema";
+import { instrumentChequeDetails, paymentInstruments, paymentRequests as tenderingPaymentRequests } from "@/db/schemas/tendering/payment-requests.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
@@ -313,6 +314,26 @@ export class ProjectDashboardService {
             .groupBy(paymentRequests.projectId)
             .as("paymentDone");
 
+        const chequePaymentDoneSubquery = this.db
+            .select({
+                projectId: tenderingPaymentRequests.projectId,
+                chequePaymentDoneTotal: sql<number>`COALESCE(SUM(${paymentInstruments.amount}::numeric), 0)`.as("chequePaymentDoneTotal"),
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .innerJoin(tenderingPaymentRequests, eq(tenderingPaymentRequests.id, paymentInstruments.requestId))
+            .where(
+                and(
+                    eq(paymentInstruments.instrumentType, "Cheque"),
+                    sql`${paymentInstruments.makerRequestId} IS NULL`,
+                    sql`${instrumentChequeDetails.linkedDdId} IS NULL`,
+                    sql`${instrumentChequeDetails.linkedFdrId} IS NULL`,
+                    sql`${paymentInstruments.status} NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')`,
+                ),
+            )
+            .groupBy(tenderingPaymentRequests.projectId)
+            .as("chequePaymentDone");
+
         // Subquery for invoices received per project
         const invoicesSubquery = this.db
             .select({
@@ -337,7 +358,7 @@ export class ProjectDashboardService {
                     tenderNo: tenderInfos.tenderNo,
                     teamMemberName: users.name,
                     enquiryId: projects.enquiryId,
-                    totalPaymentDone: paymentDoneSubquery.paymentDoneTotal,
+                    totalPaymentDone: sql<number>`COALESCE(${paymentDoneSubquery.paymentDoneTotal}, 0) + COALESCE(${chequePaymentDoneSubquery.chequePaymentDoneTotal}, 0)`,
                     totalInvoicesReceived: invoicesSubquery.invoicesTotal,
                 })
                 .from(projects)
@@ -345,6 +366,7 @@ export class ProjectDashboardService {
                 .leftJoin(users, eq(users.id, tenderInfos.teamMember as any))
                 .leftJoin(teams, eq(teams.name, projects.teamName))
                 .leftJoin(paymentDoneSubquery, eq(projects.id, paymentDoneSubquery.projectId))
+                .leftJoin(chequePaymentDoneSubquery, eq(projects.id, chequePaymentDoneSubquery.projectId))
                 .leftJoin(invoicesSubquery, eq(projects.id, invoicesSubquery.projectId))
                 .where(where as any)
                 .orderBy(desc(projects.poDate))

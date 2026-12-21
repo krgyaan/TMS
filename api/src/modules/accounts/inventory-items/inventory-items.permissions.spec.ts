@@ -25,8 +25,10 @@ describe("Item Master API permission separation", () => {
     });
 
     it.each([
-        ["list", "read"], ["catalog", "read"], ["conversionOptions", "read"], ["get", "read"],
-        ["create", "create"], ["update", "update"], ["delete", "delete"],
+        ["list", "read"], ["catalog", "read"], ["listTemplates", "read"], ["conversionOptions", "read"], ["get", "read"],
+        ["create", "create"], ["createTemplate", "create"],
+        ["update", "update"], ["updateTemplate", "update"],
+        ["delete", "delete"], ["deactivateTemplate", "delete"],
     ])("protects Settings %s with master.item-master:%s", (method, action) => {
         expect(methodPermission(SettingsInventoryItemsController, method)).toEqual([{ module: "master.item-master", action }]);
     });

@@ -6,7 +6,7 @@ import type { EInvoiceInput } from "./einvoice.types";
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const HSN_PATTERN = /^(?:[0-9]{4}|[0-9]{6}|[0-9]{8})$/;
 const PIN_PATTERN = /^[1-9][0-9]{5}$/;
-const DOC_NO_PATTERN = /^[a-zA-Z1-9][a-zA-Z0-9/-]{0,15}$/;
+const DOC_NO_PATTERN = /^VE\/T\/\d{2}-\d{2}\/\d{4,}$/;
 const PHONE_PATTERN = /^[0-9]{6,12}$/;
 const EMAIL_PATTERN = /^[a-zA-Z0-9+_.-]+@[a-zA-Z0-9.-]+$/;
 const MIN_INVOICE_DATE = "2025-04-01";
@@ -64,7 +64,7 @@ export function assertEInvoiceReady(input: EInvoiceInput, config: SandboxConfig)
     if (!input.invoiceNumber.trim()) {
         problems.push("Invoice number is required");
     } else if (!DOC_NO_PATTERN.test(input.invoiceNumber.trim())) {
-        problems.push("Invoice number must be 1-16 characters and start with a letter or non-zero digit, using only letters, digits, / or -");
+        problems.push("Invoice number must match VE/T/YY-YY/xxxx (e.g. VE/T/26-27/0001)");
     }
 
     checkLength("Seller legal name", input.seller.legalName, 3, 100, problems);

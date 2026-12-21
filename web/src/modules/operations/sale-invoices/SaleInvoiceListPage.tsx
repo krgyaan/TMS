@@ -66,12 +66,12 @@ function normalizeSubTab(key: string): SubTabKey {
 const SaleInvoiceListPage: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { data, isLoading } = useAllSaleInvoices();
+    const isAccountsSection = location.pathname.includes("/accounts/");
+    const { data, isLoading } = useAllSaleInvoices(isAccountsSection ? "accounts" : "operations");
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
 
-    const isAccountsSection = location.pathname.includes("/accounts/");
     const { canApprove } = useAuth();
     const canViewApproval =
         canApprove("ops.sale-invoices") || canApprove("accounts.sale-invoices");
