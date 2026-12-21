@@ -4,6 +4,7 @@ import type {
     CreatePurchaseOrderDTO,
     UpdatePurchaseOrderDTO,
     CreatePartyDTO,
+    CreateSellerPersonDTO,
     PurchaseOrderRow,
     SetTdsDTO,
     SellerOption,
@@ -50,6 +51,10 @@ class PurchaseOrderApiService extends BaseApiService {
 
     async getSellerPersons(orgId: number): Promise<SellerPersonOption[]> {
         return this.get(`/parties/sellers/${orgId}/persons`);
+    }
+
+    async createSellerPerson(orgId: number, data: CreateSellerPersonDTO): Promise<SellerPersonOption> {
+        return this.post(`/parties/sellers/${orgId}/persons`, data);
     }
 
     async getSellerGsts(orgId: number): Promise<SellerGstOption[]> {

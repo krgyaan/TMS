@@ -18,12 +18,12 @@ import {
     getOptionalTenderId,
     getProcurementCreationBlock,
 } from "@/modules/operations/project-dashboard/helpers/procurementCreationGuard";
-import { useCreatePoParty, useCreatePurchaseOrder, useNextPONumber } from "@/hooks/api/usePurchaseOrders";
+import { useCreatePoParty, useCreatePurchaseOrder, useCreateSellerPerson, useNextPONumber } from "@/hooks/api/usePurchaseOrders";
 import { useSellerSelectOptions, useShipToSelectOptions } from "@/hooks/useSelectOptions";
 import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Building2, Calendar, Eye, FileText, Hash, Mail, MapPin, Phone, UserCheck, UserPlus } from "lucide-react";
+import { ArrowLeft, Building2, Eye, Hash, MapPin, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -36,6 +36,8 @@ import { formatDateForInput, mapFormToCreateDTO } from "../helpers/purchaseOrder
 import type { CreatePartyDTO } from "../helpers/purchaseOrder.types";
 import { purchaseOrderFormSchema, type PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
 import { PartyFormDialog, type CreatePartyPayload } from "@/modules/master/vendor-master/components/PartyFormDialog";
+import { VendorContactBlock } from "../components/VendorContactBlock";
+import { VendorContactDialog, type VendorContactPayload } from "../components/VendorContactDialog";
 import { Label } from "@/components/ui/label";
 import { useSellerContactPerson } from "@/hooks/useSellerContactPerson";
 import { useSellerGstSelection } from "@/hooks/useSellerGstSelection";
@@ -119,12 +121,14 @@ export default function CreatePurchaseOrderPage() {
     const linkedTenderId = getOptionalTenderId(overview?.tender?.id);
     const createPOMutation = useCreatePurchaseOrder();
     const createPartyMutation = useCreatePoParty();
+    const createSellerPersonMutation = useCreateSellerPerson();
 
     const { data: nextPONumber } = useNextPONumber(overview?.project?.projectName);
 
     const [showPreview, setShowPreview] = useState(false);
     const [isAddPartyOpen, setIsAddPartyOpen] = useState(false);
     const [isShipToPartyOpen, setIsShipToPartyOpen] = useState(false);
+    const [isAddVendorContactOpen, setIsAddVendorContactOpen] = useState(false);
     const [partyCreationType, setPartyCreationType] = useState<"seller" | "ship_to">("seller");
     const [autoSelectSellerId, setAutoSelectSellerId] = useState<string | null>(null);
 
@@ -247,6 +251,30 @@ export default function CreatePurchaseOrderPage() {
         }
     };
 
+    const handleAddVendorContact = async (contactData: VendorContactPayload) => {
+        const orgId = Number(selectedSellerId);
+        if (!orgId) {
+            toast.error("Select a seller first");
+            return;
+        }
+
+        try {
+            const created = await createSellerPersonMutation.mutateAsync({
+                orgId,
+                data: contactData,
+            });
+            form.setValue("vendorPersonId", String(created.id));
+            form.setValue("vendorContactPersonName", created.name || "");
+            form.setValue("vendorContactPersonPhone", created.mobile || "");
+            form.setValue("vendorContactPersonEmail", created.email || "");
+            form.setValue("sellerEmail", created.email || "");
+            setIsAddVendorContactOpen(false);
+            toast.success(`Contact "${contactData.name}" added successfully.`);
+        } catch (error: any) {
+            toast.error(error?.message || "Failed to add contact. Please try again.");
+        }
+    };
+
     const handlePreview = async () => {
         const isValid = await form.trigger();
         if (isValid) {
@@ -350,7 +378,7 @@ export default function CreatePurchaseOrderPage() {
                                 name="category"
                                 label={
                                     <>
-                                        <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                        
                                         Category <span className="text-destructive">*</span>
                                     </>
                                 }
@@ -366,7 +394,7 @@ export default function CreatePurchaseOrderPage() {
                                 name="poDate"
                                 label={
                                     <>
-                                        <Calendar className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                        
                                         PO Date <span className="text-destructive">*</span>
                                     </>
                                 }
@@ -409,6 +437,12 @@ export default function CreatePurchaseOrderPage() {
                                     onSubmit={handleAddNewParty}
                                     isLoading={createPartyMutation.isPending}
                                 />
+                                <VendorContactDialog
+                                    open={isAddVendorContactOpen}
+                                    onOpenChange={setIsAddVendorContactOpen}
+                                    onSubmit={handleAddVendorContact}
+                                    isLoading={createSellerPersonMutation.isPending}
+                                />
                                 <p className="text-sm text-muted-foreground mb-4">Select or enter seller/vendor details</p>
                                 <div className="space-y-4">
                                     <AsyncSelectField
@@ -447,7 +481,7 @@ export default function CreatePurchaseOrderPage() {
                                                 name="sellerAddress"
                                                 label={
                                                     <>
-                                                        <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        
                                                         Seller Address
                                                     </>
                                                 }
@@ -501,18 +535,12 @@ export default function CreatePurchaseOrderPage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <SelectField
+                                            <VendorContactBlock
                                                 control={form.control}
-                                                name="vendorPersonId"
-                                                label={
-                                                    <>
-                                                        <Building2 className="h-3.5 w-3.5 inline mr-1" />
-                                                        Vendor Contact Person
-                                                    </>
-                                                }
                                                 options={sellerPersonOptions}
                                                 placeholder={sellerPersons.length ? "Select vendor contact person..." : "No persons saved for this vendor"}
                                                 disabled={!selectedSellerGstId && sellerGsts.length > 0}
+                                                onAddContact={() => setIsAddVendorContactOpen(true)}
                                             />
                                         </div>
                                     )}
@@ -579,7 +607,7 @@ export default function CreatePurchaseOrderPage() {
                                                 name="shippingAddress"
                                                 label={
                                                     <>
-                                                        <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        
                                                         Shipping Address <span className="text-destructive">*</span>
                                                     </>
                                                 }
@@ -623,7 +651,7 @@ export default function CreatePurchaseOrderPage() {
                                         name="selectedUserId"
                                         label={
                                             <>
-                                                <UserCheck className="h-3.5 w-3.5 inline mr-1" />
+                                                
                                                 Quick Fill from Team Member
                                             </>
                                         }
@@ -638,7 +666,7 @@ export default function CreatePurchaseOrderPage() {
                                         name="contactPersonPhone"
                                         label={
                                             <>
-                                                <Phone className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                
                                                 Our Contact Phone
                                             </>
                                         }
@@ -650,7 +678,7 @@ export default function CreatePurchaseOrderPage() {
                                         name="contactPersonEmail"
                                         label={
                                             <>
-                                                <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                
                                                 Our Contact Email
                                             </>
                                         }

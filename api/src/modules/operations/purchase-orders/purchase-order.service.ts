@@ -2021,6 +2021,80 @@ export class PurchaseOrderService {
             .orderBy(asc(vendors.id));
     }
 
+    async createSellerPerson(
+        orgId: number,
+        body: { name?: string; mobile?: string; email?: string },
+    ) {
+        const name = (body.name || "").trim();
+        const mobile = (body.mobile || "").trim();
+        const email = (body.email || "").trim();
+
+        if (!name) {
+            throw new BadRequestException("Contact name is required");
+        }
+        if (!mobile && !email) {
+            throw new BadRequestException("Either phone or email is required");
+        }
+
+        const org = (
+            await this.db
+                .select({ id: vendorOrganizations.id })
+                .from(vendorOrganizations)
+                .where(eq(vendorOrganizations.id, orgId))
+                .limit(1)
+        )[0];
+        if (!org) {
+            throw new NotFoundException(`Seller organization with ID ${orgId} not found`);
+        }
+
+        const duplicateConditions: SQL<unknown>[] = [];
+        if (mobile) {
+            duplicateConditions.push(sql`trim(${vendors.mobile}) = ${mobile}`);
+        }
+        if (email) {
+            duplicateConditions.push(sql`lower(trim(${vendors.email})) = ${email.toLowerCase()}`);
+        }
+
+        if (duplicateConditions.length > 0) {
+            const duplicate = (
+                await this.db
+                    .select({ id: vendors.id })
+                    .from(vendors)
+                    .where(and(eq(vendors.orgId, orgId), or(...duplicateConditions)))
+                    .limit(1)
+            )[0];
+            if (duplicate) {
+                throw new ConflictException("A contact with this phone or email already exists for this seller");
+            }
+        }
+
+        const [created] = await this.db
+            .insert(vendors)
+            .values({
+                orgId,
+                name,
+                mobile: mobile || null,
+                email: email || null,
+            })
+            .returning();
+
+        await this.clientDirectorySyncService.syncToClientDirectory([
+            {
+                name,
+                email: created.email,
+                phone: created.mobile,
+                org: null,
+            },
+        ]);
+
+        return {
+            id: created.id,
+            name: created.name,
+            email: created.email,
+            mobile: created.mobile,
+        };
+    }
+
     // GST registrations for one seller org, used by the PO/VWO seller cascade.
     // Kept on this controller (rather than /vendor-gsts) so operations users do
     // not need the vendor-master permission to open a PO/VWO form.

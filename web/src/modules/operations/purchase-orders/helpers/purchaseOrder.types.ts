@@ -90,6 +90,12 @@ export interface SellerPersonOption {
     mobile?: string | null;
 }
 
+export interface CreateSellerPersonDTO {
+    name: string;
+    mobile?: string;
+    email?: string;
+}
+
 export interface SellerGstOption {
     id: number;
     gstNo?: string | null;
