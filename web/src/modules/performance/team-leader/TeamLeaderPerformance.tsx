@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 /* UI Components */
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,13 +18,25 @@ import { Download, Calendar as CalendarIcon, Search, Trophy, XCircle, AlertTrian
 import type { LucideIcon } from "lucide-react";
 import { useUsersByRole } from "@/hooks/api/useUsers";
 import type { TenderKpiKey } from "../tender-executive/helpers/tender-executive.types";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { paths } from "@/app/routes/paths";
 import { Combobox } from "@/components/form/SelectField";
 
 /* ================================
    HELPERS
 ================================ */
+function isDateString(value: string | null): value is string {
+    return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function parsePositiveId(value: string | null): number | null {
+    const id = Number(value);
+    return value !== null && Number.isInteger(id) && id > 0 ? id : null;
+}
+
+const isKpiKey = (value: string | null): value is TenderKpiKey =>
+    !!value && ["ALLOCATED", "PENDING", "APPROVED", "REJECTED", "BID", "MISSED", "RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"].includes(value);
+
 const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-IN", {
         style: "currency",
@@ -62,11 +74,60 @@ interface KpiItem {
 ================================ */
 
 export default function TeamLeaderPerformance() {
-    const [userId, setUserId] = useState<number | null>(null);
-    const [fromDate, setFromDate] = useState<string | null>(null);
-    const [toDate, setToDate] = useState<string | null>(null);
-    const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
+    const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
+
+    const userId = parsePositiveId(searchParams.get("userId"));
+    const rawFromDate = searchParams.get("fromDate");
+    const rawToDate = searchParams.get("toDate");
+    const fromDate = isDateString(rawFromDate) ? rawFromDate : null;
+    const toDate = isDateString(rawToDate) ? rawToDate : null;
+    const rawMetric = searchParams.get("metric");
+    const selectedMetric = isKpiKey(rawMetric) ? rawMetric : null;
+
+    const setFilterParam = (key: string, value: string | null) => {
+        setSearchParams(
+            prev => {
+                const next = new URLSearchParams(prev);
+                if (value) next.set(key, value);
+                else next.delete(key);
+                return next;
+            },
+            { replace: true }
+        );
+    };
+
+    const setSelectedMetric = (value: TenderKpiKey | null) => setFilterParam("metric", value);
+
+    /* Draft filters — applied to URL only on Submit */
+    const [draftUserId, setDraftUserId] = useState<number | null>(userId);
+    const [draftFromDate, setDraftFromDate] = useState<string | null>(fromDate);
+    const [draftToDate, setDraftToDate] = useState<string | null>(toDate);
+
+    /* Keep drafts in sync when URL changes externally (back/forward, shared link) */
+    useEffect(() => {
+        setDraftUserId(userId);
+        setDraftFromDate(fromDate);
+        setDraftToDate(toDate);
+    }, [userId, fromDate, toDate]);
+
+    const dateError = draftFromDate && draftToDate && draftFromDate > draftToDate ? "From Date must be on or before To Date" : null;
+    const canSubmit = !!draftUserId && !!draftFromDate && !!draftToDate && !dateError;
+
+    const handleSubmit = () => {
+        if (!draftUserId || !draftFromDate || !draftToDate || dateError) return;
+
+        setSearchParams(
+            prev => {
+                const next = new URLSearchParams(prev);
+                next.set("userId", String(draftUserId));
+                next.set("fromDate", draftFromDate);
+                next.set("toDate", draftToDate);
+                return next;
+            },
+            { replace: true }
+        );
+    };
 
     const { data: users } = useUsersByRole(3);
 
@@ -255,12 +316,12 @@ export default function TeamLeaderPerformance() {
 
                 <Card className="shadow-sm">
                     <CardContent className="p-6">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                             <div className="space-y-2">
                                 <label className="text-sm font-medium">Team Leader</label>
                                 <Combobox
-                                    value={userId ? userId.toString() : ""}
-                                    onChange={v => setUserId(v ? Number(v) : null)}
+                                    value={draftUserId ? draftUserId.toString() : ""}
+                                    onChange={v => setDraftUserId(v ? Number(v) : null)}
                                     options={users?.map(u => ({ id: u.id.toString(), name: `${u.name} ${u?.team ?? ""}`.trim() })) ?? []}
                                     placeholder="Select User"
                                 />
@@ -269,17 +330,34 @@ export default function TeamLeaderPerformance() {
                                 <label className="text-sm font-medium">From Date</label>
                                 <div className="relative">
                                     <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input type="date" className="pl-9" value={fromDate ?? ""} onChange={e => setFromDate(e.target.value || null)} />
+                                    <Input
+                                        type="date"
+                                        className="pl-9"
+                                        value={draftFromDate ?? ""}
+                                        onChange={e => setDraftFromDate(e.target.value || null)}
+                                    />
                                 </div>
                             </div>
                             <div className="space-y-2">
                                 <label className="text-sm font-medium">To Date</label>
                                 <div className="relative">
                                     <CalendarIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input type="date" className="pl-9" value={toDate ?? ""} onChange={e => setToDate(e.target.value || null)} />
+                                    <Input
+                                        type="date"
+                                        className="pl-9"
+                                        value={draftToDate ?? ""}
+                                        onChange={e => setDraftToDate(e.target.value || null)}
+                                    />
                                 </div>
                             </div>
+                            <Button onClick={handleSubmit} disabled={!canSubmit} className="w-full">
+                                <Search className="mr-2 h-4 w-4" /> Submit
+                            </Button>
                         </div>
+
+                        {(dateError || !canSubmit) && (
+                            <p className="mt-3 text-sm text-destructive">{dateError ?? "Select a Team Leader and a date range to view the report."}</p>
+                        )}
                     </CardContent>
                 </Card>
 
