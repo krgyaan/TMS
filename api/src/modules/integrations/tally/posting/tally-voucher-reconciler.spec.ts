@@ -19,6 +19,7 @@ const config: TallyConfig = {
     maxRetries: 3,
     retryBaseDelayMs: 500,
     voucherOptional: true,
+    voucherQueueEnabled: false,
 };
 
 const logger: TallyLogger = { info: () => {}, warn: () => {}, error: () => {} };

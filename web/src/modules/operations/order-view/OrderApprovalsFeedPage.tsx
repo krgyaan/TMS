@@ -79,7 +79,7 @@ const OrderApprovalsFeedPage: React.FC = () => {
 
     const poQuery = useAllPurchaseOrders(undefined, "operations");
     const vwoQuery = useAllVendorWorkOrders(undefined, "operations");
-    const siQuery = useAllSaleInvoices();
+    const siQuery = useAllSaleInvoices("operations");
 
     const poRows = useMemo(() => poQuery.data?.purchaseOrders ?? [], [poQuery.data]);
     const vwoRows = useMemo(() => (Array.isArray(vwoQuery.data) ? vwoQuery.data : []), [vwoQuery.data]);

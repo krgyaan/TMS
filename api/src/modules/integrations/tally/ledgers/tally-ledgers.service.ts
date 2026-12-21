@@ -44,6 +44,11 @@ export class TallyLedgersService {
         const runStartedAt = new Date();
         const records = await this.client.exportMasters("ledger");
 
+        // A failed/empty export must not deactivate the whole synced master.
+        if (records.length === 0) {
+            throw new TallyValidationError("Tally returned no ledgers; refusing to deactivate the synced master");
+        }
+
         const existingRows = await this.db
             .select({
                 id: tallyLedgers.id,

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, gt, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { access, readFile } from "fs/promises";
 import { join } from "path";
 
@@ -9,6 +9,7 @@ import { projects, tenderInfos, users } from "@/db/schemas";
 import { emailLogs } from "@/db/schemas/email/email-log.schema";
 import { whatsappLogs } from "@/db/schemas/integrations/whatsapp-logs.schema";
 import { paymentRequests } from "@/db/schemas/operations";
+import { instrumentChequeDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { projectCashFlows } from "@/db/schemas/operations/project-cash-flows.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
@@ -428,11 +429,29 @@ export class VendorDispatchService {
                 .orderBy(desc(whatsappLogs.createdAt)),
             docType === "si"
                 ? Promise.resolve([])
-                : this.db
-                      .select({ id: paymentRequests.id })
-                      .from(paymentRequests)
-                      .where(and(paymentDocFilter, eq(paymentRequests.status, "payment_done")))
-                      .limit(1),
+                : (async () => {
+                      const [opsPaid] = await this.db
+                          .select({ id: paymentRequests.id })
+                          .from(paymentRequests)
+                          .where(and(paymentDocFilter, eq(paymentRequests.status, "payment_done")))
+                          .limit(1);
+                      if (opsPaid) return [opsPaid];
+                      const chequeFilter =
+                          docType === "po" ? eq(instrumentChequeDetails.purchaseOrderId, id) : eq(instrumentChequeDetails.vendorWorkOrderId, id);
+                      return this.db
+                          .select({ id: paymentInstruments.id })
+                          .from(paymentInstruments)
+                          .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                          .where(
+                              and(
+                                  eq(paymentInstruments.instrumentType, "Cheque"),
+                                  isNull(paymentInstruments.makerRequestId),
+                                  chequeFilter,
+                                  notInArray(paymentInstruments.status, ["PENDING", "ACCOUNTS_FORM_REJECTED", "CANCELLED_TORN", "CANCELLED"]),
+                              ),
+                          )
+                          .limit(1);
+                  })(),
             docType === "si"
                 ? Promise.resolve([])
                 : this.db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(invoiceDocFilter).limit(1),

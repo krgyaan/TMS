@@ -74,7 +74,7 @@ export type NewTallySyncLedger = typeof tallySyncLedger.$inferInsert;
 export type TallySyncJob = typeof tallySyncJobs.$inferSelect;
 export type NewTallySyncJob = typeof tallySyncJobs.$inferInsert;
 
-export const TALLY_SYNC_LEDGER_STATUSES = ["pending", "posted", "posted_optional", "failed", "unknown_outcome"] as const;
+export const TALLY_SYNC_LEDGER_STATUSES = ["pending", "queued", "processing", "posted", "posted_optional", "failed", "unknown_outcome"] as const;
 export type TallySyncLedgerStatus = (typeof TALLY_SYNC_LEDGER_STATUSES)[number];
 
 export const TALLY_SYNC_JOB_OPERATIONS = ["ensure_master", "post_voucher", "verify"] as const;

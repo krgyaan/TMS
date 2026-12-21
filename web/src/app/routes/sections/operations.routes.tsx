@@ -44,6 +44,7 @@ const Operations_RaiseSaleInvoiceFormPage = lazy(() => import("@/modules/operati
 const Operations_MapSaleInvoiceItemCodesPage = lazy(() => import("@/modules/operations/sale-invoices/MapSaleInvoiceItemCodesPage"));
 const Operations_SaleInvoiceTabs = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoiceTabsPage"));
 const Operations_ViewSaleInvoice = lazy(() => import("@/modules/operations/sale-invoices/ViewSaleInvoicePage"));
+const Operations_SaleInvoicePdfVersions = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoicePdfVersionsPage"));
 
 const Operations_RaiseVendorWoFormPage = lazy(() => import("@/modules/operations/vendor-work-orders/CreateVendorWorkOrderPage"));
 const Operations_ViewVendorWoPage = lazy(() => import("@/modules/operations/vendor-work-orders/pages/ViewVendorWorkOrderPage"));
@@ -124,6 +125,7 @@ export default function OperationsRoutes() {
             <Route path="project-dashboard/:projectId/sale-invoice/item-codes" element={<RouteWrapper><Operations_MapSaleInvoiceItemCodesPage /></RouteWrapper>} />
             <Route path="sale-invoices" element={<RouteWrapper><Operations_SaleInvoiceTabs /></RouteWrapper>} />
             <Route path="sale-invoices/:siId" element={<RouteWrapper><Operations_ViewSaleInvoice /></RouteWrapper>} />
+            <Route path="sale-invoices/:siId/pdf-versions" element={<RouteWrapper><Operations_SaleInvoicePdfVersions /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_CreatePurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit" element={<RouteWrapper><Operations_EditPurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-payment-request/create" element={<RouteWrapper><Operations_CreatePaymentRequest /></RouteWrapper>} />

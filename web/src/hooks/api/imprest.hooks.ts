@@ -11,6 +11,8 @@ import type {
     ImprestVoucherListResponse,
     LedgerOptionsPage,
     TallyJournalPreview,
+    TallyLedgerSyncResult,
+    TallyReconcileResult,
     UpdateImprestPayload,
     VoucherLedgerReview,
     VoucherLedgerSaveEntry,
@@ -412,6 +414,12 @@ export const useVoucherJournalPreview = (voucherId?: number) => {
         enabled: typeof voucherId === "number" && voucherId > 0,
         staleTime: 0,
         refetchOnWindowFocus: false,
+        // While the worker is posting, poll until a terminal sync status appears.
+        refetchInterval: query => {
+            const status = query.state.data?.syncStatus;
+
+            return status === "queued" || status === "processing" ? 3000 : false;
+        },
     });
 };
 
@@ -421,7 +429,9 @@ export const usePostVoucherToTally = (voucherId: number) => {
     return useMutation({
         mutationFn: () => imprestService.postVoucherToTally(voucherId),
         onSuccess: async result => {
-            if (result.status === "posted" || result.status === "skipped") {
+            if (result.status === "queued") {
+                toast.success(result.message || "Voucher queued for Tally posting");
+            } else if (result.status === "posted" || result.status === "skipped") {
                 toast.success(result.status === "posted" ? "Voucher posted to Tally" : "Voucher was already posted");
             } else if (result.status === "posted_optional") {
                 toast.success("Created as an optional voucher in Tally; regularize it in the Day Book");
@@ -442,6 +452,65 @@ export const usePostVoucherToTally = (voucherId: number) => {
         onError: (err: unknown) => {
             const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
             toast.error(message || "Failed to post voucher to Tally");
+        },
+    });
+};
+
+export const useSyncTallyLedgers = () => {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => imprestService.syncTallyLedgers(),
+        onSuccess: result => {
+            const parts: string[] = [];
+            if (result.inserted) parts.push(`${result.inserted} added`);
+            if (result.updated) parts.push(`${result.updated} updated`);
+            if (result.reactivated) parts.push(`${result.reactivated} reactivated`);
+            if (result.deactivated) parts.push(`${result.deactivated} deactivated`);
+
+            toast.success(parts.length > 0 ? `Tally ledgers synced: ${parts.join(", ")}` : "Tally ledgers are already up to date");
+
+            if (result.conflicts.length > 0) {
+                toast.warning(`${result.conflicts.length} Tally ledger conflict(s) skipped`);
+            }
+
+            qc.invalidateQueries({ queryKey: imprestVoucherLedgerKeys.root });
+        },
+        onError: (err: unknown) => {
+            const message = extractError(err).message;
+            toast.error(message || "Failed to sync Tally ledgers");
+        },
+    });
+};
+
+export const useReconcileTallyVouchers = () => {
+    const qc = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => imprestService.reconcileTallyVouchers(),
+        onSuccess: async results => {
+            const posted = results.filter(result => result.status === "posted").length;
+            const postedOptional = results.filter(result => result.status === "posted_optional").length;
+            const failed = results.filter(result => result.status === "failed").length;
+
+            if (results.length === 0) {
+                toast.success("No Tally vouchers needed reconciliation");
+            } else if (failed > 0) {
+                toast.warning(`Tally reconciliation finished: ${posted} posted, ${postedOptional} optional, ${failed} failed`);
+            } else {
+                toast.success(`Tally reconciliation finished: ${posted} posted, ${postedOptional} optional`);
+            }
+
+            await Promise.all([
+                qc.invalidateQueries({ queryKey: imprestVoucherLedgerKeys.root }),
+                qc.invalidateQueries({ queryKey: imprestVoucherKeys.root }),
+                qc.invalidateQueries({ queryKey: imprestKeys.root }),
+                qc.invalidateQueries({ queryKey: imprestSummaryKeys.root }),
+            ]);
+        },
+        onError: (err: unknown) => {
+            const message = extractError(err).message;
+            toast.error(message || "Failed to reconcile Tally vouchers");
         },
     });
 };

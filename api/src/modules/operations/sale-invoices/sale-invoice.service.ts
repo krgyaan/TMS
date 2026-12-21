@@ -44,6 +44,26 @@ import {
 } from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 
+const parseStoredFileList = (value: unknown): string[] => {
+    if (Array.isArray(value)) {
+        return value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
+    }
+    if (typeof value !== "string") return [];
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[")) {
+        try {
+            const parsed: unknown = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+                return parsed.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
+            }
+        } catch {
+            // Fall back to plain path parsing below.
+        }
+    }
+    return trimmed.split(",").map((entry) => entry.trim()).filter(Boolean);
+};
+
 export const GST_STATE_NAMES: Record<string, string> = {
     "01": "Jammu and Kashmir",
     "02": "Himachal Pradesh",
@@ -1794,7 +1814,12 @@ export class SaleInvoiceService {
         });
     }
 
-    async getAll(actor?: ValidatedUser) {
+    async getAll(actor?: ValidatedUser, section?: string) {
+        const conditions: any[] = [];
+        if (section === "operations" && actor && actor.dataScope !== "all" && actor.teamId) {
+            conditions.push(eq(saleInvoices.team, actor.teamId));
+        }
+
         const rows = await this.db
             .select({
                 id: saleInvoices.id,
@@ -1802,6 +1827,10 @@ export class SaleInvoiceService {
                 invoiceNumber: saleInvoices.invoiceNumber,
                 invoiceDate: saleInvoices.invoiceDate,
                 billingCustomerName: saleInvoices.billingCustomerName,
+                billingGst: saleInvoices.billingGst,
+                billingContactPerson: saleInvoices.billingContactPerson,
+                billingPhone: saleInvoices.billingPhone,
+                billingEmail: saleInvoices.billingEmail,
                 totalPreGst: saleInvoices.totalPreGst,
                 totalGst: saleInvoices.totalGst,
                 grandTotal: saleInvoices.grandTotal,
@@ -1815,12 +1844,14 @@ export class SaleInvoiceService {
                 team: saleInvoices.team,
                 invoiceDocPaths: saleInvoices.invoiceDocPaths,
                 projectName: projects.projectName,
+                projectCode: projects.projectCode,
                 raisedByName: users.name,
                 createdAt: saleInvoices.createdAt,
             })
             .from(saleInvoices)
             .leftJoin(projects, eq(saleInvoices.projectId, projects.id))
             .leftJoin(users, eq(saleInvoices.raisedBy, users.id))
+            .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(saleInvoices.createdAt));
 
         if (!actor) return { saleInvoices: rows };
@@ -2331,6 +2362,80 @@ export class SaleInvoiceService {
             purchaseInvoices: item.purchaseOrderId != null ? invoicesByPoId.get(item.purchaseOrderId) ?? [] : [],
         }));
 
+        const [projectRow] = await this.db
+            .select({
+                id: projects.id,
+                projectName: projects.projectName,
+                projectCode: projects.projectCode,
+                tenderId: projects.tenderId,
+                woBasicDetailId: projects.woBasicDetailId,
+                poNo: projects.poNo,
+                poDate: projects.poDate,
+            })
+            .from(projects)
+            .where(eq(projects.id, row.projectId))
+            .limit(1);
+
+        const [woBasicRow] = projectRow?.woBasicDetailId
+            ? await this.db
+                  .select({
+                      id: woBasicDetails.id,
+                      woNumber: woBasicDetails.woNumber,
+                      woDate: woBasicDetails.woDate,
+                      projectCode: woBasicDetails.projectCode,
+                      woValuePreGst: woBasicDetails.woValuePreGst,
+                      woValueGstAmt: woBasicDetails.woValueGstAmt,
+                      orderNature: woBasicDetails.orderNature,
+                      poReceivedStatus: woBasicDetails.poReceivedStatus,
+                      currentStage: woBasicDetails.currentStage,
+                      woDraft: woBasicDetails.woDraft,
+                  })
+                  .from(woBasicDetails)
+                  .where(eq(woBasicDetails.id, projectRow.woBasicDetailId))
+                  .limit(1)
+            : projectRow?.tenderId
+              ? await this.db
+                    .select({
+                        id: woBasicDetails.id,
+                        woNumber: woBasicDetails.woNumber,
+                        woDate: woBasicDetails.woDate,
+                        projectCode: woBasicDetails.projectCode,
+                        woValuePreGst: woBasicDetails.woValuePreGst,
+                        woValueGstAmt: woBasicDetails.woValueGstAmt,
+                        orderNature: woBasicDetails.orderNature,
+                        poReceivedStatus: woBasicDetails.poReceivedStatus,
+                        currentStage: woBasicDetails.currentStage,
+                        woDraft: woBasicDetails.woDraft,
+                    })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.tenderId, projectRow.tenderId))
+                    .limit(1)
+              : [];
+
+        const projectDetails = projectRow
+            ? {
+                  id: projectRow.id,
+                  projectName: projectRow.projectName,
+                  projectCode: projectRow.projectCode ?? woBasicRow?.projectCode ?? null,
+                  poNo: projectRow.poNo,
+                  poDate: projectRow.poDate,
+              }
+            : null;
+        const workOrderDetails = woBasicRow
+            ? {
+                  woBasicDetailId: woBasicRow.id,
+                  woNumber: woBasicRow.woNumber,
+                  woDate: woBasicRow.woDate,
+                  projectCode: woBasicRow.projectCode,
+                  woValuePreGst: woBasicRow.woValuePreGst,
+                  woValueGstAmt: woBasicRow.woValueGstAmt,
+                  orderNature: woBasicRow.orderNature,
+                  poReceivedStatus: woBasicRow.poReceivedStatus,
+                  currentStage: woBasicRow.currentStage,
+                  woDraftFiles: parseStoredFileList(woBasicRow.woDraft),
+              }
+            : null;
+
         const creatorTeamId =
             raiserRow?.primaryTeamId != null ? Number(raiserRow.primaryTeamId) : raiserRow?.team != null ? Number(raiserRow.team) : row.team;
 
@@ -2343,6 +2448,8 @@ export class SaleInvoiceService {
                       { raisedById: row.raisedBy, raiserRoleId: raiserRow?.roleId ?? null, creatorTeamId }
                   ).allowed
                 : undefined,
+            projectDetails,
+            workOrderDetails,
             items: itemsWithInvoices,
         };
     }

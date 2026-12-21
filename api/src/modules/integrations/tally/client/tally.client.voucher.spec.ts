@@ -15,6 +15,7 @@ const baseConfig: TallyConfig = {
     maxRetries: 3,
     retryBaseDelayMs: 500,
     voucherOptional: true,
+    voucherQueueEnabled: false,
 };
 
 const envelope = (body: string, status = "1"): string => `<ENVELOPE><HEADER><VERSION>1</VERSION><STATUS>${status}</STATUS></HEADER><BODY>${body}</BODY></ENVELOPE>`;

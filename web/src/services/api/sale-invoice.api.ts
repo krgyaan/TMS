@@ -40,8 +40,11 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.post(`/project/${projectId}/item-codes`, data);
     }
 
-    async getAllSaleInvoices(): Promise<{ saleInvoices: any[] }> {
-        return this.get('/');
+    async getAllSaleInvoices(section?: string): Promise<{ saleInvoices: any[] }> {
+        const searchParams = new URLSearchParams();
+        if (section) searchParams.set("section", section);
+        const qs = searchParams.toString();
+        return this.get(`/${qs ? `?${qs}` : ""}`);
     }
 
     async getSaleInvoiceById(id: number): Promise<any> {

@@ -40,6 +40,7 @@ const billingCorrectionSchema = z.object({
 });
 
 @Controller("sale-invoices")
+@UseGuards(JwtAuthGuard, PermissionGuard)
 export class SaleInvoiceController {
     constructor(private readonly service: SaleInvoiceService) {}
 
@@ -85,12 +86,16 @@ export class SaleInvoiceController {
     }
 
     @Get()
-    getAll(@CurrentUser() user: ValidatedUser) {
-        return this.service.getAll(user);
+    getAll(@CurrentUser() user: ValidatedUser, @Query("section") section?: string) {
+        return this.service.getAll(user, section);
     }
 
     @Patch(":id/tl-approval")
     @HttpCode(HttpStatus.OK)
+    @RequireAnyPermission(
+        { module: SALE_INVOICE_MODULES[0], action: "approve" },
+        { module: SALE_INVOICE_MODULES[1], action: "approve" },
+    )
     submitTlApproval(
         @Param("id", ParseIntPipe) id: number,
         @Body() body: SubmitTlApprovalDto,
