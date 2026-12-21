@@ -1974,36 +1974,56 @@ export class PurchaseOrderService {
                 )
             )`
             : undefined;
-        const selected = ids?.length ? inArray(vendorOrganizations.id, ids) : undefined;
-        const either = matches && selected ? or(matches, selected) : (matches ?? selected);
-
+        // The dropdown must never be limited to the currently selected row when
+        // there is no search query. Always return a normal first page, then pin
+        // the selected row separately if it falls outside that page.
         const conditions: SQL<unknown>[] = [eq(vendorOrganizations.status, true)];
-        if (either) conditions.push(either);
+        if (matches) conditions.push(matches);
 
-        return this.db
-            .select({
-                id: vendorOrganizations.id,
-                name: vendorOrganizations.name,
-                // vendor_gsts is 1:N (one org holds 43 rows), so a join fans 482
-                // orgs out to 1251 rows and duplicate ids reach the picker. A
-                // correlated subquery keeps exactly one row per org instead.
-                // NOTE: `${vendorOrganizations}.id` (table + "." + column) is
-                // deliberate. Drizzle renders `${vendorOrganizations.id}` inside a
-                // select-list sql chunk as a bare `"id"`, which the inner FROM
-                // resolves to g.id - so every row returned the same first GST.
-                gstNo: sql<string | null>`(
-                    SELECT g.gst_no FROM ${vendorGsts} g
-                    WHERE g.org_id = ${vendorOrganizations}.id
-                    ORDER BY g.id LIMIT 1
-                )`,
-                msme: vendorOrganizations.msme,
-                pan: vendorOrganizations.pan,
-                address: vendorOrganizations.address,
-            })
+        const selectFields = {
+            id: vendorOrganizations.id,
+            name: vendorOrganizations.name,
+            // vendor_gsts is 1:N (one org holds 43 rows), so a join fans 482
+            // orgs out to 1251 rows and duplicate ids reach the picker. A
+            // correlated subquery keeps exactly one row per org instead.
+            // NOTE: `${vendorOrganizations}.id` (table + "." + column) is
+            // deliberate. Drizzle renders `${vendorOrganizations.id}` inside a
+            // select-list sql chunk as a bare `"id"`, which the inner FROM
+            // resolves to g.id - so every row returned the same first GST.
+            gstNo: sql<string | null>`(
+                SELECT g.gst_no FROM ${vendorGsts} g
+                WHERE g.org_id = ${vendorOrganizations}.id
+                ORDER BY g.id LIMIT 1
+            )`,
+            msme: vendorOrganizations.msme,
+            pan: vendorOrganizations.pan,
+            address: vendorOrganizations.address,
+        };
+
+        const rows = await this.db
+            .select(selectFields)
             .from(vendorOrganizations)
             .where(and(...conditions))
             .orderBy(asc(vendorOrganizations.name), asc(vendorOrganizations.id))
-            .limit(limit + (ids?.length ?? 0));
+            .limit(limit);
+
+        if (!ids?.length) return rows;
+
+        const missingIds = ids.filter(id => !rows.some(row => row.id === id));
+        if (missingIds.length === 0) return rows;
+
+        const pinnedRows = await this.db
+            .select(selectFields)
+            .from(vendorOrganizations)
+            .where(
+                and(
+                    eq(vendorOrganizations.status, true),
+                    inArray(vendorOrganizations.id, missingIds),
+                ),
+            )
+            .orderBy(asc(vendorOrganizations.name), asc(vendorOrganizations.id));
+
+        return [...pinnedRows, ...rows];
     }
 
     // Contact persons for one seller org. Ordered so the same person is always
@@ -2127,25 +2147,45 @@ export class PurchaseOrderService {
                 ${projectParties.address} ILIKE ${pattern}
             )`
             : undefined;
-        const selected = ids?.length ? inArray(projectParties.id, ids) : undefined;
-        const either = matches && selected ? or(matches, selected) : (matches ?? selected);
-
+        // Same paging rule as the seller picker: return the normal first page,
+        // then pin the selected row separately when it falls outside the page.
         const conditions: SQL<unknown>[] = [eq(projectParties.type, "ship_to"), eq(projectParties.isActive, true)];
-        if (either) conditions.push(either);
+        if (matches) conditions.push(matches);
 
-        return this.db
-            .select({
-                id: projectParties.id,
-                name: projectParties.name,
-                alias: projectParties.alias,
-                address: projectParties.address,
-                gstNo: projectParties.gstNo,
-                pan: projectParties.pan,
-            })
+        const selectFields = {
+            id: projectParties.id,
+            name: projectParties.name,
+            alias: projectParties.alias,
+            address: projectParties.address,
+            gstNo: projectParties.gstNo,
+            pan: projectParties.pan,
+        };
+
+        const rows = await this.db
+            .select(selectFields)
             .from(projectParties)
             .where(and(...conditions))
             .orderBy(asc(projectParties.name), asc(projectParties.id))
-            .limit(limit + (ids?.length ?? 0));
+            .limit(limit);
+
+        if (!ids?.length) return rows;
+
+        const missingIds = ids.filter(id => !rows.some(row => row.id === id));
+        if (missingIds.length === 0) return rows;
+
+        const pinnedRows = await this.db
+            .select(selectFields)
+            .from(projectParties)
+            .where(
+                and(
+                    eq(projectParties.type, "ship_to"),
+                    eq(projectParties.isActive, true),
+                    inArray(projectParties.id, missingIds),
+                ),
+            )
+            .orderBy(asc(projectParties.name), asc(projectParties.id));
+
+        return [...pinnedRows, ...rows];
     }
 
     async activateParty(id: number, source?: string) {
