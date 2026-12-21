@@ -11,6 +11,7 @@ export const teamLeaderPerformanceKeys = {
     tenders: (q: PerformanceQuery) => [...teamLeaderPerformanceKeys.root, "tenders", q] as const,
     trends: (q: PerformanceQuery) => [...teamLeaderPerformanceKeys.root, "trends", q] as const,
     scoring: (q: PerformanceQuery) => [...teamLeaderPerformanceKeys.root, "scoring", q] as const,
+    teamMembers: (q: PerformanceQuery) => [...teamLeaderPerformanceKeys.root, "team-members", q] as const,
 };
 
 const isQueryReady = (q: PerformanceQuery) => !!q.userId && !!q.fromDate && !!q.toDate;
@@ -63,5 +64,12 @@ export const useExecutiveScoring = (query: PerformanceQuery) =>
     useQuery({
         queryKey: teamLeaderPerformanceKeys.scoring(query),
         queryFn: () => teamLeaderPerformanceService.getExecutiveScoring(query),
+        enabled: isQueryReady(query),
+    });
+
+export const useTeamMemberBids = (query: PerformanceQuery) =>
+    useQuery({
+        queryKey: teamLeaderPerformanceKeys.teamMembers(query),
+        queryFn: () => teamLeaderPerformanceService.getTeamMemberBids(query),
         enabled: isQueryReady(query),
     });

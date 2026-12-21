@@ -6,6 +6,7 @@ import type {
     PerformanceSummary,
     PerformanceTrends,
     StageMatrixResponse,
+    TeamMemberBidRow,
     TenderListRow,
 } from "@/modules/performance/team-leader/helpers/team-leader.types";
 
@@ -36,6 +37,10 @@ class TeamLeaderPerformanceApiService extends BaseApiService {
 
     getExecutiveScoring(params: PerformanceQuery): Promise<ExecutiveScoring> {
         return this.get<ExecutiveScoring>("/scoring", { params });
+    }
+
+    getTeamMemberBids(params: PerformanceQuery): Promise<TeamMemberBidRow[]> {
+        return this.get<TeamMemberBidRow[]>("/team-members", { params });
     }
 }
 

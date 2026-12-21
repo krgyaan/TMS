@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, inArray, between } from "drizzle-orm";
+import { and, eq, inArray, between, gte, lte, isNull } from "drizzle-orm";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { PerformanceQueryDto } from "../tender-executive-performance/zod/performance-query.dto";
@@ -8,6 +8,8 @@ import { timerTrackers } from "@db/schemas/workflow/timer.schema";
 import { TenderListQuery } from "../tender-executive-performance/zod/tender.dto";
 import { TenderOutcomeStatus } from "../tender-executive-performance/zod/stage-performance.type";
 import { users } from "@db/schemas/auth/users.schema";
+import { roles } from "@db/schemas/auth/roles.schema";
+import { RoleName } from "@/common/constants/roles.constant";
 import { StagePerformance } from "../tender-executive-performance/zod/stage-performance.type";
 import { mapStatusToKpi } from "../config/stage-status";
 import type { TenderKpiBucket } from "../tender-executive-performance/zod/tender-buckets.type";
@@ -47,6 +49,16 @@ export interface StageDrilldownItem {
     daysOverdue?: number | null;
     meta?: Record<string, string>;
 }
+
+export interface TeamMemberBidRow {
+    id: number;
+    name: string;
+    role: string;
+    assigned: number;
+    bid: number;
+}
+
+const BID_STATUS_BUCKETS: TenderKpiBucket[] = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"];
 
 function getWeekNumber(date: Date): number {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -827,5 +839,89 @@ export class TeamLeaderPerformanceService {
         //             return true;
         //     }
         // });
+    }
+
+    /* =====================================================
+       TEAM MEMBER BIDS (EXECUTIVE MEMBERS)
+    ===================================================== */
+
+    async getTeamMemberBids(query: PerformanceQueryDto): Promise<TeamMemberBidRow[]> {
+        const { userId, fromDate, toDate } = query;
+
+        /* ----------------------------------------
+       1. Resolve Team Leader's team
+    ---------------------------------------- */
+
+        const leader = await this.db
+            .select({ teamId: users.team })
+            .from(users)
+            .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+            .limit(1);
+
+        const teamId = leader[0]?.teamId;
+        if (!teamId) return [];
+
+        /* ----------------------------------------
+       2. Resolve Executive members of the team
+    ---------------------------------------- */
+
+        const members = await this.db
+            .select({
+                id: users.id,
+                name: users.name,
+                role: roles.name,
+            })
+            .from(users)
+            .innerJoin(roles, eq(roles.id, users.roleId))
+            .where(and(eq(users.team, teamId), eq(users.isActive, true), isNull(users.deletedAt), eq(roles.name, RoleName.EXECUTIVE)));
+
+        if (members.length === 0) return [];
+
+        const memberIds = members.map(m => m.id);
+
+        /* ----------------------------------------
+       3. Fetch tenders assigned to members in range
+    ---------------------------------------- */
+
+        const from = new Date(fromDate);
+        from.setUTCHours(0, 0, 0, 0);
+        const to = new Date(toDate);
+        to.setUTCHours(23, 59, 59, 999);
+
+        const tenders = await this.db
+            .select({
+                teamMember: tenderInfos.teamMember,
+                status: tenderInfos.status,
+            })
+            .from(tenderInfos)
+            .where(and(inArray(tenderInfos.teamMember, memberIds), eq(tenderInfos.deleteStatus, 0), gte(tenderInfos.createdAt, from), lte(tenderInfos.createdAt, to)));
+
+        /* ----------------------------------------
+       4. Aggregate assigned + bid counts per member
+    ---------------------------------------- */
+
+        const stats = new Map<number, TeamMemberBidRow>();
+        for (const member of members) {
+            stats.set(member.id, {
+                id: member.id,
+                name: member.name,
+                role: member.role,
+                assigned: 0,
+                bid: 0,
+            });
+        }
+
+        for (const tender of tenders) {
+            if (tender.teamMember == null) continue;
+            const row = stats.get(tender.teamMember);
+            if (!row) continue;
+
+            row.assigned++;
+            if (BID_STATUS_BUCKETS.includes(mapStatusToKpi(Number(tender.status)))) {
+                row.bid++;
+            }
+        }
+
+        return Array.from(stats.values()).sort((a, b) => b.bid - a.bid || a.name.localeCompare(b.name));
     }
 }

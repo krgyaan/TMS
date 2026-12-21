@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { usePerformanceOutcomes, useStageMatrix } from "@/hooks/api/useTeamLeaderPerformance";
+import { usePerformanceOutcomes, useStageMatrix, useTeamMemberBids } from "@/hooks/api/useTeamLeaderPerformance";
 import type { StageMatrixDrilldownItem } from "./helpers/team-leader.types";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -71,9 +71,11 @@ export default function TeamLeaderPerformance() {
     const { data: users } = useUsersByRole(3);
 
     const query = { userId, fromDate, toDate };
+    const isReady = !!userId && !!fromDate && !!toDate;
 
     const { data: outcomes } = usePerformanceOutcomes(query);
     const { data: stageMatrix } = useStageMatrix(query);
+    const { data: teamMembers = [] } = useTeamMemberBids(query);
 
     const STAGES = stageMatrix?.stages ?? [];
     const STAGE_MATRIX = stageMatrix?.rows ?? [];
@@ -295,6 +297,50 @@ export default function TeamLeaderPerformance() {
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">{POST_BID_KPIS.map(renderKpiCard)}</div>
                     </div>
                 </div>
+
+                {/* ===== TEAM MEMBER BIDS ===== */}
+                {isReady && (
+                    <Card className="shadow-sm border-0 ring-1 ring-border/50">
+                        <CardHeader className="flex flex-row items-center justify-between pb-4">
+                            <div>
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    Team Members — Tenders Bid
+                                    <Badge variant="secondary">{teamMembers.length}</Badge>
+                                </CardTitle>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                        <TableHead>Member</TableHead>
+                                        <TableHead>Role</TableHead>
+                                        <TableHead className="text-right">Tenders Assigned</TableHead>
+                                        <TableHead className="text-right">Tenders Bid</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {teamMembers.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
+                                                No executive members found for this team.
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        teamMembers.map(member => (
+                                            <TableRow key={member.id}>
+                                                <TableCell className="font-medium">{member.name}</TableCell>
+                                                <TableCell>{member.role}</TableCell>
+                                                <TableCell className="text-right">{member.assigned}</TableCell>
+                                                <TableCell className="text-right font-semibold">{member.bid}</TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {/* ===== TENDER LIST TABLE ===== */}
                 <Card className="shadow-sm border-0 ring-1 ring-border/50">

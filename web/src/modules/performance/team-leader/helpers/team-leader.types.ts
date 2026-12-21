@@ -90,3 +90,11 @@ export interface ExecutiveScoring {
     winRate: number;
     total: number;
 }
+
+export interface TeamMemberBidRow {
+    id: number;
+    name: string;
+    role: string;
+    assigned: number;
+    bid: number;
+}
