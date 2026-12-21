@@ -1,14 +1,17 @@
-import { Injectable, Inject } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import { Cron } from "@nestjs/schedule";
 import { Queue } from "bullmq";
 import { AccountChecklistService } from "@/modules/accounts/account-checklist/account-checklist.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
+import { Inject } from "@nestjs/common";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
 
 @Injectable()
 export class AccountChecklistScheduler {
     constructor(
-        @Inject("CHECKLIST_QUEUE")
+        @InjectQueue(QUEUE_NAMES.checklist)
         private readonly queue: Queue,
         private readonly service: AccountChecklistService,
         @Inject(WINSTON_MODULE_PROVIDER)
