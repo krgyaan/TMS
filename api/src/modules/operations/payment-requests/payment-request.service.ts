@@ -49,7 +49,6 @@ export interface PaymentRequestConstraintResult {
     tdsPercentage: number | null;
 }
 
-const WC_GATE_EXEMPT_PAYMENT_AGAINST = ["insurance", "imprest", "gem_charges"];
 const CHEQUE_EXCLUDED_STATUSES = [
     CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED,
     CHEQUE_STATUSES.CANCELLED_TORN,
@@ -111,25 +110,8 @@ export class PaymentRequestService {
         input: PaymentRequestConstraintInput,
         options: PaymentRequestConstraintOptions = {},
     ): Promise<PaymentRequestConstraintResult> {
-        const { projectId, paymentAgainst, purchaseOrderId, vendorWorkOrderId, amount } = input;
+        const { paymentAgainst, purchaseOrderId, vendorWorkOrderId, amount } = input;
         const requireApprovedOrder = options.requireApprovedOrder === true;
-
-        // WC insurance gate
-        if (projectId && paymentAgainst && !WC_GATE_EXEMPT_PAYMENT_AGAINST.includes(paymentAgainst)) {
-            const [project] = await this.db
-                .select({ insuranceRequired: projects.insuranceRequired })
-                .from(projects)
-                .where(eq(projects.id, projectId))
-                .limit(1);
-            if (project?.insuranceRequired) {
-                const hasWC = await this.insurancePolicyService.hasActiveWCInsurance(projectId);
-                if (!hasWC) {
-                    throw new BadRequestException(
-                        "Cannot create Payment Request: project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy first.",
-                    );
-                }
-            }
-        }
 
         if (purchaseOrderId != null && vendorWorkOrderId != null) {
             throw new BadRequestException("Payment request cannot reference both a Purchase Order and a Vendor Work Order");

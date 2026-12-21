@@ -7,7 +7,6 @@ import type { WorkspaceSection } from "./workspaceNavigation";
 interface ProcurementTabProps {
     projectId: number | null;
     section: WorkspaceSection | null;
-    insuranceRequired: boolean;
     canReadRfq: boolean;
 }
 
@@ -19,7 +18,6 @@ interface ProcurementTabProps {
 export function ProcurementTab({
     projectId,
     section,
-    insuranceRequired,
     canReadRfq,
 }: ProcurementTabProps) {
     if (section === "rfq" && canReadRfq) {
@@ -27,18 +25,8 @@ export function ProcurementTab({
     }
 
     if (section === "vwo") {
-        return (
-            <VendorWorkOrdersSection
-                projectId={projectId}
-                insuranceRequired={insuranceRequired}
-            />
-        );
+        return <VendorWorkOrdersSection projectId={projectId} />;
     }
 
-    return (
-        <PurchaseOrdersSection
-            projectId={projectId}
-            insuranceRequired={insuranceRequired}
-        />
-    );
+    return <PurchaseOrdersSection projectId={projectId} />;
 }

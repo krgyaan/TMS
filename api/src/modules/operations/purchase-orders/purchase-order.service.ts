@@ -7,7 +7,6 @@ import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { ClientDirectorySyncService } from "@/modules/shared/client-directory/client-directory-sync.service";
-import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.service";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { users } from "@/db/schemas";
@@ -45,7 +44,6 @@ export class PurchaseOrderService {
 
         private readonly pdfGenerator: PdfGeneratorService,
         private readonly clientDirectorySyncService: ClientDirectorySyncService,
-        private readonly insuranceService: InsurancePolicyService,
         private readonly notifications: OperationNotificationService,
         private readonly cashFlowService: CashFlowService
     ) {}
@@ -343,18 +341,6 @@ export class PurchaseOrderService {
     }
 
     async createPurchaseOrder(body: any, userId: number) {
-        if (body.projectId) {
-            const [project] = await this.db.select({ insuranceRequired: projects.insuranceRequired }).from(projects).where(eq(projects.id, body.projectId)).limit(1);
-            if (project?.insuranceRequired) {
-                const hasWC = await this.insuranceService.hasActiveWCInsurance(body.projectId);
-                if (!hasWC) {
-                    throw new BadRequestException(
-                        "Cannot create Purchase Order: project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy first."
-                    );
-                }
-            }
-        }
-
         const poNumber = await this.generatePONumber(body.projectName);
 
         const tenderId = body.tenderId ?? null;

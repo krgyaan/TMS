@@ -17,7 +17,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
-import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import {
     getHttpStatus,
     isBlockingOverviewError,
@@ -51,13 +50,12 @@ function getErrorMessage(error: unknown): string {
 
 interface ProjectWorkspaceHeaderProps {
     projectId: number | null;
+    showCreate?: boolean;
 }
 
 interface CreateAction {
     label: string;
     path: string;
-    disabled?: boolean;
-    disabledReason?: string;
 }
 
 interface CreateActionGroup {
@@ -73,6 +71,7 @@ interface CreateActionGroup {
  */
 export function ProjectWorkspaceHeader({
     projectId,
+    showCreate = true,
 }: ProjectWorkspaceHeaderProps) {
     const navigate = useNavigate();
     const resolvedProjectId =
@@ -87,19 +86,10 @@ export function ProjectWorkspaceHeader({
 
     const blockingError =
         isError && (isBlockingOverviewError(error) || !overview);
-    const insuranceRequired = blockingError
-        ? true
-        : (overview?.project?.insuranceRequired ?? true);
-    const { hasWC, isLoading: isWCLoading } = useHasWCInsurance(
-        resolvedProjectId,
-        insuranceRequired,
-    );
     const canCreateRfq =
         hasPermission("ops.rfqs", "create") &&
         hasPermission("ops.rfqs", "read");
     const createDisabled = isLoading || blockingError || !overview;
-    const procurementDisabled =
-        createDisabled || isWCLoading || !hasWC;
     const project = blockingError ? null : overview?.project;
     const projectName = project?.projectName?.trim()
         ? project.projectName
@@ -113,10 +103,6 @@ export function ProjectWorkspaceHeader({
         ? null
         : getOrderNatureLabel(overview?.woBasicDetail?.orderNature);
 
-    const wcDisabledReason =
-        procurementDisabled && !createDisabled
-            ? "A valid WC insurance policy is required"
-            : undefined;
     const createActionGroups: CreateActionGroup[] = [
         {
             label: "Procurement",
@@ -124,14 +110,10 @@ export function ProjectWorkspaceHeader({
                 {
                     label: "Raise Purchase Order",
                     path: paths.operations.raisePoForm(resolvedProjectId),
-                    disabled: procurementDisabled,
-                    disabledReason: wcDisabledReason,
                 },
                 {
                     label: "Raise Vendor Work Order",
                     path: paths.operations.raiseVendorWoForm(resolvedProjectId),
-                    disabled: procurementDisabled,
-                    disabledReason: wcDisabledReason,
                 },
                 ...(canCreateRfq
                     ? [
@@ -265,7 +247,7 @@ export function ProjectWorkspaceHeader({
                         </Link>
                     </Button>
 
-                    {validProjectId && (
+                    {validProjectId && showCreate && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button
@@ -291,8 +273,6 @@ export function ProjectWorkspaceHeader({
                                         {group.items.map(item => (
                                             <DropdownMenuItem
                                                 key={item.label}
-                                                disabled={item.disabled}
-                                                title={item.disabledReason}
                                                 className="cursor-pointer"
                                                 onClick={() =>
                                                     navigate(item.path)
