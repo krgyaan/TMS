@@ -123,6 +123,7 @@ export default function ItemCatalogManagePage() {
     const [form, setForm] = useState<TemplateFormState>(emptyForm());
     const [keyEditedManually, setKeyEditedManually] = useState<Record<number, boolean>>({});
     const [formError, setFormError] = useState<string | null>(null);
+    const [newCategoryMode, setNewCategoryMode] = useState(false);
 
     const categories = useMemo(
         () => [...new Set(templates.map(t => t.category))].sort(),
@@ -172,6 +173,7 @@ export default function ItemCatalogManagePage() {
     }
 
     const startCreate = () => {
+        setNewCategoryMode(false);
         setEditingId("new");
         setForm(emptyForm());
         setKeyEditedManually({});
@@ -179,6 +181,7 @@ export default function ItemCatalogManagePage() {
     };
 
     const loadTemplateIntoForm = (template: ItemTemplateRecord, asClone: boolean) => {
+        setNewCategoryMode(false);
         setEditingId(asClone ? "new" : template.id);
         const manualMap: Record<number, boolean> = {};
         template.fields.forEach((_, idx) => {
@@ -344,10 +347,27 @@ export default function ItemCatalogManagePage() {
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-xs">Category *</Label>
-                                <Input list="catalog-categories" className={controlClass} placeholder="e.g. Solar Power" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} />
-                                <datalist id="catalog-categories">
-                                    {categories.map(c => <option key={c} value={c} />)}
-                                </datalist>
+                                <select
+                                    className={controlClass}
+                                    value={newCategoryMode ? "__new__" : form.category}
+                                    onChange={e => {
+                                        if (e.target.value === "__new__") {
+                                            setNewCategoryMode(true);
+                                            setForm(f => ({ ...f, category: "" }));
+                                        } else {
+                                            setNewCategoryMode(false);
+                                            setForm(f => ({ ...f, category: e.target.value }));
+                                        }
+                                    }}
+                                >
+                                    <option value="">Select category</option>
+                                    {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                                    {!newCategoryMode && form.category && !categories.includes(form.category) && <option value={form.category}>{form.category}</option>}
+                                    <option value="__new__">+ Add new category…</option>
+                                </select>
+                                {newCategoryMode && (
+                                    <Input autoFocus className={`${controlClass} mt-1.5`} placeholder="New category name, e.g. Services" maxLength={80} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} />
+                                )}
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-xs">Item Name *</Label>
