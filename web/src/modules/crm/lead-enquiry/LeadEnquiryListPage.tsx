@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ColDef, ValueFormatterParams } from "ag-grid-community";
 import DataTable from "@/components/ui/data-table";
-import { Plus, Search, Pencil, Eye, XCircle, MapPin, FileText, MessageCircle } from "lucide-react";
+import { Plus, Search, Pencil, Eye, XCircle, MapPin, FileText, MessageCircle, UserPlus } from "lucide-react";
 import { paths } from "@/app/routes/paths";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLeadEnquiries, useUpdateLeadEnquiry, useCreateSiteVisit, useUpdateSiteVisitDetails, useCreateSiteVisitContacts } from "@/hooks/api/useLeadEnquiry";
 import { LeadEnquiryRejectModal } from "./components/LeadEnquiryRejectModal";
 import { LeadEnquirySiteVisitModal } from "./components/LeadEnquirySiteVisitModal";
 import { LeadEnquirySiteVisitDetailsModal } from "./components/LeadEnquirySiteVisitDetailsModal";
+import { LeadAllocationModal } from "@/modules/crm/leads/components/LeadAllocationModal";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
@@ -125,6 +126,12 @@ const EnquiryListPage = () => {
         enquiryName?: string;
     }>({ open: false, enquiryId: null });
 
+    const [assignTeModal, setAssignTeModal] = useState<{
+        open: boolean;
+        tenderId: number | null;
+        enquiryName?: string;
+    }>({ open: false, tenderId: null });
+
     const [siteVisitDetailsModal, setSiteVisitDetailsModal] = useState<{
         open: boolean;
         siteVisitId: number | null;
@@ -183,6 +190,18 @@ const EnquiryListPage = () => {
     };
 
     const enquiryActions: ActionItem<LeadEnquiryWithNames>[] = [
+        {
+            label: "Assign TE",
+            icon: <UserPlus className="h-4 w-4" />,
+            visible: (row) => !!row.tenderId && !row.teamMemberName && canUpdate("crm.enquiries"),
+            onClick: (row) => {
+                if (!row.tenderId) {
+                    toast.error("No linked tender found for this enquiry");
+                    return;
+                }
+                setAssignTeModal({ open: true, tenderId: row.tenderId, enquiryName: row.enqName });
+            },
+        },
         {
             label: "Fill Info Sheet",
             onClick: (row) => {
@@ -449,6 +468,14 @@ const EnquiryListPage = () => {
                     enableSorting={true}
                 />
             </CardContent>
+
+            <LeadAllocationModal
+                open={assignTeModal.open}
+                onOpenChange={(open) => setAssignTeModal({ ...assignTeModal, open })}
+                mode="tender"
+                tenderId={assignTeModal.tenderId}
+                tenderName={assignTeModal.enquiryName}
+            />
 
             <LeadEnquiryRejectModal
                 open={rejectModal.open}

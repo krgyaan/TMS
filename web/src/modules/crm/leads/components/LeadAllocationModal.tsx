@@ -2,6 +2,7 @@ import { useEffect } from "react";  // ← REMOVED useState
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type SubmitHandler, useForm } from "react-hook-form";
+import { useQueryClient } from "@tanstack/react-query";
 import {
     Dialog,
     DialogContent,
@@ -54,6 +55,7 @@ export function LeadAllocationModal({
 }: LeadAllocationModalProps) {
     const allocateLead = useAllocateLead();
     const updateTender = useUpdateTender();
+    const queryClient = useQueryClient();
 
     const isTenderMode = mode === "tender";
 
@@ -105,6 +107,8 @@ export function LeadAllocationModal({
                         status: 1,
                     },
                 });
+                // Keep the enquiry dashboard in sync (TE name + available actions)
+                await queryClient.invalidateQueries({ queryKey: ["lead-enquiries"] });
             } else {
                 if (!leadId) return;
                 await allocateLead.mutateAsync({
