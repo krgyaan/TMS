@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getTermDefinition } from "./purchaseOrderTerms";
 
 export const productItemSchema = z
     .object({
@@ -28,8 +29,10 @@ export const productItemSchema = z
     });
 
 const termRowSchema = z.object({
+    key: z.string().optional(),
     field: z.string().min(1, "Field is required"),
     value: z.string(),
+    values: z.array(z.string()).optional(),
 });
 
 export const purchaseOrderFormSchema = z
@@ -79,6 +82,40 @@ export const purchaseOrderFormSchema = z
         if (data.poType === "pi" && data.piAttachments.length === 0) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["piAttachments"], message: "Invoice copy is required for PI-based PO" });
         }
+
+        data.termsAndConditions.forEach((term, index) => {
+            const definition = getTermDefinition(term.key);
+            if (!definition) return;
+
+            if (definition.input === "invoiceDocuments") {
+                if (!term.values?.length && !term.value.trim()) {
+                    ctx.addIssue({
+                        code: z.ZodIssueCode.custom,
+                        path: ["termsAndConditions", index, "values"],
+                        message: "Select at least one document needed with invoice",
+                    });
+                }
+                return;
+            }
+
+            const value = term.value.trim();
+            if (definition.required && !value) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ["termsAndConditions", index, "value"],
+                    message: `${definition.label} is required`,
+                });
+                return;
+            }
+
+            if (definition.options && value && !definition.options.includes(value)) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ["termsAndConditions", index, "value"],
+                    message: `Select a valid option for ${definition.label}`,
+                });
+            }
+        });
     });
 
 export type PurchaseOrderFormValues = z.infer<typeof purchaseOrderFormSchema>;

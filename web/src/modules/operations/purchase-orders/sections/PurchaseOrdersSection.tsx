@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { useProjectPurchaseOrders } from "@/hooks/api/usePurchaseOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
@@ -29,16 +28,13 @@ import type { PurchaseOrderRow } from "../helpers/purchaseOrder.types";
 
 interface PurchaseOrdersSectionProps {
     projectId: number | null;
-    insuranceRequired?: boolean;
 }
 
 export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
     projectId,
-    insuranceRequired = true,
 }) => {
     const navigate = useNavigate();
     const { data, isLoading, isError, error, refetch } = useProjectPurchaseOrders(projectId!);
-    const { hasWC } = useHasWCInsurance(projectId ?? 0, insuranceRequired);
 
     const purchaseOrders = data?.purchaseOrders ?? [];
 
@@ -357,7 +353,6 @@ export const PurchaseOrdersSection: React.FC<PurchaseOrdersSectionProps> = ({
                         <Button
                             size="sm"
                             variant="default"
-                            disabled={!hasWC}
                             onClick={() =>
                                 navigate(
                                     paths.operations.raisePoForm(projectId),

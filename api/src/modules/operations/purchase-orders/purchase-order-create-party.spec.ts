@@ -42,7 +42,7 @@ describe("PurchaseOrderService.createParty", () => {
         db = buildDb();
         logger = { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() };
         clientDirectory = { syncToClientDirectory: jest.fn().mockResolvedValue(undefined) };
-        service = new PurchaseOrderService(db, logger, {} as any, clientDirectory, {} as any, {} as any, {} as any);
+        service = new PurchaseOrderService(db, logger, {} as any, clientDirectory, {} as any, {} as any);
     });
 
     it("reuses an existing active org instead of inserting a duplicate", async () => {
