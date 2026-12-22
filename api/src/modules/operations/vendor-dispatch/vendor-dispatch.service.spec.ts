@@ -229,7 +229,7 @@ describe("VendorDispatchService.sendCopy", () => {
         });
     });
 
-    it("fills the tender reference, billing address, terms and requester in the copy", async () => {
+    it("fills the template fields for the vendor copy", async () => {
         const { service, notifications } = build(
             [
                 [{ tenderNo: "T/2026/1", tenderName: "Solar Tender" }], // tender lookup
@@ -251,17 +251,20 @@ describe("VendorDispatchService.sendCopy", () => {
 
         await service.sendCopy("po", 42, 10);
 
-        const data = notifications.send.mock.calls[0][0].data;
-        expect(data).toMatchObject({
+        const sent = notifications.send.mock.calls[0][0];
+        const data = sent.data;
+        expect(sent.subject).toBe("Congratulations Purchase Order Released by Volks Energie Pvt. Ltd.");
+        expect(data).toEqual({
+            docLabel: "Purchase Order",
+            vendorName: "Vendor Co",
             docShortLabel: "PO",
-            tenderRef: "T/2026/1 – Solar Tender",
+            docNo: "PO/42",
             billingAddress: "Vendor Street 1",
             shippingAddress: "Site, Site Address",
-            deliveryTime: "2 Weeks",
-            paymentTerms: "30% Advance",
             requesterName: "Creator Name",
             requesterEmail: "creator@x.com",
             requesterPhone: "9000000009",
+            companyName: "Volks Energie Pvt. Ltd.",
         });
     });
 
