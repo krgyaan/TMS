@@ -58,6 +58,8 @@ export interface TeamMemberBidRow {
     bid: number;
     assignedValue: number;
     bidValue: number;
+    wonValue: number;
+    lostValue: number;
 }
 
 const BID_STATUS_BUCKETS: TenderKpiBucket[] = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"];
@@ -913,6 +915,8 @@ export class TeamLeaderPerformanceService {
                 bid: 0,
                 assignedValue: 0,
                 bidValue: 0,
+                wonValue: 0,
+                lostValue: 0,
             });
         }
 
@@ -922,12 +926,22 @@ export class TeamLeaderPerformanceService {
             if (!row) continue;
 
             const value = Number(tender.value ?? 0);
+            const kpi = mapStatusToKpi(Number(tender.status));
 
             row.assigned++;
             row.assignedValue += value;
-            if (BID_STATUS_BUCKETS.includes(mapStatusToKpi(Number(tender.status)))) {
+
+            if (BID_STATUS_BUCKETS.includes(kpi)) {
                 row.bid++;
                 row.bidValue += value;
+            }
+
+            if (kpi === "WON") {
+                row.wonValue += value;
+            }
+
+            if (kpi === "LOST") {
+                row.lostValue += value;
             }
         }
 

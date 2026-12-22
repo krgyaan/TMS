@@ -99,4 +99,6 @@ export interface TeamMemberBidRow {
     bid: number;
     assignedValue: number;
     bidValue: number;
+    wonValue: number;
+    lostValue: number;
 }

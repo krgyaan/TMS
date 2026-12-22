@@ -397,12 +397,14 @@ export default function TeamLeaderPerformance() {
                                         <TableHead className="text-right">Tenders Bid</TableHead>
                                         <TableHead className="text-right">Assigned Value</TableHead>
                                         <TableHead className="text-right">Bid Value</TableHead>
+                                        <TableHead className="text-right">Won Value</TableHead>
+                                        <TableHead className="text-right">Lost Value</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {teamMembers.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={6} className="text-center text-muted-foreground py-6">
+                                            <TableCell colSpan={8} className="text-center text-muted-foreground py-6">
                                                 No executive members found for this team.
                                             </TableCell>
                                         </TableRow>
@@ -415,6 +417,8 @@ export default function TeamLeaderPerformance() {
                                                 <TableCell className="text-right font-semibold">{member.bid}</TableCell>
                                                 <TableCell className="text-right">{formatCurrency(member.assignedValue)}</TableCell>
                                                 <TableCell className="text-right font-semibold">{formatCurrency(member.bidValue)}</TableCell>
+                                                <TableCell className="text-right font-semibold text-emerald-600">{formatCurrency(member.wonValue)}</TableCell>
+                                                <TableCell className="text-right font-semibold text-red-600">{formatCurrency(member.lostValue)}</TableCell>
                                             </TableRow>
                                         ))
                                     )}
