@@ -1092,8 +1092,18 @@ def _build_static_full_missing_fields_tool_schema() -> Dict[str, Any]:
     schema = dict(_STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA)
     schema["input_schema"] = dict(_STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA["input_schema"])
     if _is_strict_tool_schema_enabled():
-        schema["strict"] = True
-        schema["input_schema"]["additionalProperties"] = False
+        props = schema["input_schema"].get("properties", {})
+        req = schema["input_schema"].get("required", [])
+        opt_count = len(props) - len(req)
+        union_count = sum(1 for v in props.values() if "anyOf" in v or isinstance(v.get("type"), list))
+        if opt_count <= 24 and union_count <= 16:
+            schema["strict"] = True
+            schema["input_schema"]["additionalProperties"] = False
+        else:
+            logger.warning(
+                "[STRICT_SCHEMA] Skipping strict=True on Role 1 static schema (optional=%d > 24 or union=%d > 16)",
+                opt_count, union_count,
+            )
     return schema
 
 
@@ -1817,9 +1827,11 @@ class LLMFieldResolver:
                     + "\n--- END OF RELEVANT CLAUSES ---"
                 )
                 try:
+                    repair_timeout = min(self.timeout, max(1.0, self.remaining_time_budget()))
                     repair_resp = self.gateway.call_messages(
                         role="role1",
                         client=self.client,
+                        timeout=repair_timeout,
                         max_retries=1,
                         time_budget_remaining_fn=self.remaining_time_budget,
                         stage_name="llm_role1:repair",

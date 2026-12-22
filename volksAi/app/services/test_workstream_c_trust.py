@@ -265,16 +265,27 @@ class TestEvidenceVerifier:
 
 class TestRole1VerificationAndRepair:
     def test_strict_tool_schema_flag_gated_default_off(self, monkeypatch):
-        from app.services.llm_field_resolver import _build_static_full_missing_fields_tool_schema
+        from app.services.llm_field_resolver import (
+            _build_ambiguity_tool_schema,
+            _build_static_full_missing_fields_tool_schema,
+        )
 
         monkeypatch.delenv("LLM_STRICT_TOOL_SCHEMA", raising=False)
-        schema_off = _build_static_full_missing_fields_tool_schema()
-        assert "strict" not in schema_off
+        schema1_off = _build_static_full_missing_fields_tool_schema()
+        schema2_off = _build_ambiguity_tool_schema()
+        assert "strict" not in schema1_off
+        assert "strict" not in schema2_off
 
         monkeypatch.setenv("LLM_STRICT_TOOL_SCHEMA", "true")
-        schema_on = _build_static_full_missing_fields_tool_schema()
-        assert schema_on.get("strict") is True
-        assert schema_on["input_schema"].get("additionalProperties") is False
+        # Role 1 static schema has 52 optional/union params (> 24 / > 16 limit), so strict=True is safely skipped
+        schema1_on = _build_static_full_missing_fields_tool_schema()
+        assert "strict" not in schema1_on
+
+        # Role 2 schema has 2 optional / 3 union params (within Anthropic limits), so strict=True is applied
+        schema2_on = _build_ambiguity_tool_schema()
+        assert schema2_on.get("strict") is True
+        assert schema2_on["input_schema"].get("additionalProperties") is False
+        assert schema2_on["input_schema"]["properties"]["decisions"]["items"].get("additionalProperties") is False
 
     def test_single_batch_repair_recovers_valid_field_and_nulls_unverified(self, monkeypatch):
         from app.services.llm_field_resolver import LLMFieldResolver
