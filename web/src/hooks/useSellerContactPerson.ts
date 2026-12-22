@@ -34,7 +34,11 @@ type SellerContactForm = {
 
 export function useSellerContactPerson<
   T extends SellerContactForm
->(form: UseFormReturn<T>, options?: { autoSelectFirstOnLoad?: boolean }) {
+>(form: UseFormReturn<T>, options?: {
+  autoSelectFirstOnLoad?: boolean;
+  /** Auto-select only for this seller id (used right after adding a seller). */
+  autoSelectFirstForSellerId?: string | null;
+}) {
   const sellerId = form.watch("sellerId" as never) as unknown as string | undefined;
   const vendorPersonId = form.watch("vendorPersonId" as never) as unknown as string | undefined;
 
@@ -118,8 +122,13 @@ export function useSellerContactPerson<
       return;
     }
 
-    // Contact selection is explicit; only auto-select when a caller opts in.
-    if (options?.autoSelectFirstOnLoad !== true) return;
+    // Contact selection is explicit; only auto-select when a caller opts in,
+    // or for the seller that was just created from the Add New Seller modal.
+    const shouldAutoSelectFirst =
+      options?.autoSelectFirstOnLoad === true ||
+      (options?.autoSelectFirstForSellerId != null &&
+        options.autoSelectFirstForSellerId === sellerId);
+    if (!shouldAutoSelectFirst) return;
 
     const first = persons[0];
     setField("vendorPersonId", String(first.id));

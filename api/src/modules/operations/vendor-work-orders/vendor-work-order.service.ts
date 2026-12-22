@@ -8,7 +8,6 @@ import { rename, readFile } from "node:fs/promises";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
-import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.service";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
 
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
@@ -43,7 +42,6 @@ export class VendorWorkOrderService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly pdfGenerator: PdfGeneratorService,
-        private readonly insuranceService: InsurancePolicyService,
         private readonly notifications: OperationNotificationService,
         private readonly cashFlowService: CashFlowService
     ) {}
@@ -113,18 +111,6 @@ export class VendorWorkOrderService {
     }
 
     async create(body: any, userId: number) {
-        if (body.projectId) {
-            const [project] = await this.db.select({ insuranceRequired: projects.insuranceRequired }).from(projects).where(eq(projects.id, body.projectId)).limit(1);
-            if (project?.insuranceRequired) {
-                const hasWC = await this.insuranceService.hasActiveWCInsurance(body.projectId);
-                if (!hasWC) {
-                    throw new BadRequestException(
-                        "Cannot create Vendor Work Order: project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy first."
-                    );
-                }
-            }
-        }
-
         const woNumber = await this.generateWONumber(body.projectName);
 
         const tenderId = body.tenderId ?? null;
