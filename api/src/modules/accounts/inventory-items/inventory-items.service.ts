@@ -460,19 +460,21 @@ export class InventoryItemsService {
     }
 
     private async ensureUnique(
-        data: Pick<ItemInput, "itemName" | "unit" | "makeBrand" | "modelNumber" | "specifications">,
+        data: Pick<ItemInput, "category" | "itemName" | "unit" | "makeBrand" | "modelNumber" | "specifications">,
         itemCode: string,
         excludeId?: number,
         db: ItemCodeQueryDb = this.db,
         forceBusinessKey = false,
     ) {
-        let candidates: { id: number; itemCode: string; modelNumber: string | null; makeBrand: string | null; specifications?: Record<string, string> }[];
+        let candidates: { id: number; itemCode: string; category?: string | null; modelNumber: string | null; makeBrand: string | null; specifications?: Record<string, string> }[];
         const usesBusinessKey = forceBusinessKey || itemCode.startsWith("ITM-") || /^[A-Z]+-\d{3}$/.test(itemCode);
         if (usesBusinessKey) {
+            const normalizedCategory = (data.category || "").trim().toLowerCase();
             const normalizedName = data.itemName.trim().toLowerCase();
             const normalizedBrand = (data.makeBrand || "").trim().toLowerCase();
             const filters: SQL[] = [
                 isNull(inventoryItems.deletedAt),
+                sql`lower(trim(coalesce(${inventoryItems.category}, ''))) = ${normalizedCategory}`,
                 sql`lower(trim(${inventoryItems.itemName})) = ${normalizedName}`,
                 sql`lower(trim(coalesce(${inventoryItems.makeBrand}, ''))) = ${normalizedBrand}`,
                 eq(inventoryItems.unit, data.unit),
@@ -481,6 +483,7 @@ export class InventoryItemsService {
             candidates = await db.select({
                 id: inventoryItems.id,
                 itemCode: inventoryItems.itemCode,
+                category: inventoryItems.category,
                 modelNumber: inventoryItems.modelNumber,
                 makeBrand: inventoryItems.makeBrand,
             }).from(inventoryItems).where(and(...filters));
@@ -490,6 +493,7 @@ export class InventoryItemsService {
             candidates = await db.select({
                 id: inventoryItems.id,
                 itemCode: inventoryItems.itemCode,
+                category: inventoryItems.category,
                 modelNumber: inventoryItems.modelNumber,
                 makeBrand: inventoryItems.makeBrand,
             }).from(inventoryItems).where(and(...filters)).limit(1);
@@ -502,7 +506,8 @@ export class InventoryItemsService {
         const duplicate = candidates.find(candidate => {
             if (!usesBusinessKey) return true;
             const candidateSpecs = specsByCandidateId.get(candidate.id) ?? candidate.specifications ?? {};
-            return normalize(candidate.makeBrand) === normalize(data.makeBrand)
+            return normalize(candidate.category) === normalize(data.category)
+                && normalize(candidate.makeBrand) === normalize(data.makeBrand)
                 && normalize(candidate.modelNumber) === normalize(data.modelNumber)
                 && normalizedSpecifications(candidateSpecs) === normalizedSpecifications(data.specifications);
         });
