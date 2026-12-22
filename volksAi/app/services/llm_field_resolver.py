@@ -387,12 +387,12 @@ def _fmt_years(v) -> Optional[str]:
 FIELD_PROMPT_MAP: Dict[str, Tuple[str, str, str, Any]] = {
     "payment_terms_supply_display": (
         "payment_terms_supply", "string",
-        "Payment terms for supply portion, including all milestone percentages and conditions (e.g. 80% on receipt and acceptance at site, 20% after completion incl. handing over documents and taking away buy-back batteries), only if literally stated in the text",
+        "Payment terms for supply portion, including all milestone percentages and conditions (e.g. X% on receipt and acceptance at site, Y% after completion incl. handing over documents and taking away buy-back items), only if literally stated in the text",
         _fmt_str,
     ),
     "payment_terms_installation_display": (
         "payment_terms_installation", "string",
-        "Payment terms for service / installation portion, including milestone percentage and condition (e.g. 100% after completion of installation and commissioning of all SV stations), only if literally stated in the text. Set 'Not Applicable' if no service/installation scope.",
+        "Payment terms for service / installation portion, including milestone percentage and condition (e.g. X% after completion of installation and commissioning), only if literally stated in the text. Set 'Not Applicable' if no service/installation scope.",
         _fmt_str,
     ),
     "ld_percentage_display": (
@@ -730,17 +730,17 @@ def _find_section_slice(
     return scoped, start_page, end_page
 
 
-def extract_scoped_context(full_text: str, target: str) -> str:
+def extract_scoped_context_with_pages(full_text: str, target: str) -> Tuple[str, List[int]]:
     """
-    Extracts scoped document sections relevant to specific ambiguous fields or categories
-    to keep token usage minimal and focus Claude on relevant clauses.
-    Anchors on real section headings, taking the LAST occurrence followed by substantial body text.
-    Returns empty string if section is not found (no 6000-char blind fallback).
+    Extracts scoped document sections relevant to specific ambiguous fields or categories,
+    returning `(scoped_text, pages_sent)`.
+    When primary heading-based matching finds nothing and `LLM_RETRIEVAL_FALLBACK_ENABLED=true`,
+    falls back to table-preserving keyword-window + BM25 retrieval.
     """
     if not full_text:
         logger.info("[SCOPED_CONTEXT] Target '%s': empty full_text provided (0 chars)", target)
         print(f"[SCOPED_CONTEXT] Category '{target}': not_found (0 chars)")
-        return ""
+        return "", []
 
     t_lower = target.lower()
     is_bec = (
@@ -872,12 +872,33 @@ def extract_scoped_context(full_text: str, target: str) -> str:
             end_page = 12
 
     if not scoped_text:
+        from app.services.retrieval_fallback import (
+            is_retrieval_fallback_enabled,
+            retrieve_keyword_bm25_windows,
+        )
+        if is_retrieval_fallback_enabled():
+            fb_text, fb_pages = retrieve_keyword_bm25_windows(
+                full_text, target, max_chars=SCOPED_CONTEXT_MAX_CHARS_BEC
+            )
+            if fb_text:
+                logger.info(
+                    "[SCOPED_CONTEXT][BM25_FALLBACK] Category '%s': recovered pages=%s (%d chars)",
+                    target, fb_pages, len(fb_text),
+                )
+                return fb_text, fb_pages
+
         logger.warning(
             "[SCOPED_CONTEXT] Category '%s': NO specific section matched! Returning empty context (not_found).",
             target
         )
         print(f"[SCOPED_CONTEXT] Category '{target}': not_found (0 chars)")
-        return ""
+        return "", []
+
+    pages_sent: List[int] = []
+    if isinstance(start_page, int) and isinstance(end_page, int) and end_page >= start_page:
+        pages_sent = list(range(start_page, end_page + 1))
+    elif isinstance(start_page, int):
+        pages_sent = [start_page]
 
     first_120 = scoped_text[:120].replace('\n', ' ')
     logger.info(
@@ -887,6 +908,12 @@ def extract_scoped_context(full_text: str, target: str) -> str:
     print(
         f"[SCOPED_CONTEXT] Category '{target}': Pages {start_page}-{end_page} ({len(scoped_text)} chars). First 120 chars: {first_120!r}"
     )
+    return scoped_text, pages_sent
+
+
+def extract_scoped_context(full_text: str, target: str) -> str:
+    """Backwards-compatible wrapper returning only the scoped text string."""
+    scoped_text, _ = extract_scoped_context_with_pages(full_text, target)
     return scoped_text
 
 
@@ -1611,6 +1638,7 @@ class LLMFieldResolver:
             return True
 
         ready_categories: List[Tuple[str, List[str], str]] = []
+        pages_by_cat: Dict[str, List[int]] = {}
         for cat in sorted_categories:
             cat_fields = category_batches[cat]
             if self.llm_status == "llm_unavailable":
@@ -1653,7 +1681,7 @@ class LLMFieldResolver:
                 results["_failed_categories"] = list(self.failed_categories)
                 return results
 
-            scoped_text = extract_scoped_context(atc_full_text, cat)
+            scoped_text, cat_pages = extract_scoped_context_with_pages(atc_full_text, cat)
             if not scoped_text or not scoped_text.strip():
                 logger.warning(
                     "[SCOPED_CONTEXT][Role 1] Category '%s' section not found; marking 'not_found' without calling LLM.", cat
@@ -1663,11 +1691,15 @@ class LLMFieldResolver:
                 results[f"_status_{cat}"] = "not_found"
                 continue
 
+            pages_by_cat[cat] = cat_pages
             logger.info(
-                "[SCOPED_CONTEXT][Role 1] Category '%s' (%d fields: %s): Scoped %d chars from %d full doc chars",
-                cat, len(cat_fields), cat_fields, len(scoped_text), len(atc_full_text)
+                "[SCOPED_CONTEXT][Role 1] Category '%s' (%d fields: %s): Scoped %d chars from %d full doc chars (pages=%s)",
+                cat, len(cat_fields), cat_fields, len(scoped_text), len(atc_full_text), cat_pages,
             )
             ready_categories.append((cat, cat_fields, scoped_text))
+
+        if pages_by_cat:
+            results["_pages_sent"] = pages_by_cat
 
         if ready_categories:
             # Wave 1: Run the highest-priority ready category first to warm the Anthropic prompt cache
@@ -1940,7 +1972,11 @@ class LLMFieldResolver:
         Either confirms the regex candidate or overrides it with a corrected value and reasoning.
         Enforces ROLE_2_MAX_TOKENS (800) and prompt caching.
         """
-        if not self.enabled or self.llm_status == "llm_unavailable" or self.is_time_budget_exceeded():
+        if (
+            not self.enabled
+            or self.llm_status in ("llm_unavailable", "auth_error", "permission_denied", "circuit_open", "not_configured")
+            or self.is_time_budget_exceeded()
+        ):
             if self.is_time_budget_exceeded():
                 self.llm_status = "llm_unavailable"
                 if "ambiguity_resolution" not in self.failed_categories:
@@ -1958,10 +1994,12 @@ class LLMFieldResolver:
 
         # Build scoped context for all requested fields
         scoped_contexts = []
+        r2_pages_sent: Set[int] = set()
         for f in fields_to_check:
-            ctx = extract_scoped_context(full_text, f)
+            ctx, f_pages = extract_scoped_context_with_pages(full_text, f)
             if ctx:
                 scoped_contexts.append(f"### Scoped Context for `{f}`:\n{ctx}")
+                r2_pages_sent.update(f_pages)
 
         combined_scoped_text = "\n\n".join(scoped_contexts)
         if not combined_scoped_text.strip():
@@ -2041,6 +2079,8 @@ class LLMFieldResolver:
                     break
 
             results: Dict[str, Dict[str, Any]] = {}
+            if r2_pages_sent:
+                results["_pages_sent"] = sorted(r2_pages_sent)
             if raw_role2_tool_call:
                 results["_raw_tool_call_role2"] = raw_role2_tool_call
             for d in decisions_list:
