@@ -1035,67 +1035,102 @@ def _build_missing_fields_tool_schema(missing_fields: List[str]) -> Dict[str, An
 _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA: Optional[Dict[str, Any]] = None
 
 
+def _is_strict_tool_schema_enabled() -> bool:
+    """Flag-gated Anthropic structured tool schema strictness (default OFF)."""
+    return os.getenv("LLM_STRICT_TOOL_SCHEMA", "false").lower() == "true"
+
+
 def _build_static_full_missing_fields_tool_schema() -> Dict[str, Any]:
     """
-    STEP 4 caching fix: Anthropic's prompt cache is prefix-based -- tool
-    definitions are part of that prefix ahead of the system block, so any
-    per-call variation in the tool schema breaks the system block's cache
-    reuse too, even though the system text itself is byte-identical across
-    calls (verified empirically: a differing tool schema causes
-    cache_creation instead of cache_read on every subsequent call,
-    regardless of whether the tool itself carries its own cache_control).
-
-    Role 1 previously built a category-scoped tool schema per batch call
-    (_build_missing_fields_tool_schema(cat_fields)), which varies every
-    call and defeated caching entirely. This builds ONE static schema
-    covering every field in FIELD_PROMPT_MAP (all optional, no `required`
-    list) exactly once, reused byte-for-byte across every category batch
-    call in a tender run so the cached system+tools prefix can actually be
-    reused from the 2nd call onward.
-
-    Fields outside the current category batch are still excluded from the
-    result: resolve_missing_fields() already filters
-    `extracted_dict.items()` down to `display_key in cat_fields` before
-    using anything, and the per-call user prompt still explicitly names
-    only the current category's fields to extract -- this schema change
-    only affects which properties CAN appear in the tool call shape, not
-    which ones the caller actually uses.
+    Build the static Role 1 tool schema covering all fields in FIELD_PROMPT_MAP.
+    When LLM_STRICT_TOOL_SCHEMA=true, sets strict=True and additionalProperties=False.
     """
     global _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA
-    if _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA is not None:
-        return _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA
+    if _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA is None:
+        properties = {}
+        for display_key, entry in FIELD_PROMPT_MAP.items():
+            prompt_field, json_type, desc, _ = entry
+            if json_type == "integer":
+                val_schema: Dict[str, Any] = {"type": ["integer", "null"]}
+            elif json_type == "number":
+                val_schema = {"type": ["number", "null"]}
+            elif json_type == "boolean":
+                val_schema = {"type": ["boolean", "null"]}
+            else:
+                val_schema = {"type": ["string", "null"]}
 
-    properties = {}
-    for display_key, entry in FIELD_PROMPT_MAP.items():
-        prompt_field, json_type, desc, _ = entry
-        if json_type == "integer":
-            properties[prompt_field] = {"type": ["integer", "null"], "description": desc}
-        elif json_type == "number":
-            properties[prompt_field] = {"type": ["number", "null"], "description": desc}
-        elif json_type == "boolean":
-            properties[prompt_field] = {"type": ["boolean", "null"], "description": desc}
-        else:
-            properties[prompt_field] = {"type": ["string", "null"], "description": desc}
+            properties[prompt_field] = {
+                "description": desc,
+                "anyOf": [
+                    val_schema,
+                    {
+                        "type": "object",
+                        "properties": {
+                            "value": val_schema,
+                            "quote": {"type": ["string", "null"]},
+                            "page": {"type": ["integer", "null"]},
+                        },
+                        "required": ["value", "quote", "page"],
+                        "additionalProperties": False,
+                    },
+                ],
+            }
 
-    _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA = {
-        "name": "extract_missing_fields",
-        "description": (
-            "Records extracted tender field values. Only populate the fields explicitly "
-            "named in the current request's 'Fields to extract' list -- leave every other "
-            "property absent/null."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": properties,
-            "required": [],
-        },
-    }
-    return _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA
+        _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA = {
+            "name": "extract_missing_fields",
+            "description": (
+                "Records extracted tender field values with supporting {value, quote, page} evidence. "
+                "Only populate the fields explicitly named in the current request's 'Fields to extract' list."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": properties,
+                "required": [],
+            },
+        }
+
+    schema = dict(_STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA)
+    schema["input_schema"] = dict(_STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA["input_schema"])
+    if _is_strict_tool_schema_enabled():
+        schema["strict"] = True
+        schema["input_schema"]["additionalProperties"] = False
+    return schema
 
 
 def _build_ambiguity_tool_schema() -> Dict[str, Any]:
-    """Build a strict JSON schema for Role 2 ambiguity resolution tool use."""
-    return {
+    """Build a JSON schema for Role 2 ambiguity resolution tool use."""
+    item_schema: Dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "field_name": {
+                "type": "string",
+                "description": "The exact display key being reviewed, e.g. 'net_worth_type_display'",
+            },
+            "action": {
+                "type": "string",
+                "enum": ["confirm", "override"],
+                "description": "Whether to confirm the regex candidate or override it with a corrected value",
+            },
+            "resolved_value": {
+                "type": ["string", "number", "null"],
+                "description": "The final resolved display string (e.g. 'Not Applicable', '80%', '90 Days'). If confirmed, matches candidate.",
+            },
+            "reasoning": {
+                "type": "string",
+                "description": "A concise one-line rationale explaining why the candidate was confirmed or overridden.",
+            },
+            "quote": {
+                "type": ["string", "null"],
+                "description": "Exact supporting quote from the tender text.",
+            },
+            "page": {
+                "type": ["integer", "null"],
+                "description": "1-based page number where the quote appears.",
+            },
+        },
+        "required": ["field_name", "action", "resolved_value", "reasoning"],
+    }
+    schema: Dict[str, Any] = {
         "name": "resolve_ambiguous_fields",
         "description": "Reviews candidate extracted fields against tender clauses to either confirm or override each field.",
         "input_schema": {
@@ -1103,34 +1138,17 @@ def _build_ambiguity_tool_schema() -> Dict[str, Any]:
             "properties": {
                 "decisions": {
                     "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "field_name": {
-                                "type": "string",
-                                "description": "The exact display key being reviewed, e.g. 'net_worth_type_display'"
-                            },
-                            "action": {
-                                "type": "string",
-                                "enum": ["confirm", "override"],
-                                "description": "Whether to confirm the regex candidate or override it with a corrected value"
-                            },
-                            "resolved_value": {
-                                "type": ["string", "number", "null"],
-                                "description": "The final resolved display string (e.g. 'Not Applicable', '80%', '90 Days'). If confirmed, matches candidate."
-                            },
-                            "reasoning": {
-                                "type": "string",
-                                "description": "A concise one-line rationale explaining why the candidate was confirmed or overridden."
-                            }
-                        },
-                        "required": ["field_name", "action", "resolved_value", "reasoning"]
-                    }
+                    "items": item_schema,
                 }
             },
-            "required": ["decisions"]
-        }
+            "required": ["decisions"],
+        },
     }
+    if _is_strict_tool_schema_enabled():
+        schema["strict"] = True
+        schema["input_schema"]["additionalProperties"] = False
+        item_schema["additionalProperties"] = False
+    return schema
 
 
 def classify_anthropic_error(exc: Exception) -> Dict[str, Any]:
@@ -1378,6 +1396,9 @@ class LLMFieldResolver:
         atc_full_text: str,
         missing_fields: List[str],
         doc_type: Optional[str] = None,
+        *,
+        page_texts: Optional[Dict[Tuple[str, int], str]] = None,
+        require_evidence: bool = False,
     ) -> Dict[str, Any]:
         """
         Role 1: Extracts missing fields using schema-constrained tool use on Claude Haiku 4.5.
@@ -1513,24 +1534,34 @@ class LLMFieldResolver:
                             break
 
                     cat_out["extracted_dict"] = extracted_dict
-                    for prompt_field, raw_val in extracted_dict.items():
-                        if raw_val is None:
+                    for prompt_field, raw_entry in extracted_dict.items():
+                        if raw_entry is None:
                             continue
                         display_key = prompt_to_display.get(prompt_field)
                         if not display_key or display_key not in cat_fields:
                             continue
 
-                        formatter = FIELD_PROMPT_MAP[display_key][3]
-                        formatted_val = formatter(raw_val) if callable(formatter) else str(raw_val)
+                        if isinstance(raw_entry, dict) and "value" in raw_entry:
+                            raw_val = raw_entry.get("value")
+                            quote = raw_entry.get("quote")
+                            page = raw_entry.get("page")
+                        else:
+                            raw_val = raw_entry
+                            quote = None
+                            page = None
 
-                        if formatted_val is not None and str(formatted_val).strip():
-                            cat_out["fields"][display_key] = {
-                                "value": formatted_val,
-                                "raw_value": raw_val,
-                                "confidence": 0.85,
-                                "source": "llm",
-                            }
-                            _save_memory(display_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
+                        if raw_val is None:
+                            continue
+
+                        cat_out["fields"][display_key] = {
+                            "value": raw_val,
+                            "raw_value": raw_val,
+                            "quote": quote,
+                            "page": page,
+                            "confidence": 0.85,
+                            "source": "llm",
+                            "scoped_text": scoped_text,
+                        }
 
                     cat_out["ok"] = True
                     break
@@ -1712,6 +1743,159 @@ class LLMFieldResolver:
         if self.failed_categories:
             results["_failed_categories"] = list(self.failed_categories)
 
+        # ─── Workstream C: Two-Step Evidence Verification + Single Batched Repair ───
+        from app.services.evidence_verifier import (
+            build_verification_summary,
+            parse_page_tagged_dict,
+            verify_quote_and_value,
+        )
+
+        parsed_pages = page_texts if page_texts is not None else parse_page_tagged_dict(atc_full_text)
+        evidences: Dict[str, Dict[str, Any]] = {}
+        failed_for_repair: List[Tuple[str, Dict[str, Any], Dict[str, Any]]] = []
+
+        candidate_keys = [k for k in list(results.keys()) if not k.startswith("_") and isinstance(results[k], dict)]
+        for disp_key in candidate_keys:
+            item = results[disp_key]
+            raw_val = item.get("raw_value")
+            quote = item.get("quote")
+            page = item.get("page")
+
+            if require_evidence or quote is not None:
+                ev = verify_quote_and_value(
+                    value=raw_val,
+                    quote=quote,
+                    page=page,
+                    page_texts=parsed_pages,
+                    field_name=disp_key,
+                    repaired=False,
+                )
+                if ev.get("verified"):
+                    formatter = FIELD_PROMPT_MAP[disp_key][3]
+                    norm_or_raw = ev.get("value") if ev.get("value") is not None else raw_val
+                    formatted_val = formatter(norm_or_raw) if callable(formatter) else str(norm_or_raw)
+                    if formatted_val is not None and str(formatted_val).strip():
+                        item["value"] = formatted_val
+                        evidences[disp_key] = ev
+                        _save_memory(disp_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
+                    else:
+                        results.pop(disp_key, None)
+                else:
+                    failed_for_repair.append((disp_key, item, ev))
+            else:
+                formatter = FIELD_PROMPT_MAP[disp_key][3]
+                formatted_val = formatter(raw_val) if callable(formatter) else str(raw_val)
+                if formatted_val is not None and str(formatted_val).strip():
+                    item["value"] = formatted_val
+                    _save_memory(disp_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
+                else:
+                    results.pop(disp_key, None)
+
+        REPAIR_MIN_BUDGET_SEC = 5.0
+        if failed_for_repair:
+            if self.remaining_time_budget() >= REPAIR_MIN_BUDGET_SEC and self.llm_status == "ok":
+                repair_lines = []
+                repair_snippets = []
+                seen_snippets: Set[str] = set()
+                for disp_key, item, ev in failed_for_repair:
+                    prompt_f, _, desc, _ = FIELD_PROMPT_MAP[disp_key]
+                    repair_lines.append(
+                        f"- `{prompt_f}` ({disp_key}): previous attempt failed ({ev.get('reason')}). {desc}"
+                    )
+                    st = item.get("scoped_text") or ""
+                    if st and st not in seen_snippets:
+                        seen_snippets.add(st)
+                        repair_snippets.append(st)
+
+                repair_prompt = (
+                    "REPAIR PASS: The following extracted fields failed quote/value verification.\n"
+                    "Re-extract ONLY these fields returning exact `{value, quote, page}` where `quote` is a verbatim "
+                    "substring of the tender text containing the value, or return `null` if not literally present.\n\n"
+                    "Failed fields:\n" + "\n".join(repair_lines) + "\n\n"
+                    "Scoped Tender Clauses:\n--- START OF RELEVANT CLAUSES ---\n"
+                    + "\n\n".join(repair_snippets)[:SCOPED_CONTEXT_MAX_CHARS_BEC]
+                    + "\n--- END OF RELEVANT CLAUSES ---"
+                )
+                try:
+                    repair_resp = self.gateway.call_messages(
+                        role="role1",
+                        client=self.client,
+                        max_retries=1,
+                        time_budget_remaining_fn=self.remaining_time_budget,
+                        stage_name="llm_role1:repair",
+                        model=self.role1_model,
+                        max_tokens=ROLE_1_MAX_TOKENS,
+                        system=[{"type": "text", "text": static_system_text, "cache_control": {"type": "ephemeral"}}],
+                        messages=[{"role": "user", "content": repair_prompt}],
+                        tools=[tool_spec],
+                        tool_choice={"type": "tool", "name": "extract_missing_fields"},
+                    )
+                    if hasattr(repair_resp, "usage") and repair_resp.usage:
+                        self.record_usage(repair_resp.usage, role="role1")
+
+                    repaired_dict: Dict[str, Any] = {}
+                    for block in getattr(repair_resp, "content", []) or []:
+                        if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "extract_missing_fields":
+                            repaired_dict = getattr(block, "input", {}) or {}
+                            break
+
+                    for disp_key, item, orig_ev in failed_for_repair:
+                        prompt_f = FIELD_PROMPT_MAP[disp_key][0]
+                        rep_entry = repaired_dict.get(prompt_f)
+                        if isinstance(rep_entry, dict) and "value" in rep_entry:
+                            r_val = rep_entry.get("value")
+                            r_quote = rep_entry.get("quote")
+                            r_page = rep_entry.get("page")
+                        else:
+                            r_val = rep_entry
+                            r_quote = None
+                            r_page = None
+
+                        if r_val is None:
+                            results.pop(disp_key, None)
+                            evidences[disp_key] = orig_ev
+                            continue
+
+                        ev2 = verify_quote_and_value(
+                            value=r_val,
+                            quote=r_quote,
+                            page=r_page,
+                            page_texts=parsed_pages,
+                            field_name=disp_key,
+                            repaired=True,
+                        )
+                        if ev2.get("verified"):
+                            formatter = FIELD_PROMPT_MAP[disp_key][3]
+                            norm_or_raw = ev2.get("value") if ev2.get("value") is not None else r_val
+                            formatted_val = formatter(norm_or_raw) if callable(formatter) else str(norm_or_raw)
+                            if formatted_val is not None and str(formatted_val).strip():
+                                item["value"] = formatted_val
+                                item["raw_value"] = r_val
+                                item["quote"] = ev2.get("quote")
+                                item["page"] = ev2.get("page")
+                                evidences[disp_key] = ev2
+                                _save_memory(disp_key, str(r_val), formatted_val, detected_type, confidence=0.85)
+                                continue
+                        results.pop(disp_key, None)
+                        evidences[disp_key] = ev2
+                except Exception as rep_exc:
+                    logger.warning("[LLM_REPAIR][Role 1] Repair call failed; nulling failed fields: %s", rep_exc)
+                    for disp_key, _, orig_ev in failed_for_repair:
+                        results.pop(disp_key, None)
+                        evidences[disp_key] = orig_ev
+            else:
+                logger.info(
+                    "[LLM_REPAIR][Role 1] Skipping repair for %d field(s) (remaining_budget=%.2fs)",
+                    len(failed_for_repair), self.remaining_time_budget(),
+                )
+                for disp_key, _, orig_ev in failed_for_repair:
+                    results.pop(disp_key, None)
+                    evidences[disp_key] = orig_ev
+
+        if evidences:
+            results["_evidence"] = evidences
+            results["_verification_summary"] = build_verification_summary(evidences)
+
         st1 = self.stages_usage.get("missing_field_fallback", {})
         logger.info(
             "[LLM_SUMMARY] role=role1 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d cost_usd=%.6f status=%s",
@@ -1735,6 +1919,9 @@ class LLMFieldResolver:
         full_text: str,
         candidates: Dict[str, Any],
         doc_type: Optional[str] = None,
+        *,
+        page_texts: Optional[Dict[Tuple[str, int], str]] = None,
+        require_evidence: bool = False,
     ) -> Dict[str, Dict[str, Any]]:
         """
         Role 2: Re-evaluates ambiguity-prone fields against scoped document clauses using Claude Sonnet 5.
@@ -1851,12 +2038,52 @@ class LLMFieldResolver:
                 action = d.get("action", "confirm")
                 resolved_val = d.get("resolved_value")
                 reasoning = d.get("reasoning", "")
+                quote = d.get("quote")
+                page = d.get("page")
 
                 results[f_name] = {
                     "action": action,
                     "resolved_value": resolved_val,
                     "reasoning": reasoning,
+                    "quote": quote,
+                    "page": page,
                 }
+
+            if require_evidence or any(
+                isinstance(v, dict) and v.get("quote") is not None
+                for k, v in results.items() if not k.startswith("_")
+            ):
+                from app.services.evidence_verifier import (
+                    build_verification_summary,
+                    parse_page_tagged_dict,
+                    verify_quote_and_value,
+                )
+
+                parsed_pages = page_texts if page_texts is not None else parse_page_tagged_dict(full_text)
+                r2_evidences: Dict[str, Dict[str, Any]] = {}
+                for k, dec in list(results.items()):
+                    if k.startswith("_") or not isinstance(dec, dict):
+                        continue
+                    r_val = dec.get("resolved_value")
+                    if r_val is None:
+                        continue
+                    if require_evidence or dec.get("quote") is not None:
+                        ev = verify_quote_and_value(
+                            value=r_val,
+                            quote=dec.get("quote"),
+                            page=dec.get("page"),
+                            page_texts=parsed_pages,
+                            field_name=k,
+                            repaired=False,
+                        )
+                        r2_evidences[k] = ev
+                        if not ev.get("verified"):
+                            dec["resolved_value"] = None
+                            dec["action"] = "override"
+                            dec["reasoning"] = f"{dec.get('reasoning', '')} [Unverified: {ev.get('reason')}]".strip()
+                if r2_evidences:
+                    results["_evidence"] = r2_evidences
+                    results["_verification_summary"] = build_verification_summary(r2_evidences)
 
             st2 = self.stages_usage.get("ambiguity_resolution", {})
             logger.info(

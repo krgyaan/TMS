@@ -1091,6 +1091,8 @@ def ingest_parent_tender_pdf(
                         for k, v in llm_resolved.items():
                             if k.startswith("_raw_tool_call_") or k.startswith("_scoped_text_"):
                                 infosheet_data[k] = v
+                        if isinstance(llm_resolved.get("_evidence"), dict):
+                            infosheet_data.setdefault("_llm_evidence", {}).update(llm_resolved["_evidence"])
 
                         field_statuses = cast(Dict[str, str], infosheet_data.get("_info_sheet_statuses", {}))
                         missing_fields = cast(List[str], infosheet_data.get("missing_fields", []))
@@ -1284,6 +1286,11 @@ def ingest_parent_tender_pdf(
                             infosheet_data["_last_error"] = resolver.last_error
                         if "_raw_tool_call_role2" in ambig_decisions:
                             infosheet_data["_raw_tool_call_role2"] = ambig_decisions["_raw_tool_call_role2"]
+                        if isinstance(ambig_decisions.get("_evidence"), dict):
+                            infosheet_data.setdefault("_llm_evidence", {}).update(ambig_decisions["_evidence"])
+                        if infosheet_data.get("_llm_evidence"):
+                            from app.services.evidence_verifier import build_verification_summary
+                            infosheet_data["_llm_verification_summary"] = build_verification_summary(infosheet_data["_llm_evidence"])
 
                         field_statuses = cast(Dict[str, str], infosheet_data.get("_info_sheet_statuses", {}))
 
