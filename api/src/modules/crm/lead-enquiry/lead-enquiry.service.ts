@@ -379,6 +379,50 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         return `${prefix}${String(seq).padStart(3, '0')}`;
     }
 
+    /**
+     * Appends " (n)" to the base name when a tender with the same name (or a
+     * suffixed variant of it) already exists, mirroring the de-duplication
+     * applied when creating normal tenders.
+     */
+    private async resolveUniqueTenderName(db: DbInstance, baseName: string): Promise<string> {
+        const trimmed = baseName.trim();
+        if (!trimmed) return baseName;
+
+        const escaped = trimmed.replace(/[\\%_]/g, '\\$&');
+        const existing = await db
+            .select({ tenderName: tenderInfos.tenderName })
+            .from(tenderInfos)
+            .where(
+                or(
+                    eq(tenderInfos.tenderName, trimmed),
+                    like(tenderInfos.tenderName, `${escaped} (%)`),
+                ),
+            );
+
+        let highestSuffix = 1;
+        let baseExists = false;
+        const suffixPattern = / \((\d+)\)$/;
+
+        for (const row of existing) {
+            const name = (row.tenderName ?? '').trim();
+            if (!name) continue;
+            if (name === trimmed) {
+                baseExists = true;
+                continue;
+            }
+            const match = name.match(suffixPattern);
+            if (!match) continue;
+            const prefix = name.slice(0, name.length - match[0].length).trim();
+            if (prefix === trimmed) {
+                highestSuffix = Math.max(highestSuffix, Number(match[1]));
+            }
+        }
+
+        if (!baseExists && highestSuffix === 1) return trimmed;
+        const next = Math.max(baseExists ? 2 : 1, highestSuffix + 1);
+        return `${trimmed} (${next})`;
+    }
+
     private async createLinkedTender(
         db: DbInstance,
         params: {
@@ -397,12 +441,13 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         const dueDate = params.dueDate
             ? new Date(params.dueDate)
             : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        const tenderName = await this.resolveUniqueTenderName(db, params.enqName);
         const [tender] = await db
             .insert(tenderInfos)
             .values({
                 team: Number(params.team) || 1,
                 tenderNo: params.enquiryNumber,
-                tenderName: params.enqName,
+                tenderName,
                 organization: params.organisationId ?? null,
                 item: params.itemId,
                 location: params.locationCode ? Number(params.locationCode) : null,
