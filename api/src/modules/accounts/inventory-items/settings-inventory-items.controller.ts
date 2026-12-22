@@ -65,8 +65,30 @@ export class SettingsInventoryItemsController {
 
     @Get("conversion-options")
     @CanRead("master.item-master")
-    async conversionOptions(@Query("unit") unit?: string, @Query("width") width?: string, @Query("category") category?: string, @Query("itemName") itemName?: string, @Query("type") type?: string) {
-        const specifications = { ...(width ? { width } : {}), ...(type ? { type } : {}) };
+    async conversionOptions(
+        @Query("unit") unit?: string,
+        @Query("width") width?: string,
+        @Query("category") category?: string,
+        @Query("itemName") itemName?: string,
+        @Query("type") type?: string,
+        @Query("specs") specsJson?: string,
+    ) {
+        let parsedSpecs: Record<string, string> = {};
+        if (specsJson) {
+            try {
+                const candidate = JSON.parse(specsJson);
+                if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+                    parsedSpecs = Object.fromEntries(
+                        Object.entries(candidate)
+                            .filter(([, v]) => typeof v === "string" && v.trim() !== "")
+                            .map(([k, v]) => [k, String(v)]),
+                    );
+                }
+            } catch {
+                // Ignore malformed specs JSON and fall back to explicit query params
+            }
+        }
+        const specifications = { ...parsedSpecs, ...(width ? { width } : {}), ...(type ? { type } : {}) };
         const categories = category && itemName ? await this.catalogService.getCategories() : undefined;
         return getConversionOptions(
             unit || "",

@@ -431,7 +431,7 @@ const payload = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("InventoryItemsService.validateTeamId", () => {
-    it.each(["AC", "DC"])("accepts supported team %s", async name => {
+    it.each(["AC", "DC", "Common"])("accepts supported team %s", async name => {
         await expect(serviceForTeam(name).validateTeamId(1)).resolves.toBeUndefined();
     });
 
@@ -647,6 +647,19 @@ describe("Item Master create, update, and audit behavior", () => {
         await expect(service.create(itemSchema.parse(payload({
             category: "Battery Accessories", itemName: "Eye Wash Bottle", specifications: {}, makeBrand: "Acme",
         })), 7)).rejects.toThrow("code ITM-0042");
+    });
+
+    it("allows the same item name in different categories (e.g. Rental Charges/AC vs AMC Charges/AC)", async () => {
+        const serviceCatalog: CatalogCategory[] = [
+            { name: "AMC Charges", items: [{ name: "AC", codeTemplate: "AMC/AC", defaultHsn: "998715", defaultUnit: "Nos.", unitOptions: ["Nos."], conversionPairs: [], fields: [] }] },
+            { name: "Rental Charges", items: [{ name: "AC", codeTemplate: "Rent/AC", defaultHsn: "997319", defaultUnit: "Nos.", unitOptions: ["Nos."], conversionPairs: [], fields: [] }] },
+        ];
+        const existingAmc = row({ itemCode: "AMC/AC", category: "AMC Charges", itemName: "AC", makeBrand: null, unit: "Nos.", specifications: {} });
+        const { service, inserted } = serviceForCrud({ candidates: [existingAmc], catalog: serviceCatalog });
+        await service.create(itemSchema.parse(payload({
+            category: "Rental Charges", itemName: "AC", specifications: {}, unit: "Nos.", hsnCode: "997319",
+        })), 7);
+        expect(inserted()).toMatchObject({ itemCode: "Rent/AC", category: "Rental Charges", itemName: "AC" });
     });
 
     it("lists Legacy rows with their unchanged code and the Created By fallback", async () => {
