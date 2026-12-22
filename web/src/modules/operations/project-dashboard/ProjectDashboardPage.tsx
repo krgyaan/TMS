@@ -1,12 +1,14 @@
 import { lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
+import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { isBlockingOverviewError } from "./helpers/overviewDisplay";
 
 import { ProjectOverviewSection } from "./sections/ProjectOverviewSection";
 import { ProjectSummarySheetSection } from "./sections/ProjectSummarySheetSection";
 import { ProjectWorkspaceHeader } from "./workspace/ProjectWorkspaceHeader";
 import { ProjectWorkspaceTabs } from "./workspace/ProjectWorkspaceTabs";
+import { WCPolicyRequiredNotice } from "./workspace/WCPolicyGate";
 import { WorkspaceSectionLoading } from "./workspace/WorkspaceSectionState";
 import { useProjectWorkspaceNavigation } from "./workspace/useProjectWorkspaceNavigation";
 
@@ -55,9 +57,40 @@ export default function ProjectDashboardPage() {
     const insuranceRequired = overviewBlocking
         ? true
         : overview?.project?.insuranceRequired ?? true;
+    const { hasWC, isLoading: isWCLoading } = useHasWCInsurance(
+        projectId ?? 0,
+        insuranceRequired,
+    );
+    const overviewReady =
+        projectId !== null && !!overview && !overviewBlocking;
+    const wcGateEvaluating =
+        overviewReady && insuranceRequired && isWCLoading;
+    const wcBlocked =
+        overviewReady && insuranceRequired && !isWCLoading && !hasWC;
 
     const { tab, section, canReadRfq, selectTab, selectSection } =
         useProjectWorkspaceNavigation();
+
+    if (wcBlocked || wcGateEvaluating) {
+        return (
+            <div className="space-y-4">
+                <ProjectWorkspaceHeader
+                    projectId={projectId}
+                    showCreate={false}
+                />
+                {wcBlocked ? (
+                    <WCPolicyRequiredNotice
+                        projectId={projectId!}
+                        insuranceRequiredRemark={
+                            overview?.project?.insuranceRequiredRemark ?? ""
+                        }
+                    />
+                ) : (
+                    <WorkspaceSectionLoading rows={4} />
+                )}
+            </div>
+        );
+    }
 
     return (
         <ProjectWorkspaceTabs
@@ -87,7 +120,6 @@ export default function ProjectDashboardPage() {
                         <ProcurementTab
                             projectId={projectId}
                             section={section}
-                            insuranceRequired={insuranceRequired}
                             canReadRfq={canReadRfq}
                         />
                     )}

@@ -6,14 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { FileUploader } from "@/components/file-upload";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ExternalLink, MapPin, Package, Plus, Receipt, Trash2, Truck, Upload } from "lucide-react";
+import { AlertTriangle, ExternalLink, MapPin, Package, Plus, Receipt, Trash2, Truck, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField } from "@/components/form/SelectField";
 import { useAutoSave } from "@/hooks/api/useWoDetails";
+import { useUpdateWoBasicDetail } from "@/hooks/api/useWoBasicDetails";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
 import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
@@ -24,7 +26,7 @@ import type { WoBasicDetail } from "@/modules/operations/types/wo.types";
 import { formToApi } from "../../helpers/woDetail.mapper";
 
 import NumberInput from "@/components/form/NumberInput";
-import type { Address, BOQItem, Page4FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
+import type { BOQItem, Page4FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
 import { ProductsCsvImportDialog } from "@/modules/operations/products-csv/ProductsCsvImportDialog";
 import { WO_DETAILS_BOQ_CSV, type ProductsCsvRow } from "@/modules/operations/products-csv/productsCsv";
 import { isBlankBoqItem, mapProductsCsvRowsToBoqItems } from "../../helpers/woBoqCsv";
@@ -45,7 +47,7 @@ const defaultBoqItem: BOQItem = {
     gstRate: 0,
 };
 
-const defaultAddress: Address = {
+const defaultAddress: NonNullable<Page4FormValues["billingAddresses"]>[number] = {
     srNos: "all",
     customerName: "",
     address: "",
@@ -104,6 +106,28 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
 
     const woDraftFiles = parseFileArray(basicDetail?.woDraft);
     const sapPoFiles = parseFileArray(basicDetail?.sapPoUpload);
+    const updateBasicDetail = useUpdateWoBasicDetail();
+    const needsSapPoUpload =
+        basicDetail?.poReceivedStatus === "not_received" &&
+        sapPoFiles.length === 0;
+
+    const handleSapPoUpload = useCallback(
+        async (files: string[]) => {
+            if (!basicDetail?.id || files.length === 0) return;
+            try {
+                await updateBasicDetail.mutateAsync({
+                    id: basicDetail.id,
+                    data: {
+                        sapPoUpload: JSON.stringify(files),
+                        poReceivedStatus: "received",
+                    },
+                });
+            } catch {
+                // The mutation hook surfaces the error via toast.
+            }
+        },
+        [basicDetail?.id, updateBasicDetail],
+    );
 
     const {
         fields: billingBoqFields,
@@ -507,7 +531,29 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                             </div>
                             <div className="space-y-2">
                                 <Label>SAP PO</Label>
-                                {renderDocLinks(sapPoFiles, "sap-po", "SAP PO")}
+                                {needsSapPoUpload ? (
+                                    <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/20">
+                                        <p className="flex items-center gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
+                                            <AlertTriangle className="h-4 w-4" />
+                                            SAP PO not received
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            SAP PO is marked as not received and
+                                            has not been uploaded. Please upload
+                                            the SAP PO document.
+                                        </p>
+                                        <FileUploader
+                                            context="sap-po"
+                                            value={sapPoFiles}
+                                            onChange={(paths) =>
+                                                void handleSapPoUpload(paths)
+                                            }
+                                            disabled={updateBasicDetail.isPending}
+                                        />
+                                    </div>
+                                ) : (
+                                    renderDocLinks(sapPoFiles, "sap-po", "SAP PO")
+                                )}
                             </div>
                         </div>
                     </CardContent>

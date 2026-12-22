@@ -103,6 +103,14 @@ export class PurchaseOrderController {
         return this.service.listSellerPersons(orgId);
     }
 
+    @Post("parties/sellers/:orgId/persons")
+    createSellerPerson(
+        @Param("orgId", ParseIntPipe) orgId: number,
+        @Body() body: { name?: string; mobile?: string; email?: string },
+    ) {
+        return this.service.createSellerPerson(orgId, body);
+    }
+
     @Get("parties/sellers/:orgId/gsts")
     listSellerGsts(@Param("orgId", ParseIntPipe) orgId: number) {
         return this.service.listSellerGsts(orgId);
