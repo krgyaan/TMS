@@ -82,7 +82,7 @@ export const VWO_PRODUCTS_CSV: ProductsCsvConfig = {
 
 export const WO_DETAILS_BOQ_CSV: ProductsCsvConfig = {
     name: "WO",
-    fields: ["description", "hsnSac", "qty", "rate", "gstRate"],
+    fields: ["description", "hsnSac", "qty", "unit", "rate", "gstRate"],
     maxQty: 99999999.99,
     rowSchema: vwoProductSchema,
 };

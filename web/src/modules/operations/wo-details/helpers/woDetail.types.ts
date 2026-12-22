@@ -43,6 +43,7 @@ export interface BOQItem {
   itemCode?: string | null;
   itemDescription?: string;
   hsnSac?: string | null;
+  unit?: string | null;
   quantity?: number;
   rate?: number;
   amount?: number;
