@@ -193,7 +193,7 @@ const EnquiryListPage = () => {
                 navigate(paths.tendering.infoSheetCreate(row.tenderId));
             },
             icon: <FileText className="h-4 w-4" />,
-            visible: () => canUpdate("crm.enquiries"),
+            visible: (row) => canUpdate("crm.enquiries") && !!row.tenderId && !!row.teamMemberName,
         },
         {
             label: "Quotation Followup",
