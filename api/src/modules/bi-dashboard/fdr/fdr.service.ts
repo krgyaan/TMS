@@ -69,6 +69,53 @@ export class FdrService {
         return new Date(fdrExpiryDate) < new Date() ? 'Renewed' : 'Valid';
     }
 
+    private buildFdrTimer(row: {
+        requestTenderId: number | null;
+        courierDeadline: number | null;
+        fdrNeeds?: string | null;
+        fdrStatus?: string | null;
+        elapsedSeconds: number | string | null;
+        dueSeconds: number | string | null;
+    }): FdrDashboardRow['timer'] {
+        const configuredHours = Number(row.courierDeadline);
+        const needsHours = Number.parseInt(String(row.fdrNeeds ?? '').replace(/[^0-9]/g, ''), 10);
+        const hasConfiguredHours = Number.isFinite(configuredHours) && configuredHours > 0;
+        const hasNeedsHours = Number.isFinite(needsHours) && needsHours > 0;
+        const isLinkedToTender = Boolean(row.requestTenderId && row.requestTenderId > 0);
+
+        // Tender-linked FDRs count down to (tender due date - expected courier delivery time).
+        // Other FDRs count down as per the "FDR needed in" hours from creation.
+        const deliveryHours = isLinkedToTender
+            ? (hasConfiguredHours ? configuredHours : (hasNeedsHours ? needsHours : null))
+            : (hasNeedsHours ? needsHours : (hasConfiguredHours ? configuredHours : null));
+
+        let remainingSeconds: number;
+        if (isLinkedToTender) {
+            const dueSeconds = Number(row.dueSeconds);
+            if (!Number.isFinite(dueSeconds)) return null;
+            const deliverySeconds = deliveryHours ? deliveryHours * 3600 : 0;
+            remainingSeconds = Math.floor(dueSeconds - deliverySeconds);
+        } else {
+            const hours = deliveryHours ?? 24;
+            const elapsedSeconds = Number(row.elapsedSeconds ?? 0);
+            remainingSeconds = Math.floor(hours * 3600 - elapsedSeconds);
+        }
+
+        if (row.fdrStatus && row.fdrStatus !== FDR_STATUSES.PENDING) {
+            return {
+                remainingSeconds,
+                status: row.fdrStatus === FDR_STATUSES.ACCOUNTS_FORM_ACCEPTED ? 'COMPLETED' : 'STOPPED',
+                deadline: null,
+            };
+        }
+
+        return {
+            remainingSeconds,
+            status: remainingSeconds < 0 ? 'OVERDUE' : 'RUNNING',
+            deadline: new Date(Date.now() + remainingSeconds * 1000),
+        };
+    }
+
     private buildFdrDashboardConditions(tab?: string): { conditions: any[]; needsFdrDetails: boolean } {
         const conditions: any[] = [eq(paymentInstruments.instrumentType, "FDR"), eq(paymentInstruments.isActive, true)];
         let needsFdrDetails = false;
@@ -196,6 +243,10 @@ export class FdrService {
                 expiry: instrumentFdrDetails.fdrExpiryDate,
                 fdrValidity: instrumentFdrDetails.fdrValidity,
                 fdrStatus: paymentInstruments.status,
+                courierDeadline: paymentInstruments.courierDeadline,
+                fdrNeeds: instrumentFdrDetails.fdrNeeds,
+                elapsedSeconds: sql<number>`extract(epoch from (now() - ${paymentInstruments.createdAt}))`,
+                dueSeconds: sql<number>`extract(epoch from (${tenderInfos.dueDate} - now()))`,
             })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
@@ -261,6 +312,14 @@ export class FdrService {
             fdrStatus: stoppedFollowupIds.has(row.id) && row.fdrStatus === FDR_STATUSES.FOLLOWUP_INITIATED
                 ? 'Followup Stopped'
                 : this.deriveFdrStatus(row.fdrStatus, row.fdrNo),
+            timer: this.buildFdrTimer({
+                requestTenderId: row.requestTenderId,
+                courierDeadline: row.courierDeadline,
+                fdrNeeds: row.fdrNeeds,
+                fdrStatus: row.fdrStatus,
+                elapsedSeconds: row.elapsedSeconds,
+                dueSeconds: row.dueSeconds,
+            }),
         }));
 
         return wrapPaginatedResponse(data, total, page, limit);
@@ -297,6 +356,9 @@ export class FdrService {
                 expiry: instrumentFdrDetails.fdrExpiryDate,
                 fdrValidity: instrumentFdrDetails.fdrValidity,
                 fdrStatus: paymentInstruments.status,
+                courierDeadline: paymentInstruments.courierDeadline,
+                elapsedSeconds: sql<number>`extract(epoch from (now() - ${paymentInstruments.createdAt}))`,
+                dueSeconds: sql<number>`extract(epoch from (${tenderInfos.dueDate} - now()))`,
                 reqNo: paymentInstruments.reqNo,
                 fdrNeeds: instrumentFdrDetails.fdrNeeds,
                 fdrPurpose: instrumentFdrDetails.fdrPurpose,
@@ -353,6 +415,14 @@ export class FdrService {
             fdrStatus: stoppedFollowupIds.has(row.id) && row.fdrStatus === FDR_STATUSES.FOLLOWUP_INITIATED
                 ? 'Followup Stopped'
                 : this.deriveFdrStatus(row.fdrStatus, row.fdrNo),
+            timer: this.buildFdrTimer({
+                requestTenderId: row.requestTenderId,
+                courierDeadline: row.courierDeadline,
+                fdrNeeds: row.fdrNeeds,
+                fdrStatus: row.fdrStatus,
+                elapsedSeconds: row.elapsedSeconds,
+                dueSeconds: row.dueSeconds,
+            }),
             reqNo: row.reqNo,
             fdrNeeds: row.fdrNeeds,
             fdrPurpose: row.fdrPurpose,
