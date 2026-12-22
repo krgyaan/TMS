@@ -29,7 +29,7 @@ export interface InventoryItem {
 export interface ItemConversionOption {
     to: string;
     factor: number | null;
-    factorMode: "fixed" | "width" | "manual";
+    factorMode: "fixed" | "width" | "formula" | "manual";
 }
 
 export interface ItemCodePreview {
@@ -71,6 +71,7 @@ export interface ItemConversionOptionsParams {
     category?: string;
     itemName?: string;
     type?: string;
+    specs?: string;
 }
 
 export type InventoryItemPayload = Omit<
@@ -136,6 +137,13 @@ export interface CatalogField {
     showWhenAny?: { field: string; value: string }[];
 }
 
+export interface CatalogConversionPair {
+    from: string;
+    to: string;
+    factor?: number;
+    formula?: string;
+}
+
 export interface CatalogItem {
     name: string;
     pending?: boolean;
@@ -149,8 +157,8 @@ export interface CatalogItem {
     unitOptions?: readonly string[];
     unitOptionsByField?: Record<string, Record<string, readonly string[]>>;
     defaultUnitByField?: Record<string, Record<string, string>>;
-    conversionPairs?: { from: string; to: string }[];
-    conversionPairsByField?: Record<string, Record<string, { from: string; to: string }[]>>;
+    conversionPairs?: CatalogConversionPair[];
+    conversionPairsByField?: Record<string, Record<string, CatalogConversionPair[]>>;
 }
 
 export interface CatalogCategory {
@@ -183,7 +191,7 @@ export interface ItemTemplateFieldRecord {
 
 export interface ItemTemplateRecord {
     id: number;
-    itemGroup: "AC" | "DC";
+    itemGroup: "AC" | "DC" | "Common";
     category: string;
     itemName: string;
     codeTemplate: string | null;
@@ -191,6 +199,7 @@ export interface ItemTemplateRecord {
     defaultUnit: string | null;
     unitOptions: string | null;
     conversionPairs: string | null;
+    conversionPairsByField?: Record<string, Record<string, CatalogConversionPair[]>> | null;
     pending: boolean;
     hsnNotApplicable: boolean;
     sortOrder: number;

@@ -51,8 +51,12 @@ class SettingsInventoryItemsService extends InventoryItemsReadService {
         category?: string,
         itemName?: string,
         type?: string,
+        specifications?: Record<string, string>,
     ): Promise<ItemConversionOption[]> {
-        const params: ItemConversionOptionsParams = { unit, width, category, itemName, type };
+        const specs = specifications && Object.keys(specifications).length
+            ? JSON.stringify(specifications)
+            : undefined;
+        const params: ItemConversionOptionsParams = { unit, width, category, itemName, type, specs };
         return this.get<ItemConversionOption[]>("/conversion-options", { params });
     }
 

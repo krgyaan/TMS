@@ -67,7 +67,7 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     const codeFieldsUnchanged = Boolean(isEdit && item && categoryName === storedCategory && itemName === item.itemName && templateKeys.every(key => (specifications[key] || "") === (storedSpecifications[key] || "")));
     const itemCodePreview = codeFieldsUnchanged && item ? item.itemCode : codePreviewQuery.data?.message || (catalogItem?.codeTemplate ? "Select all options to generate the code" : itemName ? "ITM sequence assigned on save" : "Select all options to generate the code");
     const typeField = catalogItem?.fields.find(field => field.listColumn === "type");
-    const conversionOptionsQuery = useItemConversionOptions(unit, width, conversionEnabled, categoryName, itemName, typeField ? specifications[typeField.key] : undefined);
+    const conversionOptionsQuery = useItemConversionOptions(unit, width, conversionEnabled, categoryName, itemName, typeField ? specifications[typeField.key] : undefined, specifications);
     const conversionOptions = conversionOptionsQuery.data || [];
     const selectedConversion = conversionOptions.find(option => option.to === conversionUnit);
     const saving = createItem.isPending || updateItem.isPending;
@@ -144,8 +144,15 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
     }, [catalogItem, categoryName, itemName, specifications, catalog, form]);
 
     useEffect(() => {
-        if (!conversionEnabled || width !== (form.getValues("specifications.width") || "") || width === lastWidth.current) return;
-        if (conversionUnit && conversionOptionsQuery.isLoading) return;
+        if (!conversionEnabled || !conversionUnit || conversionOptionsQuery.isLoading) return;
+        if (selectedConversion?.factorMode === "formula") {
+            const nextFactor = selectedConversion.factor !== null ? String(selectedConversion.factor) : "";
+            if ((form.getValues("conversionFactor") || "") !== nextFactor) {
+                form.setValue("conversionFactor", nextFactor, { shouldDirty: true, shouldValidate: true });
+            }
+            return;
+        }
+        if (width !== (form.getValues("specifications.width") || "") || width === lastWidth.current) return;
         if (selectedConversion?.factorMode === "width" && selectedConversion.factor !== null) {
             form.setValue("conversionFactor", String(selectedConversion.factor), { shouldDirty: true, shouldValidate: true });
         }
@@ -384,7 +391,10 @@ export default function InventoryItemForm({ mode, existingData }: InventoryItemF
                         </FormField>
                         {conversionUnit && <FormField label="Factor" required helper={selectedConversion?.factorMode === "manual" && (unit === "Kg" || unit === "RMtr" || unit === "Sq. Mtr.")
                             ? unit === "Kg" ? "Weight per metre for this exact item." : "Factor for this item."
-                            : selectedConversion?.factorMode === "width" ? "Calculated from width." : selectedConversion?.factorMode === "fixed" ? "Fixed rule." : "Positive factor (up to 6 decimals)."} error={errors.conversionFactor?.message}>
+                            : selectedConversion?.factorMode === "width" ? "Calculated from width."
+                                : selectedConversion?.factorMode === "formula" ? "Calculated from formula."
+                                    : selectedConversion?.factorMode === "fixed" ? "Fixed rule."
+                                        : "Positive factor (up to 6 decimals)."} error={errors.conversionFactor?.message}>
                             <Input type="number" inputMode="decimal" min="0" step={selectedConversion?.factorMode === "manual" ? "0.000001" : "any"} className={formControlClass} aria-invalid={Boolean(errors.conversionFactor)} readOnly={selectedConversion?.factorMode !== "manual"} {...form.register("conversionFactor")} />
                         </FormField>}
                     </>}

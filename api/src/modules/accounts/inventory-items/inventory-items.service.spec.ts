@@ -431,7 +431,7 @@ const payload = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("InventoryItemsService.validateTeamId", () => {
-    it.each(["AC", "DC"])("accepts supported team %s", async name => {
+    it.each(["AC", "DC", "Common"])("accepts supported team %s", async name => {
         await expect(serviceForTeam(name).validateTeamId(1)).resolves.toBeUndefined();
     });
 

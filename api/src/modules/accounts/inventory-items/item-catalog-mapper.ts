@@ -18,6 +18,12 @@ export type CatalogField = {
     showWhenAll?: { field: string; value: string }[];
     showWhenAny?: { field: string; value: string }[];
 };
+export type CatalogConversionPair = {
+    from: string;
+    to: string;
+    factor?: number;
+    formula?: string;
+};
 export type CatalogItem = {
     name: string;
     pending?: boolean;
@@ -31,8 +37,8 @@ export type CatalogItem = {
     unitOptions?: readonly string[];
     unitOptionsByField?: Record<string, Record<string, readonly string[]>>;
     defaultUnitByField?: Record<string, Record<string, string>>;
-    conversionPairs?: { from: string; to: string }[];
-    conversionPairsByField?: Record<string, Record<string, { from: string; to: string }[]>>;
+    conversionPairs?: CatalogConversionPair[];
+    conversionPairsByField?: Record<string, Record<string, CatalogConversionPair[]>>;
 };
 export type CatalogCategory = { name: string; items: CatalogItem[] };
 
@@ -239,32 +245,58 @@ export const parseUnitOptions = (raw?: string | null): string[] | undefined => {
     return list.length ? list : undefined;
 };
 
-export const formatConversionPairs = (pairs?: { from: string; to: string }[]): string | null => {
+export const formatConversionPairs = (pairs?: CatalogConversionPair[]): string | null => {
     if (pairs === undefined) return null;
     if (pairs.length === 0) return "NONE";
-    return pairs.map(pair => `${pair.from}->${pair.to}`).join(", ");
+    return pairs
+        .map(pair => {
+            const base = `${pair.from}->${pair.to}`;
+            if (pair.formula?.trim()) return `${base}=formula:${pair.formula.trim()}`;
+            if (pair.factor !== undefined && Number.isFinite(pair.factor) && pair.factor > 0) {
+                return `${base}=${pair.factor}`;
+            }
+            return base;
+        })
+        .join(", ");
 };
 
-export const parseConversionPairs = (raw?: string | null): { from: string; to: string }[] | undefined => {
+export const parseConversionPairs = (raw?: string | null): CatalogConversionPair[] | undefined => {
     if (raw === null || raw === undefined || raw.trim() === "") return undefined;
     if (raw.trim().toUpperCase() === "NONE") return [];
     const pairs = raw
         .split(",")
         .map(entry => entry.trim())
         .filter(Boolean)
-        .map(entry => {
+        .map((entry): CatalogConversionPair | null => {
             const arrowIdx = entry.indexOf("->");
             if (arrowIdx < 0) return null;
-            return { from: entry.slice(0, arrowIdx).trim(), to: entry.slice(arrowIdx + 2).trim() };
+            const from = entry.slice(0, arrowIdx).trim();
+            const rest = entry.slice(arrowIdx + 2).trim();
+            const eqIdx = rest.indexOf("=");
+            if (eqIdx < 0) {
+                return from && rest ? { from, to: rest } : null;
+            }
+            const to = rest.slice(0, eqIdx).trim();
+            const spec = rest.slice(eqIdx + 1).trim();
+            if (!from || !to) return null;
+            if (spec.toLowerCase().startsWith("formula:")) {
+                const formula = spec.slice("formula:".length).trim();
+                return formula ? { from, to, formula } : { from, to };
+            }
+            const parsedFactor = Number(spec);
+            if (Number.isFinite(parsedFactor) && parsedFactor > 0) {
+                return { from, to, factor: parsedFactor };
+            }
+            return { from, to };
         })
-        .filter((pair): pair is { from: string; to: string } => Boolean(pair?.from && pair?.to));
+        .filter((pair): pair is CatalogConversionPair => Boolean(pair?.from && pair?.to));
     return pairs;
 };
 
 export const buildCatalogFromRows = (
     templates: ItemTemplate[],
     fields: ItemTemplateField[],
-): { dc: CatalogCategory[]; ac: CatalogCategory[]; all: CatalogCategory[] } => {
+): { dc: CatalogCategory[]; ac: CatalogCategory[]; common: CatalogCategory[]; all: CatalogCategory[] } => {
     const fieldsByTemplate = new Map<number, CatalogField[]>();
     const sortedFields = [...fields].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
     for (const row of sortedFields) {
@@ -293,6 +325,7 @@ export const buildCatalogFromRows = (
 
     const dcMap = new Map<string, CatalogItem[]>();
     const acMap = new Map<string, CatalogItem[]>();
+    const commonMap = new Map<string, CatalogItem[]>();
 
     for (const row of activeTemplates) {
         const item: CatalogItem = {
@@ -312,7 +345,8 @@ export const buildCatalogFromRows = (
             ...(row.conversionPairsByField ? { conversionPairsByField: row.conversionPairsByField } : {}),
             fields: fieldsByTemplate.get(row.id) || [],
         };
-        const targetMap = row.itemGroup.toUpperCase() === "AC" ? acMap : dcMap;
+        const upperGroup = row.itemGroup.toUpperCase();
+        const targetMap = upperGroup === "AC" ? acMap : upperGroup === "COMMON" ? commonMap : dcMap;
         const list = targetMap.get(row.category) || [];
         list.push(item);
         targetMap.set(row.category, list);
@@ -320,5 +354,6 @@ export const buildCatalogFromRows = (
 
     const dc: CatalogCategory[] = [...dcMap.entries()].map(([name, items]) => ({ name, items }));
     const ac: CatalogCategory[] = [...acMap.entries()].map(([name, items]) => ({ name, items }));
-    return { dc, ac, all: [...dc, ...ac] };
+    const common: CatalogCategory[] = [...commonMap.entries()].map(([name, items]) => ({ name, items }));
+    return { dc, ac, common, all: [...dc, ...ac, ...common] };
 };

@@ -64,7 +64,7 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
     const catalog = catalogQuery.data?.categories ?? [];
     const teamsQuery = useTeams();
     const acDcTeams = useMemo(
-        () => (teamsQuery.data || []).filter(t => t.name === "AC" || t.name === "DC"),
+        () => (teamsQuery.data || []).filter(t => t.name === "AC" || t.name === "DC" || t.name === "Common"),
         [teamsQuery.data],
     );
     const deleteItem = useDeleteInventoryItem();

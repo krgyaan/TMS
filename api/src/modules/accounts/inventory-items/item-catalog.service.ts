@@ -52,7 +52,7 @@ export class ItemCatalogService {
         return buildCatalogFromRows(templates, fields).all;
     }
 
-    async getItemGroup(category: string | null | undefined, itemName: string): Promise<"AC" | "DC" | null> {
+    async getItemGroup(category: string | null | undefined, itemName: string): Promise<"AC" | "DC" | "Common" | null> {
         const byCategoryAndName = category
             ? await this.db
                 .select({ itemGroup: itemTemplates.itemGroup })
@@ -66,8 +66,10 @@ export class ItemCatalogService {
                 .from(itemTemplates)
                 .where(eq(itemTemplates.itemName, itemName))
                 .limit(1))[0];
-        const group = match?.itemGroup?.toUpperCase();
-        return group === "AC" || group === "DC" ? group : null;
+        const group = match?.itemGroup?.trim().toUpperCase();
+        if (group === "AC" || group === "DC") return group;
+        if (group === "COMMON") return "Common";
+        return null;
     }
 
     async getCatalog(): Promise<ItemCatalogResponse> {
@@ -80,6 +82,16 @@ export class ItemCatalogService {
                 for (const pair of item.conversionPairs || []) {
                     unitSet.add(pair.from);
                     unitSet.add(pair.to);
+                }
+                if (item.conversionPairsByField) {
+                    for (const byValue of Object.values(item.conversionPairsByField)) {
+                        for (const pairs of Object.values(byValue)) {
+                            for (const pair of pairs) {
+                                unitSet.add(pair.from);
+                                unitSet.add(pair.to);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -137,6 +149,7 @@ export class ItemCatalogService {
                     defaultUnit: input.defaultUnit || null,
                     unitOptions: input.unitOptions || null,
                     conversionPairs: input.conversionPairs === undefined ? "NONE" : (input.conversionPairs || null),
+                    conversionPairsByField: input.conversionPairsByField ?? null,
                     pending: input.pending ?? false,
                     hsnNotApplicable: input.hsnNotApplicable ?? false,
                     sortOrder: input.sortOrder ?? 100,
@@ -206,6 +219,7 @@ export class ItemCatalogService {
                     defaultUnit: input.defaultUnit === undefined ? current.defaultUnit : (input.defaultUnit || null),
                     unitOptions: input.unitOptions === undefined ? current.unitOptions : (input.unitOptions || null),
                     conversionPairs: input.conversionPairs === undefined ? current.conversionPairs : (input.conversionPairs || null),
+                    conversionPairsByField: input.conversionPairsByField === undefined ? current.conversionPairsByField : (input.conversionPairsByField || null),
                     pending: input.pending ?? current.pending,
                     hsnNotApplicable: input.hsnNotApplicable ?? current.hsnNotApplicable,
                     sortOrder: input.sortOrder ?? current.sortOrder,

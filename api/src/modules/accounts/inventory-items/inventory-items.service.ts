@@ -19,6 +19,7 @@ import {
     getDefaultHsn,
     getItemMainCategory,
     type CatalogCategory,
+    type CatalogConversionPair,
     type CatalogItem,
 } from "./item-catalog-mapper";
 import { ItemCatalogService } from "./item-catalog.service";
@@ -448,8 +449,8 @@ export class InventoryItemsService {
     async validateTeamId(teamId: number): Promise<void> {
         try {
             const [team] = await this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
-            if (!team || (team.name !== "AC" && team.name !== "DC")) {
-                throw new BadRequestException("Team must be AC or DC");
+            if (!team || !["AC", "DC", "Common"].includes(team.name)) {
+                throw new BadRequestException("Team must be AC, DC, or Common");
             }
         } catch (error) {
             if (error instanceof BadRequestException) throw error;
@@ -526,7 +527,7 @@ export class InventoryItemsService {
         return candidate?.code === "23505" || candidate?.cause?.code === "23505";
     }
 
-    private resolveItemConversion(unit: string, conversionUnit: string | null | undefined, factor: unknown, specifications: Record<string, string>, allowedPairs?: { from: string; to: string }[]) {
+    private resolveItemConversion(unit: string, conversionUnit: string | null | undefined, factor: unknown, specifications: Record<string, string>, allowedPairs?: CatalogConversionPair[]) {
         try {
             return resolveConversion(unit, conversionUnit, factor, specifications, allowedPairs);
         } catch (error) {
