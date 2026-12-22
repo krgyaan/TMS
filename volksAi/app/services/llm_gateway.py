@@ -322,10 +322,62 @@ def get_role_configs() -> Dict[str, RoleConfig]:
 # Thread-Safe Circuit Breaker (auth / model errors)
 # ─────────────────────────────────────────────────────────────────────────────
 
+class _BreakerSlot:
+    """Internal state for one circuit-breaker scope (global auth or per-model)."""
+
+    def __init__(self) -> None:
+        self.consecutive_failures: int = 0
+        self.state: str = "closed"  # closed | open | half_open
+        self.opened_at: Optional[float] = None
+        self.last_trip_code: Optional[str] = None
+
+    def effective_state(self, cooldown_seconds: float) -> str:
+        if (
+            self.state == "open"
+            and self.opened_at is not None
+            and (time.monotonic() - self.opened_at) >= cooldown_seconds
+        ):
+            return "half_open"
+        return self.state
+
+    def allow(self, cooldown_seconds: float) -> bool:
+        if self.state == "closed":
+            return True
+        if self.state == "open" and self.opened_at is not None:
+            if (time.monotonic() - self.opened_at) >= cooldown_seconds:
+                self.state = "half_open"
+                return True
+            return False
+        return True
+
+    def record_success(self) -> None:
+        self.consecutive_failures = 0
+        self.state = "closed"
+        self.opened_at = None
+        self.last_trip_code = None
+
+    def record_failure(self, code: str, threshold: int, cooldown_seconds: float, scope_label: str) -> None:
+        self.consecutive_failures += 1
+        self.last_trip_code = code
+        if self.consecutive_failures >= threshold:
+            if self.state != "open":
+                logger.error(
+                    "[LLM_CIRCUIT] Circuit breaker OPEN (%s) after %d consecutive errors (last_code=%s, cooldown=%.1fs)",
+                    scope_label,
+                    self.consecutive_failures,
+                    code,
+                    cooldown_seconds,
+                )
+            self.state = "open"
+            self.opened_at = time.monotonic()
+
+
 class CircuitBreaker:
     """
-    Opens after `failure_threshold` consecutive auth (401/403) or model (404)
-    errors, failing fast for `cooldown_seconds` before allowing a half-open probe.
+    Two-tier thread-safe circuit breaker:
+      - Global (process-wide) scope for LLM_AUTH_ERROR (401) and LLM_PERMISSION_DENIED (403).
+      - Per-model scope for LLM_MODEL_NOT_FOUND (404), so a missing model on Role 2/3/4
+        cannot trip Role 1.
     """
 
     def __init__(
@@ -344,69 +396,68 @@ class CircuitBreaker:
             else float(os.getenv("LLM_CIRCUIT_BREAKER_COOLDOWN_SEC", "60.0"))
         )
         self._lock = threading.Lock()
-        self._consecutive_failures: int = 0
-        self._state: str = "closed"  # closed | open | half_open
-        self._opened_at: Optional[float] = None
-        self._last_trip_code: Optional[str] = None
+        self._global = _BreakerSlot()
+        self._by_model: Dict[str, _BreakerSlot] = {}
 
     @property
     def state(self) -> str:
         with self._lock:
-            if (
-                self._state == "open"
-                and self._opened_at is not None
-                and (time.monotonic() - self._opened_at) >= self.cooldown_seconds
-            ):
-                return "half_open"
-            return self._state
+            return self._global.effective_state(self.cooldown_seconds)
+
+    def state_for_model(self, model: Optional[str]) -> str:
+        with self._lock:
+            g_state = self._global.effective_state(self.cooldown_seconds)
+            if g_state != "closed":
+                return g_state
+            if model and model in self._by_model:
+                return self._by_model[model].effective_state(self.cooldown_seconds)
+            return "closed"
+
+    def model_states(self) -> Dict[str, str]:
+        with self._lock:
+            return {
+                m: slot.effective_state(self.cooldown_seconds)
+                for m, slot in self._by_model.items()
+            }
 
     @property
     def consecutive_failures(self) -> int:
         with self._lock:
-            return self._consecutive_failures
+            return self._global.consecutive_failures
 
-    def allow_request(self) -> bool:
+    def allow_request(self, model: Optional[str] = None) -> bool:
         with self._lock:
-            if self._state == "closed":
-                return True
-            if self._state == "open" and self._opened_at is not None:
-                if (time.monotonic() - self._opened_at) >= self.cooldown_seconds:
-                    self._state = "half_open"
-                    return True
+            if not self._global.allow(self.cooldown_seconds):
                 return False
-            # half_open: allow probe
+            if model and model in self._by_model:
+                return self._by_model[model].allow(self.cooldown_seconds)
             return True
 
-    def record_success(self) -> None:
+    def record_success(self, model: Optional[str] = None) -> None:
         with self._lock:
-            self._consecutive_failures = 0
-            self._state = "closed"
-            self._opened_at = None
-            self._last_trip_code = None
+            self._global.record_success()
+            if model and model in self._by_model:
+                self._by_model[model].record_success()
 
-    def record_failure(self, err: LLMGatewayError) -> None:
+    def record_failure(self, err: LLMGatewayError, model: Optional[str] = None) -> None:
         if not err.trips_circuit_breaker:
             return
         with self._lock:
-            self._consecutive_failures += 1
-            self._last_trip_code = err.code
-            if self._consecutive_failures >= self.failure_threshold:
-                if self._state != "open":
-                    logger.error(
-                        "[LLM_CIRCUIT] Circuit breaker OPEN after %d consecutive auth/model errors (last_code=%s, cooldown=%.1fs)",
-                        self._consecutive_failures,
-                        err.code,
-                        self.cooldown_seconds,
-                    )
-                self._state = "open"
-                self._opened_at = time.monotonic()
+            if err.code == ErrorCode.MODEL_NOT_FOUND:
+                key = model or "_unknown_model"
+                slot = self._by_model.setdefault(key, _BreakerSlot())
+                slot.record_failure(
+                    err.code, self.failure_threshold, self.cooldown_seconds, f"model={key}"
+                )
+            else:
+                self._global.record_failure(
+                    err.code, self.failure_threshold, self.cooldown_seconds, "global_auth"
+                )
 
     def reset(self) -> None:
         with self._lock:
-            self._consecutive_failures = 0
-            self._state = "closed"
-            self._opened_at = None
-            self._last_trip_code = None
+            self._global.record_success()
+            self._by_model.clear()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -450,13 +501,14 @@ class LLMGateway:
         Execute a Claude messages.create call with centralized retries,
         explicit timeouts, circuit breaker, secret redaction, and replay support.
         """
-        if not self.circuit_breaker.allow_request():
+        target_model = create_kwargs.get("model")
+        if not self.circuit_breaker.allow_request(model=target_model):
             cb_err = LLMGatewayError(
                 code=ErrorCode.CIRCUIT_OPEN,
                 error_type="circuit_open",
                 status=503,
                 message="LLM circuit breaker is open due to repeated auth/model errors",
-                detail="Circuit breaker open; skipping Anthropic call",
+                detail=f"Circuit breaker open (model={target_model}); skipping Anthropic call",
                 exc_class="CircuitBreakerOpen",
                 retryable=False,
                 trips_circuit_breaker=False,
@@ -464,10 +516,11 @@ class LLMGateway:
             self.last_error_code = cb_err.code
             self.last_error = cb_err.to_dict()
             logger.error(
-                "[LLM_GATEWAY] role=%s code=%s circuit_state=%s msg=%s",
+                "[LLM_GATEWAY] role=%s model=%s code=%s circuit_state=%s msg=%s",
                 role,
+                target_model,
                 cb_err.code,
-                self.circuit_breaker.state,
+                self.circuit_breaker.state_for_model(target_model),
                 cb_err.message,
             )
             raise cb_err
@@ -543,7 +596,7 @@ class LLMGateway:
                         else active_client.messages.create(**create_kwargs)
                     )
 
-                self.circuit_breaker.record_success()
+                self.circuit_breaker.record_success(model=target_model)
                 stop_reason = getattr(response, "stop_reason", None)
                 if stop_reason == "max_tokens":
                     self.last_error_code = ErrorCode.TRUNCATED
@@ -563,7 +616,7 @@ class LLMGateway:
                 err = classify_error(exc)
                 self.last_error_code = err.code
                 self.last_error = err.to_dict()
-                self.circuit_breaker.record_failure(err)
+                self.circuit_breaker.record_failure(err, model=target_model)
 
                 logger.error(
                     "[LLM_GATEWAY] role=%s code=%s type=%s status=%s attempt=%d/%d circuit_state=%s model=%s msg=%s",
@@ -573,8 +626,8 @@ class LLMGateway:
                     err.status,
                     attempt + 1,
                     attempts,
-                    self.circuit_breaker.state,
-                    create_kwargs.get("model"),
+                    self.circuit_breaker.state_for_model(target_model),
+                    target_model,
                     err.message,
                 )
 
@@ -677,16 +730,37 @@ class LLMGateway:
         fp = key_fingerprint(key)
         try:
             client = self.build_client(api_key=key, timeout=timeout)
-            models_resp = client.models.list()
-            raw_models = getattr(models_resp, "data", None) or []
-            available_ids = {
-                getattr(m, "id", "") for m in raw_models if getattr(m, "id", "")
-            }
+            available_ids: set[str] = set()
+            page = client.models.list(limit=100)
+            for _ in range(20):
+                raw_models = getattr(page, "data", None) or []
+                for m in raw_models:
+                    mid = getattr(m, "id", "")
+                    if mid:
+                        available_ids.add(mid)
+                if getattr(page, "has_more", False) is not True:
+                    break
+                last_id = getattr(page, "last_id", None) or (
+                    getattr(raw_models[-1], "id", None) if raw_models else None
+                )
+                if not last_id:
+                    break
+                page = client.models.list(limit=100, after_id=last_id)
 
             roles_status: Dict[str, Dict[str, Any]] = {}
             missing_roles: List[str] = []
             for name, cfg in role_cfgs.items():
                 is_valid = cfg.model in available_ids
+                if not is_valid and hasattr(client.models, "retrieve"):
+                    try:
+                        retrieved = client.models.retrieve(cfg.model)
+                        if getattr(retrieved, "id", None) == cfg.model:
+                            available_ids.add(cfg.model)
+                            is_valid = True
+                    except Exception as r_exc:
+                        r_err = classify_error(r_exc)
+                        if r_err.code != ErrorCode.MODEL_NOT_FOUND:
+                            raise r_exc
                 roles_status[name] = {"model": cfg.model, "valid": is_valid}
                 if not is_valid:
                     missing_roles.append(f"{name}={cfg.model}")

@@ -232,21 +232,22 @@ def test_gateway_flags_truncation_stop_reason():
 # 3. Circuit breaker on repeated auth / model errors
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_circuit_breaker_opens_after_repeated_auth_or_model_errors():
+def test_circuit_breaker_opens_after_repeated_auth_errors_global():
+    """401/403 errors trip the process-wide circuit breaker across all models."""
     cb = CircuitBreaker(failure_threshold=3, cooldown_seconds=60.0)
     gw = LLMGateway(circuit_breaker=cb)
 
     mock_client = MagicMock()
-    mock_client.messages.create.side_effect = [_err_401(), _err_403(), _err_404()]
+    mock_client.messages.create.side_effect = [_err_401(), _err_403(), _err_401()]
 
-    for expected_code in (ErrorCode.AUTH_ERROR, ErrorCode.PERMISSION_DENIED, ErrorCode.MODEL_NOT_FOUND):
+    for expected_code in (ErrorCode.AUTH_ERROR, ErrorCode.PERMISSION_DENIED, ErrorCode.AUTH_ERROR):
         with pytest.raises(LLMGatewayError) as exc_info:
             gw.call_messages(
-                role="role1",
+                role="role2",
                 api_key="sk-ant-test-key",
                 client=mock_client,
                 max_retries=1,
-                model="claude-haiku-4-5-20251001",
+                model="claude-sonnet-5-5",
                 max_tokens=10,
                 messages=[{"role": "user", "content": "x"}],
             )
@@ -255,7 +256,7 @@ def test_circuit_breaker_opens_after_repeated_auth_or_model_errors():
     assert cb.state == "open"
     assert mock_client.messages.create.call_count == 3
 
-    # 4th call must fail fast with LLM_CIRCUIT_OPEN without touching the SDK client
+    # A different model (Role 1 Haiku) is also blocked because auth is global
     with pytest.raises(LLMGatewayError) as exc_info:
         gw.call_messages(
             role="role1",
@@ -268,6 +269,93 @@ def test_circuit_breaker_opens_after_repeated_auth_or_model_errors():
         )
     assert exc_info.value.code == ErrorCode.CIRCUIT_OPEN
     assert mock_client.messages.create.call_count == 3
+
+
+def test_circuit_breaker_404_is_scoped_per_model():
+    """404 LLM_MODEL_NOT_FOUND on Role 2/3/4 must NOT trip Role 1's model."""
+    cb = CircuitBreaker(failure_threshold=2, cooldown_seconds=60.0)
+    gw = LLMGateway(circuit_breaker=cb)
+
+    mock_client = MagicMock()
+    mock_client.messages.create.side_effect = [_err_404(), _err_404(), _ok_message()]
+
+    for _ in range(2):
+        with pytest.raises(LLMGatewayError) as exc_info:
+            gw.call_messages(
+                role="role2",
+                api_key="sk-ant-test-key",
+                client=mock_client,
+                max_retries=1,
+                model="claude-sonnet-5-5",
+                max_tokens=10,
+                messages=[{"role": "user", "content": "x"}],
+            )
+        assert exc_info.value.code == ErrorCode.MODEL_NOT_FOUND
+
+    assert cb.state == "closed"
+    assert cb.state_for_model("claude-sonnet-5-5") == "open"
+    assert cb.state_for_model("claude-haiku-4-5-20251001") == "closed"
+
+    # claude-sonnet-5-5 fails fast with CIRCUIT_OPEN
+    with pytest.raises(LLMGatewayError) as exc_info:
+        gw.call_messages(
+            role="role2",
+            api_key="sk-ant-test-key",
+            client=mock_client,
+            max_retries=1,
+            model="claude-sonnet-5-5",
+            max_tokens=10,
+            messages=[{"role": "user", "content": "x"}],
+        )
+    assert exc_info.value.code == ErrorCode.CIRCUIT_OPEN
+    assert mock_client.messages.create.call_count == 2
+
+    # Role 1 (claude-haiku-4-5-20251001) still succeeds normally!
+    resp = gw.call_messages(
+        role="role1",
+        api_key="sk-ant-test-key",
+        client=mock_client,
+        max_retries=1,
+        model="claude-haiku-4-5-20251001",
+        max_tokens=10,
+        messages=[{"role": "user", "content": "x"}],
+    )
+    assert resp.stop_reason == "tool_use"
+    assert mock_client.messages.create.call_count == 3
+
+
+def test_startup_validation_handles_pagination_and_retrieve_fallback(monkeypatch):
+    monkeypatch.setenv("LLM_FALLBACK_ENABLED", "true")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-valid-test-key-123456")
+    monkeypatch.setenv("ANTHROPIC_ROLE1_MODEL", "claude-haiku-4-5-20251001")
+    monkeypatch.setenv("ANTHROPIC_ROLE2_MODEL", "claude-sonnet-5-5")
+    monkeypatch.setenv("ANTHROPIC_ROLE3_MODEL", "claude-sonnet-5")
+    monkeypatch.setenv("ANTHROPIC_ROLE4_MODEL", "claude-sonnet-5")
+
+    page1 = SimpleNamespace(
+        data=[SimpleNamespace(id="claude-haiku-4-5-20251001")],
+        has_more=True,
+        last_id="claude-haiku-4-5-20251001",
+    )
+    page2 = SimpleNamespace(
+        data=[SimpleNamespace(id="claude-sonnet-5-5")],
+        has_more=False,
+        last_id="claude-sonnet-5-5",
+    )
+
+    gw = LLMGateway()
+    with patch("anthropic.Anthropic") as MockAnthropic:
+        MockAnthropic.return_value.models.list.side_effect = [page1, page2]
+        # claude-sonnet-5 wasn't in page1/page2, so retrieve() fallback resolves it
+        MockAnthropic.return_value.models.retrieve.return_value = SimpleNamespace(id="claude-sonnet-5")
+        report = gw.validate_startup()
+
+    assert report["status"] == "ok"
+    assert report["models_validated"] is True
+    assert all(r["valid"] is True for r in report["roles"].values())
+    assert MockAnthropic.return_value.models.list.call_count == 2
+    # Role 3 retrieves claude-sonnet-5 once; Role 4 reuses available_ids without duplicate call
+    assert MockAnthropic.return_value.models.retrieve.call_count == 1
 
 
 # ─────────────────────────────────────────────────────────────────────────────

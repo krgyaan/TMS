@@ -51,9 +51,13 @@ def set_health_status(
 def get_health_state() -> Dict[str, Any]:
     from app.services.llm_gateway import get_default_gateway
 
+    cb = get_default_gateway().circuit_breaker
     state = dict(_health_state)
     llm_copy = dict(_health_state.get("llm") or {})
-    llm_copy["circuit_state"] = get_default_gateway().circuit_breaker.state
+    llm_copy["circuit_state"] = cb.state
+    model_circuits = cb.model_states()
+    if model_circuits:
+        llm_copy["model_circuits"] = model_circuits
     state["llm"] = llm_copy
     return state
 
