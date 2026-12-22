@@ -423,19 +423,20 @@ def identify_annexures(
     if not page_tagged_text or not page_tagged_text.strip():
         return empty
 
-    anthropic_key = (
-        api_key
-        or os.getenv("ANTHROPIC_API_KEY", "").strip()
-        or os.getenv("LLM_API_KEY", "").strip()
+    from app.services.llm_gateway import (
+        LLMGatewayError,
+        classify_error,
+        get_default_gateway,
+        is_valid_api_key,
+        resolve_api_key,
     )
-    if not anthropic_key or "placeholder" in anthropic_key.lower() or "your_claude" in anthropic_key.lower():
+
+    anthropic_key = resolve_api_key(api_key)
+    if not is_valid_api_key(anthropic_key):
         raise RuntimeError(
             "FATAL: ANTHROPIC_API_KEY is not configured or is a placeholder. "
             "Anthropic Claude API key is required for annexure identification."
         )
-
-    import anthropic
-    client = anthropic.Anthropic(api_key=anthropic_key, timeout=timeout)
 
     tool_spec = _build_annexures_tool_schema()
     tool_spec["cache_control"] = {"type": "ephemeral"}
@@ -450,10 +451,13 @@ def identify_annexures(
     resolved_model = model or ROLE_4_MODEL_DEFAULT
     logger.info("[LLM_ANNEXURES][Role 4] Identifying annexures via Claude (%s)", resolved_model)
 
-    from app.core.timing import stage_timer, call_anthropic_with_replay
-    with stage_timer("llm_role4:annexures"):
-        response = call_anthropic_with_replay(
-            client.messages.create,
+    gateway = get_default_gateway()
+    try:
+        response = gateway.call_messages(
+            role="role4",
+            api_key=anthropic_key,
+            timeout=timeout,
+            stage_name="llm_role4:annexures",
             model=resolved_model,
             max_tokens=ROLE_4_MAX_TOKENS,
             system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
@@ -461,6 +465,18 @@ def identify_annexures(
             tools=[tool_spec],
             tool_choice={"type": "tool", "name": TOOL_NAME},
         )
+    except Exception as exc:
+        err = exc if isinstance(exc, LLMGatewayError) else classify_error(exc)
+        logger.error(
+            "[LLM_ANNEXURES][Role 4] Graceful degradation after Claude failure: code=%s type=%s status=%s msg=%s",
+            err.code, err.error_type, err.status, err.message,
+        )
+        return {
+            **empty,
+            "llm_status": err.error_type,
+            "error_code": err.code,
+            "last_error": err.to_dict(),
+        }
 
     usage: Optional[Dict[str, Any]] = None
     if hasattr(response, "usage") and response.usage:

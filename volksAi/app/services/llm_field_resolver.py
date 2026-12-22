@@ -1135,40 +1135,12 @@ def _build_ambiguity_tool_schema() -> Dict[str, Any]:
 
 def classify_anthropic_error(exc: Exception) -> Dict[str, Any]:
     """
-    Classifies exceptions from Anthropic API calls into canonical error_type and user-friendly message.
-    Ensures no secret key is ever exposed.
+    Classifies exceptions from Anthropic API calls into canonical error_type,
+    stable error code, and user-friendly message. Ensures no secret key is exposed.
     """
-    status_code = getattr(exc, "status_code", None)
-    err_str = str(exc)
-    err_lower = err_str.lower()
-    exc_cls = type(exc).__name__
-    cls_lower = exc_cls.lower()
+    from app.services.llm_gateway import classify_error
 
-    if status_code == 401 or "authentication" in cls_lower or "invalid x-api-key" in err_lower or "api key" in err_lower:
-        error_type = "auth_error"
-        msg = "Anthropic API key rejected (401 Unauthorized)"
-    elif status_code == 404 or "not_found" in err_lower or "model" in err_lower:
-        error_type = "model_not_found"
-        msg = "Anthropic model not found"
-    elif status_code == 429 or "rate_limit" in cls_lower or "rate limit" in err_lower:
-        error_type = "rate_limited"
-        msg = "Anthropic rate limit exceeded (429)"
-    elif status_code == 408 or "timeout" in cls_lower or "timeout" in err_lower:
-        error_type = "timeout"
-        msg = "Anthropic request timed out"
-    else:
-        error_type = "api_error"
-        msg = f"Anthropic call failed ({exc_cls}: {status_code or 'no status'})"
-
-    # Redact any key-like substrings
-    sanitized_detail = re.sub(r'sk-ant-[a-zA-Z0-9_\-]+', '[REDACTED]', err_str)[:250]
-    return {
-        "status": status_code,
-        "type": error_type,
-        "message": msg,
-        "detail": sanitized_detail,
-        "class": exc_cls,
-    }
+    return classify_error(exc).to_dict()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1216,9 +1188,11 @@ class LLMFieldResolver:
         self.start_time = time.time()
         self.enabled = os.getenv("LLM_FALLBACK_ENABLED", "true").lower() == "true"
 
-        import anthropic
         import threading
-        self.client = anthropic.Anthropic(api_key=self.api_key, timeout=self.timeout)
+        from app.services.llm_gateway import get_default_gateway
+
+        self.gateway = get_default_gateway()
+        self.client = self.gateway.build_client(api_key=self.api_key, timeout=self.timeout)
         self._usage_lock = threading.Lock()
         self.llm_status: str = "ok"
         self.failed_categories: List[str] = []
@@ -1491,131 +1465,85 @@ class LLMFieldResolver:
                 f"Scoped Tender Clauses:\n--- START OF RELEVANT CLAUSES ---\n{scoped_text}\n--- END OF RELEVANT CLAUSES ---"
             )
 
-            max_retries = 3
-            backoff_base = 0.5
+            max_tokens_to_use = ROLE_1_MAX_TOKENS
+            try:
+                for attempt in range(2):
+                    if abort_event.is_set():
+                        cat_out["status"] = "aborted"
+                        return cat_out
 
-            for retry_count in range(max_retries):
-                if abort_event.is_set():
-                    cat_out["status"] = "aborted"
-                    return cat_out
-                max_tokens_to_use = ROLE_1_MAX_TOKENS
-                try:
-                    for attempt in range(2):
-                        with stage_timer(f"llm_role1:{cat}"):
-                            response = call_anthropic_with_replay(
-                                self.client.messages.create,
-                                model=self.role1_model,
-                                max_tokens=max_tokens_to_use,
-                                system=system_blocks,
-                                messages=[{"role": "user", "content": user_prompt}],
-                                tools=[tool_spec],
-                                tool_choice={"type": "tool", "name": "extract_missing_fields"},
-                            )
+                    response = self.gateway.call_messages(
+                        role="role1",
+                        client=self.client,
+                        max_retries=3,
+                        backoff_base=0.5,
+                        time_budget_remaining_fn=self.remaining_time_budget,
+                        abort_event=abort_event,
+                        stage_name=f"llm_role1:{cat}",
+                        model=self.role1_model,
+                        max_tokens=max_tokens_to_use,
+                        system=system_blocks,
+                        messages=[{"role": "user", "content": user_prompt}],
+                        tools=[tool_spec],
+                        tool_choice={"type": "tool", "name": "extract_missing_fields"},
+                    )
 
-                        if hasattr(response, "usage") and response.usage:
-                            self.record_usage(response.usage, role="role1")
-                            logger.info(
-                                "[LLM_FALLBACK][Role 1] Category '%s' token usage: %d in / %d out (Est. total cost: $%.5f USD)",
-                                cat, response.usage.input_tokens, response.usage.output_tokens, self.total_cost_usd
-                            )
+                    if hasattr(response, "usage") and response.usage:
+                        self.record_usage(response.usage, role="role1")
+                        logger.info(
+                            "[LLM_FALLBACK][Role 1] Category '%s' token usage: %d in / %d out (Est. total cost: $%.5f USD)",
+                            cat, response.usage.input_tokens, response.usage.output_tokens, self.total_cost_usd
+                        )
 
-                        stop_reason = getattr(response, "stop_reason", None)
-                        if stop_reason == "max_tokens" and attempt == 0:
-                            with self._usage_lock:
-                                self.role1_retries += 1
-                            max_tokens_to_use = ROLE_1_MAX_TOKENS_RETRY
-                            logger.warning(
-                                "[LLM_FALLBACK][Role 1] Output truncated (stop_reason='max_tokens') for category '%s'! Retrying once with max_tokens=%d...",
-                                cat, max_tokens_to_use
-                            )
+                    stop_reason = getattr(response, "stop_reason", None)
+                    if stop_reason == "max_tokens" and attempt == 0:
+                        with self._usage_lock:
+                            self.role1_retries += 1
+                        max_tokens_to_use = ROLE_1_MAX_TOKENS_RETRY
+                        logger.warning(
+                            "[LLM_FALLBACK][Role 1] Output truncated (stop_reason='max_tokens') for category '%s'! Retrying once with max_tokens=%d...",
+                            cat, max_tokens_to_use
+                        )
+                        continue
+
+                    extracted_dict: Dict[str, Any] = {}
+                    for block in response.content:
+                        if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "extract_missing_fields":
+                            extracted_dict = getattr(block, "input", {}) or {}
+                            break
+
+                    cat_out["extracted_dict"] = extracted_dict
+                    for prompt_field, raw_val in extracted_dict.items():
+                        if raw_val is None:
+                            continue
+                        display_key = prompt_to_display.get(prompt_field)
+                        if not display_key or display_key not in cat_fields:
                             continue
 
-                        extracted_dict: Dict[str, Any] = {}
-                        for block in response.content:
-                            if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "extract_missing_fields":
-                                extracted_dict = getattr(block, "input", {}) or {}
-                                break
+                        formatter = FIELD_PROMPT_MAP[display_key][3]
+                        formatted_val = formatter(raw_val) if callable(formatter) else str(raw_val)
 
-                        cat_out["extracted_dict"] = extracted_dict
-                        for prompt_field, raw_val in extracted_dict.items():
-                            if raw_val is None:
-                                continue
-                            display_key = prompt_to_display.get(prompt_field)
-                            if not display_key or display_key not in cat_fields:
-                                continue
+                        if formatted_val is not None and str(formatted_val).strip():
+                            cat_out["fields"][display_key] = {
+                                "value": formatted_val,
+                                "raw_value": raw_val,
+                                "confidence": 0.85,
+                                "source": "llm",
+                            }
+                            _save_memory(display_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
 
-                            formatter = FIELD_PROMPT_MAP[display_key][3]
-                            formatted_val = formatter(raw_val) if callable(formatter) else str(raw_val)
-
-                            if formatted_val is not None and str(formatted_val).strip():
-                                cat_out["fields"][display_key] = {
-                                    "value": formatted_val,
-                                    "raw_value": raw_val,
-                                    "confidence": 0.85,
-                                    "source": "llm",
-                                }
-                                _save_memory(display_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
-
-                        cat_out["ok"] = True
-                        break
+                    cat_out["ok"] = True
                     break
-                except Exception as exc:
-                    status_code = getattr(exc, "status_code", None)
-                    err_info = classify_anthropic_error(exc)
-                    cat_out["error"] = err_info
-                    cat_out["status"] = err_info["type"]
-
-                    if self._is_non_retryable_error(exc):
-                        logger.error(
-                            "[LLM_FALLBACK][Role 1] Non-retryable error for category '%s': type=%s, status=%s, msg=%s. Stopping all LLM calls.",
-                            cat, err_info["type"], status_code, err_info["message"]
-                        )
-                        abort_event.set()
-                        return cat_out
-                    elif self._is_retryable_error(exc):
-                        if self.is_time_budget_exceeded():
-                            logger.error(
-                                "[LLM_FALLBACK][Role 1] Global LLM time budget (%.1fs) exceeded during retry for category '%s'. Giving up.",
-                                self.time_budget_sec, cat
-                            )
-                            cat_out["status"] = "timeout"
-                            cat_out["error"] = {"class": "TimeoutError", "status": 408, "type": "timeout", "message": "Global time budget exceeded during retry", "detail": "Global time budget exceeded"}
-                            abort_event.set()
-                            return cat_out
-
-                        if retry_count < max_retries - 1:
-                            sleep_sec = backoff_base * (2 ** retry_count)
-                            remaining = self.remaining_time_budget()
-                            if sleep_sec > remaining:
-                                logger.warning(
-                                    "[LLM_FALLBACK][Role 1] Backoff sleep (%.2fs) exceeds remaining budget (%.2fs) for category '%s'. Aborting retries.",
-                                    sleep_sec, remaining, cat
-                                )
-                                cat_out["status"] = "timeout"
-                                cat_out["error"] = {"class": "TimeoutError", "status": 408, "type": "timeout", "message": "Global time budget exceeded", "detail": "Global time budget exceeded"}
-                                abort_event.set()
-                                return cat_out
-
-                            logger.warning(
-                                "[LLM_FALLBACK][Role 1] Retryable error for category '%s' (attempt %d/%d): type=%s, status=%s. Backing off for %.2fs...",
-                                cat, retry_count + 1, max_retries, err_info["type"], status_code, sleep_sec
-                            )
-                            time.sleep(sleep_sec)
-                            continue
-                        else:
-                            logger.error(
-                                "[LLM_FALLBACK][Role 1] Retries exhausted for category '%s' after %d attempts: type=%s, status=%s. Giving up.",
-                                cat, max_retries, err_info["type"], status_code
-                            )
-                            abort_event.set()
-                            return cat_out
-                    else:
-                        logger.error(
-                            "[LLM_FALLBACK][Role 1] Unexpected error for category '%s': type=%s, status=%s, msg=%s. Stopping.",
-                            cat, err_info["type"], status_code, err_info["message"]
-                        )
-                        abort_event.set()
-                        return cat_out
+            except Exception as exc:
+                err_info = classify_anthropic_error(exc)
+                cat_out["error"] = err_info
+                cat_out["status"] = err_info["type"]
+                logger.error(
+                    "[LLM_FALLBACK][Role 1] Category '%s' failed via gateway: code=%s type=%s status=%s msg=%s",
+                    cat, err_info.get("code"), err_info["type"], err_info.get("status"), err_info["message"]
+                )
+                abort_event.set()
+                return cat_out
 
             return cat_out
 
@@ -1884,17 +1812,18 @@ class LLMFieldResolver:
         )
 
         try:
-            from app.core.timing import stage_timer, call_anthropic_with_replay
-            with stage_timer("llm_role2:ambiguity_resolution"):
-                response = call_anthropic_with_replay(
-                    self.client.messages.create,
-                    model=self.role2_model,
-                    max_tokens=ROLE_2_MAX_TOKENS,
-                    system=system_blocks,
-                    messages=[{"role": "user", "content": user_prompt}],
-                    tools=[tool_spec],
-                    tool_choice={"type": "auto"},
-                )
+            response = self.gateway.call_messages(
+                role="role2",
+                client=self.client,
+                time_budget_remaining_fn=self.remaining_time_budget,
+                stage_name="llm_role2:ambiguity_resolution",
+                model=self.role2_model,
+                max_tokens=ROLE_2_MAX_TOKENS,
+                system=system_blocks,
+                messages=[{"role": "user", "content": user_prompt}],
+                tools=[tool_spec],
+                tool_choice={"type": "auto"},
+            )
 
             if hasattr(response, "usage") and response.usage:
                 self.record_usage(response.usage, role="role2")

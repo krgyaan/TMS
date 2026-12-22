@@ -203,6 +203,28 @@ def build_document_identity_check(
     return result
 
 
+def _resolve_effective_llm_status(
+    resolver_status: Optional[str],
+    llm_result: Optional[Dict[str, Any]],
+) -> str:
+    """
+    Propagate any non-'ok' LLM failure status (e.g. auth_error, timeout,
+    rate_limited, model_not_found, circuit_open, llm_unavailable) without
+    silently masking it as 'ok'.
+    """
+    if resolver_status and resolver_status != "ok":
+        return str(resolver_status)
+    if isinstance(llm_result, dict):
+        res_status = llm_result.get("_llm_status")
+        if isinstance(res_status, dict):
+            reason = res_status.get("reasoning") or res_status.get("action")
+            if reason and reason != "ok":
+                return str(reason)
+        elif isinstance(res_status, str) and res_status and res_status != "ok":
+            return res_status
+    return "ok"
+
+
 def build_page_tagged_text(
     page_texts: List[Dict[str, Any]],
     atc_page_texts: Optional[List[Dict[str, Any]]] = None,
@@ -1052,8 +1074,11 @@ def ingest_parent_tender_pdf(
                         finally:
                             executor.shutdown(wait=False, cancel_futures=True)
                         
-                        if getattr(resolver, "llm_status", "ok") == "llm_unavailable" or llm_resolved.get("_llm_status") == "llm_unavailable":
-                            infosheet_data["_llm_status"] = "llm_unavailable"
+                        effective_r1_status = _resolve_effective_llm_status(
+                            getattr(resolver, "llm_status", "ok"), llm_resolved
+                        )
+                        if effective_r1_status != "ok":
+                            infosheet_data["_llm_status"] = effective_r1_status
                         if getattr(resolver, "failed_categories", None):
                             infosheet_data["_failed_categories"] = list(resolver.failed_categories)
                         elif llm_resolved.get("_failed_categories"):
@@ -1246,8 +1271,11 @@ def ingest_parent_tender_pdf(
                         finally:
                             ambig_executor.shutdown(wait=False, cancel_futures=True)
 
-                        if getattr(resolver, "llm_status", "ok") == "llm_unavailable" or ambig_decisions.get("_llm_status"):
-                            infosheet_data["_llm_status"] = "llm_unavailable"
+                        effective_r2_status = _resolve_effective_llm_status(
+                            getattr(resolver, "llm_status", "ok"), ambig_decisions
+                        )
+                        if effective_r2_status != "ok":
+                            infosheet_data["_llm_status"] = effective_r2_status
                         if getattr(resolver, "failed_categories", None):
                             infosheet_data["_failed_categories"] = list(resolver.failed_categories)
                         if "_last_error" in ambig_decisions:

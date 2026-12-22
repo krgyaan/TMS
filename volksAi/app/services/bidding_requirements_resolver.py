@@ -270,19 +270,20 @@ def analyze_bidding_requirements(
     if not page_tagged_text or not page_tagged_text.strip():
         return {"requirements": [], "usage": None}
 
-    anthropic_key = (
-        api_key
-        or os.getenv("ANTHROPIC_API_KEY", "").strip()
-        or os.getenv("LLM_API_KEY", "").strip()
+    from app.services.llm_gateway import (
+        LLMGatewayError,
+        classify_error,
+        get_default_gateway,
+        is_valid_api_key,
+        resolve_api_key,
     )
-    if not anthropic_key or "placeholder" in anthropic_key.lower() or "your_claude" in anthropic_key.lower():
+
+    anthropic_key = resolve_api_key(api_key)
+    if not is_valid_api_key(anthropic_key):
         raise RuntimeError(
             "FATAL: ANTHROPIC_API_KEY is not configured or is a placeholder. "
             "Anthropic Claude API key is required for bidding requirements analysis."
         )
-
-    import anthropic
-    client = anthropic.Anthropic(api_key=anthropic_key, timeout=timeout)
 
     library_documents = library_documents or []
     library_lines = [
@@ -310,25 +311,36 @@ def analyze_bidding_requirements(
         "%d library doc(s) supplied", resolved_model, len(library_documents),
     )
 
-    from app.core.timing import stage_timer, call_anthropic_with_replay
+    gateway = get_default_gateway()
     try:
-        with stage_timer("llm_role3:bidding_requirements"):
-            response = call_anthropic_with_replay(
-                client.messages.create,
-                model=resolved_model,
-                max_tokens=ROLE_3_MAX_TOKENS,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
-                messages=[{"role": "user", "content": user_prompt}],
-                tools=[tool_spec],
-                tool_choice={"type": "tool", "name": "report_bidding_requirements"},
-            )
-    except Exception as exc:
-        status_code = getattr(exc, "status_code", None)
-        logger.error(
-            "[LLM_BIDDING_REQUIREMENTS][Role 3] Claude bidding requirements failed: class=%s, status=%s, detail=%s",
-            type(exc).__name__, status_code, exc
+        response = gateway.call_messages(
+            role="role3",
+            api_key=anthropic_key,
+            timeout=timeout,
+            stage_name="llm_role3:bidding_requirements",
+            model=resolved_model,
+            max_tokens=ROLE_3_MAX_TOKENS,
+            system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+            messages=[{"role": "user", "content": user_prompt}],
+            tools=[tool_spec],
+            tool_choice={"type": "tool", "name": "report_bidding_requirements"},
         )
-        raise
+    except Exception as exc:
+        err = exc if isinstance(exc, LLMGatewayError) else classify_error(exc)
+        logger.error(
+            "[LLM_BIDDING_REQUIREMENTS][Role 3] Graceful degradation after Claude failure: code=%s type=%s status=%s msg=%s",
+            err.code, err.error_type, err.status, err.message,
+        )
+        return {
+            "requirements": [],
+            "annexures": [],
+            "rejectedAnnexures": [],
+            "truncated": False,
+            "usage": None,
+            "llm_status": err.error_type,
+            "error_code": err.code,
+            "last_error": err.to_dict(),
+        }
 
     usage: Optional[Dict[str, Any]] = None
     if hasattr(response, "usage") and response.usage:
