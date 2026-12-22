@@ -353,6 +353,11 @@ export class TenderInfoSheetsService {
         }
 
         const currentTender = await this.tenderInfosService.findById(tenderId);
+        if (!currentTender?.teamMember) {
+            throw new BadRequestException(
+                'Assign a team member to this tender before filling the info sheet.'
+            );
+        }
         const prevStatus = currentTender?.status ?? null;
         const newStatus = 2;
 
@@ -791,6 +796,11 @@ export class TenderInfoSheetsService {
         }
 
         const tender = await this.tenderInfosService.findById(tenderId);
+        if (!tender?.teamMember) {
+            throw new BadRequestException(
+                'Assign a team member to this tender before filling the info sheet.'
+            );
+        }
         const isApproved = tender?.tlStatus === 1 || tender?.tlStatus === 2;
 
         try {

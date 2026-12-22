@@ -44,10 +44,18 @@ export const useInventoryItemLookup = (filters: InventoryItemLookupParams = {}) 
         staleTime: 60_000,
     });
 
-export const useItemConversionOptions = (unit: string, width?: string, enabled = true, category?: string, itemName?: string, type?: string) =>
+export const useItemConversionOptions = (
+    unit: string,
+    width?: string,
+    enabled = true,
+    category?: string,
+    itemName?: string,
+    type?: string,
+    specifications?: Record<string, string>,
+) =>
     useQuery({
-        queryKey: [...inventoryItemsKey, "conversion-options", unit, width, category, itemName, type],
-        queryFn: () => inventoryItemsService.master.getConversionOptions(unit, width, category, itemName, type),
+        queryKey: [...inventoryItemsKey, "conversion-options", unit, width, category, itemName, type, specifications],
+        queryFn: () => inventoryItemsService.master.getConversionOptions(unit, width, category, itemName, type, specifications),
         enabled: enabled && Boolean(unit),
     });
 

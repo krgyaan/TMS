@@ -17,13 +17,135 @@ import {
 } from "@/hooks/api/useInventoryItems";
 import { UNIT_OPTIONS } from "./helpers/inventoryItem.config";
 import { paths } from "@/app/routes/paths";
-import type { ItemTemplateFieldRecord, ItemTemplatePayload, ItemTemplateRecord } from "@/types/inventory-item.types";
+import type { CatalogConversionPair, ItemTemplateFieldRecord, ItemTemplatePayload, ItemTemplateRecord } from "@/types/inventory-item.types";
 
 const controlClass = "h-9 w-full rounded-md border border-slate-400 bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600";
 
 type OptionDraft = { value: string; codeToken: string; helper?: string };
+type ConversionMode = "manual" | "fixed" | "formula";
+type ConversionDraft = {
+    from: string;
+    to: string;
+    mode: ConversionMode;
+    factor: string;
+    formula: string;
+    conditionField: string;
+    conditionValue: string;
+};
 type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[] };
-type TemplateFormState = Omit<ItemTemplatePayload, "fields"> & { fields: FieldDraft[] };
+type TemplateFormState = Omit<ItemTemplatePayload, "fields"> & {
+    fields: FieldDraft[];
+    conversionDrafts: ConversionDraft[];
+};
+
+const emptyConversionDraft = (defaultFrom = ""): ConversionDraft => ({
+    from: defaultFrom,
+    to: "",
+    mode: "manual",
+    factor: "",
+    formula: "",
+    conditionField: "",
+    conditionValue: "",
+});
+
+const parseConversionsToDrafts = (
+    rawPairs?: string | null,
+    pairsByField?: Record<string, Record<string, CatalogConversionPair[]>> | null,
+): ConversionDraft[] => {
+    const drafts: ConversionDraft[] = [];
+    if (pairsByField && Object.keys(pairsByField).length) {
+        for (const [fieldKey, byValue] of Object.entries(pairsByField)) {
+            for (const [fieldValue, pairs] of Object.entries(byValue || {})) {
+                for (const pair of pairs || []) {
+                    drafts.push({
+                        from: pair.from,
+                        to: pair.to,
+                        mode: pair.formula ? "formula" : pair.factor !== undefined ? "fixed" : "manual",
+                        factor: pair.factor !== undefined ? String(pair.factor) : "",
+                        formula: pair.formula || "",
+                        conditionField: fieldKey,
+                        conditionValue: fieldValue,
+                    });
+                }
+            }
+        }
+        return drafts;
+    }
+    if (!rawPairs?.trim() || rawPairs.trim().toUpperCase() === "NONE") return [];
+    for (const entry of rawPairs.split(",").map(s => s.trim()).filter(Boolean)) {
+        const arrowIdx = entry.indexOf("->");
+        if (arrowIdx < 0) continue;
+        const from = entry.slice(0, arrowIdx).trim();
+        const rest = entry.slice(arrowIdx + 2).trim();
+        const eqIdx = rest.indexOf("=");
+        if (eqIdx < 0) {
+            if (from && rest) drafts.push({ from, to: rest, mode: "manual", factor: "", formula: "", conditionField: "", conditionValue: "" });
+            continue;
+        }
+        const to = rest.slice(0, eqIdx).trim();
+        const spec = rest.slice(eqIdx + 1).trim();
+        if (!from || !to) continue;
+        if (spec.toLowerCase().startsWith("formula:")) {
+            drafts.push({ from, to, mode: "formula", factor: "", formula: spec.slice("formula:".length).trim(), conditionField: "", conditionValue: "" });
+        } else {
+            drafts.push({ from, to, mode: "fixed", factor: spec, formula: "", conditionField: "", conditionValue: "" });
+        }
+    }
+    return drafts;
+};
+
+const serializeConversionDrafts = (drafts: ConversionDraft[]): {
+    conversionPairs: string | null;
+    conversionPairsByField: Record<string, Record<string, CatalogConversionPair[]>> | null;
+    error?: string;
+} => {
+    const active = drafts.filter(d => d.from.trim() || d.to.trim());
+    if (!active.length) return { conversionPairs: "NONE", conversionPairsByField: null };
+
+    const conditional = active.filter(d => d.conditionField.trim() && d.conditionValue.trim());
+    const unconditional = active.filter(d => !d.conditionField.trim() || !d.conditionValue.trim());
+
+    for (const d of active) {
+        if (!d.from.trim() || !d.to.trim()) return { conversionPairs: "NONE", conversionPairsByField: null, error: "Each conversion rule needs both From and To units." };
+        if (d.from.trim() === d.to.trim()) return { conversionPairs: "NONE", conversionPairsByField: null, error: `Conversion From and To units cannot both be "${d.from.trim()}".` };
+        if (d.mode === "fixed") {
+            const num = Number(d.factor);
+            if (!Number.isFinite(num) || num <= 0) return { conversionPairs: "NONE", conversionPairsByField: null, error: `Fixed factor for ${d.from} → ${d.to} must be a positive number.` };
+        }
+        if (d.mode === "formula" && !d.formula.trim()) {
+            return { conversionPairs: "NONE", conversionPairsByField: null, error: `Enter a formula for ${d.from} → ${d.to}.` };
+        }
+    }
+
+    if (conditional.length) {
+        const fieldKeys = [...new Set(conditional.map(d => d.conditionField.trim()))];
+        if (fieldKeys.length > 1) {
+            return { conversionPairs: "NONE", conversionPairsByField: null, error: "Conditional conversions must all use the same specification field." };
+        }
+        const byField: Record<string, Record<string, CatalogConversionPair[]>> = { [fieldKeys[0]]: {} };
+        for (const d of conditional) {
+            const val = d.conditionValue.trim();
+            const pair: CatalogConversionPair = {
+                from: d.from.trim(),
+                to: d.to.trim(),
+                ...(d.mode === "fixed" ? { factor: Number(d.factor) } : {}),
+                ...(d.mode === "formula" ? { formula: d.formula.trim() } : {}),
+            };
+            byField[fieldKeys[0]][val] = [...(byField[fieldKeys[0]][val] || []), pair];
+        }
+        return { conversionPairs: null, conversionPairsByField: byField };
+    }
+
+    const encoded = unconditional
+        .map(d => {
+            const base = `${d.from.trim()}->${d.to.trim()}`;
+            if (d.mode === "fixed") return `${base}=${Number(d.factor)}`;
+            if (d.mode === "formula") return `${base}=formula:${d.formula.trim()}`;
+            return base;
+        })
+        .join(", ");
+    return { conversionPairs: encoded || "NONE", conversionPairsByField: null };
+};
 
 const toCamelKey = (label: string): string => {
     const cleaned = label.replace(/\([^)]*\)/g, "").replace(/[^A-Za-z0-9 ]+/g, " ").trim();
@@ -102,10 +224,12 @@ const emptyForm = (): TemplateFormState => ({
     defaultUnit: "Nos.",
     unitOptions: "Nos.",
     conversionPairs: "NONE",
+    conversionPairsByField: null,
     pending: false,
     hsnNotApplicable: false,
     isActive: true,
     fields: [],
+    conversionDrafts: [],
 });
 
 export default function ItemCatalogManagePage() {
@@ -197,10 +321,12 @@ export default function ItemCatalogManagePage() {
             defaultUnit: template.defaultUnit || "Nos.",
             unitOptions: template.unitOptions || template.defaultUnit || "Nos.",
             conversionPairs: template.conversionPairs ?? "NONE",
+            conversionPairsByField: template.conversionPairsByField ?? null,
             pending: template.pending,
             hsnNotApplicable: template.hsnNotApplicable,
             sortOrder: template.sortOrder,
             isActive: template.isActive,
+            conversionDrafts: parseConversionsToDrafts(template.conversionPairs, template.conversionPairsByField),
             fields: template.fields.map(f => ({
                 fieldKey: f.fieldKey,
                 label: f.label,
@@ -266,6 +392,11 @@ export default function ItemCatalogManagePage() {
                 return;
             }
         }
+        const serializedConversions = serializeConversionDrafts(form.conversionDrafts);
+        if (serializedConversions.error) {
+            setFormError(serializedConversions.error);
+            return;
+        }
         const payload: ItemTemplatePayload = {
             itemGroup: form.itemGroup,
             category: form.category.trim(),
@@ -274,7 +405,8 @@ export default function ItemCatalogManagePage() {
             defaultHsn: form.defaultHsn?.trim() || null,
             defaultUnit: form.defaultUnit?.trim() || null,
             unitOptions: (form.unitOptions?.trim() || form.defaultUnit?.trim() || null),
-            conversionPairs: form.conversionPairs?.trim() || "NONE",
+            conversionPairs: serializedConversions.conversionPairs,
+            conversionPairsByField: serializedConversions.conversionPairsByField,
             pending: form.pending,
             hsnNotApplicable: form.hsnNotApplicable,
             sortOrder: form.sortOrder,
@@ -340,9 +472,10 @@ export default function ItemCatalogManagePage() {
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div className="space-y-1">
                                 <Label className="text-xs">Team (Group) *</Label>
-                                <select className={controlClass} value={form.itemGroup} onChange={e => setForm(f => ({ ...f, itemGroup: e.target.value as "AC" | "DC" }))}>
+                                <select className={controlClass} value={form.itemGroup} onChange={e => setForm(f => ({ ...f, itemGroup: e.target.value as "AC" | "DC" | "Common" }))}>
                                     <option value="DC">DC</option>
                                     <option value="AC">AC</option>
+                                    <option value="Common">Common</option>
                                 </select>
                             </div>
                             <div className="space-y-1">
@@ -401,11 +534,7 @@ export default function ItemCatalogManagePage() {
                                 <Label className="text-xs">Allowed Units (comma-separated)</Label>
                                 <Input className={controlClass} placeholder="e.g. Nos." value={form.unitOptions || ""} onChange={e => setForm(f => ({ ...f, unitOptions: e.target.value }))} />
                             </div>
-                            <div className="space-y-1">
-                                <Label className="text-xs">Conversions (`NONE` or `From-&gt;To`)</Label>
-                                <Input className={controlClass} placeholder="NONE" value={form.conversionPairs || ""} onChange={e => setForm(f => ({ ...f, conversionPairs: e.target.value }))} />
-                            </div>
-                            <div className="flex flex-wrap items-end gap-4 pb-2 text-xs">
+                            <div className="flex flex-wrap items-end gap-4 pb-2 text-xs sm:col-span-2">
                                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.isActive} onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))} />Active</label>
                                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.pending} onChange={e => setForm(f => ({ ...f, pending: e.target.checked }))} />Pending</label>
                                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.hsnNotApplicable} onChange={e => setForm(f => ({ ...f, hsnNotApplicable: e.target.checked }))} />No HSN</label>
@@ -559,6 +688,152 @@ export default function ItemCatalogManagePage() {
                             </div>
                         </div>
 
+                        <div className="space-y-2 border-t pt-3">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h3 className="text-sm font-semibold">3. Conversion Rules ({form.conversionDrafts.length || "None"})</h3>
+                                    <p className="text-xs text-muted-foreground">Leave empty for N/A (do not ask), or add Manual, Fixed Factor, or Formula rules (optionally scoped to a dropdown value like Type = Pipe).</p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setForm(f => ({
+                                        ...f,
+                                        conversionDrafts: [...f.conversionDrafts, emptyConversionDraft(f.defaultUnit || "")],
+                                    }))}
+                                >
+                                    <Plus className="mr-1 h-3.5 w-3.5" />Add Conversion
+                                </Button>
+                            </div>
+
+                            {form.conversionDrafts.map((rule, ruleIdx) => {
+                                const selectFields = form.fields.filter(f => f.kind === "select" && f.fieldKey.trim());
+                                const activeCondField = selectFields.find(f => f.fieldKey === rule.conditionField);
+                                const unitList = [...new Set([
+                                    ...(form.unitOptions || "").split(",").map(u => u.trim()).filter(Boolean),
+                                    ...UNIT_OPTIONS,
+                                ])];
+                                const updateRule = (patch: Partial<ConversionDraft>) =>
+                                    setForm(f => ({
+                                        ...f,
+                                        conversionDrafts: f.conversionDrafts.map((r, i) => (i === ruleIdx ? { ...r, ...patch } : r)),
+                                    }));
+                                return (
+                                    <div key={ruleIdx} className="space-y-2 rounded-md border bg-muted/20 p-3">
+                                        <div className="grid gap-2 sm:grid-cols-12">
+                                            <div className="sm:col-span-3">
+                                                <Label className="text-[11px] text-muted-foreground">From Unit *</Label>
+                                                <select className={controlClass} value={rule.from} onChange={e => updateRule({ from: e.target.value })}>
+                                                    <option value="">Select unit</option>
+                                                    {unitList.map(u => <option key={u} value={u}>{u}</option>)}
+                                                </select>
+                                            </div>
+                                            <div className="sm:col-span-3">
+                                                <Label className="text-[11px] text-muted-foreground">To Unit *</Label>
+                                                <select className={controlClass} value={rule.to} onChange={e => updateRule({ to: e.target.value })}>
+                                                    <option value="">Select unit</option>
+                                                    {unitList.map(u => <option key={u} value={u}>{u}</option>)}
+                                                </select>
+                                            </div>
+                                            <div className="sm:col-span-3">
+                                                <Label className="text-[11px] text-muted-foreground">Calculation Mode</Label>
+                                                <select className={controlClass} value={rule.mode} onChange={e => updateRule({ mode: e.target.value as ConversionMode })}>
+                                                    <option value="manual">Manual (user enters)</option>
+                                                    <option value="fixed">Fixed Factor</option>
+                                                    <option value="formula">Formula (from spec)</option>
+                                                </select>
+                                            </div>
+                                            <div className="flex items-end justify-between gap-2 sm:col-span-3">
+                                                {rule.mode === "fixed" ? (
+                                                    <div className="flex-1">
+                                                        <Label className="text-[11px] text-muted-foreground">1 {rule.from || "From"} = ? {rule.to || "To"}</Label>
+                                                        <Input type="number" step="any" min="0" className={controlClass} placeholder="e.g. 3 or 1.8" value={rule.factor} onChange={e => updateRule({ factor: e.target.value })} />
+                                                    </div>
+                                                ) : (
+                                                    <div className="flex-1 text-[11px] text-muted-foreground pb-2">
+                                                        {rule.mode === "manual" ? "User enters factor on Add Item" : "Define formula below"}
+                                                    </div>
+                                                )}
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-9 w-9 shrink-0 p-0 text-destructive"
+                                                    title="Remove conversion rule"
+                                                    onClick={() => setForm(f => ({ ...f, conversionDrafts: f.conversionDrafts.filter((_, i) => i !== ruleIdx) }))}
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        </div>
+
+                                        {rule.mode === "formula" && (
+                                            <div className="space-y-1.5">
+                                                <Label className="text-[11px] text-muted-foreground">Formula (e.g. <code>2.5 * (width / 1000)</code> or <code>length / 1000</code>)</Label>
+                                                <Input
+                                                    className={`${controlClass} font-mono text-xs`}
+                                                    placeholder="e.g. 2.5 * (width / 1000)"
+                                                    value={rule.formula}
+                                                    onChange={e => updateRule({ formula: e.target.value })}
+                                                />
+                                                {form.fields.some(f => f.fieldKey) && (
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className="text-[11px] text-muted-foreground">Insert spec field:</span>
+                                                        {form.fields.filter(f => f.fieldKey).map(f => (
+                                                            <Button
+                                                                key={f.fieldKey}
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="h-6 px-2 font-mono text-[11px]"
+                                                                onClick={() => updateRule({ formula: rule.formula ? `${rule.formula} ${f.fieldKey}` : f.fieldKey })}
+                                                            >
+                                                                +{f.fieldKey}
+                                                            </Button>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {selectFields.length > 0 && (
+                                            <div className="grid gap-2 border-t pt-2 sm:grid-cols-2">
+                                                <div>
+                                                    <Label className="text-[11px] text-muted-foreground">Apply Condition (optional)</Label>
+                                                    <select
+                                                        className={controlClass}
+                                                        value={rule.conditionField}
+                                                        onChange={e => updateRule({ conditionField: e.target.value, conditionValue: "" })}
+                                                    >
+                                                        <option value="">Always (all variants)</option>
+                                                        {selectFields.map(f => (
+                                                            <option key={f.fieldKey} value={f.fieldKey}>Only when {f.label} = …</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                {activeCondField && (
+                                                    <div>
+                                                        <Label className="text-[11px] text-muted-foreground">When {activeCondField.label} equals</Label>
+                                                        <select
+                                                            className={controlClass}
+                                                            value={rule.conditionValue}
+                                                            onChange={e => updateRule({ conditionValue: e.target.value })}
+                                                        >
+                                                            <option value="">Select value</option>
+                                                            {activeCondField.optionDrafts.filter(o => o.value.trim()).map(o => (
+                                                                <option key={o.value} value={o.value.trim()}>{o.value.trim()}</option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
                         <div className="flex justify-end gap-2 border-t pt-3">
                             <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setEditingId(null)}>Cancel</Button>
                             <Button type="button" size="sm" disabled={saving} onClick={() => void saveTemplate()}>
@@ -582,6 +857,7 @@ export default function ItemCatalogManagePage() {
                                 <option value="">All Teams</option>
                                 <option value="DC">DC</option>
                                 <option value="AC">AC</option>
+                                <option value="Common">Common</option>
                             </select>
                             <select className="h-9 rounded-md border border-input bg-background px-2.5 text-sm" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
                                 <option value="">All Categories</option>

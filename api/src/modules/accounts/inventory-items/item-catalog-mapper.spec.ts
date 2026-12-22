@@ -4,6 +4,7 @@ import {
     formatFieldOptions,
     formatUnitOptions,
     formatVisibilityRules,
+    parseConversionPairs,
     type CatalogCategory,
 } from "./item-catalog-mapper";
 import type { ItemTemplate, ItemTemplateField } from "@db/schemas/accounts/inventory-items.schema";
@@ -236,5 +237,17 @@ describe("item-catalog-mapper round-trip", () => {
         expect(rebuilt.dc).toEqual(SAMPLE_DC_CATALOG);
         expect(rebuilt.ac).toEqual(SAMPLE_AC_CATALOG);
         expect(rebuilt.all).toEqual([...SAMPLE_DC_CATALOG, ...SAMPLE_AC_CATALOG]);
+    });
+
+    it("round-trips manual, per-template fixed, and formula conversion pairs", () => {
+        const pairs = [
+            { from: "Kg", to: "Mtr" },
+            { from: "Nos.", to: "Mtr", factor: 3 },
+            { from: "Pcs", to: "Sq. Mtr.", formula: "2.5*(width/1000)" },
+        ];
+        const formatted = formatConversionPairs(pairs);
+        expect(formatted).toBe("Kg->Mtr, Nos.->Mtr=3, Pcs->Sq. Mtr.=formula:2.5*(width/1000)");
+        expect(parseConversionPairs(formatted)).toEqual(pairs);
+        expect(parseConversionPairs("NONE")).toEqual([]);
     });
 });

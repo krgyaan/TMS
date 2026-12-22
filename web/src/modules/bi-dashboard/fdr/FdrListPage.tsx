@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { QuickFilter } from '@/components/ui/quick-filter';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TenderTimerDisplay } from '@/components/TenderTimerDisplay';
 import { useFdrDashboard, useFdrDashboardCounts } from '@/hooks/api/useFdrs';
 import { useBiExport } from '@/hooks/useBiExport';
 
@@ -114,6 +115,17 @@ const FdrListPage = () => {
         setPagination(p => ({ ...p, pageIndex: 0 }));
     }, [teamFilter]);
 
+    const formatTimerForExport = (timer: FdrDashboardRow['timer']): string => {
+        if (!timer) return '';
+        if (timer.status === 'COMPLETED') return 'Completed';
+        const total = Math.abs(Number(timer.remainingSeconds) || 0);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const formatted = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        return timer.remainingSeconds < 0 ? `-${formatted}` : formatted;
+    };
+
     const flattenFormData = (data: Record<string, any>): Record<string, any> => {
         const out: Record<string, any> = {};
         if (data.fdrNo) out['FDR No'] = data.fdrNo;
@@ -152,6 +164,7 @@ const FdrListPage = () => {
             'Member': r.member || '',
             'Expiry': r.expiry || '',
             'FDR Status': r.fdrStatus || '',
+            'Timer': formatTimerForExport(r.timer),
         }),
         mapRow: (r: any, isAllTab: boolean) => {
             const base: Record<string, any> = {
@@ -165,6 +178,7 @@ const FdrListPage = () => {
                 'Member': r.member || '',
                 'Expiry': r.expiry || '',
                 'FDR Status': r.fdrStatus || '',
+                'Timer': formatTimerForExport(r.timer),
             };
             if (isAllTab) base['Tab'] = r._tab || '';
             return base;
@@ -302,6 +316,25 @@ const FdrListPage = () => {
                     const status = params.value;
                     if (!status) return '—';
                     return <Badge variant={getStatusVariant(status) as any}>{status}</Badge>;
+                },
+            },
+            {
+                field: 'timer',
+                headerName: 'Timer',
+                width: 130,
+                colId: 'timer',
+                sortable: false,
+                filter: false,
+                cellRenderer: (params: any) => {
+                    const timer = params.data?.timer;
+                    if (!timer) return '—';
+                    return (
+                        <TenderTimerDisplay
+                            remainingSeconds={timer.remainingSeconds}
+                            status={timer.status}
+                            deadline={timer.deadline ? new Date(timer.deadline) : null}
+                        />
+                    );
                 },
             },
             {

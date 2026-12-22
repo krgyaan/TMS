@@ -57,6 +57,13 @@
       "when": 1817400000000,
       "tag": "0223_add_common_category_items",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1817500000000,
+      "tag": "0224_add_common_team_group",
+      "breakpoints": true
     }
   ]
 }
