@@ -1,41 +1,22 @@
-import React, { useState, useMemo } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from "recharts";
+import { useState, useMemo } from "react";
 
 /* UI Components */
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { usePerformanceOutcomes, useStageMatrix, usePerformanceSummary, useTenderList, usePerformanceTrends, useExecutiveScoring } from "./team-leader.hooks";
+import { usePerformanceOutcomes, useStageMatrix } from "./team-leader.hooks";
+import type { StageMatrixDrilldownItem } from "./team-leader.types";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ROW_HELP_TEXT } from "../tender-executive/helpers/stage-matrix-help";
 
 /* Icons */
-import {
-    Filter,
-    Download,
-    Calendar as CalendarIcon,
-    Search,
-    Trophy,
-    XCircle,
-    AlertTriangle,
-    FileText,
-    Clock,
-    Target,
-    TrendingUp,
-    CheckCircle2,
-    Briefcase,
-    Eye,
-    ArrowRight,
-    Info,
-} from "lucide-react";
-import { useUser, useUsers, useUsersByRole } from "@/hooks/api/useUsers";
+import { Download, Calendar as CalendarIcon, Search, Trophy, XCircle, AlertTriangle, FileText, Clock, CheckCircle2, Briefcase, Eye, Info } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { useUsersByRole } from "@/hooks/api/useUsers";
 import type { TenderKpiKey } from "../tender-executive/helpers/tender-executive.types";
 import { useNavigate } from "react-router-dom";
 import { paths } from "@/app/routes/paths";
@@ -67,48 +48,35 @@ const STAGE_ROW_TYPE_MAP: Record<string, string> = {
     notApplicable: "destructive",
 };
 
+interface KpiItem {
+    key: TenderKpiKey;
+    label: string;
+    count: number;
+    icon: LucideIcon;
+    color: string;
+    bg: string;
+}
+
 /* ================================
    MAIN PAGE COMPONENT
 ================================ */
 
 export default function TeamLeaderPerformance() {
-    const [userId, setUserId] = useState<number | null>();
-    const [fromDate, setFromDate] = useState<string | null>("");
-    const [toDate, setToDate] = useState<string | null>("");
-    const [selectedMetric, setSelectedMetric] = useState(null);
+    const [userId, setUserId] = useState<number | null>(null);
+    const [fromDate, setFromDate] = useState<string | null>(null);
+    const [toDate, setToDate] = useState<string | null>(null);
+    const [selectedMetric, setSelectedMetric] = useState<TenderKpiKey | null>(null);
     const navigate = useNavigate();
 
     const { data: users } = useUsersByRole(3);
 
     const query = { userId, fromDate, toDate };
 
-    const { data: summary } = usePerformanceSummary(query);
     const { data: outcomes } = usePerformanceOutcomes(query);
     const { data: stageMatrix } = useStageMatrix(query);
-    const { data: trends = [] } = usePerformanceTrends(query);
-    const { data: scoring } = useExecutiveScoring(query);
 
     const STAGES = stageMatrix?.stages ?? [];
     const STAGE_MATRIX = stageMatrix?.rows ?? [];
-
-    const SCORING_COLORS: Record<ScoringKey, string> = {
-        "Work Completion": "#6366F1",
-        "On Time Work": "#22C55E",
-        "Win Rate": "#F59E0B",
-    };
-
-    const SCORING_DATA = scoring
-        ? [
-              { name: "Work Completion", score: scoring.workCompletion },
-              { name: "On Time Work", score: scoring.onTimeWork },
-              { name: "Win Rate", score: scoring.winRate },
-          ].map(item => ({
-              ...item,
-              fill: SCORING_COLORS[item.name as keyof typeof SCORING_COLORS],
-          }))
-        : [];
-
-    const totalScore = scoring?.total ?? (SCORING_DATA.length ? Math.round(SCORING_DATA.reduce((sum, item) => sum + item.score, 0) / SCORING_DATA.length) : 0);
 
     const tenders = useMemo(() => {
         const tendersByKpi = outcomes?.tendersByKpi;
@@ -133,7 +101,7 @@ export default function TeamLeaderPerformance() {
         return tendersByKpi[selectedMetric] ?? [];
     }, [outcomes, selectedMetric]);
 
-    const renderKpiCard = kpi => {
+    const renderKpiCard = (kpi: KpiItem) => {
         const isSelected = selectedMetric === kpi.key;
 
         return (
@@ -173,7 +141,7 @@ export default function TeamLeaderPerformance() {
         );
     };
 
-    const PRE_BID_KPIS = useMemo(() => {
+    const PRE_BID_KPIS = useMemo<KpiItem[]>(() => {
         if (!outcomes) return [];
 
         return [
@@ -212,7 +180,7 @@ export default function TeamLeaderPerformance() {
         ];
     }, [outcomes]);
 
-    const POST_BID_KPIS = useMemo(() => {
+    const POST_BID_KPIS = useMemo<KpiItem[]>(() => {
         if (!outcomes) return [];
 
         return [
@@ -359,12 +327,12 @@ export default function TeamLeaderPerformance() {
                                     <TableRow key={tender.id}>
                                         <TableCell className="font-medium text-muted-foreground">{tender.tenderNo}</TableCell>
                                         <TableCell>{tender.organizationName}</TableCell>
-                                        <TableCell className="max-w-[300px] truncate" title={tender.tenderName}>
+                                        <TableCell className="max-w-[300px] truncate" title={tender.tenderName ?? undefined}>
                                             {tender.tenderName}
                                         </TableCell>
                                         <TableCell className="text-right font-medium">{formatCurrency(tender.value)}</TableCell>
                                         <TableCell>
-                                            <Badge variant={tender.status === "Won" ? "default" : tender.status === "Lost" ? "destructive" : "secondary"}>{tender.status}</Badge>
+                                            <Badge variant={tender.statusBucket === "WON" ? "default" : tender.statusBucket === "LOST" ? "destructive" : "secondary"}>{tender.statusBucket}</Badge>
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => navigate(paths.tendering.tenderView(tender.id))}>
@@ -449,7 +417,7 @@ export default function TeamLeaderPerformance() {
                                                     <TableCell key={j} className="text-center p-2">
                                                         {val !== null ? (
                                                             (() => {
-                                                                const drilldown = (row as any).drilldown?.[j] ?? [];
+                                                                const drilldown = row.drilldown?.[j] ?? [];
 
                                                                 return (
                                                                     <Popover>
@@ -478,7 +446,7 @@ export default function TeamLeaderPerformance() {
                                                                                 {drilldown.length === 0 ? (
                                                                                     <p className="text-xs text-muted-foreground">No tenders</p>
                                                                                 ) : (
-                                                                                    drilldown.map((t: any) => (
+                                                                                    drilldown.map((t: StageMatrixDrilldownItem) => (
                                                                                         <div key={t.tenderId} className="border-b pb-2 text-xs space-y-1">
                                                                                             <div className="font-medium">{t.tenderNo ?? `Tender #${t.tenderId}`}</div>
 
