@@ -1,14 +1,18 @@
-import { Inject, Injectable, OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
+import { Processor, WorkerHost, OnWorkerEvent } from "@nestjs/bullmq";
+import { Job } from "bullmq";
+import type IORedis from "ioredis";
 import { ConfigService } from "@nestjs/config";
-import { Job, Worker } from "bullmq";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { TallyConfig } from "@/config/tally.config";
-import { startHeartbeat } from "@/infra/queue/worker-heartbeat";
+import { startHeartbeat, type HeartbeatHandle } from "@/infra/queue/worker-heartbeat";
+import { QUEUE_DEFINITION_BY_NAME, QUEUE_NAMES } from "@/infra/queue/queue.constants";
+import { REDIS_CONNECTION } from "@/infra/redis/redis.module";
 import { TallyLedgersService } from "../ledgers/tally-ledgers.service";
 import { TallyVoucherPreflightService } from "../preflight/tally-voucher-preflight.service";
 import { TallyVoucherPostingService } from "./tally-voucher-posting.service";
-import { TALLY_POST_VOUCHER_JOB, TALLY_RECONCILE_JOB, TALLY_SYNC_LEDGERS_JOB, TALLY_VOUCHER_QUEUE_NAME } from "./tally-queue.constants";
+import { TALLY_POST_VOUCHER_JOB, TALLY_RECONCILE_JOB, TALLY_SYNC_LEDGERS_JOB } from "./tally-queue.constants";
 import { TallyVoucherReconciler } from "./tally-voucher-reconciler";
 import { TallySyncLedgerStore } from "./tally-sync-ledger.store";
 import { ImprestVoucherSource } from "../sources/imprest-voucher.source";
@@ -18,8 +22,11 @@ import { TallyDisabledError, TallyValidationError } from "../errors/tally.errors
 
 type TallyJobData = { voucherId?: number; company?: string };
 
+@Processor(QUEUE_NAMES.tallyVoucher, { concurrency: 1, lockDuration: 300_000 })
 @Injectable()
-export class TallyVoucherWorker implements OnModuleInit {
+export class TallyVoucherWorker extends WorkerHost implements OnModuleInit, OnModuleDestroy {
+    private heartbeat?: HeartbeatHandle;
+
     constructor(
         private readonly configService: ConfigService,
         private readonly source: ImprestVoucherSource,
@@ -29,35 +36,52 @@ export class TallyVoucherWorker implements OnModuleInit {
         private readonly reconciler: TallyVoucherReconciler,
         private readonly ledgers: TallyLedgersService,
         @Inject(TALLY_CONFIG) private readonly config: TallyConfig,
-        @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
-    ) {}
+        @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
+        @Optional() @Inject(REDIS_CONNECTION) private readonly redis?: IORedis | null,
+    ) {
+        super();
+    }
 
     onModuleInit(): void {
         const host = this.configService.get<string>("redis.host") || "127.0.0.1";
         const port = this.configService.get<number>("redis.port") || 6379;
+        const def = QUEUE_DEFINITION_BY_NAME.get(QUEUE_NAMES.tallyVoucher);
 
-        startHeartbeat({ key: "worker:tally", host, port, queue: TALLY_VOUCHER_QUEUE_NAME });
-
-        const worker = new Worker<TallyJobData>(TALLY_VOUCHER_QUEUE_NAME, async job => this.processJob(job), {
-            connection: { host, port, maxRetriesPerRequest: null },
-            concurrency: 1,
-            lockDuration: 300_000,
+        this.heartbeat = startHeartbeat({
+            key: def?.heartbeatKey ?? "worker:tally",
+            queue: QUEUE_NAMES.tallyVoucher,
+            redis: this.redis,
+            host,
+            port,
         });
 
-        worker.on("failed", (job, error) => {
-            this.logger.error("Tally queue job failed", {
-                jobId: job?.id,
-                jobName: job?.name,
-                attemptsMade: job?.attemptsMade,
-                error: error.message,
-            });
-        });
+        this.logger.info("Tally voucher worker started", { queue: QUEUE_NAMES.tallyVoucher });
+    }
 
-        worker.on("error", () => {
-            // Suppress unhandled error crash when Redis is offline in local development
-        });
+    onModuleDestroy(): void {
+        this.heartbeat?.stop();
+    }
 
-        this.logger.info("Tally voucher worker started", { queue: TALLY_VOUCHER_QUEUE_NAME });
+    async process(job: Job<TallyJobData>): Promise<unknown> {
+        return this.processJob(job);
+    }
+
+    @OnWorkerEvent("failed")
+    onFailed(job: Job<TallyJobData> | undefined, error: Error): void {
+        this.logger.error("Tally queue job failed", {
+            jobId: job?.id,
+            jobName: job?.name,
+            attemptsMade: job?.attemptsMade,
+            error: error.message,
+        });
+    }
+
+    @OnWorkerEvent("error")
+    onError(error: Error): void {
+        this.logger.error("BullMQ worker error", {
+            queue: QUEUE_NAMES.tallyVoucher,
+            error: error.message,
+        });
     }
 
     async processJob(job: Job<TallyJobData>): Promise<unknown> {

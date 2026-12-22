@@ -1,5 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
+import { getQueueToken } from "@nestjs/bullmq";
 import { OperationNotificationService } from "./operation-notification.facade";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
 
 describe("OperationNotificationService (queue facade)", () => {
     let service: OperationNotificationService;
@@ -9,7 +11,10 @@ describe("OperationNotificationService (queue facade)", () => {
         add = jest.fn().mockResolvedValue({ id: "job-1" });
 
         const module: TestingModule = await Test.createTestingModule({
-            providers: [OperationNotificationService, { provide: "OPERATION_NOTIFICATION_QUEUE", useValue: { add } }],
+            providers: [
+                OperationNotificationService,
+                { provide: getQueueToken(QUEUE_NAMES.operationNotification), useValue: { add } },
+            ],
         }).compile();
 
         service = module.get(OperationNotificationService);

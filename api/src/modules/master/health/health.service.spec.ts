@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { HealthService } from './health.service';
 import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.service';
 import { DRIZZLE } from '@/db/database.module';
+import { QUEUE_DEFINITIONS, QUEUE_REGISTRY } from '@/infra/queue/queue.constants';
 
 describe('HealthService Database Integrity & Startup Checks (Step 3)', () => {
     let service: HealthService;
@@ -41,10 +42,10 @@ describe('HealthService Database Integrity & Startup Checks (Step 3)', () => {
                 HealthService,
                 { provide: DRIZZLE, useValue: mockDb },
                 { provide: 'REDIS_CONNECTION', useValue: mockRedis },
-                { provide: 'FOLLOWUP_QUEUE', useValue: mockQueue },
-                { provide: 'CHECKLIST_QUEUE', useValue: mockQueue },
-                { provide: 'VIDEO_PROCESSING_QUEUE', useValue: mockQueue },
-                { provide: 'GENERIC_QUEUE', useValue: mockQueue },
+                {
+                    provide: QUEUE_REGISTRY,
+                    useValue: new Map(QUEUE_DEFINITIONS.map(def => [def.name, mockQueue])),
+                },
                 { provide: ClaudeUsageService, useValue: mockClaudeUsageService },
                 { provide: ConfigService, useValue: { get: jest.fn() } },
             ],

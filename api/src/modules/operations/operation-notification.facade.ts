@@ -1,7 +1,9 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import type { Queue } from "bullmq";
 import type { OperationNotificationJobData, OperationNotificationMethod } from "./operation-notification.jobs";
 import type { OperationNotificationSender } from "./operation-notification.service";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
 
 /**
  * Producer half of operation notifications.
@@ -18,8 +20,8 @@ export class OperationNotificationService {
     private readonly logger = new Logger(OperationNotificationService.name);
 
     constructor(
-        @Inject("OPERATION_NOTIFICATION_QUEUE")
-        private readonly queue: Queue
+        @InjectQueue(QUEUE_NAMES.operationNotification)
+        private readonly queue: Queue<OperationNotificationJobData>
     ) {}
 
     private async enqueue(method: OperationNotificationMethod, args: unknown[]): Promise<void> {

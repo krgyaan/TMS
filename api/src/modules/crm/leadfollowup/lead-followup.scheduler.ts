@@ -1,17 +1,20 @@
-import { Injectable, Inject, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import { Cron } from "@nestjs/schedule";
 import { Queue } from "bullmq";
 import { getIstDateKey } from "@/utils/ist-date";
 import { LeadFollowupsService } from "./leadfollowups.service";
 import { LeadFollowupWhatsappNotifier } from "./lead-followup-whatsapp.notifier";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
+import type { LeadFollowupJobData } from "./lead-followup.worker";
 
 @Injectable()
 export class LeadFollowupScheduler {
     private readonly logger = new Logger(LeadFollowupScheduler.name);
 
     constructor(
-        @Inject("LEAD_FOLLOWUP_QUEUE")
-        private readonly queue: Queue,
+        @InjectQueue(QUEUE_NAMES.leadFollowup)
+        private readonly queue: Queue<LeadFollowupJobData>,
         private readonly leadFollowupsService: LeadFollowupsService,
         private readonly notifier: LeadFollowupWhatsappNotifier,
     ) {}

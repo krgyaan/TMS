@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { BullModule } from "@nestjs/bullmq";
 import appConfig, { validateAppEnv } from "@/config/app.config";
 import authConfig, { validateAuthEnv } from "@/config/auth.config";
 import dbConfig, { validateDbEnv } from "@/config/db.config";
@@ -12,6 +13,9 @@ import { PublicNotificationsModule } from "@/modules/public-notifications/public
 import { OpenwaModule } from "@/openwa/openwa.module";
 import { OperationNotificationSender } from "./operation-notification.service";
 import { OperationNotificationWorker } from "./operation-notification.worker";
+import { BullConfigModule } from "@/infra/queue/bull-config.module";
+import { QUEUE_NAMES } from "@/infra/queue/queue.constants";
+import { RedisModule } from "@/infra/redis/redis.module";
 
 /**
  * Worker context for operation notifications. Imports only what the sender
@@ -31,6 +35,9 @@ import { OperationNotificationWorker } from "./operation-notification.worker";
                 ...validateOpenwaEnv(env),
             }),
         }),
+        BullConfigModule,
+        BullModule.registerQueue({ name: QUEUE_NAMES.operationNotification }),
+        RedisModule,
         LoggerModule,
         DatabaseModule,
         NotificationsModule,

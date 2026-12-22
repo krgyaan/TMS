@@ -10,6 +10,7 @@ import { TallyStatusService } from "./tally-status.service";
 import { ImprestVoucherSource } from "./sources/imprest-voucher.source";
 import { TallyLedgersController } from "./ledgers/tally-ledgers.controller";
 import { TallyServiceModule } from "./tally-service.module";
+import { QueueModule } from "@/infra/queue/queue.module";
 
 /**
  * HTTP-facing Tally module: the service context plus the admin ledger routes.
@@ -17,7 +18,7 @@ import { TallyServiceModule } from "./tally-service.module";
  * and their guards are never created outside the API.
  */
 @Module({
-    imports: [TallyServiceModule],
+    imports: [QueueModule, TallyServiceModule],
     controllers: [TallyLedgersController],
     exports: [TallyServiceModule],
 })

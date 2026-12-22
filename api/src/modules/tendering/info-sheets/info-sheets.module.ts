@@ -12,9 +12,11 @@ import { ClaudeUsageModule } from '@/modules/master/claude-usage/claude-usage.mo
 import { DocumentChecklistsModule } from '@/modules/tendering/checklists/document-checklists.module';
 import { PdfExtractionProducer } from './pdf-extraction.producer';
 import { PdfExtractionProcessor } from './pdf-extraction.processor';
+import { QueueModule } from '@/infra/queue/queue.module';
 
 @Module({
     imports: [
+        QueueModule,
         DatabaseModule,
         TendersModule,
         TenderStatusHistoryModule,
