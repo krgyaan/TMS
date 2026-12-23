@@ -14,29 +14,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useProjectInventory } from "@/hooks/api/useInventory";
+import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useAddWoAddress, useCreateSaleInvoice, useItemCodeReadiness, useWoBillingData } from "@/hooks/api/useSaleInvoices";
-import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useCreateTransporter, useTransporterOptions } from "@/hooks/api/useTransporters";
+import { useGetTeamMembers } from "@/hooks/api/useUsers";
+import { useCreateWoContact, useWoContactsByBasicDetail } from "@/hooks/api/useWoContacts";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { cn } from "@/lib/utils";
+import type { User } from "@/types/api.types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardCheck, FileText, ListChecks, Loader2, Mail, MapPin, Plus, UserCheck, Truck, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Plus, Trash2, Truck, UserCheck } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import type { User } from "@/types/api.types";
 import { InventoryItemCombobox } from "./components/InventoryItemCombobox";
 import { TransporterDialog, type TransporterPayload } from "./components/TransporterDialog";
 import { WoAddressDialog, type WoAddressPayload } from "./components/WoAddressDialog";
-import { useWoContactsByBasicDetail, useCreateWoContact } from "@/hooks/api/useWoContacts";
-import { formatCurrency, formatDateForInput, getGstStateName, getPanFromGstin, mapSaleInvoiceFormToCreateDTO } from "./helpers/saleInvoice.mapper";
+import { WoContactDialog, type WoContactFormPayload } from "./components/WoContactDialog";
 import { calculateSaleInvoice } from "./helpers/saleInvoice.calculations";
+import { formatCurrency, formatDateForInput, getGstStateName, getPanFromGstin, mapSaleInvoiceFormToCreateDTO } from "./helpers/saleInvoice.mapper";
 import { saleInvoiceFormSchema, stepOneFields, stepTwoFields, type SaleInvoiceFormValues } from "./helpers/saleInvoice.schema";
 import type { ProjectInventoryItem } from "./helpers/saleInvoice.types";
-import { WoContactDialog, type WoContactFormPayload } from "./components/WoContactDialog";
 
 const STEPS = [
     { id: 1, title: "Map Items", icon: ListChecks },
@@ -474,11 +474,14 @@ export default function CreateSaleInvoicePage() {
         const existingDiscount = (form.getValues("items") as any[]).find(
             (it) => Number(it?.lineItemSrNo) === srNo,
         )?.discountPercent;
+        const defaultInvoiceQty = boq
+            ? Math.min(Number(boq.quantity || 0), item.remainingQty)
+            : item.remainingQty;
         append({
             lineItemSrNo: srNo,
             itemDescription: boq?.itemDescription ?? item.description,
             itemCode,
-            qty: item.remainingQty,
+            qty: defaultInvoiceQty,
             conversionFactor: 1,
             inventoryUnit: item.unit || "NOS",
             rate: boq ? Number(boq.rate || 0) : item.rate,
@@ -486,22 +489,10 @@ export default function CreateSaleInvoicePage() {
             discountPercent: Number(existingDiscount) || 0,
             purchaseOrderProductId: Number(item.purchaseOrderProductId ?? item.id),
             inventoryId: Number(item.id),
-            unit: item.unit || "NOS",
+            unit: boq?.unit || item.unit || "NOS",
             hsnSac: hsnSac || undefined,
         } as any);
         void form.trigger([...stepOneFields]);
-    };
-
-    const setGroupDiscount = (srNo: number, value: number) => {
-        const clamped = Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
-        (form.getValues("items") as any[]).forEach((item, index) => {
-            if (Number(item?.lineItemSrNo) === srNo) {
-                form.setValue(`items.${index}.discountPercent` as any, clamped, {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                });
-            }
-        });
     };
 
     const goNext = async () => {
@@ -700,24 +691,13 @@ export default function CreateSaleInvoicePage() {
                     <form onSubmit={onFormSubmit}>
                         {step === 1 && (
                             <div className="space-y-6">
+                                {/* BOQ Item List on top of page to choose user to invoice */}
                                 <div className="space-y-3">
-                                    <div className="flex items-center justify-between flex-wrap gap-3">
-                                        <div>
-                                            <h4 className="font-semibold text-base text-primary flex items-center gap-2">
-                                                <FileText className="h-4 w-4" />
-                                                {hasBoq ? "WO Billing BOQ Line Items" : "Line Items"}
-                                            </h4>
-                                            <p className="text-sm text-muted-foreground">
-                                                {hasBoq
-                                                    ? "Select the billing lines to invoice, then map approved PO inventory to each line."
-                                                    : "This project has no WO Billing BOQ — map approved PO inventory directly."}
-                                            </p>
-                                        </div>
-                                        <Badge variant="secondary">
-                                            {fields.length} {fields.length === 1 ? "item" : "items"} mapped
-                                        </Badge>
+                                    <div>
+                                        <h4 className="font-semibold text-base text-primary flex items-center gap-2">
+                                            {hasBoq ? "Line Items From Work Order BOQ" : "Line Items"}
+                                        </h4>
                                     </div>
-
                                     {hasBoq && (
                                         <div className="rounded-md border overflow-hidden">
                                             <Table>
@@ -726,10 +706,12 @@ export default function CreateSaleInvoicePage() {
                                                         <TableHead className="w-[5%]"></TableHead>
                                                         <TableHead className="w-[5%]">SR</TableHead>
                                                         <TableHead className="w-[26%]">Description</TableHead>
-                                                        <TableHead className="w-[10%] text-right">BOQ Qty</TableHead>
+                                                        <TableHead className="w-[10%] text-right">Quantity</TableHead>
                                                         <TableHead className="w-[8%]">Unit</TableHead>
                                                         <TableHead className="w-[10%] text-right">Rate</TableHead>
                                                         <TableHead className="w-[7%] text-right">GST %</TableHead>
+                                                        <TableHead className="w-[7%] text-right">GST Amount</TableHead>
+                                                        <TableHead className="w-[7%] text-right">Total</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
@@ -750,12 +732,12 @@ export default function CreateSaleInvoicePage() {
                                                                 </TableCell>
                                                                 <TableCell className="font-mono text-sm">{b.srNo}</TableCell>
                                                                 <TableCell className="text-xs whitespace-normal [overflow-wrap:anywhere]">{b.itemDescription}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">{b.quantity}</TableCell>
+                                                                <TableCell className="text-right">{b.quantity}</TableCell>
                                                                 <TableCell>{b.unit || "—"}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(rate)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">{gstRate}%</TableCell>
+                                                                <TableCell className="text-right">{formatCurrency(rate)}</TableCell>
+                                                                <TableCell className="text-right">{gstRate}%</TableCell>
+                                                                <TableCell className="text-right">{formatCurrency(Number(b.gstAmount))}</TableCell>
+                                                                <TableCell className="text-right">{formatCurrency(Number(b.totalAmount))}</TableCell>
                                                             </TableRow>
                                                         );
                                                     })}
@@ -785,39 +767,17 @@ export default function CreateSaleInvoicePage() {
                                     )}
                                 </div>
 
+                                {/* Item Mapping: BOQ to Inventory */}
                                 <div className="space-y-4">
                                     {groups.map((g) => {
-                                        const lineCalc = calculations.lines.get(g.srNo);
-                                        const groupQty = g.indexes.reduce(
-                                            (sum, i) => sum + Number(items[i]?.qty || 0),
-                                            0,
-                                        );
-                                        const boqRate = lineCalc?.rate ?? Number(g.boq?.rate || 0);
-                                        const groupDiscount = lineCalc?.discountPercent ?? Number(items[g.indexes[0]]?.discountPercent || 0);
-                                        const groupDiscountAmount = lineCalc?.discount ?? 0;
-                                        const mappedLineGross =
-                                            (lineCalc?.qty ?? 0) > 0 ? lineCalc!.gross : null;
                                         return (
                                         <div key={g.srNo} className="rounded-lg border p-4 space-y-3">
-                                            <div className="flex items-start justify-between gap-3 flex-wrap">
-                                                <div>
-                                                    <h5 className="font-semibold text-sm">
-                                                        {hasBoq ? `Line ${g.srNo}` : "Mapped Items"}
-                                                        {g.boq ? ` — ${g.boq.itemDescription}` : ""}
-                                                    </h5>
-                                                    {g.boq && (
-                                                        <p className="text-xs text-muted-foreground">
-                                                            BOQ Qty {g.boq.quantity}{g.boq.unit ? ` ${g.boq.unit}` : ""} · Rate{" "}
-                                                            {formatCurrency(boqRate)} · Billed {lineCalc?.qty ?? groupQty}
-                                                            {mappedLineGross != null && ` = ${formatCurrency(mappedLineGross)}`}
-                                                        </p>
-                                                    )}
-                                                </div>
-                                                <Badge variant="outline">
-                                                    {g.indexes.length} mapped · {formatCurrency(groupAmount(g.indexes))}
-                                                </Badge>
-                                            </div>
-
+                                            <h5 className="font-semibold text-sm">
+                                                {hasBoq ? `Line ${g.srNo}` : "Mapped Items"}
+                                                {g.boq ? ` — ${g.boq.itemDescription}` : ""}
+                                            </h5>
+                                            
+                                            {/* Inventory Item List for choose to invoice */}
                                             <div className="space-y-1.5">
                                                 <label className="text-sm font-medium">Add PO inventory item</label>
                                                 <InventoryItemCombobox
@@ -843,59 +803,24 @@ export default function CreateSaleInvoicePage() {
                                                             <TableHead className="w-[4%]">#</TableHead>
                                                             <TableHead className={hasBoq ? "w-[26%]" : "w-[44%]"}>Description</TableHead>
                                                             <TableHead className="w-[10%]">HSN/SAC</TableHead>
-                                                            {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty</TableHead>}
-                                                            <TableHead className="w-[8%] text-right">{hasBoq ? "Mapped Qty *" : "Qty *"}</TableHead>
+                                                            {/* <TableHead className="w-[7%] text-right">BOQ Qty</TableHead> */}
+                                                            <TableHead className="w-[8%] text-right">{hasBoq ? "Invoice Qty *" : "Qty *"}</TableHead>
+                                                            <TableHead className="w-[11%] text-right">Conversion</TableHead>
+                                                            <TableHead className="w-[9%] text-right">Issue Qty</TableHead>
                                                             <TableHead className="w-[9%] text-right">Rate (₹)</TableHead>
                                                             <TableHead className="w-[7%] text-right">GST %</TableHead>
-                                                            {hasBoq && <TableHead className="w-[7%] text-right">Disc %</TableHead>}
-                                                            {hasBoq && <TableHead className="w-[8%] text-right">Disc Amt</TableHead>}
+                                                            {/* <TableHead className="w-[7%] text-right">Disc %</TableHead>
+                                                            <TableHead className="w-[8%] text-right">Disc Amt</TableHead> */}
                                                             <TableHead className="w-[11%] text-right">Amount</TableHead>
                                                             <TableHead className="w-[4%]"></TableHead>
                                                         </TableRow>
                                                     </TableHeader>
                                                     <TableBody>
-                                                        {hasBoq && g.boq && g.indexes.length > 0 && (
-                                                            <TableRow className="bg-muted/40 hover:bg-muted/50">
-                                                                <TableCell />
-                                                                <TableCell className="text-sm font-medium">
-                                                                    <span className="inline-flex items-center gap-1.5">
-                                                                        {g.boq.itemDescription}
-                                                                        <Badge variant="secondary" className="text-[10px]">BOQ</Badge>
-                                                                    </span>
-                                                                </TableCell>
-                                                                <TableCell className="font-mono text-xs text-muted-foreground">{g.boq.hsnSac || "—"}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">{g.boq.quantity}{g.boq.unit ? ` ${g.boq.unit}` : ""}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(boqRate)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {Number(g.boq.gstRate || 0)}%
-                                                                </TableCell>
-                                                                <TableCell className="p-1 text-right">
-                                                                    <NumberInput
-                                                                        value={groupDiscount}
-                                                                        onChange={(v) => setGroupDiscount(g.srNo, Number(v ?? 0))}
-                                                                        min={0}
-                                                                        max={100}
-                                                                        step={0.01}
-                                                                        placeholder="0"
-                                                                        className="h-8 text-right"
-                                                                    />
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums text-muted-foreground">
-                                                                    {formatCurrency(groupDiscountAmount)}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums font-medium">
-                                                                    {formatCurrency(lineCalc?.taxable ?? 0)}
-                                                                </TableCell>
-                                                                <TableCell />
-                                                            </TableRow>
-                                                        )}
+                                                        
                                                         {g.indexes.length === 0 && (
                                                             <TableRow>
                                                                 <TableCell
-                                                                    colSpan={hasBoq ? 11 : 8}
+                                                                    colSpan={hasBoq ? 13 : 8}
                                                                     className="text-center py-6 text-sm text-muted-foreground"
                                                                 >
                                                                     No PO items mapped to this line yet.
@@ -910,10 +835,17 @@ export default function CreateSaleInvoicePage() {
                                                                   ? inventoryItems.find((i) => i.purchaseOrderProductId === Number(item.purchaseOrderProductId))
                                                                   : undefined;
                                                             const qty = Number(item?.qty ?? 0);
+                                                            const conversionFactor = Number(item?.conversionFactor ?? 1);
+                                                            const invoiceUnit = item.unit || g.boq?.unit || "";
+                                                            const stockUnit = item.inventoryUnit || linkedItem?.unit || item.unit || "";
+                                                            const unitsDiffer =
+                                                                invoiceUnit.trim().toUpperCase() !==
+                                                                stockUnit.trim().toUpperCase();
                                                             const rate = Number(item?.rate ?? 0);
-                                                            const discountPercent = Number(item?.discountPercent ?? 0);
+                                                            const issueQty = qty * conversionFactor;
+                                                            const poRate = Number(linkedItem?.rate ?? rate);
+                                                            const poAmount = issueQty * poRate;
                                                             const rowCalc = calculations.rowCalcs.get(index);
-                                                            const rowDiscount = rowCalc?.discount ?? 0;
                                                             const rowAmount = rowCalc?.taxable ?? 0;
                                                             const rowIssues = rowErrorMessages(index);
                                                             return (
@@ -953,7 +885,7 @@ export default function CreateSaleInvoicePage() {
                                                                     <TableCell className="p-1 align-top pt-4 font-mono text-xs text-muted-foreground">
                                                                         {item.hsnSac || linkedItem?.hsnSac || g.boq?.hsnSac || "—"}
                                                                     </TableCell>
-                                                                    {hasBoq && <TableCell />}
+                                                                    {/* {hasBoq && <TableCell />} */}
                                                                     <TableCell className="p-1 align-top pt-2">
                                                                         <FieldWrapper
                                                                             control={form.control}
@@ -965,9 +897,16 @@ export default function CreateSaleInvoicePage() {
                                                                                     value={fieldProps.value}
                                                                                     onChange={(v) => {
                                                                                         const next = Number(v ?? 0);
-                                                                                        if (linkedItem && next > linkedItem.remainingQty) {
+                                                                                        if (g.boq && next > Number(g.boq.quantity || 0)) {
                                                                                             toast.error(
-                                                                                                `Quantity cannot exceed remaining PO qty (${linkedItem.remainingQty})`,
+                                                                                                `Invoice quantity cannot exceed BOQ quantity (${g.boq.quantity}${invoiceUnit ? ` ${invoiceUnit}` : ""})`,
+                                                                                            );
+                                                                                            return;
+                                                                                        }
+                                                                                        const issueQty = next * conversionFactor;
+                                                                                        if (linkedItem && issueQty > linkedItem.remainingQty) {
+                                                                                            toast.error(
+                                                                                                `Issue quantity cannot exceed available inventory (${linkedItem.remainingQty} ${stockUnit})`,
                                                                                             );
                                                                                             return;
                                                                                         }
@@ -981,10 +920,56 @@ export default function CreateSaleInvoicePage() {
                                                                             )}
                                                                         </FieldWrapper>
                                                                     </TableCell>
+                                                                    {hasBoq && (
+                                                                        <TableCell className="p-1 align-top pt-2">
+                                                                            {unitsDiffer ? (
+                                                                                <div className="space-y-1">
+                                                                                    <FieldWrapper
+                                                                                        control={form.control}
+                                                                                        name={`items.${index}.conversionFactor` as any}
+                                                                                        label=""
+                                                                                    >
+                                                                                        {(factorProps) => (
+                                                                                            <NumberInput
+                                                                                                value={factorProps.value}
+                                                                                                onChange={(v) => {
+                                                                                                    const nextFactor = Number(v ?? 0);
+                                                                                                    if (!Number.isFinite(nextFactor) || nextFactor <= 0) return;
+                                                                                                    if (linkedItem && qty * nextFactor > linkedItem.remainingQty) {
+                                                                                                        toast.error(
+                                                                                                            `Issue quantity cannot exceed available inventory (${linkedItem.remainingQty} ${stockUnit})`,
+                                                                                                        );
+                                                                                                        return;
+                                                                                                    }
+                                                                                                    factorProps.onChange(nextFactor);
+                                                                                                }}
+                                                                                                min={0.000001}
+                                                                                                step={1}
+                                                                                                placeholder="1"
+                                                                                                className="h-9 text-right"
+                                                                                            />
+                                                                                        )}
+                                                                                    </FieldWrapper>
+                                                                                    <p className="text-[10px] text-right text-muted-foreground">
+                                                                                        1 {invoiceUnit || "BOQ"} = {conversionFactor} {stockUnit}
+                                                                                    </p>
+                                                                                </div>
+                                                                            ) : (
+                                                                                <div className="pt-2 text-right text-xs text-muted-foreground">
+                                                                                    1 : 1
+                                                                                </div>
+                                                                            )}
+                                                                        </TableCell>
+                                                                    )}
+                                                                    {hasBoq && (
+                                                                        <TableCell className="align-top pt-4 text-right text-sm">
+                                                                            {qty * conversionFactor} {stockUnit}
+                                                                        </TableCell>
+                                                                    )}
                                                                     <TableCell className="p-1 align-top pt-2">
                                                                         {hasBoq ? (
-                                                                            <div className="pt-2 text-right text-sm tabular-nums">
-                                                                                {formatCurrency(rate)}
+                                                                            <div className="pt-2 text-right text-sm">
+                                                                                {formatCurrency(poRate)}
                                                                             </div>
                                                                         ) : (
                                                                             <FieldWrapper
@@ -1007,7 +992,7 @@ export default function CreateSaleInvoicePage() {
                                                                     </TableCell>
                                                                     <TableCell className="p-1 align-top pt-2">
                                                                         {hasBoq ? (
-                                                                            <div className="pt-2 text-right text-sm tabular-nums">
+                                                                            <div className="pt-2 text-right text-sm">
                                                                                 {Number(item?.gstRate || 0)}%
                                                                             </div>
                                                                         ) : (
@@ -1020,18 +1005,14 @@ export default function CreateSaleInvoicePage() {
                                                                             />
                                                                         )}
                                                                     </TableCell>
-                                                                    {hasBoq && (
-                                                                        <TableCell className="pt-4 text-right text-sm tabular-nums text-muted-foreground">
-                                                                            {discountPercent}%
-                                                                        </TableCell>
-                                                                    )}
-                                                                    {hasBoq && (
-                                                                        <TableCell className="pt-4 text-right text-sm tabular-nums text-muted-foreground">
-                                                                            {formatCurrency(rowDiscount)}
-                                                                        </TableCell>
-                                                                    )}
-                                                                    <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
-                                                                        {qty > 0 && rate > 0 ? formatCurrency(rowAmount) : "-"}
+                                                                    <TableCell colSpan={3} className="p-1 text-right align-top pt-4 font-medium">
+                                                                        {hasBoq
+                                                                            ? issueQty > 0 && poRate > 0
+                                                                                ? formatCurrency(poAmount)
+                                                                                : "-"
+                                                                            : qty > 0 && rate > 0
+                                                                              ? formatCurrency(rowAmount)
+                                                                              : "-"}
                                                                     </TableCell>
                                                                     <TableCell className="p-1 align-top pt-2">
                                                                         <Button
@@ -1055,32 +1036,21 @@ export default function CreateSaleInvoicePage() {
                                     })}
                                 </div>
 
-                                <div className="rounded-lg border bg-muted/30 p-4 flex flex-wrap justify-between gap-6">
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Gross</p>
-                                        <p className="font-semibold tabular-nums">{formatCurrency(totals.gross)}</p>
+                                <div className="flex flex-col items-end gap-1 mr-0 md:mr-10">
+                                    <div className="hidden">
+                                        <span>Gross</span><span>{formatCurrency(totals.gross)}</span>
                                     </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Discount</p>
-                                        <p className="font-semibold tabular-nums text-destructive">
-                                            -{formatCurrency(totals.discount)}
-                                        </p>
+                                    <div className="text-red-500 hidden">
+                                        <span>Discount</span><span>-{formatCurrency(totals.discount)}</span>
                                     </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Subtotal (Pre-GST)</p>
-                                        <p className="font-semibold tabular-nums">{formatCurrency(totals.subtotal)}</p>
+                                    <div className="flex justify-between gap-4 w-72">
+                                        <span>Subtotal (Pre-GST)</span><span>{formatCurrency(totals.subtotal)}</span>
                                     </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">GST</p>
-                                        <p className="font-semibold tabular-nums text-blue-600">
-                                            {formatCurrency(totals.totalGst)}
-                                        </p>
+                                    <div className="flex justify-between gap-4 w-72">
+                                        <span>GST Amount</span><span>{formatCurrency(totals.totalGst)}</span>
                                     </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Total</p>
-                                        <p className="font-bold tabular-nums">
-                                            {formatCurrency(totals.subtotal + totals.totalGst)}
-                                        </p>
+                                    <div className="border-t border-gray-300 pt-2 text-green-500 flex justify-between gap-4 w-72">
+                                        <span>Total</span><span>{formatCurrency(totals.subtotal + totals.totalGst)}</span>
                                     </div>
                                 </div>
                             </div>
@@ -1092,11 +1062,7 @@ export default function CreateSaleInvoicePage() {
                                     <FieldWrapper
                                         control={form.control}
                                         name="invoiceDate"
-                                        label={
-                                            <>
-                                                Invoice Date <span className="text-destructive">*</span>
-                                            </>
-                                        }
+                                        label={<>Invoice Date <span className="text-destructive">*</span></>}
                                     >
                                         {(field) => <DateInput value={field.value} onChange={field.onChange} />}
                                     </FieldWrapper>
@@ -1135,8 +1101,7 @@ export default function CreateSaleInvoicePage() {
                                     <div className="border rounded-lg border-primary border-dashed p-4 space-y-4">
                                         <div className="flex items-center justify-between gap-2">
                                             <h3 className="text-lg font-semibold flex items-center gap-2">
-                                                <Building2 className="h-5 w-5" />
-                                                Billing Address
+                                                Billing Addresses from WO Details
                                             </h3>
                                             <Button
                                                 type="button"
@@ -1157,29 +1122,18 @@ export default function CreateSaleInvoicePage() {
                                             placeholder="Choose an address..."
                                             valueType="string"
                                         />
-                                        <p className="text-xs text-muted-foreground">
-                                            Pick a saved address or add a new one — details below are pre-filled and stay editable.
-                                        </p>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                                             <FieldWrapper
                                                 control={form.control}
                                                 name="billingCustomerName"
-                                                label={
-                                                    <>
-                                                        Customer Name <span className="text-destructive">*</span>
-                                                    </>
-                                                }
+                                                label={<>Customer Name <span className="text-destructive">*</span></>}
                                             >
                                                 {(field) => <Input {...field} placeholder="Enter customer name" />}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
                                                 name="billingAddress"
-                                                label={
-                                                    <>
-                                                        Address <span className="text-destructive">*</span>
-                                                    </>
-                                                }
+                                                label={<>Address <span className="text-destructive">*</span></>}
                                             >
                                                 {(field) => <Textarea {...field} placeholder="Enter billing address" rows={3} />}
                                             </FieldWrapper>
@@ -1187,8 +1141,7 @@ export default function CreateSaleInvoicePage() {
                                                 {(field) => (
                                                     <Input
                                                         {...field}
-                                                        placeholder="e.g. 27ABCDE1234F1Z5"
-                                                        className="font-mono"
+                                                        placeholder="27ABCDE1234F1Z5"
                                                         maxLength={15}
                                                         onChange={(e) => {
                                                             const gstin = e.target.value.toUpperCase();
@@ -1202,7 +1155,7 @@ export default function CreateSaleInvoicePage() {
                                                 {(field) => (
                                                     <Input
                                                         {...field}
-                                                        placeholder="e.g. 110044"
+                                                        placeholder="110044"
                                                         inputMode="numeric"
                                                         maxLength={6}
                                                         onChange={(e) => field.onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -1243,18 +1196,13 @@ export default function CreateSaleInvoicePage() {
                                                     </Button>
                                                 </div>
                                             </div>
-                                            <FieldWrapper control={form.control} name="billingPhone" label="Phone No">
-                                                {(field) => <Input {...field} type="tel" placeholder="Phone number" />}
+                                            <FieldWrapper control={form.control} name="billingPhone" label="Phone Number">
+                                                {(field) => <Input {...field} type="tel" inputMode="numeric" placeholder="+91 9876543210" />}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
                                                 name="billingEmail"
-                                                label={
-                                                    <>
-                                                        <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Email
-                                                    </>
-                                                }
+                                                label="Email Address"
                                             >
                                                 {(field) => <Input {...field} type="email" placeholder="billing@example.com" />}
                                             </FieldWrapper>
@@ -1262,8 +1210,7 @@ export default function CreateSaleInvoicePage() {
                                                 {(field) => (
                                                     <Input
                                                         {...field}
-                                                        placeholder="e.g. ABCDE1234F"
-                                                        className="font-mono"
+                                                        placeholder="ABCDE1234F"
                                                         maxLength={10}
                                                         onChange={(e) => field.onChange(e.target.value.toUpperCase())}
                                                     />
@@ -1275,8 +1222,7 @@ export default function CreateSaleInvoicePage() {
                                     <div className="border rounded-lg border-dashed p-4 space-y-4">
                                         <div className="flex items-center justify-between gap-2">
                                             <h3 className="text-lg font-semibold flex items-center gap-2">
-                                                <MapPin className="h-5 w-5" />
-                                                Shipping Address
+                                                Shipping Addresses from WO Details
                                             </h3>
                                             <Button
                                                 type="button"
@@ -1297,29 +1243,18 @@ export default function CreateSaleInvoicePage() {
                                             placeholder="Choose an address..."
                                             valueType="string"
                                         />
-                                        <p className="text-xs text-muted-foreground">
-                                            Delivery destination — pick a saved address or add a new one.
-                                        </p>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                                             <FieldWrapper
                                                 control={form.control}
                                                 name="shippingCustomerName"
-                                                label={
-                                                    <>
-                                                        Customer Name <span className="text-destructive">*</span>
-                                                    </>
-                                                }
+                                                label={<>Customer Name <span className="text-destructive">*</span></>}
                                             >
                                                 {(field) => <Input {...field} placeholder="Enter customer name" />}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
                                                 name="shippingAddress"
-                                                label={
-                                                    <>
-                                                        Address <span className="text-destructive">*</span>
-                                                    </>
-                                                }
+                                                label={<>Address <span className="text-destructive">*</span></>}
                                             >
                                                 {(field) => <Textarea {...field} placeholder="Enter shipping address" rows={3} />}
                                             </FieldWrapper>
@@ -1327,8 +1262,7 @@ export default function CreateSaleInvoicePage() {
                                                 {(field) => (
                                                     <Input
                                                         {...field}
-                                                        placeholder="e.g. 27ABCDE1234F1Z5"
-                                                        className="font-mono"
+                                                        placeholder="27ABCDE1234F1Z5"
                                                         maxLength={15}
                                                         onChange={(e) => {
                                                             const gstin = e.target.value.toUpperCase();
@@ -1342,7 +1276,7 @@ export default function CreateSaleInvoicePage() {
                                                 {(field) => (
                                                     <Input
                                                         {...field}
-                                                        placeholder="e.g. 110044"
+                                                        placeholder="110044"
                                                         inputMode="numeric"
                                                         maxLength={6}
                                                         onChange={(e) => field.onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -1351,9 +1285,6 @@ export default function CreateSaleInvoicePage() {
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="shippingStateName" label="State Name">
                                                 {(field) => <Input {...field} placeholder="State name" />}
-                                            </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="shippingPlaceOfSupply" label="Place of Supply">
-                                                {(field) => <Input {...field} placeholder="Place of supply" />}
                                             </FieldWrapper>
                                             <div className="space-y-2">
                                                 <label className="text-sm font-medium">Contact Person</label>
@@ -1393,8 +1324,7 @@ export default function CreateSaleInvoicePage() {
                                                 {(field) => (
                                                     <Input
                                                         {...field}
-                                                        placeholder="e.g. ABCDE1234F"
-                                                        className="font-mono"
+                                                        placeholder="ABCDE1234F"
                                                         maxLength={10}
                                                         onChange={(e) => field.onChange(e.target.value.toUpperCase())}
                                                     />
@@ -1409,7 +1339,6 @@ export default function CreateSaleInvoicePage() {
                                     <div className="border rounded-lg border-dashed p-4 space-y-4">
                                         <div className="flex items-center justify-between gap-2">
                                             <h3 className="text-lg font-semibold flex items-center gap-2">
-                                                <Truck className="h-5 w-5" />
                                                 Transporter
                                             </h3>
                                             <Button type="button" variant="outline" size="sm" onClick={() => setIsTransporterDialogOpen(true)}>
@@ -1431,23 +1360,21 @@ export default function CreateSaleInvoicePage() {
                                             <FieldWrapper control={form.control} name="transportVia" label="Transport Via">
                                                 {(field) => <Input {...field} placeholder="Road, rail, air, etc." />}
                                             </FieldWrapper>
-                                            <p className="text-sm text-muted-foreground md:col-span-2">
-                                                Transporter details are stored with the invoice at creation time. Vehicle and LR numbers can
-                                                still be edited below.
-                                            </p>
+                                            <FieldWrapper control={form.control} name="dispatchVehicleNo" label="Vehicle No.">
+                                                {(field) => <Input {...field} placeholder="Vehicle number" />}
+                                            </FieldWrapper>
+                                            <FieldWrapper control={form.control} name="dispatchLrNo" label="LR No.">
+                                                {(field) => <Input {...field} placeholder="LR number" />}
+                                            </FieldWrapper>
                                         </div>
                                     </div>
                                     <div className="border rounded-lg border-dashed p-4">
                                         <h3 className="text-lg font-semibold flex items-center gap-2 mb-1">
-                                            <Truck className="h-5 w-5" />
                                             Dispatch From <span className="text-sm font-normal text-muted-foreground">(optional)</span>
                                         </h3>
-                                        <div className="space-y-4 mt-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                                             <FieldWrapper control={form.control} name="dispatchFromName" label="Name">
                                                 {(field) => <Input {...field} placeholder="Dispatch from name" />}
-                                            </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="dispatchFromAddress" label="Address">
-                                                {(field) => <Textarea {...field} placeholder="Dispatch from address" rows={2} />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="dispatchFromGst" label="GST">
                                                 {(field) => (
@@ -1460,14 +1387,9 @@ export default function CreateSaleInvoicePage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <FieldWrapper control={form.control} name="dispatchVehicleNo" label="Vehicle No.">
-                                                    {(field) => <Input {...field} placeholder="Vehicle number" />}
-                                                </FieldWrapper>
-                                                <FieldWrapper control={form.control} name="dispatchLrNo" label="LR No.">
-                                                    {(field) => <Input {...field} placeholder="LR number" />}
-                                                </FieldWrapper>
-                                            </div>
+                                            <FieldWrapper control={form.control} name="dispatchFromAddress" label="Address">
+                                                {(field) => <Textarea {...field} placeholder="Dispatch from address" rows={2} />}
+                                            </FieldWrapper>
                                         </div>
                                     </div>
                                 </div>
@@ -1519,6 +1441,18 @@ export default function CreateSaleInvoicePage() {
                                             (sum, i) => sum + Number(items[i]?.qty || 0),
                                             0,
                                         );
+                                        const groupIssueQty = g.indexes.reduce(
+                                            (sum, i) =>
+                                                sum +
+                                                Number(items[i]?.qty || 0) *
+                                                    Number(items[i]?.conversionFactor ?? 1),
+                                            0,
+                                        );
+                                        const invoiceUnit = g.boq?.unit || items[g.indexes[0]]?.unit || "";
+                                        const inventoryUnit =
+                                            items[g.indexes[0]]?.inventoryUnit ||
+                                            items[g.indexes[0]]?.unit ||
+                                            "";
                                         const groupDiscount = lineCalc?.discountPercent ?? Number(items[g.indexes[0]]?.discountPercent || 0);
                                         return (
                                         <div key={g.srNo} className="rounded-lg border overflow-hidden">
@@ -1526,7 +1460,7 @@ export default function CreateSaleInvoicePage() {
                                                 <span className="font-medium text-sm">
                                                     {hasBoq ? `Line ${g.srNo} — ${g.boq?.itemDescription ?? ""}` : "Line Items"}
                                                 </span>
-                                                <span className="text-sm font-medium tabular-nums">
+                                                <span className="text-sm font-medium">
                                                     {formatCurrency(groupAmount(g.indexes))}
                                                 </span>
                                             </div>
@@ -1537,7 +1471,8 @@ export default function CreateSaleInvoicePage() {
                                                         <TableHead className={hasBoq ? "w-[24%]" : "w-[44%]"}>Description</TableHead>
                                                         <TableHead className="w-[11%]">HSN/SAC</TableHead>
                                                         {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty (ref)</TableHead>}
-                                                        <TableHead className="w-[9%] text-right">{hasBoq ? "Mapped Qty" : "Qty"}</TableHead>
+                                                        <TableHead className="w-[9%] text-right">{hasBoq ? "Invoice Qty" : "Qty"}</TableHead>
+                                                        {hasBoq && <TableHead className="w-[9%] text-right">Issue Qty</TableHead>}
                                                         <TableHead className="w-[10%] text-right">Rate</TableHead>
                                                         <TableHead className="w-[7%] text-right">GST</TableHead>
                                                         {hasBoq && <TableHead className="w-[7%] text-right">Disc %</TableHead>}
@@ -1548,7 +1483,7 @@ export default function CreateSaleInvoicePage() {
                                                 <TableBody>
                                                     {g.indexes.length === 0 && (
                                                         <TableRow>
-                                                            <TableCell colSpan={hasBoq ? 10 : 7} className="text-center py-4 text-muted-foreground text-sm">
+                                                            <TableCell colSpan={hasBoq ? 11 : 7} className="text-center py-4 text-muted-foreground text-sm">
                                                                 No items mapped to this line.
                                                             </TableCell>
                                                         </TableRow>
@@ -1563,21 +1498,22 @@ export default function CreateSaleInvoicePage() {
                                                                 </span>
                                                             </TableCell>
                                                             <TableCell className="font-mono text-xs text-muted-foreground">{g.boq.hsnSac || "—"}</TableCell>
-                                                            <TableCell className="text-right tabular-nums">{g.boq.quantity}{g.boq.unit ? ` ${g.boq.unit}` : ""}</TableCell>
-                                                            <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
-                                                            <TableCell className="text-right tabular-nums">
+                                                            <TableCell className="text-right">{g.boq.quantity}{g.boq.unit ? ` ${g.boq.unit}` : ""}</TableCell>
+                                                            <TableCell className="text-right">{groupQty}{invoiceUnit ? ` ${invoiceUnit}` : ""}</TableCell>
+                                                            <TableCell className="text-right">{groupIssueQty}{inventoryUnit ? ` ${inventoryUnit}` : ""}</TableCell>
+                                                            <TableCell className="text-right">
                                                                 {formatCurrency(Number(g.boq.rate || 0))}
                                                             </TableCell>
-                                                            <TableCell className="text-right tabular-nums">
+                                                            <TableCell className="text-right">
                                                                 {Number(g.boq.gstRate || 0)}%
                                                             </TableCell>
-                                                            <TableCell className="text-right tabular-nums text-muted-foreground">
+                                                            <TableCell className="text-right text-muted-foreground">
                                                                 {groupDiscount}%
                                                             </TableCell>
-                                                            <TableCell className="text-right tabular-nums text-muted-foreground">
+                                                            <TableCell className="text-right text-muted-foreground">
                                                                 {formatCurrency(lineCalc?.discount ?? 0)}
                                                             </TableCell>
-                                                            <TableCell className="text-right tabular-nums font-medium">
+                                                            <TableCell className="text-right font-medium">
                                                                 {formatCurrency(lineCalc?.taxable ?? 0)}
                                                             </TableCell>
                                                         </TableRow>
@@ -1591,6 +1527,10 @@ export default function CreateSaleInvoicePage() {
                                                               : undefined;
                                                         const qty = Number(item?.qty ?? 0);
                                                         const rate = Number(item?.rate ?? 0);
+                                                        const issueQty =
+                                                            qty * Number(item?.conversionFactor ?? 1);
+                                                        const poRate = Number(linkedItem?.rate ?? rate);
+                                                        const poAmount = issueQty * poRate;
                                                         const discountPercent = Number(item?.discountPercent ?? 0);
                                                         const rowCalc = calculations.rowCalcs.get(index);
                                                         const rowDiscount = rowCalc?.discount ?? 0;
@@ -1609,27 +1549,33 @@ export default function CreateSaleInvoicePage() {
                                                                     {item.hsnSac || linkedItem?.hsnSac || g.boq?.hsnSac || "—"}
                                                                 </TableCell>
                                                                 {hasBoq && <TableCell />}
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {qty} {item.unit || ""}
+                                                                <TableCell className="text-right">
+                                                                    {qty} {item.unit || g.boq?.unit || ""}
                                                                 </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatCurrency(rate)}
+                                                                {hasBoq && (
+                                                                    <TableCell className="text-right">
+                                                                        {qty * Number(item?.conversionFactor ?? 1)}{" "}
+                                                                        {item.inventoryUnit || linkedItem?.unit || item.unit || ""}
+                                                                    </TableCell>
+                                                                )}
+                                                                <TableCell className="text-right">
+                                                                    {formatCurrency(hasBoq ? poRate : rate)}
                                                                 </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
+                                                                <TableCell className="text-right">
                                                                     {Number(item?.gstRate || 0)}%
                                                                 </TableCell>
                                                                 {hasBoq && (
-                                                                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                                                                    <TableCell className="text-right text-muted-foreground">
                                                                         {discountPercent}%
                                                                     </TableCell>
                                                                 )}
                                                                 {hasBoq && (
-                                                                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                                                                    <TableCell className="text-right text-muted-foreground">
                                                                         {formatCurrency(rowDiscount)}
                                                                     </TableCell>
                                                                 )}
-                                                                <TableCell className="text-right tabular-nums font-medium">
-                                                                    {formatCurrency(rowCalc?.taxable ?? 0)}
+                                                                <TableCell className="text-right font-medium">
+                                                                    {formatCurrency(hasBoq ? poAmount : (rowCalc?.taxable ?? 0))}
                                                                 </TableCell>
                                                             </TableRow>
                                                         );
@@ -1722,7 +1668,7 @@ export default function CreateSaleInvoicePage() {
                                         </div>
                                         <div className="border-t pt-2 flex items-center justify-between">
                                             <span className="font-bold">Grand Total</span>
-                                            <span className="font-bold text-lg tabular-nums">{formatCurrency(grandTotal)}</span>
+                                            <span className="font-bold text-lg">{formatCurrency(grandTotal)}</span>
                                         </div>
                                     </div>
                                 </div>
