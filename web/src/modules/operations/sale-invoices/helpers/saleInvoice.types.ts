@@ -211,6 +211,7 @@ export interface WoBoqItem {
     itemDescription: string;
     itemCode?: string | null;
     hsnSac?: string | null;
+    unit?: string | null;
     quantity: string;
     rate: string;
     amount: string | null;
@@ -234,6 +235,7 @@ export interface ItemCodeReadinessBoqItem {
     itemDescription: string;
     itemCode: string | null;
     hsnSac: string | null;
+    unit?: string | null;
     quantity: string;
     rate: string;
     inventoryItemId: number | null;

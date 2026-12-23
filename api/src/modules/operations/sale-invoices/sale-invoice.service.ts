@@ -586,6 +586,7 @@ export class SaleInvoiceService {
                       itemDescription: woBillingBoq.itemDescription,
                       itemCode: sql<string | null>`COALESCE(NULLIF(${inventoryItems.itemCode}, ''), ${woBillingBoq.itemCode})`,
                       hsnSac: sql<string | null>`COALESCE(NULLIF(${inventoryItems.hsnCode}, ''), ${woBillingBoq.hsnSac})`,
+                      unit: woBillingBoq.unit,
                       quantity: woBillingBoq.quantity,
                       rate: woBillingBoq.rate,
                       inventoryItemId: woBillingBoq.inventoryItemId,
