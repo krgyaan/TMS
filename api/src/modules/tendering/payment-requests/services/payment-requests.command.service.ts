@@ -1259,7 +1259,7 @@ export class PaymentRequestsCommandService {
         }
         await tx
             .update(paymentInstruments)
-            .set({ makerRequestId, updatedAt: new Date() })
+            .set({ makerRequestId: String(makerRequestId), updatedAt: new Date() })
             .where(eq(paymentInstruments.id, instrumentId));
     }
 
