@@ -1128,7 +1128,6 @@ export class PaymentRequestsCommandService {
                     paymentAgainst: 'AU_5242',
                     paymentMode: 'PORTAL',
                     portalLink: portalLink || null,
-                    partyName: 'AU Bank Fixed Deposit',
                     billFiles: [],
                     remark: `Auto Maker Request for Surety Bond for ${tenderName} (${tenderNo}) — portal payment AU_5242`,
                     requestedBy: userId || 0,

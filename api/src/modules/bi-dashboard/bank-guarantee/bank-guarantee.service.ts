@@ -2095,7 +2095,6 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                     paymentMode: 'PORTAL',
                     amount: fdrValue.toFixed(2),
                     category: 'AU_5242',
-                    partyName: 'AU Bank Fixed Deposit',
                     portalLink: FDR_PORTAL_LINK,
                     billFiles: [],
                     remark: `Auto-created from BG request #${instrument.requestId} — FDR value portal payment AU_5242`,
