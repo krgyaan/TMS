@@ -808,7 +808,7 @@ export default function CreateSaleInvoicePage() {
                                                     </h5>
                                                     {g.boq && (
                                                         <p className="text-xs text-muted-foreground">
-                                                            BOQ Qty {g.boq.quantity} · Rate{" "}
+                                                            BOQ Qty {g.boq.quantity}{g.boq.unit ? ` ${g.boq.unit}` : ""} · Rate{" "}
                                                             {formatCurrency(boqRate)} · Billed {lineCalc?.qty ?? groupQty}
                                                             {mappedLineGross != null && ` = ${formatCurrency(mappedLineGross)}`}
                                                         </p>
@@ -861,7 +861,7 @@ export default function CreateSaleInvoicePage() {
                                                                     </span>
                                                                 </TableCell>
                                                                 <TableCell className="font-mono text-xs text-muted-foreground">{g.boq.hsnSac || "—"}</TableCell>
-                                                                <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
+                                                                <TableCell className="text-right tabular-nums">{g.boq.quantity}{g.boq.unit ? ` ${g.boq.unit}` : ""}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">
                                                                     {formatCurrency(boqRate)}
@@ -1567,7 +1567,7 @@ export default function CreateSaleInvoicePage() {
                                                                 </span>
                                                             </TableCell>
                                                             <TableCell className="font-mono text-xs text-muted-foreground">{g.boq.hsnSac || "—"}</TableCell>
-                                                            <TableCell className="text-right tabular-nums">{g.boq.quantity}</TableCell>
+                                                            <TableCell className="text-right tabular-nums">{g.boq.quantity}{g.boq.unit ? ` ${g.boq.unit}` : ""}</TableCell>
                                                             <TableCell className="text-right tabular-nums">{groupQty}</TableCell>
                                                             <TableCell className="text-right tabular-nums">
                                                                 {formatCurrency(Number(g.boq.rate || 0))}
