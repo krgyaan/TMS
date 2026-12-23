@@ -15,6 +15,37 @@ export interface ChequeDetails {
     chequeCourierPincode?: string;
 }
 
+export type PaymentRequestTab = "pending" | "maker_done" | "payment_done" | "rejected";
+
+export type PaymentRequestListSortField =
+    | "requestNo"
+    | "projectName"
+    | "partyName"
+    | "paymentAgainst"
+    | "paymentMode"
+    | "status"
+    | "requestedByName"
+    | "createdAt";
+
+export interface PaymentRequestListParams {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: PaymentRequestTab;
+    section?: "operations" | "accounts";
+    type?: "project" | "maker";
+    teamId?: number;
+    sortBy?: PaymentRequestListSortField;
+    sortOrder?: "asc" | "desc";
+}
+
+export interface PaymentRequestTabCounts {
+    pending: number;
+    maker_done: number;
+    payment_done: number;
+    rejected: number;
+}
+
 export interface PaymentRequestRow {
     id: number;
     projectId: number | null;
@@ -63,6 +94,8 @@ export interface PaymentRequestRow {
     poGrandTotal?: number | string;
     poTdsPercentage?: number | string;
     poTdsAmount?: number | string;
+    poTdsAlreadyDeducted?: number | string;
+    poOtherPaidAmount?: number | string;
     poAmountAfterTds?: number | string;
     poTotalPaymentRequested?: number | string;
     poTotalMakerDone?: number | string;
@@ -72,6 +105,8 @@ export interface PaymentRequestRow {
     vwoGrandTotal?: number | string;
     vwoTdsPercentage?: number | string;
     vwoTdsAmount?: number | string;
+    vwoTdsAlreadyDeducted?: number | string;
+    vwoOtherPaidAmount?: number | string;
     vwoAmountAfterTds?: number | string;
     vwoTotalPaymentRequested?: number | string;
     vwoTotalMakerDone?: number | string;

@@ -13,9 +13,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useAuth } from "@/contexts/AuthContext";
-import { useAllPaymentRequests, useRevertPaymentRequestStatus, useUpdatePaymentRequestStatus, useUploadPaymentInvoiceAfterPayment } from "@/hooks/api/useProjectPaymentRequests";
-import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
+import {
+    usePaymentRequestsList,
+    usePaymentRequestTabCounts,
+    useRevertPaymentRequestStatus,
+    useUpdatePaymentRequestStatus,
+    useUploadPaymentInvoiceAfterPayment,
+} from "@/hooks/api/useProjectPaymentRequests";
 import { formatDateTime } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { handleQueryError } from "@/lib/react-query";
@@ -24,9 +28,13 @@ import { useTeamFilter } from "@/hooks/useTeamFilter";
 import { referenceName } from "@/lib/id-utils";
 import { PaymentRequestDetailDialog } from "@/modules/operations/payment-requests/components/PaymentRequestDetailDialog";
 import { VendorPaymentDetailsDialog } from "@/modules/operations/vendor-dispatch/components/VendorPaymentDetailsDialog";
-import type { PaymentRequestRow } from "@/modules/operations/payment-requests/helpers/paymentRequest.types";
+import type {
+    PaymentRequestListSortField,
+    PaymentRequestRow,
+    PaymentRequestTab,
+} from "@/modules/operations/payment-requests/helpers/paymentRequest.types";
 import { computeRowTdsDisplay } from "@/modules/operations/payment-requests/helpers/tds-calculator";
-import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
+import type { ColDef, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { Ban, Banknote, CheckCircle2, Copy, Eye, RotateCcw, Search, Send, Undo2, Upload } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -34,7 +42,23 @@ import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { PAYMENT_AGAINST_LABELS, STATUS_CONFIG } from "./constants";
 
-type SubTab = "all" | "pending" | "payment_done" | "rejected";
+const PAYMENT_REQUEST_TABS: { key: PaymentRequestTab; label: string }[] = [
+    { key: "pending", label: "Pending" },
+    { key: "maker_done", label: "Maker Done" },
+    { key: "payment_done", label: "Payment Done" },
+    { key: "rejected", label: "Rejected" },
+];
+
+const SORTABLE_FIELDS: PaymentRequestListSortField[] = [
+    "requestNo",
+    "projectName",
+    "partyName",
+    "paymentAgainst",
+    "paymentMode",
+    "status",
+    "requestedByName",
+    "createdAt",
+];
 
 /** A revert may only go back to a status the request has already passed through. */
 const REVERT_TARGETS: Record<string, string[]> = {
@@ -46,14 +70,63 @@ const REVERT_TARGETS: Record<string, string[]> = {
 const CombinedPaymentRequestListPage: React.FC = () => {
     const location = useLocation();
     const { teamId } = useTeamFilter();
-    const { user, isSuperUser, isAdmin } = useAuth();
     const isOperationsSection = location.pathname.includes("/operations/");
-    const effectiveTeamId = isOperationsSection ? teamId : undefined;
-    const { data, isLoading } = useAllPaymentRequests(effectiveTeamId ?? undefined);
+    const section = isOperationsSection ? "operations" : "accounts";
+    const effectiveTeamId = isOperationsSection ? teamId : null;
+
+    const {
+        activeTab,
+        setActiveTab,
+        search,
+        setSearch,
+        debouncedSearch,
+        pagination,
+        setPagination,
+        sortModel,
+        handleSortChanged,
+        handlePageSizeChange,
+    } = usePersistentTableState<PaymentRequestTab>({
+        storageKey: `payment-requests-${section}`,
+        defaultTab: "pending",
+        tabParam: "tab",
+        defaultPageSize: 50,
+    });
+
+    const validActiveTab: PaymentRequestTab = PAYMENT_REQUEST_TABS.some(t => t.key === activeTab)
+        ? activeTab
+        : "pending";
+
+    useEffect(() => {
+        if (validActiveTab !== activeTab) {
+            setActiveTab(validActiveTab);
+        }
+    }, [activeTab, validActiveTab, setActiveTab]);
+
+    const sort = sortModel[0];
+    const sortBy = sort && SORTABLE_FIELDS.includes(sort.colId as PaymentRequestListSortField)
+        ? (sort.colId as PaymentRequestListSortField)
+        : undefined;
+
+    const { data, isLoading, isFetching } = usePaymentRequestsList({
+        page: pagination.pageIndex + 1,
+        limit: pagination.pageSize,
+        search: debouncedSearch || undefined,
+        status: validActiveTab,
+        section,
+        ...(effectiveTeamId ? { teamId: effectiveTeamId } : {}),
+        ...(sortBy && sort ? { sortBy, sortOrder: sort.sort } : {}),
+    });
+
+    const { data: tabCounts } = usePaymentRequestTabCounts({
+        search: debouncedSearch || undefined,
+        section,
+        ...(effectiveTeamId ? { teamId: effectiveTeamId } : {}),
+    });
+
+    const rows = useMemo(() => data?.data ?? [], [data]);
+    const totalRows = data?.meta?.total ?? 0;
+
     const updateStatusMutation = useUpdatePaymentRequestStatus();
-    const [gridApi, setGridApi] = useState<GridApi | null>(null);
-    const [search, setSearch] = useState("");
-    const debouncedSearch = useDebouncedSearch(search, 300);
 
     const [viewingId, setViewingId] = useState<number | null>(null);
 
@@ -64,11 +137,11 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const [paymentDetailsFallback, setPaymentDetailsFallback] = useState<PaymentRequestRow | null>(null);
     const paymentDetailsRow = useMemo(() => {
         if (paymentDetailsId == null) return null;
-        const row = ((data as PaymentRequestRow[] | undefined) ?? []).find(r => r.id === paymentDetailsId) ?? null;
+        const row = rows.find(r => r.id === paymentDetailsId) ?? null;
         // Prefer the refetched row, but fall back to the successful update response
         // so a failed list refetch cannot leave the dialog closed with no explanation.
         return row?.status === "payment_done" ? row : paymentDetailsFallback;
-    }, [data, paymentDetailsId, paymentDetailsFallback]);
+    }, [rows, paymentDetailsId, paymentDetailsFallback]);
     const [utrNumber, setUtrNumber] = useState("");
     const [rejectRow, setRejectRow] = useState<PaymentRequestRow | null>(null);
     const [rejectionReason, setRejectionReason] = useState("");
@@ -83,66 +156,6 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const [revertRemark, setRevertRemark] = useState("");
     const revertMutation = useRevertPaymentRequestStatus();
 
-    const rows = useMemo(() => (data ?? []) as PaymentRequestRow[], [data]);
-
-    const visibleRows = useMemo(() => {
-        const currentTeamId = user?.team?.id ?? null;
-        const currentUserId = user?.id ?? null;
-
-        const team5Categories = new Set([
-            'electricity', 'rent', 'emi', 'nbfc_oc_acc', 'loan_principal_return',
-            'AU_5242', 'AU_5180', 'AU_5190', 'AU_8316', 'AU_9589', 'AU_9284', 'amex_cc',
-        ]);
-        // 'imprest', 'others', 'communication', 'courier', 'asset_purchase', 'software', 'office_expenses',
-        // 'printing_stationary', 'office_maintenance', 'portal_renewal_charges', 'professional_charges'
-        const userAllowedCategories: Record<string, number[]> = {
-            salary: [13, 7, 21, 42, 26],
-            related_party: [13, 7, 21, 26],
-            investment: [13, 7, 21, 26],
-        };
-
-        return rows.filter((row) => {
-            // Hide po_approval_pending from accounts side
-            if (!isOperationsSection && row.status === "po_approval_pending") {
-                return false;
-            }
-            // Admins and Super Users always see every request, including
-            // restricted fixed-expense categories (electricity, rent, salary...).
-            if (isSuperUser || isAdmin) {
-                return true;
-            }
-            const category = row.paymentAgainst;
-            if (team5Categories.has(category)) {
-                return currentTeamId === 5 || currentUserId === 7 || currentUserId === 21 || currentUserId === 13;
-            }
-            const allowedUsers = userAllowedCategories[category];
-            if (allowedUsers) {
-                return currentUserId !== null && allowedUsers.includes(currentUserId);
-            }
-            return true;
-        });
-    }, [rows, user?.team?.id, user?.id, isOperationsSection, isSuperUser, isAdmin]);
-
-    const { activeTab: activeSubTab, setActiveTab: setActiveSubTab } = usePersistentTableState<SubTab>({
-        storageKey: "payment-requests-combined-subtab",
-        defaultTab: "all",
-        tabParam: "subtab",
-    });
-
-    const filteredRows = useMemo(() => {
-        if (activeSubTab === "all") return visibleRows;
-        if (activeSubTab === "payment_done") return visibleRows.filter((r) => r.status === "payment_done");
-        if (activeSubTab === "rejected") return visibleRows.filter((r) => r.status === "rejected");
-        return visibleRows.filter((r) => r.status === "pending" || r.status === "maker_done" || r.status === "po_approval_pending");
-    }, [visibleRows, activeSubTab]);
-
-    const subtabCounts = useMemo(() => ({
-        all: visibleRows.length,
-        pending: visibleRows.filter((r) => r.status === "pending" || r.status === "maker_done" || r.status === "po_approval_pending").length,
-        payment_done: visibleRows.filter((r) => r.status === "payment_done").length,
-        rejected: visibleRows.filter((r) => r.status === "rejected").length,
-    }), [visibleRows]);
-
     const revertStatusOptions: SelectOption[] = useMemo(
         () =>
             (revertRow ? REVERT_TARGETS[revertRow.status] ?? [] : []).map(key => ({
@@ -151,14 +164,6 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             })),
         [revertRow],
     );
-
-    const onGridReady = useCallback((event: GridReadyEvent<PaymentRequestRow>) => {
-        setGridApi(event.api);
-    }, []);
-
-    useEffect(() => {
-        gridApi?.setGridOption("quickFilterText", debouncedSearch || undefined);
-    }, [debouncedSearch, gridApi]);
 
     const handleView = useCallback((row: PaymentRequestRow) => setViewingId(row.id), []);
     const handleMakerDone = useCallback((row: PaymentRequestRow) => { setMakerDoneRow(row); setMakerDoneAmount(""); }, []);
@@ -446,25 +451,21 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     <div className="flex justify-between items-center gap-2">
                         <CardTitle className="text-base font-semibold">Payment Requests</CardTitle>
                     </div>
-                    <CardDescription>{filteredRows.length} request{filteredRows.length !== 1 ? "s" : ""} found</CardDescription>
-                    <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as SubTab)}>
+                    <CardDescription>{totalRows} request{totalRows !== 1 ? "s" : ""} found</CardDescription>
+                    <Tabs value={validActiveTab} onValueChange={(v) => setActiveTab(v as PaymentRequestTab)}>
                         <TabsList className="m-auto mb-0">
-                            <TabsTrigger value="all" className="data-[state=active]:shadow-md flex items-center gap-1">
-                                All
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.all}</Badge>
-                            </TabsTrigger>
-                            <TabsTrigger value="pending" className="data-[state=active]:shadow-md flex items-center gap-1">
-                                Pending
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.pending}</Badge>
-                            </TabsTrigger>
-                            <TabsTrigger value="payment_done" className="data-[state=active]:shadow-md flex items-center gap-1">
-                                Payment Done
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.payment_done}</Badge>
-                            </TabsTrigger>
-                            <TabsTrigger value="rejected" className="data-[state=active]:shadow-md flex items-center gap-1">
-                                Rejected
-                                <Badge variant="secondary" className="text-xs">{subtabCounts.rejected}</Badge>
-                            </TabsTrigger>
+                            {PAYMENT_REQUEST_TABS.map((tab) => (
+                                <TabsTrigger
+                                    key={tab.key}
+                                    value={tab.key}
+                                    className="data-[state=active]:shadow-md flex items-center gap-1"
+                                >
+                                    <span className="font-semibold text-sm">{tab.label}</span>
+                                    <Badge variant="secondary" className="text-xs">
+                                        {tabCounts?.[tab.key] ?? 0}
+                                    </Badge>
+                                </TabsTrigger>
+                            ))}
                         </TabsList>
                     </Tabs>
                 </CardHeader>
@@ -472,13 +473,34 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     <div className="flex justify-end">
                         <div className="relative mb-4">
                             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input type="text" placeholder="Search ..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
+                            <Input
+                                type="text"
+                                placeholder="Search request no, party, project, PO/VWO ..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="pl-8 w-80"
+                            />
                         </div>
                     </div>
                     {isLoading ? (
                         <Skeleton className="h-64 w-full rounded-lg" />
                     ) : (
-                        <DataTable data={filteredRows} columnDefs={columns} onGridReady={onGridReady} gridOptions={{ pagination: true, paginationPageSize: 100, domLayout: "autoHeight" }} />
+                        <DataTable
+                            data={rows}
+                            columnDefs={columns}
+                            loading={isFetching}
+                            manualPagination
+                            rowCount={totalRows}
+                            paginationState={pagination}
+                            onPaginationChange={setPagination}
+                            onPageSizeChange={handlePageSizeChange}
+                            showTotalCount
+                            showLengthChange
+                            gridOptions={{
+                                domLayout: "autoHeight",
+                                onSortChanged: handleSortChanged,
+                            }}
+                        />
                     )}
                 </CardContent>
             </Card>
