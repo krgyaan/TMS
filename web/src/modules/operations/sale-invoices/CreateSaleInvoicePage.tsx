@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
-import { useProjectInventory } from "@/hooks/api/usePurchaseOrders";
+import { useProjectInventory } from "@/hooks/api/useInventory";
 import { useAddWoAddress, useCreateSaleInvoice, useItemCodeReadiness, useWoBillingData } from "@/hooks/api/useSaleInvoices";
 import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useCreateTransporter, useTransporterOptions } from "@/hooks/api/useTransporters";
@@ -264,18 +264,35 @@ export default function CreateSaleInvoicePage() {
     const hasBoq = (woBillingData?.billingBoq?.length ?? 0) > 0;
     const boqRows = woBillingData?.billingBoq ?? [];
 
-    const inventoryItems = useMemo(
+    const inventoryItems = useMemo<ProjectInventoryItem[]>(
         () =>
-            (inventoryData?.items ?? []).filter(
-                (i: ProjectInventoryItem) => i.remainingQty > 0 && Boolean(i.itemCode?.trim()),
-            ),
+            (inventoryData?.items ?? [])
+                .map((stock) => ({
+                    id: stock.id,
+                    inventoryId: stock.id,
+                    purchaseOrderProductId: stock.sourcePoProductId ?? null,
+                    poId: stock.sourcePoId ?? 0,
+                    poNumber: stock.sourcePoNumber ?? "—",
+                    warehouseName: stock.warehouseName,
+                    warehouseType: stock.warehouseType,
+                    description: stock.itemName,
+                    itemCode: stock.itemCode ?? null,
+                    hsnSac: stock.hsn,
+                    unit: stock.unit || "NOS",
+                    qty: stock.qty,
+                    rate: stock.price,
+                    gstRate: Number(stock.gstRate ?? 0),
+                    remainingQty: stock.availableQty ?? Math.max(0, stock.remainingQty - Number(stock.reservedQty ?? 0)),
+                }))
+                .filter((stock) => stock.remainingQty > 0 && Boolean(stock.itemCode?.trim())),
         [inventoryData],
     );
 
     const usedProductIds = useMemo(() => {
         const set = new Set<number>();
         items.forEach((it) => {
-            if (it?.purchaseOrderProductId) set.add(Number(it.purchaseOrderProductId));
+            if (it?.inventoryId) set.add(Number(it.inventoryId));
+            else if (it?.purchaseOrderProductId) set.add(Number(it.purchaseOrderProductId));
         });
         return set;
     }, [items]);
@@ -462,10 +479,14 @@ export default function CreateSaleInvoicePage() {
             itemDescription: boq?.itemDescription ?? item.description,
             itemCode,
             qty: item.remainingQty,
+            inventoryQuantity: item.remainingQty,
+            conversionFactor: 1,
+            inventoryUnit: item.unit || "NOS",
             rate: boq ? Number(boq.rate || 0) : item.rate,
             gstRate: boq ? Number(boq.gstRate || 0) : item.gstRate,
             discountPercent: Number(existingDiscount) || 0,
-            purchaseOrderProductId: item.id,
+            purchaseOrderProductId: item.purchaseOrderProductId ?? item.id,
+            inventoryId: item.id,
             unit: item.unit || "NOS",
             hsnSac: hsnSac || undefined,
         } as any);
@@ -706,13 +727,10 @@ export default function CreateSaleInvoicePage() {
                                                         <TableHead className="w-[5%]"></TableHead>
                                                         <TableHead className="w-[5%]">SR</TableHead>
                                                         <TableHead className="w-[26%]">Description</TableHead>
-                                                        <TableHead className="w-[8%] text-right">BOQ Qty (ref)</TableHead>
+                                                        <TableHead className="w-[10%] text-right">BOQ Qty</TableHead>
+                                                        <TableHead className="w-[8%]">Unit</TableHead>
                                                         <TableHead className="w-[10%] text-right">Rate</TableHead>
-                                                        <TableHead className="w-[9%] text-right">Mapped Qty</TableHead>
-                                                        <TableHead className="w-[11%] text-right">Mapped Amount</TableHead>
                                                         <TableHead className="w-[7%] text-right">GST %</TableHead>
-                                                        <TableHead className="w-[9%] text-right">GST Amount</TableHead>
-                                                        <TableHead className="w-[10%] text-right">Total Amount</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
@@ -720,11 +738,6 @@ export default function CreateSaleInvoicePage() {
                                                         const checked = selectedLineSrNos.includes(b.srNo);
                                                         const rate = Number(b.rate || 0);
                                                         const gstRate = Number(b.gstRate || 0);
-                                                        const lineCalc = calculations.lines.get(b.srNo);
-                                                        const mapped = (lineCalc?.qty ?? 0) > 0;
-                                                        const mappedAmount = lineCalc?.gross ?? 0;
-                                                        const gstAmount = lineCalc?.gst ?? 0;
-                                                        const totalAmount = lineCalc?.total ?? 0;
                                                         return (
                                                             <TableRow
                                                                 key={b.id}
@@ -739,28 +752,17 @@ export default function CreateSaleInvoicePage() {
                                                                 <TableCell className="font-mono text-sm">{b.srNo}</TableCell>
                                                                 <TableCell className="text-xs whitespace-normal [overflow-wrap:anywhere]">{b.itemDescription}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">{b.quantity}</TableCell>
+                                                                <TableCell>{b.unit || "—"}</TableCell>
                                                                 <TableCell className="text-right tabular-nums">
                                                                     {formatCurrency(rate)}
                                                                 </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {mapped ? lineCalc?.qty ?? 0 : "–"}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {mapped ? formatCurrency(mappedAmount) : "–"}
-                                                                </TableCell>
                                                                 <TableCell className="text-right tabular-nums">{gstRate}%</TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {mapped ? formatCurrency(gstAmount) : "–"}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums font-medium">
-                                                                    {mapped ? formatCurrency(totalAmount) : "–"}
-                                                                </TableCell>
                                                             </TableRow>
                                                         );
                                                     })}
                                                     {boqRows.length === 0 && (
                                                         <TableRow>
-                                                            <TableCell colSpan={10} className="text-center py-6 text-muted-foreground">
+                                                            <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
                                                                 No billing BOQ lines found.
                                                             </TableCell>
                                                         </TableRow>
@@ -899,11 +901,11 @@ export default function CreateSaleInvoicePage() {
                                                         )}
                                                         {g.indexes.map((index, rowIndex) => {
                                                             const item = items[index] ?? {};
-                                                            const linkedItem = item.purchaseOrderProductId
-                                                                ? (inventoryData?.items ?? []).find(
-                                                                      (i: ProjectInventoryItem) => i.id === item.purchaseOrderProductId,
-                                                                  )
-                                                                : undefined;
+                                                            const linkedItem = item.inventoryId
+                                                                ? inventoryItems.find((i) => i.id === Number(item.inventoryId))
+                                                                : item.purchaseOrderProductId
+                                                                  ? inventoryItems.find((i) => i.purchaseOrderProductId === Number(item.purchaseOrderProductId))
+                                                                  : undefined;
                                                             const qty = Number(item?.qty ?? 0);
                                                             const rate = Number(item?.rate ?? 0);
                                                             const discountPercent = Number(item?.discountPercent ?? 0);
@@ -967,6 +969,13 @@ export default function CreateSaleInvoicePage() {
                                                                                             return;
                                                                                         }
                                                                                         fieldProps.onChange(v);
+                                                                                        if (item.inventoryId) {
+                                                                                            form.setValue(
+                                                                                                `items.${index}.inventoryQuantity` as any,
+                                                                                                next > 0 ? next : undefined,
+                                                                                                { shouldDirty: true, shouldValidate: true },
+                                                                                            );
+                                                                                        }
                                                                                     }}
                                                                                     min={0}
                                                                                     step={0.01}
@@ -1579,11 +1588,11 @@ export default function CreateSaleInvoicePage() {
                                                     )}
                                                     {g.indexes.map((index) => {
                                                         const item = items[index] ?? {};
-                                                        const linkedItem = item.purchaseOrderProductId
-                                                            ? (inventoryData?.items ?? []).find(
-                                                                  (i: ProjectInventoryItem) => i.id === item.purchaseOrderProductId,
-                                                              )
-                                                            : undefined;
+                                                        const linkedItem = item.inventoryId
+                                                            ? inventoryItems.find((i) => i.id === Number(item.inventoryId))
+                                                            : item.purchaseOrderProductId
+                                                              ? inventoryItems.find((i) => i.purchaseOrderProductId === Number(item.purchaseOrderProductId))
+                                                              : undefined;
                                                         const qty = Number(item?.qty ?? 0);
                                                         const rate = Number(item?.rate ?? 0);
                                                         const discountPercent = Number(item?.discountPercent ?? 0);

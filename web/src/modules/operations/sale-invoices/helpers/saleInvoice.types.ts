@@ -42,7 +42,11 @@ export interface CreateSaleInvoiceDTO {
 
 export interface SaleInvoiceItemDTO {
     lineItemSrNo: number;
-    purchaseOrderProductId: number;
+    purchaseOrderProductId?: number | null;
+    inventoryId?: number | null;
+    inventoryQuantity?: number | null;
+    inventoryUnit?: string | null;
+    conversionFactor?: number;
     srNo?: number;
     itemDescription: string;
     qty: number;
@@ -55,8 +59,12 @@ export interface SaleInvoiceItemDTO {
 
 export interface ProjectInventoryItem {
     id: number;
+    inventoryId?: number;
+    purchaseOrderProductId?: number | null;
     poId: number;
     poNumber: string;
+    warehouseName?: string | null;
+    warehouseType?: string | null;
     description: string;
     itemCode: string | null;
     hsnSac: string | null;
@@ -64,8 +72,9 @@ export interface ProjectInventoryItem {
     qty: number;
     rate: number;
     gstRate: number;
-    invoicedQty: number;
+    invoicedQty?: number;
     remainingQty: number;
+    availableQty?: number;
 }
 
 export type SaleInvoiceStatus =

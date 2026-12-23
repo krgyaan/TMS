@@ -3,6 +3,10 @@ import { z } from "zod";
 const saleInvoiceItemSchema = z.object({
     lineItemSrNo: z.number().int(),
     purchaseOrderProductId: z.number().int().positive(),
+    inventoryId: z.number().int().positive().optional(),
+    inventoryQuantity: z.number().positive().optional(),
+    inventoryUnit: z.string().optional(),
+    conversionFactor: z.number().positive().optional(),
     itemDescription: z.string().min(1, "Description is required"),
     itemCode: z.string().trim().min(1, "Item code is required"),
     qty: z.number().nullable().refine((v) => v !== null && v > 0, "Qty must be greater than 0"),

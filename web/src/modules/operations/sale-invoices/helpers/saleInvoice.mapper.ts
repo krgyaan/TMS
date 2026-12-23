@@ -109,6 +109,10 @@ export function mapSaleInvoiceFormToCreateDTO(
             .map((item) => ({
                 lineItemSrNo: item.lineItemSrNo,
                 purchaseOrderProductId: item.purchaseOrderProductId,
+                inventoryId: item.inventoryId,
+                inventoryQuantity: item.inventoryQuantity ?? item.qty!,
+                inventoryUnit: item.inventoryUnit ?? item.unit,
+                conversionFactor: item.conversionFactor ?? 1,
                 srNo: item.lineItemSrNo > 0 ? item.lineItemSrNo : undefined,
                 itemDescription: item.itemDescription,
                 qty: item.qty!,

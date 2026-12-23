@@ -42,11 +42,19 @@ export class InventoryService {
                 warehouseId: inventory.warehouseId,
                 warehouseType: warehouses.type,
                 warehouseName: warehouses.name,
+                inventoryItemId: inventory.inventoryItemId,
+                itemCode: inventory.itemCode,
                 itemName: inventory.itemName,
                 hsn: inventory.hsn,
+                unit: inventory.unit,
                 price: inventory.price,
+                gstRate: inventory.gstRate,
                 qty: inventory.qty,
                 remainingQty: inventory.remainingQty,
+                reservedQty: inventory.reservedQty,
+                sourcePoId: inventory.sourcePoId,
+                sourcePoProductId: inventory.sourcePoProductId,
+                sourcePurchaseInvoiceId: inventory.sourcePurchaseInvoiceId,
                 sourcePoNumber: sql<string | null>`(
                     SELECT po.po_number
                     FROM ${inventoryMovements} im
@@ -66,8 +74,11 @@ export class InventoryService {
             items: rows.map(r => ({
                 ...r,
                 price: Number(r.price),
+                gstRate: Number(r.gstRate),
                 qty: Number(r.qty),
                 remainingQty: Number(r.remainingQty),
+                reservedQty: Number(r.reservedQty),
+                availableQty: Math.max(0, Number(r.remainingQty) - Number(r.reservedQty)),
             })),
         };
     }
@@ -181,7 +192,10 @@ export class InventoryService {
                 inventoryId: inventoryMovements.inventoryId,
                 projectId: inventoryMovements.projectId,
                 movementType: inventoryMovements.movementType,
+                direction: inventoryMovements.direction,
+                referenceType: inventoryMovements.referenceType,
                 referenceId: inventoryMovements.referenceId,
+                referenceLineId: inventoryMovements.referenceLineId,
                 warehouseId: inventoryMovements.warehouseId,
                 fromProjectId: inventoryMovements.fromProjectId,
                 toProjectId: inventoryMovements.toProjectId,
@@ -189,9 +203,13 @@ export class InventoryService {
                 toWarehouseId: inventoryMovements.toWarehouseId,
                 poId: inventoryMovements.poId,
                 qty: inventoryMovements.qty,
+                balanceAfter: inventoryMovements.balanceAfter,
                 price: inventoryMovements.price,
+                itemCode: inventoryMovements.itemCode,
                 itemName: inventoryMovements.itemName,
                 hsn: inventoryMovements.hsn,
+                unit: inventoryMovements.unit,
+                remarks: inventoryMovements.remarks,
                 createdBy: users.name,
                 createdAt: inventoryMovements.createdAt,
             })
@@ -204,6 +222,7 @@ export class InventoryService {
             items: rows.map(r => ({
                 ...r,
                 qty: Number(r.qty),
+                balanceAfter: r.balanceAfter == null ? null : Number(r.balanceAfter),
                 price: Number(r.price),
             })),
         };

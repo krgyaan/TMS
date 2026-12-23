@@ -10,8 +10,12 @@ import { resolveEntryWarehouseId } from "@/modules/operations/inventory/inventor
 
 export type ApprovalLine = {
     id: number;
+    inventoryItemId?: number | null;
+    itemCode?: string | null;
     description: string | null;
     hsnSac: string | null;
+    unit?: string | null;
+    gstRate?: string | number | null;
     qty: string | number;
     rate: string | number;
 };
@@ -21,6 +25,7 @@ export type MaterializeOptions = {
     projectId: number;
     warehouseId: number;
     referenceId: number;
+    purchaseInvoiceId?: number | null;
     lines: ApprovalLine[];
     createdBy?: number | null;
 };
@@ -45,7 +50,7 @@ export async function hasApprovalMovements(tx: DbInstance, docType: "po" | "vwo"
 }
 
 export async function materializeApprovalLines(tx: DbInstance, opts: MaterializeOptions): Promise<MaterializeResult> {
-    const { docType, projectId, warehouseId, referenceId, lines, createdBy = null } = opts;
+    const { docType, projectId, warehouseId, referenceId, purchaseInvoiceId = null, lines, createdBy = null } = opts;
     if (!projectId || !warehouseId || lines.length === 0) return { skipped: false, inserted: 0, updated: 0, movements: 0 };
 
     const movementType = docType === "po" ? "po_approval" : "vwo_approval";
@@ -61,8 +66,11 @@ export async function materializeApprovalLines(tx: DbInstance, opts: Materialize
 
     for (const line of lines) {
         const itemName = (line.description ?? "Unnamed item").slice(0, 255);
+        const itemCode = line.itemCode?.trim() || null;
         const hsn = line.hsnSac ?? "";
+        const unit = line.unit?.trim() || null;
         const price = Number(line.rate);
+        const gstRate = Number(line.gstRate ?? 0);
         const qty = Number(line.qty);
 
         const existingRows = await tx
@@ -72,25 +80,31 @@ export async function materializeApprovalLines(tx: DbInstance, opts: Materialize
                 and(
                     eq(inventory.projectId, projectId),
                     eq(inventory.warehouseId, warehouseId),
-                    eq(inventory.itemName, itemName),
+                    line.inventoryItemId
+                        ? eq(inventory.inventoryItemId, line.inventoryItemId)
+                        : eq(inventory.itemName, itemName),
                     sql`COALESCE(${inventory.hsn}, '') = COALESCE(${hsn}, '')`,
-                    eq(inventory.price, price.toString())
+                    eq(inventory.price, price.toString()),
+                    sql`COALESCE(${inventory.unit}, '') = COALESCE(${unit ?? ""}, '')`,
                 )
             )
             .then(rows => rows[0]);
 
         let inventoryId: number;
+        let balanceAfter: string;
         if (existingRows) {
+            const nextQty = Number(existingRows.remainingQty) + qty;
             const updatedRows = await tx
                 .update(inventory)
                 .set({
                     qty: (Number(existingRows.qty) + qty).toString(),
-                    remainingQty: (Number(existingRows.remainingQty) + qty).toString(),
+                    remainingQty: nextQty.toString(),
                     updatedAt: new Date(),
                 })
                 .where(eq(inventory.id, existingRows.id))
                 .returning();
             inventoryId = updatedRows[0].id;
+            balanceAfter = nextQty.toString();
             updated++;
         } else {
             const insertedRows = await tx
@@ -98,15 +112,24 @@ export async function materializeApprovalLines(tx: DbInstance, opts: Materialize
                 .values({
                     projectId,
                     warehouseId,
+                    inventoryItemId: line.inventoryItemId ?? null,
+                    itemCode,
                     itemName,
                     hsn,
+                    unit,
                     price: price.toString(),
+                    gstRate: gstRate.toFixed(2),
                     qty: qty.toString(),
                     remainingQty: qty.toString(),
+                    reservedQty: "0",
+                    sourcePoId: poId,
+                    sourcePoProductId: docType === "po" ? line.id : null,
+                    sourcePurchaseInvoiceId: purchaseInvoiceId,
                     lineItem: line.id,
                 })
                 .returning();
             inventoryId = insertedRows[0].id;
+            balanceAfter = qty.toString();
             inserted++;
         }
 
@@ -115,16 +138,24 @@ export async function materializeApprovalLines(tx: DbInstance, opts: Materialize
             projectId,
             warehouseId,
             movementType,
+            direction: "in",
+            referenceType: docType === "po" ? "po_receipt" : "vwo_receipt",
             referenceId,
+            referenceLineId: line.id,
+            idempotencyKey: `${movementType}:${referenceId}:${line.id}`,
             poId,
             fromProjectId: null,
             toProjectId: null,
             fromWarehouseId: null,
             toWarehouseId: null,
             qty: qty.toString(),
+            balanceAfter,
             price: price.toString(),
+            itemCode,
             itemName,
             hsn,
+            unit,
+            remarks: docType === "po" ? "PO items received on first purchase invoice" : "VWO items received",
             createdBy: createdBy ?? null,
         });
         movements++;
@@ -167,7 +198,21 @@ export async function assertPoInvoiceRemovable(tx: DbInstance, poId: number, inv
  * Materialize a PO's line items into inventory, but only when the PO is approved AND no
  * approval movements exist yet (idempotent). Warehouse is derived from the PO shipping address.
  */
-export async function tryMaterializePoInventory(tx: DbInstance, poId: number, createdBy?: number | null): Promise<MaterializeResult> {
+export async function getFirstPoPurchaseInvoiceId(tx: DbInstance, poId: number): Promise<number | null> {
+    const existing = await tx
+        .select({ id: purchaseInvoices.id })
+        .from(purchaseInvoices)
+        .where(and(eq(purchaseInvoices.purchaseOrderId, poId), isNull(purchaseInvoices.vendorWorkOrderId)))
+        .then(rows => rows[0]);
+    return existing?.id ?? null;
+}
+
+export async function tryMaterializePoInventory(
+    tx: DbInstance,
+    poId: number,
+    createdBy?: number | null,
+    purchaseInvoiceId?: number | null,
+): Promise<MaterializeResult> {
     const po = await tx
         .select()
         .from(purchaseOrders)
@@ -188,13 +233,23 @@ export async function tryMaterializePoInventory(tx: DbInstance, poId: number, cr
     const warehouseId = await resolveEntryWarehouseId(tx, po.projectId, {
         shippingAddress: po.shippingAddress,
         shipToName: po.shipToName,
+        shipToGst: po.shipToGst,
     });
+
+    const resolvedInvoiceId = purchaseInvoiceId ?? (await getFirstPoPurchaseInvoiceId(tx, poId));
+    if (resolvedInvoiceId) {
+        await tx
+            .update(inventory)
+            .set({ sourcePurchaseInvoiceId: resolvedInvoiceId })
+            .where(and(eq(inventory.sourcePoId, poId), isNull(inventory.sourcePurchaseInvoiceId)));
+    }
 
     return materializeApprovalLines(tx, {
         docType: "po",
         projectId: po.projectId,
         warehouseId,
         referenceId: po.id,
+        purchaseInvoiceId: resolvedInvoiceId,
         lines: products,
         createdBy: createdBy ?? po.poRaisedBy,
     });

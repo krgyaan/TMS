@@ -52,7 +52,11 @@ export const createSaleInvoiceSchema = z.object({
         .array(
             z.object({
                 lineItemSrNo: z.number().int().min(0, "Line item is required"),
-                purchaseOrderProductId: z.number(),
+                purchaseOrderProductId: z.number().nullable().optional(),
+                inventoryId: z.number().int().positive().optional(),
+                inventoryQuantity: z.number().positive().optional(),
+                inventoryUnit: z.string().optional(),
+                conversionFactor: z.number().positive().optional(),
                 srNo: z.number().optional(),
                 itemDescription: z.string().min(1, "Description is required"),
                 qty: z.number().positive("Qty must be greater than 0"),
