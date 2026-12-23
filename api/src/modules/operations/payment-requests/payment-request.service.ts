@@ -465,9 +465,10 @@ export class PaymentRequestService {
             ): Promise<{ actualTdsDeducted?: string; tdsReturn?: DocumentTdsReturn }> => {
                 if (tdsAmount == null) return {};
 
-                const [{ used }] = await tx
+                const [{ used, paid }] = await tx
                     .select({
                         used: sql<string>`COALESCE(SUM(${paymentRequests.actualTdsDeducted}::numeric), 0)`,
+                        paid: sql<string>`COALESCE(SUM(${paymentRequests.amount}::numeric), 0)`,
                     })
                     .from(paymentRequests)
                     .where(and(usedFilter, eq(paymentRequests.status, "payment_done"), ne(paymentRequests.id, existing.id)));
@@ -475,7 +476,13 @@ export class PaymentRequestService {
                 // Use the amount confirmed in this request when one was supplied;
                 // `existing.amount` would be the pre-update value.
                 const effectiveAmount = hasAmount ? (parsedAmount as number) : Number(existing.amount ?? 0);
-                const actualTds = computeTdsDeducted(effectiveAmount, Number(tdsPercentage ?? 0), Number(tdsAmount), Number(used));
+                const actualTds = computeTdsDeducted(
+                    effectiveAmount,
+                    Number(tdsPercentage ?? 0),
+                    Number(tdsAmount),
+                    Number(used),
+                    Number(paid)
+                );
                 // Always persist the capped value (including 0) whenever the
                 // document has a TDS budget, so the UI can distinguish "cap
                 // exhausted / no TDS due" from "never computed".
@@ -881,6 +888,8 @@ export class PaymentRequestService {
                 poTdsPercentage: purchaseOrders.tdsPercentage,
                 poTdsAmount: purchaseOrders.tdsAmount,
                 poAmountAfterTds: purchaseOrders.amountAfterTds,
+                poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                 poTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 poTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'maker_done'), 0)`,
                 poTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
@@ -890,6 +899,8 @@ export class PaymentRequestService {
                 vwoTdsPercentage: vendorWorkOrders.tdsPercentage,
                 vwoTdsAmount: vendorWorkOrders.tdsAmount,
                 vwoAmountAfterTds: vendorWorkOrders.amountAfterTds,
+                vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                 vwoTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 vwoTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'maker_done'), 0)`,
                 vwoTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
@@ -936,8 +947,12 @@ export class PaymentRequestService {
                 vwoNumber: vendorWorkOrders.woNumber,
                 poTdsPercentage: purchaseOrders.tdsPercentage,
                 poTdsAmount: purchaseOrders.tdsAmount,
+                poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                 vwoTdsPercentage: vendorWorkOrders.tdsPercentage,
                 vwoTdsAmount: vendorWorkOrders.tdsAmount,
+                vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                 fixedExpenseId: fixedExpenses.id,
                 fixedExpenseAmountType: fixedExpenses.amountType,
             })
@@ -962,8 +977,12 @@ export class PaymentRequestService {
                 vwoNumber: vendorWorkOrders.woNumber,
                 poTdsPercentage: purchaseOrders.tdsPercentage,
                 poTdsAmount: purchaseOrders.tdsAmount,
+                poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                 vwoTdsPercentage: vendorWorkOrders.tdsPercentage,
                 vwoTdsAmount: vendorWorkOrders.tdsAmount,
+                vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
             })
             .from(paymentRequests)
             .leftJoin(users, eq(paymentRequests.requestedBy, users.id))

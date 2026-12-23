@@ -63,6 +63,8 @@ export interface PaymentRequestRow {
     poGrandTotal?: number | string;
     poTdsPercentage?: number | string;
     poTdsAmount?: number | string;
+    poTdsAlreadyDeducted?: number | string;
+    poOtherPaidAmount?: number | string;
     poAmountAfterTds?: number | string;
     poTotalPaymentRequested?: number | string;
     poTotalMakerDone?: number | string;
@@ -72,6 +74,8 @@ export interface PaymentRequestRow {
     vwoGrandTotal?: number | string;
     vwoTdsPercentage?: number | string;
     vwoTdsAmount?: number | string;
+    vwoTdsAlreadyDeducted?: number | string;
+    vwoOtherPaidAmount?: number | string;
     vwoAmountAfterTds?: number | string;
     vwoTotalPaymentRequested?: number | string;
     vwoTotalMakerDone?: number | string;
