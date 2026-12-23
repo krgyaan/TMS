@@ -540,15 +540,16 @@ export default function CreateSaleInvoicePage() {
 
     const applyContact = (side: "billing" | "shipping", contact: (typeof woContacts)[number]) => {
         const phone = contact.phone || contact.phones?.[0] || "";
+        const displayName = contact.name || contact.email || `Contact ${contact.id}`;
 
         if (side === "billing") {
             setBillingContactId(String(contact.id));
-            form.setValue("billingContactPerson", contact.name || "");
+            form.setValue("billingContactPerson", displayName, { shouldDirty: true, shouldValidate: true });
             form.setValue("billingPhone", phone);
             form.setValue("billingEmail", contact.email || "");
         } else {
             setShippingContactId(String(contact.id));
-            form.setValue("shippingContactPerson", contact.name || "");
+            form.setValue("shippingContactPerson", displayName, { shouldDirty: true, shouldValidate: true });
             form.setValue("shippingPhone", phone);
         }
     };
@@ -1117,7 +1118,7 @@ export default function CreateSaleInvoicePage() {
                                         <SelectField
                                             control={form.control}
                                             name="selectedProjectManagerId"
-                                            label="Quick Fill from User"
+                                            label={<>Project Manager <span className="text-destructive">*</span></>}
                                             options={activeTeamMembers.map((user: User) => ({
                                                 id: String(user.id),
                                                 name: user.name || user.email || `User ${user.id}`,
@@ -1175,9 +1176,20 @@ export default function CreateSaleInvoicePage() {
                                                 name="billingAddress"
                                                 label={<>Address <span className="text-destructive">*</span></>}
                                             >
-                                                {(field) => <Textarea {...field} placeholder="Enter billing address" rows={3} />}
+                                                {(field) => (
+                                                    <Textarea
+                                                        {...field}
+                                                        placeholder="Enter billing address"
+                                                        rows={3}
+                                                        maxLength={100}
+                                                    />
+                                                )}
                                             </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="billingGst" label="GST Number">
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name="billingGst"
+                                                label={<>GST Number <span className="text-destructive">*</span></>}
+                                            >
                                                 {(field) => (
                                                     <Input
                                                         {...field}
@@ -1191,7 +1203,7 @@ export default function CreateSaleInvoicePage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="billingPin" label="PIN Code">
+                                            <FieldWrapper control={form.control} name="billingPin" label={<>PIN Code <span className="text-destructive">*</span></>}>
                                                 {(field) => (
                                                     <Input
                                                         {...field}
@@ -1202,11 +1214,13 @@ export default function CreateSaleInvoicePage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="billingStateName" label="State Name">
+                                            <FieldWrapper control={form.control} name="billingStateName" label={<>State Name <span className="text-destructive">*</span></>}>
                                                 {(field) => <Input {...field} placeholder="State name" />}
                                             </FieldWrapper>
                                             <div className="space-y-2">
-                                                <label className="text-sm font-medium">Contact Person</label>
+                                                <label className="text-sm font-medium">
+                                                    Contact Person <span className="text-destructive">*</span>
+                                                </label>
                                                 <div className="flex gap-2">
                                                     <Select
                                                         value={billingContactId}
@@ -1296,9 +1310,20 @@ export default function CreateSaleInvoicePage() {
                                                 name="shippingAddress"
                                                 label={<>Address <span className="text-destructive">*</span></>}
                                             >
-                                                {(field) => <Textarea {...field} placeholder="Enter shipping address" rows={3} />}
+                                                {(field) => (
+                                                    <Textarea
+                                                        {...field}
+                                                        placeholder="Enter shipping address"
+                                                        rows={3}
+                                                        maxLength={100}
+                                                    />
+                                                )}
                                             </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="shippingGst" label="GST Number">
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name="shippingGst"
+                                                label={<>GST Number <span className="text-destructive">*</span></>}
+                                            >
                                                 {(field) => (
                                                     <Input
                                                         {...field}
@@ -1312,7 +1337,7 @@ export default function CreateSaleInvoicePage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="shippingPin" label="PIN Code">
+                                            <FieldWrapper control={form.control} name="shippingPin" label={<>PIN Code <span className="text-destructive">*</span></>}>
                                                 {(field) => (
                                                     <Input
                                                         {...field}
@@ -1323,11 +1348,13 @@ export default function CreateSaleInvoicePage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <FieldWrapper control={form.control} name="shippingStateName" label="State Name">
+                                            <FieldWrapper control={form.control} name="shippingStateName" label={<>State Name <span className="text-destructive">*</span></>}>
                                                 {(field) => <Input {...field} placeholder="State name" />}
                                             </FieldWrapper>
                                             <div className="space-y-2">
-                                                <label className="text-sm font-medium">Contact Person</label>
+                                                <label className="text-sm font-medium">
+                                                    Contact Person <span className="text-destructive">*</span>
+                                                </label>
                                                 <div className="flex gap-2">
                                                     <Select
                                                         value={shippingContactId}
