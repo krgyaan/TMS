@@ -76,6 +76,28 @@ def test_single_403_does_not_open_the_breaker():
     assert client.messages.create.call_count == 2
 
 
+def test_400_credit_balance_error_maps_to_insufficient_credits_and_trips_breaker():
+    breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+    gateway = LLMGateway(circuit_breaker=breaker)
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    response = httpx.Response(400, request=request)
+    billing_err = anthropic.BadRequestError(
+        message="Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API.'}}",
+        response=response,
+        body=None,
+    )
+    client = _client(billing_err)
+
+    with pytest.raises(LLMGatewayError) as raised:
+        _call(gateway, client, max_retries=2)
+    assert raised.value.code == ErrorCode.INSUFFICIENT_CREDITS
+    assert raised.value.error_type == "insufficient_credits"
+    assert "credit balance is too low" in raised.value.message.lower()
+    assert raised.value.retryable is False
+    assert breaker.state == "open"
+    assert client.messages.create.call_count == 1
+
+
 def _sleeps_for_429(monkeypatch, flag, retry_after, budget=None):
     monkeypatch.setenv("LLM_HONOR_RETRY_AFTER", flag)
     slept = []

@@ -48,6 +48,7 @@ class ErrorCode:
     CIRCUIT_OPEN = "LLM_CIRCUIT_OPEN"             # Circuit breaker open
     API_ERROR = "LLM_API_ERROR"                   # Other 4xx / unknown API error
     MALFORMED_OUTPUT = "LLM_MALFORMED_OUTPUT"     # No usable tool output
+    INSUFFICIENT_CREDITS = "LLM_INSUFFICIENT_CREDITS"  # HTTP 400 billing/credit exhausted
 
 
 _PLACEHOLDER_PATTERNS = (
@@ -293,6 +294,22 @@ def classify_error(exc: Exception) -> LLMGatewayError:
             exc_class=exc_cls,
             retryable=True,
             trips_circuit_breaker=False,
+        )
+
+    if (
+        "credit balance is too low" in err_lower
+        or "insufficient credit" in err_lower
+        or "insufficient_credits" in err_lower
+    ):
+        return LLMGatewayError(
+            code=ErrorCode.INSUFFICIENT_CREDITS,
+            error_type="insufficient_credits",
+            status=status_code or 400,
+            message="Anthropic API credit balance is too low (400 billing error); top up credits in Plans & Billing",
+            detail=err_str,
+            exc_class=exc_cls,
+            retryable=False,
+            trips_circuit_breaker=True,
         )
 
     return LLMGatewayError(
