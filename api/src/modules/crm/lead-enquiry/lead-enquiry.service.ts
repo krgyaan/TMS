@@ -379,6 +379,66 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         return `${prefix}${String(seq).padStart(3, '0')}`;
     }
 
+    /**
+     * Appends " (n)" to the base name when an enquiry or tender with the same
+     * name (or a suffixed variant of it) already exists, mirroring the
+     * de-duplication applied when creating normal tenders.
+     */
+    private async resolveUniqueTenderName(db: DbInstance, baseName: string): Promise<string> {
+        const trimmed = baseName.trim();
+        if (!trimmed) return baseName;
+
+        const escaped = trimmed.replace(/[\\%_]/g, '\\$&');
+        const [tenderRows, enquiryRows] = await Promise.all([
+            db
+                .select({ name: tenderInfos.tenderName })
+                .from(tenderInfos)
+                .where(
+                    or(
+                        eq(tenderInfos.tenderName, trimmed),
+                        like(tenderInfos.tenderName, `${escaped} (%)`),
+                    ),
+                ),
+            db
+                .select({ name: leadEnquiries.enqName })
+                .from(leadEnquiries)
+                .where(
+                    or(
+                        eq(leadEnquiries.enqName, trimmed),
+                        like(leadEnquiries.enqName, `${escaped} (%)`),
+                    ),
+                ),
+        ]);
+
+        const existingNames = [
+            ...tenderRows.map((row) => row.name),
+            ...enquiryRows.map((row) => row.name),
+        ];
+
+        let highestSuffix = 1;
+        let baseExists = false;
+        const suffixPattern = / \((\d+)\)$/;
+
+        for (const rawName of existingNames) {
+            const name = (rawName ?? '').trim();
+            if (!name) continue;
+            if (name === trimmed) {
+                baseExists = true;
+                continue;
+            }
+            const match = name.match(suffixPattern);
+            if (!match) continue;
+            const prefix = name.slice(0, name.length - match[0].length).trim();
+            if (prefix === trimmed) {
+                highestSuffix = Math.max(highestSuffix, Number(match[1]));
+            }
+        }
+
+        if (!baseExists && highestSuffix === 1) return trimmed;
+        const next = Math.max(baseExists ? 2 : 1, highestSuffix + 1);
+        return `${trimmed} (${next})`;
+    }
+
     private async createLinkedTender(
         db: DbInstance,
         params: {
@@ -493,14 +553,17 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
         // 3. Generate Enquiry Number
         const enquiryNumber = await this.generateEnquiryNumber(db);
 
-        // 4. Insert lead enquiry with resolved values
+        // 4. Resolve a unique enquiry/tender name (same suffix for both)
+        const uniqueEnqName = await this.resolveUniqueTenderName(db, data.enqName);
+
+        // 5. Insert lead enquiry with resolved values
         const [newEnquiry] = await db
             .insert(leadEnquiries)
             .values({
                 leadId: data.leadId ?? null,
                 happyCallingId: data.happyCallingId ?? null,
                 team: data.team ?? null,
-                enqName: data.enqName,
+                enqName: uniqueEnqName,
                 organisationId,
                 itemId: data.itemId,
                 locationCode,
@@ -519,7 +582,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             })
             .returning();
 
-        // 5. Insert enquiry contacts
+        // 6. Insert enquiry contacts
         if (data.contacts && data.contacts.length > 0) {
             await db
                 .insert(leadContacts)
@@ -536,10 +599,10 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
                 );
         }
 
-        // 6. Create linked tender so the enquiry flows through the tender workflow
+        // 7. Create linked tender so the enquiry flows through the tender workflow
         const tender = await this.createLinkedTender(db, {
             team: data.team ?? null,
-            enqName: data.enqName,
+            enqName: uniqueEnqName,
             organisationId,
             itemId: data.itemId,
             enquiryNumber,
@@ -591,13 +654,16 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
             // 4. Generate Enquiry Number
             const enquiryNumber = await this.generateEnquiryNumber(tx);
 
-            // 5. Insert lead enquiry linked to the new lead
+            // 5. Resolve a unique enquiry/tender name (same suffix for both)
+            const uniqueEnqName = await this.resolveUniqueTenderName(tx, data.enqName);
+
+            // 6. Insert lead enquiry linked to the new lead
             const [enquiry] = await tx
                 .insert(leadEnquiries)
                 .values({
                     leadId: lead.id,
                     team: data.team ?? null,
-                    enqName: data.enqName,
+                    enqName: uniqueEnqName,
                     organisationId,
                     itemId: data.itemId,
                     locationCode,
@@ -616,7 +682,7 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
                 })
                 .returning();
 
-            // 6. Insert additional enquiry contacts (first contact populates the lead)
+            // 7. Insert additional enquiry contacts (first contact populates the lead)
             const extraContacts = data.contacts.slice(1);
             if (extraContacts.length > 0) {
                 await tx
@@ -634,10 +700,10 @@ async findById(id: number): Promise<LeadEnquiryWithNames> {
                     );
             }
 
-            // 7. Create linked tender so the enquiry flows through the tender workflow
+            // 8. Create linked tender so the enquiry flows through the tender workflow
             const tender = await this.createLinkedTender(tx, {
                 team: data.team ?? null,
-                enqName: data.enqName,
+                enqName: uniqueEnqName,
                 organisationId,
                 itemId: data.itemId,
                 enquiryNumber,

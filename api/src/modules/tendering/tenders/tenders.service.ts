@@ -796,40 +796,69 @@ export class TenderInfosService {
             await this.sendTenderUpdateEmail(currentTender, updatedTender, data, updatedBy);
         }
 
-        // START TIMER: If a team member is being assigned, start the info-sheet timer
+        // If a team member is being assigned, reassign the existing info-sheet timer
+        // (keeping its original timing) ONLY when the info sheet has not been filled yet.
         if (data.teamMember && currentTender.teamMember !== data.teamMember) {
             // Send WhatsApp notification to the (re)allocated team's group
             this.notifyTenderAllocatedWhatsapp(updatedTender ?? rows[0], data.teamMember);
 
             try {
-                this.logger.log(`Assigning team member — starting timer for tender ${id}`);
-                await this.timersService.startTimer({
-                    entityType: 'TENDER',
-                    entityId: id,
-                    stage: 'tender_info_sheet',
-                    userId: updatedBy,
-                    assignedUserId: data.teamMember,
-                    timerConfig: {
-                        type: 'FIXED_DURATION',
-                        durationHours: 72,
-                    },
-                    metadata: {
-                        createdBy: updatedBy,
-                        tenderNo: rows[0].tenderNo,
-                        dueDate: rows[0].dueDate,
-                    },
-                });
-                this.logger.log(`Started timer for tender ${id}`);
+                const infoSheetFilled = await this.isInfoSheetFilled(id);
+                if (infoSheetFilled) {
+                    this.logger.log(`Info sheet already filled for tender ${id} — skipping timer start/reassign`);
+                } else {
+                    const existingTimer = await this.timersService.getTimer('TENDER', id, 'tender_info_sheet');
+                    if (existingTimer && ['running', 'paused'].includes(existingTimer.status)) {
+                        this.logger.log(`Assigning team member — reassigning existing timer for tender ${id}`);
+                        await this.timersService.reassignTimer({
+                            entityType: 'TENDER',
+                            entityId: id,
+                            stage: 'tender_info_sheet',
+                            assignedUserId: data.teamMember,
+                            userId: updatedBy,
+                            reason: 'Tender reassigned to another team member',
+                        });
+                        this.logger.log(`Reassigned timer for tender ${id}`);
+                    } else {
+                        this.logger.log(`Assigning team member — starting info-sheet timer for tender ${id}`);
+                        await this.timersService.startTimer({
+                            entityType: 'TENDER',
+                            entityId: id,
+                            stage: 'tender_info_sheet',
+                            userId: updatedBy,
+                            assignedUserId: data.teamMember,
+                            timerConfig: {
+                                type: 'FIXED_DURATION',
+                                durationHours: 72,
+                            },
+                            metadata: {
+                                createdBy: updatedBy,
+                                tenderNo: rows[0].tenderNo,
+                                dueDate: rows[0].dueDate,
+                            },
+                        });
+                        this.logger.log(`Started timer for tender ${id}`);
+                    }
+                }
             } catch (error) {
                 if (error instanceof ConflictException) {
                     this.logger.warn(`Timer already running for tender ${id} — skipping`);
                 } else {
-                    this.logger.error(`Failed to start timer for tender ${id}:`, error);
+                    this.logger.error(`Failed to reassign/start timer for tender ${id}:`, error);
                 }
             }
         }
 
         return rows[0];
+    }
+
+    private async isInfoSheetFilled(tenderId: number): Promise<boolean> {
+        const [row] = await this.db
+            .select({ id: tenderInformation.id })
+            .from(tenderInformation)
+            .where(eq(tenderInformation.tenderId, tenderId))
+            .limit(1);
+        return Boolean(row);
     }
 
     async delete(id: number): Promise<void> {

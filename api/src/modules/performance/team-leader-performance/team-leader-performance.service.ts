@@ -4,8 +4,6 @@ import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { PerformanceQueryDto } from "../tender-executive-performance/zod/performance-query.dto";
 import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
-import { tenderResults } from "@/db/schemas/tendering/tender-result.schema";
-import { bidSubmissions } from "@/db/schemas/tendering/bid-submissions.schema";
 import { timerTrackers } from "@db/schemas/workflow/timer.schema";
 import { TenderListQuery } from "../tender-executive-performance/zod/tender.dto";
 import { TenderOutcomeStatus } from "../tender-executive-performance/zod/stage-performance.type";
@@ -30,18 +28,25 @@ const TL_STAGES = [
     {
         stageKey: "tender_approval",
         timerName: "tender_approval",
-        resolveDeadline: tender => tender.dueDate,
         tlStage: true,
     },
     {
         stageKey: "costing_sheet_approval",
         timerName: "costing_sheet_approval",
-        resolveDeadline: tender => tender.dueDate,
         tlStage: true,
     },
 ] as const;
 
-type TLStageKey = (typeof TL_STAGES)[number]["stageKey"];
+export interface StageDrilldownItem {
+    tenderId: number;
+    tenderNo?: string | null;
+    tenderName?: string | null;
+    stageKey: string;
+    deadline?: Date | null;
+    completedAt?: Date | null;
+    daysOverdue?: number | null;
+    meta?: Record<string, string>;
+}
 
 function getWeekNumber(date: Date): number {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -73,13 +78,13 @@ export class TeamLeaderPerformanceService {
     constructor(
         @Inject(DRIZZLE)
         private readonly db: DbInstance
-    ) { }
+    ) {}
 
     /* =====================================================
        CONTEXT
     ===================================================== */
 
-    async getContext(query: PerformanceQueryDto) {
+    getContext(query: PerformanceQueryDto) {
         const { userId, fromDate, toDate } = query;
 
         return {
@@ -125,7 +130,6 @@ export class TeamLeaderPerformanceService {
         if (tenders.length === 0) return [];
 
         const tenderIds = tenders.map(t => t.id);
-        const tenderMap = new Map(tenders.map(t => [t.id, t]));
 
         /* ----------------------------------------
        3. Fetch TL Approval Timers
@@ -221,12 +225,12 @@ export class TeamLeaderPerformanceService {
                 overdue: number;
                 notApplicable: number;
                 drilldown: {
-                    done: any[];
-                    onTime: any[];
-                    late: any[];
-                    pending: any[];
-                    overdue: any[];
-                    notApplicable: any[];
+                    done: StageDrilldownItem[];
+                    onTime: StageDrilldownItem[];
+                    late: StageDrilldownItem[];
+                    pending: StageDrilldownItem[];
+                    overdue: StageDrilldownItem[];
+                    notApplicable: StageDrilldownItem[];
                 };
             }
         >();
@@ -258,7 +262,7 @@ export class TeamLeaderPerformanceService {
             const counter = counters.get(stage.stageKey);
             if (!counter) continue;
 
-            const tenderMeta = {
+            const tenderMeta: StageDrilldownItem = {
                 tenderId: stage.tenderId,
                 tenderNo: stage.tenderNo,
                 tenderName: stage.tenderName,
@@ -273,8 +277,8 @@ export class TeamLeaderPerformanceService {
                     stage.stageKey === "tender_approval"
                         ? { approvalType: "Tender Approval" }
                         : stage.stageKey === "costing_sheet_approval"
-                            ? { approvalType: "Costing Sheet Approval" }
-                            : {},
+                          ? { approvalType: "Costing Sheet Approval" }
+                          : {},
             };
 
             /* ---------- NOT APPLICABLE ---------- */
@@ -455,7 +459,7 @@ export class TeamLeaderPerformanceService {
                 id: t.id,
                 tenderNo: t.tenderNo ?? null,
                 tenderName: t.tenderName ?? null,
-                organizationName: String(t.organization) ?? null,
+                organizationName: t.organization != null ? String(t.organization) : null,
                 dueDate: t.dueDate,
                 value: Number(t.value ?? 0),
                 statusBucket: bucket,
@@ -611,7 +615,7 @@ export class TeamLeaderPerformanceService {
     ===================================================== */
 
     async getTrends(query: PerformanceQueryDto & { bucket?: "week" | "month" }) {
-        const { userId, fromDate, toDate, bucket = "week" } = query;
+        const { fromDate, toDate, bucket = "week" } = query;
 
         /* ----------------------------------------
        1️⃣ Fetch TL stage performance ONCE
