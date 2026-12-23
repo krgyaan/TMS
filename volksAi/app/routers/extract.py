@@ -736,6 +736,7 @@ def _format_field_object(
     has_atc: bool = False,
     raw_display_value: Optional[Any] = None,
     field_flags: Optional[List[Dict[str, Any]]] = None,
+    llm_evidence: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Transforms an extracted TMS DTO field into a structured object containing:
@@ -864,12 +865,71 @@ def _format_field_object(
             field_flags=flags_list,
         )
 
+    # 3. Build additive Workstream C evidence object & enforce safe nulling on unverified LLM values
+    if isinstance(llm_evidence, dict):
+        ev_status = llm_evidence.get("status", "unverified")
+        if ev_status == "unverified":
+            clean_value = None
+            confidence = "missing"
+            source = None
+            if not any(f.get("code") == "UNVERIFIED_LLM_VALUE" for f in flags_list):
+                flags_list.append({
+                    "code": "UNVERIFIED_LLM_VALUE",
+                    "severity": "warning",
+                    "message": f"LLM value rejected ({llm_evidence.get('reason') or 'unverified'})",
+                })
+        if llm_evidence.get("page_corrected") and not any(f.get("code") == "PAGE_CORRECTED" for f in flags_list):
+            flags_list.append({
+                "code": "PAGE_CORRECTED",
+                "severity": "info",
+                "message": f"Citation page corrected to {llm_evidence.get('page')}",
+            })
+        evidence_obj: Dict[str, Any] = {
+            "value": None if ev_status == "unverified" else clean_value,
+            "quote": llm_evidence.get("quote") or "",
+            "page": llm_evidence.get("page"),
+            "document": llm_evidence.get("document") or ("atc" if has_atc else "main"),
+            "verified": bool(llm_evidence.get("verified", False)) and ev_status != "unverified",
+            "repaired": bool(llm_evidence.get("repaired", False)),
+            "status": ev_status,
+        }
+        if ev_status == "unverified":
+            evidence_obj["rejected_value"] = llm_evidence.get("rejected_value")
+            evidence_obj["reason"] = llm_evidence.get("reason")
+    else:
+        src_main = sources_obj.get("main_tender") if isinstance(sources_obj, dict) else None
+        src_atc = sources_obj.get("atc") if isinstance(sources_obj, dict) else None
+        chosen = src_atc if (isinstance(src_atc, dict) and src_atc.get("snippet")) else src_main
+        ev_quote = (chosen.get("snippet") if isinstance(chosen, dict) else None) or sources_obj.get("snippet") or ""
+        ev_page = (chosen.get("page") if isinstance(chosen, dict) else None) or sources_obj.get("page")
+        ev_doc = "atc" if (chosen is src_atc and isinstance(src_atc, dict)) else "main"
+        if tms_key in RULE_DERIVED_FIELDS:
+            det_status = "rule_derived"
+        elif confidence == "not_applicable":
+            det_status = "not_applicable"
+        elif clean_value is None:
+            det_status = "missing"
+        elif ev_quote and ev_page is not None:
+            det_status = "verified"
+        else:
+            det_status = "unverified"
+        evidence_obj = {
+            "value": clean_value,
+            "quote": ev_quote,
+            "page": ev_page,
+            "document": ev_doc if ev_quote else None,
+            "verified": det_status == "verified",
+            "repaired": False,
+            "status": det_status,
+        }
+
     return {
         "value": clean_value,
         "confidence": confidence,
         "source": source,
         "sources": sources_obj,
         "flags": flags_list,
+        "evidence": evidence_obj,
     }
 
 
@@ -998,6 +1058,45 @@ async def extract_tender(
                     boq_path = boq_dest
                     logger.info(f"[EXTRACT_API] BOQ file saved to '{boq_dest}' ({len(boq_contents)} bytes)")
 
+                # Optional hash-keyed extraction cache (flag-gated, default OFF)
+                from app.services.llm_efficiency import (
+                    compute_extraction_cache_key,
+                    get_active_feature_flags,
+                    get_default_extraction_cache,
+                    is_extraction_cache_enabled,
+                )
+                from app.services.llm_gateway import get_role_configs
+
+                cache_key: Optional[str] = None
+                if is_extraction_cache_enabled():
+                    hash_parts = [contents]
+                    for p in atc_paths:
+                        hash_parts.append(p.read_bytes())
+                    if boq_path is not None:
+                        hash_parts.append(boq_path.read_bytes())
+                    cache_key = compute_extraction_cache_key(
+                        b"||".join(hash_parts),
+                        extraction_version="1.1.0",
+                        schema_version="1",
+                        active_flags=get_active_feature_flags(),
+                        role_models={k: v.model for k, v in get_role_configs().items()},
+                    )
+                    cached_resp = get_default_extraction_cache().get(cache_key)
+                    if cached_resp is not None:
+                        if isinstance(cached_resp.get("llm_diagnostics"), dict):
+                            cached_resp["llm_diagnostics"]["cache_hit"] = True
+                        from app.services.llm_observability import emit_request_summary_log
+
+                        emit_request_summary_log(
+                            request_id=request_id_ctx_var.get() or job_id,
+                            llm_usage=cached_resp.get("llm_usage"),
+                            latency_ms=int((time.time() - start_time) * 1000),
+                            error_codes=[],
+                            cache_hit=True,
+                        )
+                        logger.info("[EXTRACT_CACHE] Hit for '%s' (key=%s)", filename, cache_key[:12])
+                        return cached_resp
+
                 # Run orchestrator in threadpool to prevent blocking the async event loop
                 infosheet_data: Dict[str, Any] = await asyncio.to_thread(
                     ingest_parent_tender_pdf,
@@ -1014,6 +1113,22 @@ async def extract_tender(
                         has_atc_default=bool(atc_paths),
                         start_time=start_time,
                     )
+
+                if cache_key is not None:
+                    get_default_extraction_cache().set(cache_key, response)
+
+                from app.services.llm_observability import emit_request_summary_log
+
+                diag = response.get("llm_diagnostics") if isinstance(response.get("llm_diagnostics"), dict) else {}
+                err_codes = [diag["error_code"]] if diag.get("error_code") else []
+                emit_request_summary_log(
+                    request_id=request_id_ctx_var.get() or job_id,
+                    llm_usage=response.get("llm_usage"),
+                    latency_ms=response.get("processing_time_ms", 0),
+                    error_codes=err_codes,
+                    circuit_state=diag.get("circuit_state"),
+                    cache_hit=False,
+                )
 
                 logger.info(
                     f"[EXTRACT_API] Extraction complete for '{filename}' "
@@ -1063,6 +1178,7 @@ def _build_extract_response_from_infosheet(
     fields: Dict[str, Any] = {}
     missing_fields: List[str] = []
     field_flags_map: Dict[str, List[Dict[str, Any]]] = infosheet_data.get("_field_flags", {})
+    llm_evidence_map: Dict[str, Dict[str, Any]] = infosheet_data.get("_llm_evidence", {})
 
     for tms_key, dto_val in tms_dto.items():
         source_key = TMS_TO_SOURCE_KEY_MAP.get(tms_key)
@@ -1080,6 +1196,7 @@ def _build_extract_response_from_infosheet(
             has_atc=has_atc,
             raw_display_value=infosheet_data.get(source_key),
             field_flags=list(field_flags_map.get(tms_key, [])),
+            llm_evidence=llm_evidence_map.get(source_key) if source_key else None,
         )
         fields[tms_key] = field_obj
 
@@ -1090,6 +1207,38 @@ def _build_extract_response_from_infosheet(
         ):
             missing_fields.append(tms_key)
 
+    from app.services.evidence_verifier import build_verification_summary
+    from app.services.llm_gateway import get_default_gateway
+
+    unverified_fields = [
+        k for k, f in fields.items()
+        if isinstance(f.get("evidence"), dict)
+        and f["evidence"].get("status") == "unverified"
+        and (f["evidence"].get("rejected_value") is not None or any(fl.get("code") == "UNVERIFIED_LLM_VALUE" for fl in f.get("flags", [])))
+    ]
+    repaired_fields = [
+        k for k, f in fields.items()
+        if isinstance(f.get("evidence"), dict) and f["evidence"].get("status") == "repaired"
+    ]
+    last_err_obj = infosheet_data.get("_last_error")
+    llm_diagnostics = {
+        "status": infosheet_data.get("_llm_status", "ok"),
+        "error_code": last_err_obj.get("code") if isinstance(last_err_obj, dict) else None,
+        "circuit_state": get_default_gateway().circuit_breaker.state,
+        "unverified_fields": unverified_fields,
+        "repaired_fields": repaired_fields,
+        "verification_summary": infosheet_data.get("_llm_verification_summary")
+        or build_verification_summary({
+            k: f.get("evidence", {})
+            for k, f in fields.items()
+            if f.get("source") == "llm" or k in unverified_fields
+        }),
+    }
+
+    llm_diagnostics["llm_skipped"] = (
+        llm_diagnostics["status"] != "ok" or llm_diagnostics["error_code"] is not None
+    )
+
     processing_time_ms = int((time.time() - start_time) * 1000)
     response: Dict[str, Any] = {
         "extraction_version": "1.1.0",
@@ -1098,8 +1247,9 @@ def _build_extract_response_from_infosheet(
         "processing_time_ms": processing_time_ms,
         "llm_usage": infosheet_data.get("_llm_usage"),
         "llm_status": infosheet_data.get("_llm_status", "ok"),
+        "llm_diagnostics": llm_diagnostics,
         "failed_categories": infosheet_data.get("_failed_categories", []),
-        "last_error": infosheet_data.get("_last_error"),
+        "last_error": last_err_obj,
         "self_classified_atc": is_self_classified_atc,
         "has_atc": has_atc,
         "ambiguous_field_conflicts": ambiguous_field_conflicts,

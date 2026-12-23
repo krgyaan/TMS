@@ -22,6 +22,7 @@ build_infosheet_data(), or any existing extraction logic -- it only reads
 pricing constants from llm_field_resolver.py for cost accounting.
 """
 import logging
+from types import SimpleNamespace
 import os
 import re
 from typing import Any, Dict, List, Optional
@@ -270,19 +271,23 @@ def analyze_bidding_requirements(
     if not page_tagged_text or not page_tagged_text.strip():
         return {"requirements": [], "usage": None}
 
-    anthropic_key = (
-        api_key
-        or os.getenv("ANTHROPIC_API_KEY", "").strip()
-        or os.getenv("LLM_API_KEY", "").strip()
+    from app.services.llm_gateway import (
+        LLMGatewayError,
+        ErrorCode,
+        is_strict_output_checks_enabled,
+        output_problem,
+        classify_error,
+        get_default_gateway,
+        is_valid_api_key,
+        resolve_api_key,
     )
-    if not anthropic_key or "placeholder" in anthropic_key.lower() or "your_claude" in anthropic_key.lower():
+
+    anthropic_key = resolve_api_key(api_key)
+    if not is_valid_api_key(anthropic_key):
         raise RuntimeError(
             "FATAL: ANTHROPIC_API_KEY is not configured or is a placeholder. "
             "Anthropic Claude API key is required for bidding requirements analysis."
         )
-
-    import anthropic
-    client = anthropic.Anthropic(api_key=anthropic_key, timeout=timeout)
 
     library_documents = library_documents or []
     library_lines = [
@@ -294,41 +299,64 @@ def analyze_bidding_requirements(
     tool_spec = _build_requirements_tool_schema()
     tool_spec["cache_control"] = {"type": "ephemeral"}
 
+    from app.services.llm_efficiency import (
+        check_cache_prefix_floor,
+        compute_llm_cost_usd,
+        compute_output_utilization,
+        scope_large_document_text,
+    )
+
+    scoped_text, pages_sent = scope_large_document_text(page_tagged_text, role="role3")
+
     user_prompt = (
         "Company document library (match non-OEM requirements against these by id "
         "where a good meaning-based match exists):\n"
         f"{library_block}\n\n"
         "Page-tagged tender text (main tender pages, then ATC pages if present):\n"
         "--- START OF DOCUMENT TEXT ---\n"
-        f"{page_tagged_text}\n"
+        f"{scoped_text}\n"
         "--- END OF DOCUMENT TEXT ---"
     )
 
     resolved_model = model or ROLE_3_MODEL_DEFAULT
     logger.info(
         "[LLM_BIDDING_REQUIREMENTS][Role 3] Analyzing bidding requirements via Claude (%s), "
-        "%d library doc(s) supplied", resolved_model, len(library_documents),
+        "%d library doc(s) supplied, %d page(s) sent", resolved_model, len(library_documents), len(pages_sent),
     )
 
-    from app.core.timing import stage_timer, call_anthropic_with_replay
+    system_blocks = [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
+    check_cache_prefix_floor(role="role3", model=resolved_model, tools=[tool_spec], system=system_blocks)
+
+    gateway = get_default_gateway()
     try:
-        with stage_timer("llm_role3:bidding_requirements"):
-            response = call_anthropic_with_replay(
-                client.messages.create,
-                model=resolved_model,
-                max_tokens=ROLE_3_MAX_TOKENS,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
-                messages=[{"role": "user", "content": user_prompt}],
-                tools=[tool_spec],
-                tool_choice={"type": "tool", "name": "report_bidding_requirements"},
-            )
-    except Exception as exc:
-        status_code = getattr(exc, "status_code", None)
-        logger.error(
-            "[LLM_BIDDING_REQUIREMENTS][Role 3] Claude bidding requirements failed: class=%s, status=%s, detail=%s",
-            type(exc).__name__, status_code, exc
+        response = gateway.call_messages(
+            role="role3",
+            api_key=anthropic_key,
+            timeout=timeout,
+            stage_name="llm_role3:bidding_requirements",
+            model=resolved_model,
+            max_tokens=ROLE_3_MAX_TOKENS,
+            system=system_blocks,
+            messages=[{"role": "user", "content": user_prompt}],
+            tools=[tool_spec],
+            tool_choice={"type": "tool", "name": "report_bidding_requirements"},
         )
-        raise
+    except Exception as exc:
+        err = exc if isinstance(exc, LLMGatewayError) else classify_error(exc)
+        logger.error(
+            "[LLM_BIDDING_REQUIREMENTS][Role 3] Graceful degradation after Claude failure: code=%s type=%s status=%s msg=%s",
+            err.code, err.error_type, err.status, err.message,
+        )
+        return {
+            "requirements": [],
+            "annexures": [],
+            "rejectedAnnexures": [],
+            "truncated": False,
+            "usage": None,
+            "llm_status": err.error_type,
+            "error_code": err.code,
+            "last_error": err.to_dict(),
+        }
 
     usage: Optional[Dict[str, Any]] = None
     if hasattr(response, "usage") and response.usage:
@@ -337,11 +365,12 @@ def analyze_bidding_requirements(
         out_tok = int(getattr(u, "output_tokens", 0) or 0)
         cache_create = int(getattr(u, "cache_creation_input_tokens", 0) or 0)
         cache_read = int(getattr(u, "cache_read_input_tokens", 0) or 0)
-        cost = (
-            (in_tok / 1_000_000 * SONNET_5_INPUT_PRICE_PER_M)
-            + (out_tok / 1_000_000 * SONNET_5_OUTPUT_PRICE_PER_M)
-            + (cache_create / 1_000_000 * SONNET_5_CACHE_WRITE_5M_PER_M)
-            + (cache_read / 1_000_000 * SONNET_5_CACHE_READ_PER_M)
+        cost = compute_llm_cost_usd(
+            resolved_model,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_creation_tokens=cache_create,
+            cache_read_tokens=cache_read,
         )
         usage = {
             "model": getattr(response, "model", resolved_model),
@@ -350,15 +379,30 @@ def analyze_bidding_requirements(
             "cache_creation_tokens": cache_create,
             "cache_read_tokens": cache_read,
             "estimated_cost_usd": round(cost, 5),
+            "max_tokens": ROLE_3_MAX_TOKENS,
+            "output_utilization": compute_output_utilization(out_tok, ROLE_3_MAX_TOKENS),
         }
         logger.info(
             "[LLM_BIDDING_REQUIREMENTS][Role 3] Token usage: %d in / %d out (Est. cost: $%.5f USD)",
             in_tok, out_tok, cost,
         )
         logger.info(
-            "[LLM_SUMMARY] role=role3 model=%s calls=1 input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d cost_usd=%.6f status=ok",
+            "[LLM_SUMMARY] role=role3 model=%s calls=1 input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d est_cost_usd=%.6f status=ok",
             usage["model"], in_tok, out_tok, cache_create, cache_read, cost,
         )
+
+    bad_output = None
+    if is_strict_output_checks_enabled():
+        tool_input = next(
+            (getattr(b, "input", None) for b in response.content
+             if getattr(b, "type", "") == "tool_use" and getattr(b, "name", "") == "report_bidding_requirements"),
+            None,
+        )
+        bad_output = output_problem(response, tool_input)
+        if not bad_output and not isinstance(tool_input.get("requirements"), list):
+            bad_output = ErrorCode.MALFORMED_OUTPUT
+        if bad_output:
+            response = SimpleNamespace(content=[], stop_reason=getattr(response, "stop_reason", None))
 
     requirements: List[Dict[str, Any]] = []
     raw_annexures: Any = []
@@ -398,5 +442,7 @@ def analyze_bidding_requirements(
         "annexures": annexures,
         "rejectedAnnexures": rejected_annexures,
         "truncated": truncated,
+        **({"error_code": bad_output} if bad_output else {}),
         "usage": usage,
+        "_pages_sent": pages_sent,
     }
