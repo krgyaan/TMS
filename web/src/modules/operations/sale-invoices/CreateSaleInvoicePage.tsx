@@ -226,7 +226,7 @@ export default function CreateSaleInvoicePage() {
     const woBasicDetailId = woBillingData?.woBasicDetailId ?? 0;
     const { data: woContacts = [] } = useWoContactsByBasicDetail(woBasicDetailId);
     const createWoContactMutation = useCreateWoContact();
-    const { data: inventoryData } = useProjectInventory(projectId);
+    const { data: inventoryData, isLoading: isInventoryLoading, isError: isInventoryError } = useProjectInventory(projectId);
     const { data: teamMembers = [] } = useGetTeamMembers(0);
     const createSIMutation = useCreateSaleInvoice();
     const addWoAddressMutation = useAddWoAddress();
@@ -268,10 +268,10 @@ export default function CreateSaleInvoicePage() {
         () =>
             (inventoryData?.items ?? [])
                 .map((stock) => ({
-                    id: stock.id,
-                    inventoryId: stock.id,
-                    purchaseOrderProductId: stock.sourcePoProductId ?? null,
-                    poId: stock.sourcePoId ?? 0,
+                    id: Number(stock.id),
+                    inventoryId: Number(stock.id),
+                    purchaseOrderProductId: stock.sourcePoProductId == null ? null : Number(stock.sourcePoProductId),
+                    poId: stock.sourcePoId == null ? 0 : Number(stock.sourcePoId),
                     poNumber: stock.sourcePoNumber ?? "—",
                     warehouseName: stock.warehouseName,
                     warehouseType: stock.warehouseType,
@@ -284,7 +284,7 @@ export default function CreateSaleInvoicePage() {
                     gstRate: Number(stock.gstRate ?? 0),
                     remainingQty: stock.availableQty ?? Math.max(0, stock.remainingQty - Number(stock.reservedQty ?? 0)),
                 }))
-                .filter((stock) => stock.remainingQty > 0 && Boolean(stock.itemCode?.trim())),
+                .filter((stock) => stock.remainingQty > 0),
         [inventoryData],
     );
 
@@ -465,9 +465,9 @@ export default function CreateSaleInvoicePage() {
     const appendToLine = (srNo: number, item: ProjectInventoryItem) => {
         if (usedProductIds.has(item.id)) return;
         const boq = hasBoq ? boqRows.find((b) => b.srNo === srNo) : undefined;
-        const itemCode = (boq?.itemCode || item.itemCode || "").trim();
+        const itemCode = (item.itemCode || boq?.itemCode || "").trim();
         if (!itemCode) {
-            toast.error("Select a PO item with an item code before adding it to the invoice.");
+            toast.error("Selected inventory item has no item code. Map the item code before adding it to the invoice.");
             return;
         }
         const hsnSac = (item.hsnSac || boq?.hsnSac || "").trim();
@@ -479,14 +479,13 @@ export default function CreateSaleInvoicePage() {
             itemDescription: boq?.itemDescription ?? item.description,
             itemCode,
             qty: item.remainingQty,
-            inventoryQuantity: item.remainingQty,
             conversionFactor: 1,
             inventoryUnit: item.unit || "NOS",
             rate: boq ? Number(boq.rate || 0) : item.rate,
             gstRate: boq ? Number(boq.gstRate || 0) : item.gstRate,
             discountPercent: Number(existingDiscount) || 0,
-            purchaseOrderProductId: item.purchaseOrderProductId ?? item.id,
-            inventoryId: item.id,
+            purchaseOrderProductId: Number(item.purchaseOrderProductId ?? item.id),
+            inventoryId: Number(item.id),
             unit: item.unit || "NOS",
             hsnSac: hsnSac || undefined,
         } as any);
@@ -826,9 +825,13 @@ export default function CreateSaleInvoicePage() {
                                                     onSelect={(inv) => appendToLine(g.srNo, inv)}
                                                     disabled={availableInventory.length === 0}
                                                     placeholder={
-                                                        availableInventory.length === 0
-                                                            ? "All available PO items are mapped"
-                                                            : "Choose an item to add..."
+                                                        isInventoryLoading
+                                                            ? "Loading inventory..."
+                                                            : isInventoryError
+                                                              ? "Failed to load inventory"
+                                                              : availableInventory.length === 0
+                                                                ? "No available inventory stock"
+                                                                : "Choose an item to add..."
                                                     }
                                                 />
                                             </div>
@@ -968,14 +971,7 @@ export default function CreateSaleInvoicePage() {
                                                                                             );
                                                                                             return;
                                                                                         }
-                                                                                        fieldProps.onChange(v);
-                                                                                        if (item.inventoryId) {
-                                                                                            form.setValue(
-                                                                                                `items.${index}.inventoryQuantity` as any,
-                                                                                                next > 0 ? next : undefined,
-                                                                                                { shouldDirty: true, shouldValidate: true },
-                                                                                            );
-                                                                                        }
+                                                                                        fieldProps.onChange(next > 0 ? next : null);
                                                                                     }}
                                                                                     min={0}
                                                                                     step={0.01}

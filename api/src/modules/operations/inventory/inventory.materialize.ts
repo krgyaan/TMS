@@ -1,4 +1,4 @@
-import { and, eq, ne, isNull, sql } from "drizzle-orm";
+import { and, eq, ne, isNull, sql, inArray } from "drizzle-orm";
 import { BadRequestException } from "@nestjs/common";
 import type { DbInstance } from "@/db";
 import { inventory } from "@/db/schemas/operations/inventory.schema";
@@ -7,6 +7,7 @@ import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { resolveEntryWarehouseId } from "@/modules/operations/inventory/inventory.warehouses";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 
 export type ApprovalLine = {
     id: number;
@@ -230,6 +231,29 @@ export async function tryMaterializePoInventory(
         .where(eq(purchaseOrderProducts.purchaseOrderId, poId));
     if (products.length === 0) return { skipped: true, inserted: 0, updated: 0, movements: 0 };
 
+    const masterIds = [
+        ...new Set(
+            products
+                .map((product) => product.inventoryItemId)
+                .filter((id): id is number => id != null),
+        ),
+    ];
+    const masterItems = masterIds.length > 0
+        ? await tx
+            .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, unit: inventoryItems.unit })
+            .from(inventoryItems)
+            .where(inArray(inventoryItems.id, masterIds))
+        : [];
+    const masterById = new Map(masterItems.map((item) => [item.id, item]));
+    const lines = products.map((product) => {
+        const master = product.inventoryItemId != null ? masterById.get(product.inventoryItemId) : undefined;
+        return {
+            ...product,
+            itemCode: master?.itemCode || product.itemCode,
+            unit: master?.unit || product.unit,
+        };
+    });
+
     const warehouseId = await resolveEntryWarehouseId(tx, po.projectId, {
         shippingAddress: po.shippingAddress,
         shipToName: po.shipToName,
@@ -250,7 +274,7 @@ export async function tryMaterializePoInventory(
         warehouseId,
         referenceId: po.id,
         purchaseInvoiceId: resolvedInvoiceId,
-        lines: products,
+        lines,
         createdBy: createdBy ?? po.poRaisedBy,
     });
 }
