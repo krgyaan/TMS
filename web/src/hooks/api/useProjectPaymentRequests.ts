@@ -1,5 +1,11 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { paymentRequestApi } from "@/services/api/payment-request.api";
+import type { PaginatedResult } from "@/types/api.types";
+import type {
+    PaymentRequestListParams,
+    PaymentRequestRow,
+    PaymentRequestTabCounts,
+} from "@/modules/operations/payment-requests/helpers/paymentRequest.types";
 
 /**
  * Payment requests are embedded in several other read models (PO/VWO detail,
@@ -14,10 +20,21 @@ export function invalidatePaymentRequestViews(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: ["tdsReturns"] });
 }
 
-export function useAllPaymentRequests(teamId?: number) {
-    return useQuery({
-        queryKey: ["payment-requests", "all", teamId],
-        queryFn: () => paymentRequestApi.getAll(teamId),
+export function usePaymentRequestsList(params: PaymentRequestListParams) {
+    return useQuery<PaginatedResult<PaymentRequestRow>>({
+        queryKey: ["payment-requests", "list", params],
+        queryFn: () => paymentRequestApi.getAll(params),
+        placeholderData: (previousData) => previousData,
+    });
+}
+
+export function usePaymentRequestTabCounts(
+    params: Pick<PaymentRequestListParams, "search" | "section" | "type" | "teamId">
+) {
+    return useQuery<PaymentRequestTabCounts>({
+        queryKey: ["payment-requests", "counts", params],
+        queryFn: () => paymentRequestApi.getCounts(params),
+        placeholderData: (previousData) => previousData,
     });
 }
 

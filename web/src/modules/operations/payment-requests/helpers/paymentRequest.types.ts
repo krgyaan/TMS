@@ -15,6 +15,37 @@ export interface ChequeDetails {
     chequeCourierPincode?: string;
 }
 
+export type PaymentRequestTab = "pending" | "maker_done" | "payment_done" | "rejected";
+
+export type PaymentRequestListSortField =
+    | "requestNo"
+    | "projectName"
+    | "partyName"
+    | "paymentAgainst"
+    | "paymentMode"
+    | "status"
+    | "requestedByName"
+    | "createdAt";
+
+export interface PaymentRequestListParams {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: PaymentRequestTab;
+    section?: "operations" | "accounts";
+    type?: "project" | "maker";
+    teamId?: number;
+    sortBy?: PaymentRequestListSortField;
+    sortOrder?: "asc" | "desc";
+}
+
+export interface PaymentRequestTabCounts {
+    pending: number;
+    maker_done: number;
+    payment_done: number;
+    rejected: number;
+}
+
 export interface PaymentRequestRow {
     id: number;
     projectId: number | null;
