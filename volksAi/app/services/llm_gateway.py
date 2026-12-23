@@ -47,6 +47,7 @@ class ErrorCode:
     NOT_CONFIGURED = "LLM_NOT_CONFIGURED"         # Missing or placeholder API key
     CIRCUIT_OPEN = "LLM_CIRCUIT_OPEN"             # Circuit breaker open
     API_ERROR = "LLM_API_ERROR"                   # Other 4xx / unknown API error
+    MALFORMED_OUTPUT = "LLM_MALFORMED_OUTPUT"     # No usable tool output
 
 
 _PLACEHOLDER_PATTERNS = (
@@ -92,6 +93,46 @@ def key_fingerprint(api_key: Optional[str]) -> Optional[str]:
     if not api_key or not api_key.strip():
         return None
     return hashlib.sha256(api_key.strip().encode("utf-8")).hexdigest()[:8]
+
+
+def is_strict_output_checks_enabled() -> bool:
+    return os.getenv("LLM_STRICT_OUTPUT_CHECKS", "false").lower() == "true"
+
+
+def output_problem(response: Any, tool_input: Any) -> Optional[str]:
+    """Error code if a tool response cannot be trusted, else None."""
+    if getattr(response, "stop_reason", None) == "max_tokens":
+        return ErrorCode.TRUNCATED
+    if not isinstance(tool_input, dict):
+        return ErrorCode.MALFORMED_OUTPUT
+    return None
+
+
+def output_error(code: str) -> Dict[str, Any]:
+    """Error dict for a bad model output, shaped like LLMGatewayError.to_dict()."""
+    return LLMGatewayError(
+        code=code,
+        error_type="bad_output",
+        message="Claude output was truncated or malformed; values discarded",
+    ).to_dict()
+
+
+def parse_retry_after_seconds(exc: Exception) -> Optional[float]:
+    """
+    Return the `retry-after` delay (seconds) from a 429 response, else None.
+    Only the delta-seconds form is read; anything else falls back to backoff.
+    The SDK runs with max_retries=0, so the gateway has to honor this itself.
+    """
+    if getattr(exc, "status_code", None) != 429:
+        return None
+    headers = getattr(getattr(exc, "response", None), "headers", None)
+    if headers is None:
+        return None
+    try:
+        seconds = float(headers.get("retry-after"))
+    except (TypeError, ValueError):
+        return None
+    return seconds if 0 <= seconds < float("inf") else None
 
 
 def resolve_api_key(explicit_key: Optional[str] = None) -> str:
@@ -635,6 +676,27 @@ class LLMGateway:
                     raise err from exc
 
                 sleep_sec = resolved_backoff * (2 ** attempt)
+                retry_after = (
+                    parse_retry_after_seconds(exc)
+                    if os.getenv("LLM_HONOR_RETRY_AFTER", "false").lower() == "true"
+                    else None
+                )
+                if retry_after is not None:
+                    # Never retry earlier than the server asked. If the wait does
+                    # not fit, give up now and keep the rate_limited status.
+                    max_wait = float(os.getenv("LLM_MAX_RETRY_AFTER_SEC", "60.0"))
+                    if time_budget_remaining_fn is not None:
+                        max_wait = min(max_wait, float(time_budget_remaining_fn()))
+                    if retry_after > max_wait:
+                        logger.warning(
+                            "[LLM_GATEWAY] role=%s code=%s retry_after=%.2fs exceeds max_wait=%.2fs; not retrying",
+                            role,
+                            err.code,
+                            retry_after,
+                            max_wait,
+                        )
+                        raise err from exc
+                    sleep_sec = retry_after
                 if time_budget_remaining_fn is not None:
                     remaining = float(time_budget_remaining_fn())
                     if remaining <= 0.0 or sleep_sec > remaining:

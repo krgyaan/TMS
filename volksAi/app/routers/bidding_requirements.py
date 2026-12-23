@@ -158,6 +158,9 @@ async def analyze_bidding_requirements_endpoint(
                 ],
                 "truncated": bool(result.get("truncated", False)),
                 "llm_usage": result.get("usage"),
+                # Present only when the Claude call failed, so an empty list is
+                # never mistaken for "no requirements found".
+                **{k: result[k] for k in ("llm_status", "error_code") if result.get("error_code") and k in result},
             }
 
     except HTTPException:

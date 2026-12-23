@@ -281,6 +281,8 @@ def get_active_feature_flags() -> Dict[str, str]:
         "LLM_ROLE3_SCOPED_INPUT",
         "LLM_ROLE4_SCOPED_INPUT",
         "LLM_EXTRACTION_CACHE_ENABLED",
+        "LLM_HONOR_RETRY_AFTER",
+        "LLM_STRICT_OUTPUT_CHECKS",
     )
     return {name: os.getenv(name, "") for name in flag_names}
 

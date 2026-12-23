@@ -1,3 +1,12 @@
 # Never commit real tender PDFs
 perf_samples/*.pdf
 perf_samples/**/*.pdf
+
+# Real labels and eval outputs stay local.
+# labels.example.json and labels.schema.json remain tracked.
+perf_samples/labels.json
+perf_samples/labels.pending.json
+perf_samples/eval_*.json
+
+# Agent notes and scratch scripts
+.agent/

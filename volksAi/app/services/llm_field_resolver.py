@@ -31,6 +31,13 @@ load_dotenv(ROOT_DIR / ".env.dev")
 load_dotenv(ROOT_DIR / ".env")
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+from app.services.llm_gateway import (
+    ErrorCode,
+    is_strict_output_checks_enabled,
+    output_error,
+    output_problem,
+)
+
 logger = logging.getLogger(__name__)
 
 # =============================================================================
@@ -1572,10 +1579,18 @@ class LLMFieldResolver:
                         continue
 
                     extracted_dict: Dict[str, Any] = {}
+                    tool_input: Any = None
                     for block in response.content:
                         if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "extract_missing_fields":
-                            extracted_dict = getattr(block, "input", {}) or {}
+                            tool_input = getattr(block, "input", None)
+                            extracted_dict = tool_input or {}
                             break
+
+                    if is_strict_output_checks_enabled():
+                        problem = output_problem(response, tool_input)
+                        if problem:
+                            cat_out["output_error"] = problem
+                            extracted_dict = {}
 
                     cat_out["extracted_dict"] = extracted_dict
                     for prompt_field, raw_entry in extracted_dict.items():
@@ -1595,6 +1610,12 @@ class LLMFieldResolver:
                             page = None
 
                         if raw_val is None:
+                            continue
+
+                        # A nested object is never a field value; formatting it would
+                        # turn it into text such as "{...}%".
+                        if isinstance(raw_val, dict) and is_strict_output_checks_enabled():
+                            cat_out["output_error"] = ErrorCode.MALFORMED_OUTPUT
                             continue
 
                         cat_out["fields"][display_key] = {
@@ -1637,6 +1658,13 @@ class LLMFieldResolver:
                         self.failed_categories.append(remaining_cat)
                 results["_failed_categories"] = list(self.failed_categories)
                 return False
+
+            if cat_out.get("output_error"):
+                # Recorded as a code only: llm_status is deliberately left unchanged.
+                self.last_error = output_error(cat_out["output_error"])
+                results["_last_error"] = self.last_error
+                if cat not in self.failed_categories:
+                    self.failed_categories.append(cat)
 
             results[f"_raw_tool_call_{cat}"] = cat_out["extracted_dict"]
             results[f"_scoped_text_{cat}"] = cat_out["scoped_text"]
@@ -1958,7 +1986,7 @@ class LLMFieldResolver:
 
         st1 = self.stages_usage.get("missing_field_fallback", {})
         logger.info(
-            "[LLM_SUMMARY] role=role1 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d cost_usd=%.6f status=%s",
+            "[LLM_SUMMARY] role=role1 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d est_cost_usd=%.6f status=%s",
             self.role1_model,
             st1.get("calls_count", 0),
             st1.get("input_tokens", 0),
@@ -2105,12 +2133,24 @@ class LLMFieldResolver:
 
             decisions_list: List[Dict[str, Any]] = []
             raw_role2_tool_call: Dict[str, Any] = {}
+            tool_input: Any = None
             for block in response.content:
                 if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "resolve_ambiguous_fields":
-                    input_data = getattr(block, "input", {}) or {}
+                    tool_input = getattr(block, "input", None)
+                    input_data = tool_input or {}
                     raw_role2_tool_call = input_data
                     decisions_list = input_data.get("decisions", [])
                     break
+
+            if is_strict_output_checks_enabled():
+                problem = output_problem(response, tool_input)
+                if not problem and not isinstance(tool_input.get("decisions"), list):
+                    problem = ErrorCode.MALFORMED_OUTPUT
+                if problem:
+                    self.last_error = output_error(problem)
+                    if "ambiguity_resolution" not in self.failed_categories:
+                        self.failed_categories.append("ambiguity_resolution")
+                    return {"_last_error": self.last_error}
 
             results: Dict[str, Dict[str, Any]] = {}
             if r2_pages_sent:
@@ -2173,7 +2213,7 @@ class LLMFieldResolver:
 
             st2 = self.stages_usage.get("ambiguity_resolution", {})
             logger.info(
-                "[LLM_SUMMARY] role=role2 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d cost_usd=%.6f status=%s",
+                "[LLM_SUMMARY] role=role2 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d est_cost_usd=%.6f status=%s",
                 self.role2_model,
                 st2.get("calls_count", 0),
                 st2.get("input_tokens", 0),

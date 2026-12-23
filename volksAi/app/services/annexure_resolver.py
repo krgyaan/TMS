@@ -26,6 +26,7 @@ tender_mapper.py, or any existing extraction logic -- it only reads pricing
 constants from llm_field_resolver.py for cost accounting.
 """
 import logging
+from types import SimpleNamespace
 import os
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -425,6 +426,9 @@ def identify_annexures(
 
     from app.services.llm_gateway import (
         LLMGatewayError,
+        ErrorCode,
+        is_strict_output_checks_enabled,
+        output_problem,
         classify_error,
         get_default_gateway,
         is_valid_api_key,
@@ -519,7 +523,7 @@ def identify_annexures(
             in_tok, out_tok, cost,
         )
         logger.info(
-            "[LLM_SUMMARY] role=role4 model=%s calls=1 input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d cost_usd=%.6f status=ok",
+            "[LLM_SUMMARY] role=role4 model=%s calls=1 input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d est_cost_usd=%.6f status=ok",
             resolved_model, in_tok, out_tok, cache_create, cache_read, cost,
         )
 
@@ -529,6 +533,19 @@ def identify_annexures(
             "[LLM_ANNEXURES][Role 4] Response hit max_tokens=%d; annexure list may be incomplete",
             ROLE_4_MAX_TOKENS,
         )
+
+    bad_output = None
+    if is_strict_output_checks_enabled():
+        tool_input = next(
+            (getattr(b, "input", None) for b in response.content
+             if getattr(b, "type", "") == "tool_use" and getattr(b, "name", "") == TOOL_NAME),
+            None,
+        )
+        bad_output = output_problem(response, tool_input)
+        if not bad_output and not isinstance(tool_input.get("annexures"), list):
+            bad_output = ErrorCode.MALFORMED_OUTPUT
+        if bad_output:
+            response = SimpleNamespace(content=[], stop_reason=getattr(response, "stop_reason", None))
 
     raw_annexures: Any = []
     for block in response.content:
@@ -545,6 +562,7 @@ def identify_annexures(
         "annexures": accepted,
         "rejected": rejected,
         "truncated": truncated,
+        **({"error_code": bad_output} if bad_output else {}),
         "usage": usage,
         "_pages_sent": pages_sent,
     }

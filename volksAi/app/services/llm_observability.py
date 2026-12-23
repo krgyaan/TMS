@@ -3,7 +3,14 @@ Grafana / Loki Structured Request Summary Logging (Workstream F — Observabilit
 
 Emits exactly ONE parseable JSON summary log line per extraction request containing:
   request_id, roles, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create,
-  cost_usd, latency_ms, error_codes, flags, circuit_state, cache_hit
+  est_cost_usd, latency_ms, error_codes, flags, circuit_state, cache_hit
+
+Cost and token numbers in logs are ESTIMATES, not billing data. Token counts
+are copied from the API `usage` field; est_cost_usd is computed locally from
+the price table in app/services/llm_efficiency.py::get_model_pricing(). That
+table is the one to update when prices change. (llm_field_resolver.py also has
+*_PRICE_PER_M constants under "MODEL IDENTIFIERS & PRICING CONSTANTS"; keep
+them in step.) The Anthropic Console is authoritative for spend.
 
 Strictly redacts secrets and never logs API keys or raw tender text/quotes.
 """
@@ -34,6 +41,16 @@ def _extract_roles_from_usage(llm_usage: Optional[Dict[str, Any]], explicit_role
     elif llm_usage.get("input_tokens") or llm_usage.get("output_tokens"):
         roles.append(str(llm_usage.get("role", "llm")))
     return roles
+
+
+def usage_for_log(usage: Any) -> Any:
+    """Copy of a usage dict with cost keys renamed to est_cost_usd, for logging only."""
+    if not isinstance(usage, dict):
+        return usage
+    return {
+        ("est_cost_usd" if k == "estimated_cost_usd" else k): usage_for_log(v)
+        for k, v in usage.items()
+    }
 
 
 def build_request_summary(
@@ -68,7 +85,7 @@ def build_request_summary(
         "tokens_out": tokens_out,
         "tokens_cache_read": tokens_cache_read,
         "tokens_cache_create": tokens_cache_create,
-        "cost_usd": cost_usd,
+        "est_cost_usd": cost_usd,
         "latency_ms": max(0, int(latency_ms)),
         "error_codes": clean_errors,
         "flags": clean_flags,

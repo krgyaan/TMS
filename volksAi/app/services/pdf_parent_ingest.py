@@ -203,6 +203,11 @@ def build_document_identity_check(
     return result
 
 
+def _field_decisions(ambig_decisions: Dict[str, Any]) -> List[Any]:
+    """Role 2 (field, decision) pairs, without internal "_" keys such as _pages_sent."""
+    return [(k, v) for k, v in ambig_decisions.items() if not k.startswith("_")]
+
+
 def _resolve_effective_llm_status(
     resolver_status: Optional[str],
     llm_result: Optional[Dict[str, Any]],
@@ -1294,7 +1299,7 @@ def ingest_parent_tender_pdf(
 
                         field_statuses = cast(Dict[str, str], infosheet_data.get("_info_sheet_statuses", {}))
 
-                        for f_name, decision in ambig_decisions.items():
+                        for f_name, decision in _field_decisions(ambig_decisions):
                             action = decision.get("action", "confirm")
                             resolved_val = decision.get("resolved_value")
                             reasoning = decision.get("reasoning", "")
@@ -1347,7 +1352,8 @@ def ingest_parent_tender_pdf(
                     usage_summary = resolver.get_usage_summary()
                     usage_summary["ambiguity_dispositions"] = ambig_dispositions
                     infosheet_data["_llm_usage"] = usage_summary
-                    logger.info("[LLM_USAGE] Summary for tender %s: %s", job_id, usage_summary)
+                    from app.services.llm_observability import usage_for_log
+                    logger.info("[LLM_USAGE] Estimated usage for tender %s: %s", job_id, usage_for_log(usage_summary))
 
                 elif missing_keys and not atc_full_text:
                     logger.info("[LLM_FALLBACK] Skipping LLM — no ATC text available (ATC not downloaded)")

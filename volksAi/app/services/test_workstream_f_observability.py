@@ -2,7 +2,7 @@
 Workstream F (Observability) unit tests:
   - One Grafana/Loki-friendly structured summary log line per request with all required fields:
     request_id, roles, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create,
-    cost_usd, latency_ms, error_codes, flags, circuit_state, cache_hit
+    est_cost_usd, latency_ms, error_codes, flags, circuit_state, cache_hit
   - JSON-parseable format with zero secrets, API keys, or raw tender text/quotes leaked
   - LLM failures emit at level=ERROR with stable LLM_* error codes
 """
@@ -56,7 +56,7 @@ def test_request_summary_log_has_all_required_fields_and_is_json_parseable(caplo
         "tokens_out",
         "tokens_cache_read",
         "tokens_cache_create",
-        "cost_usd",
+        "est_cost_usd",
         "latency_ms",
         "error_codes",
         "flags",
@@ -70,7 +70,7 @@ def test_request_summary_log_has_all_required_fields_and_is_json_parseable(caplo
     assert parsed["tokens_out"] == 150
     assert parsed["tokens_cache_read"] == 800
     assert parsed["tokens_cache_create"] == 400
-    assert parsed["cost_usd"] == pytest.approx(0.00234, abs=1e-6)
+    assert parsed["est_cost_usd"] == pytest.approx(0.00234, abs=1e-6)
     assert parsed["latency_ms"] == 432
     assert parsed["error_codes"] == ["LLM_TRUNCATED"]
     assert parsed["circuit_state"] == "closed"

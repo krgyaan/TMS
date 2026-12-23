@@ -1235,6 +1235,10 @@ def _build_extract_response_from_infosheet(
         }),
     }
 
+    llm_diagnostics["llm_skipped"] = (
+        llm_diagnostics["status"] != "ok" or llm_diagnostics["error_code"] is not None
+    )
+
     processing_time_ms = int((time.time() - start_time) * 1000)
     response: Dict[str, Any] = {
         "extraction_version": "1.1.0",

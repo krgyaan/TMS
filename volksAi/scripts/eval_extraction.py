@@ -136,7 +136,7 @@ def _summarize_group(entries_results: List[Dict[str, Any]]) -> Dict[str, Any]:
         "metrics": {
             "total_latency_ms": total_latency_ms,
             "avg_latency_ms": round(total_latency_ms / len(entries_results), 1) if entries_results else 0.0,
-            "total_cost_usd": round(total_cost_usd, 6),
+            "est_total_cost_usd": round(total_cost_usd, 6),
             "tokens_in": total_in,
             "tokens_out": total_out,
             "tokens_cache_read": total_cache_read,
@@ -217,7 +217,7 @@ def _print_table(title: str, group: Dict[str, Any]) -> None:
     )
     m = group["metrics"]
     print(
-        f"Metrics: avg_latency_ms={m['avg_latency_ms']} cost_usd=${m['total_cost_usd']:.5f} "
+        f"Metrics: avg_latency_ms={m['avg_latency_ms']} est_cost_usd=${m['est_total_cost_usd']:.5f} "
         f"tokens_in={m['tokens_in']} out={m['tokens_out']} cache_read={m['tokens_cache_read']} cache_create={m['tokens_cache_create']}"
     )
 
