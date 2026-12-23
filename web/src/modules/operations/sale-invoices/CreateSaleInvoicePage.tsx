@@ -24,9 +24,9 @@ import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { cn } from "@/lib/utils";
 import type { User } from "@/types/api.types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Plus, Trash2, Truck, UserCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Plus, Trash2, Truck } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { InventoryItemCombobox } from "./components/InventoryItemCombobox";
@@ -240,6 +240,8 @@ export default function CreateSaleInvoicePage() {
     const [billingContactId, setBillingContactId] = useState("");
     const [shippingContactId, setShippingContactId] = useState("");
     const [transporterQuery, setTransporterQuery] = useState("");
+    const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
+    const [qtyInputVersion, setQtyInputVersion] = useState<Record<number, number>>({});
 
     const form = useForm<SaleInvoiceFormValues>({
         resolver: zodResolver(saleInvoiceFormSchema) as any,
@@ -253,8 +255,10 @@ export default function CreateSaleInvoicePage() {
     });
 
     const fv = form.watch();
-    const items = fv.items ?? [];
-    const selectedLineSrNos = fv.selectedLineSrNos ?? [];
+    const watchedItems = useWatch({ control: form.control, name: "items" });
+    const watchedSelectedLineSrNos = useWatch({ control: form.control, name: "selectedLineSrNos" });
+    const items = watchedItems ?? fv.items ?? [];
+    const selectedLineSrNos = watchedSelectedLineSrNos ?? fv.selectedLineSrNos ?? [];
     const selectedBillingAddressId = fv.selectedBillingAddressId ?? "";
     const selectedShippingAddressId = fv.selectedShippingAddressId ?? "";
     const transporterId = fv.transporterId ?? "";
@@ -302,7 +306,7 @@ export default function CreateSaleInvoicePage() {
         [inventoryItems, usedProductIds],
     );
 
-    const calculations = useMemo(() => calculateSaleInvoice(items, boqRows), [items, boqRows]);
+    const calculations = calculateSaleInvoice(items, boqRows);
     const totals = calculations.totals;
 
     const grandTotal =
@@ -841,6 +845,15 @@ export default function CreateSaleInvoicePage() {
                                                             const unitsDiffer =
                                                                 invoiceUnit.trim().toUpperCase() !==
                                                                 stockUnit.trim().toUpperCase();
+                                                            const maxByBoq = g.boq ? Number(g.boq.quantity || 0) : Infinity;
+                                                            const maxByStock =
+                                                                linkedItem && conversionFactor > 0
+                                                                    ? linkedItem.remainingQty / conversionFactor
+                                                                    : Infinity;
+                                                            const maxInvoiceQty = Math.max(0, Math.min(maxByBoq, maxByStock));
+                                                            const maxInvoiceQtyLabel = Number.isFinite(maxInvoiceQty)
+                                                                ? Number(maxInvoiceQty.toFixed(4))
+                                                                : null;
                                                             const rate = Number(item?.rate ?? 0);
                                                             const issueQty = qty * conversionFactor;
                                                             const poRate = Number(linkedItem?.rate ?? rate);
@@ -893,30 +906,58 @@ export default function CreateSaleInvoicePage() {
                                                                             label=""
                                                                         >
                                                                             {(fieldProps) => (
-                                                                                <NumberInput
-                                                                                    value={fieldProps.value}
-                                                                                    onChange={(v) => {
-                                                                                        const next = Number(v ?? 0);
-                                                                                        if (g.boq && next > Number(g.boq.quantity || 0)) {
-                                                                                            toast.error(
-                                                                                                `Invoice quantity cannot exceed BOQ quantity (${g.boq.quantity}${invoiceUnit ? ` ${invoiceUnit}` : ""})`,
-                                                                                            );
-                                                                                            return;
-                                                                                        }
-                                                                                        const issueQty = next * conversionFactor;
-                                                                                        if (linkedItem && issueQty > linkedItem.remainingQty) {
-                                                                                            toast.error(
-                                                                                                `Issue quantity cannot exceed available inventory (${linkedItem.remainingQty} ${stockUnit})`,
-                                                                                            );
-                                                                                            return;
-                                                                                        }
-                                                                                        fieldProps.onChange(next > 0 ? next : null);
-                                                                                    }}
-                                                                                    min={0}
-                                                                                    step={0.01}
-                                                                                    placeholder="0"
-                                                                                    className="h-9 text-right"
-                                                                                />
+                                                                                <div className="space-y-1">
+                                                                                    <NumberInput
+                                                                                        key={`qty-${fields[index]?.id ?? index}-${qtyInputVersion[index] ?? 0}`}
+                                                                                        value={fieldProps.value}
+                                                                                        onChange={(v) => {
+                                                                                            const next = Number(v ?? 0);
+                                                                                            const issueQty = next * conversionFactor;
+                                                                                            const overBoq = g.boq && next > Number(g.boq.quantity || 0);
+                                                                                            const overStock = linkedItem && issueQty > linkedItem.remainingQty;
+
+                                                                                            if (overBoq || overStock) {
+                                                                                                const maxLabel =
+                                                                                                    maxInvoiceQtyLabel != null
+                                                                                                        ? ` (max ${maxInvoiceQtyLabel}${invoiceUnit ? ` ${invoiceUnit}` : ""})`
+                                                                                                        : "";
+                                                                                                const message = overBoq
+                                                                                                    ? `Invoice quantity cannot exceed BOQ quantity${maxLabel}`
+                                                                                                    : `Issue quantity cannot exceed available inventory (${linkedItem!.remainingQty} ${stockUnit})${maxLabel}`;
+                                                                                                setQtyErrors((prev) => ({ ...prev, [index]: message }));
+                                                                                                setQtyInputVersion((prev) => ({
+                                                                                                    ...prev,
+                                                                                                    [index]: (prev[index] ?? 0) + 1,
+                                                                                                }));
+                                                                                                toast.error(message);
+                                                                                                return;
+                                                                                            }
+
+                                                                                            setQtyErrors((prev) => {
+                                                                                                if (!(index in prev)) return prev;
+                                                                                                const nextErrors = { ...prev };
+                                                                                                delete nextErrors[index];
+                                                                                                return nextErrors;
+                                                                                            });
+                                                                                            fieldProps.onChange(next > 0 ? next : null);
+                                                                                        }}
+                                                                                        min={0}
+                                                                                        step={0.01}
+                                                                                        placeholder="0"
+                                                                                        className="h-9 text-right"
+                                                                                    />
+                                                                                    {maxInvoiceQtyLabel != null && (
+                                                                                        <p className="text-[10px] text-right text-muted-foreground">
+                                                                                            Max: {maxInvoiceQtyLabel}{" "}
+                                                                                            {invoiceUnit}
+                                                                                        </p>
+                                                                                    )}
+                                                                                    {qtyErrors[index] && (
+                                                                                        <p className="text-[10px] text-right text-destructive">
+                                                                                            {qtyErrors[index]}
+                                                                                        </p>
+                                                                                    )}
+                                                                                </div>
                                                                             )}
                                                                         </FieldWrapper>
                                                                     </TableCell>
@@ -1070,7 +1111,6 @@ export default function CreateSaleInvoicePage() {
 
                                 <div className="border rounded-lg border-dashed p-4 space-y-4">
                                     <h3 className="text-lg font-semibold flex items-center gap-2">
-                                        <UserCheck className="h-5 w-5" />
                                         Project Manager
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
