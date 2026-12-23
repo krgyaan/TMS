@@ -1085,6 +1085,15 @@ async def extract_tender(
                     if cached_resp is not None:
                         if isinstance(cached_resp.get("llm_diagnostics"), dict):
                             cached_resp["llm_diagnostics"]["cache_hit"] = True
+                        from app.services.llm_observability import emit_request_summary_log
+
+                        emit_request_summary_log(
+                            request_id=request_id_ctx_var.get() or job_id,
+                            llm_usage=cached_resp.get("llm_usage"),
+                            latency_ms=int((time.time() - start_time) * 1000),
+                            error_codes=[],
+                            cache_hit=True,
+                        )
                         logger.info("[EXTRACT_CACHE] Hit for '%s' (key=%s)", filename, cache_key[:12])
                         return cached_resp
 
@@ -1107,6 +1116,19 @@ async def extract_tender(
 
                 if cache_key is not None:
                     get_default_extraction_cache().set(cache_key, response)
+
+                from app.services.llm_observability import emit_request_summary_log
+
+                diag = response.get("llm_diagnostics") if isinstance(response.get("llm_diagnostics"), dict) else {}
+                err_codes = [diag["error_code"]] if diag.get("error_code") else []
+                emit_request_summary_log(
+                    request_id=request_id_ctx_var.get() or job_id,
+                    llm_usage=response.get("llm_usage"),
+                    latency_ms=response.get("processing_time_ms", 0),
+                    error_codes=err_codes,
+                    circuit_state=diag.get("circuit_state"),
+                    cache_hit=False,
+                )
 
                 logger.info(
                     f"[EXTRACT_API] Extraction complete for '{filename}' "
