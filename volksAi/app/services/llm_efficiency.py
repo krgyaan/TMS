@@ -46,16 +46,24 @@ def get_min_cacheable_tokens(model: str) -> int:
     return 1024
 
 
-def get_model_pricing(model: str) -> Dict[str, float]:
+def get_model_pricing(model: str, *, total_input_tokens: int = 0) -> Dict[str, float]:
     """
     Return per-million-token USD pricing for `model`:
       - 5m cache write = 1.25x base input
       - 1h cache write = 2.00x base input
-      - cache read = 0.05x for sonnet-5-5/5-6 and haiku-5-5; 0.10x for haiku-4-5 and sonnet-5
+      - cache read = 0.05x for sonnet-5-5/5-6; 0.10x for haiku-4-5, haiku-5-5, and sonnet-5
+      - claude-haiku-5-5 steps up above 100K input tokens ($0.10/$0.50 -> $0.50/$2.50,
+        5m/1h writes $0.125/$0.20 -> $0.625/$1.00, read 0.10x: $0.01 -> $0.05).
+
+    NOTE: 4.7+ tokenizers (Sonnet 5, Sonnet 5.5, Haiku 5.5) produce ~30% more tokens
+    than Haiku 4.5, so live A/B runs should verify prefix sizes via `client.messages.count_tokens()`.
     """
     m = (model or "").lower().strip()
     if "haiku-5-5" in m or "haiku-5.5" in m:
-        base_in, base_out, read_mult = 1.00, 5.00, 0.05
+        if total_input_tokens > 100_000:
+            base_in, base_out, read_mult = 0.50, 2.50, 0.10
+        else:
+            base_in, base_out, read_mult = 0.10, 0.50, 0.10
     elif "haiku" in m:
         base_in, base_out, read_mult = 1.00, 5.00, 0.10
     elif any(tag in m for tag in ("sonnet-5-5", "sonnet-5.5", "sonnet-5-6", "sonnet-5.6")):
@@ -83,7 +91,8 @@ def compute_llm_cost_usd(
     cache_write_ttl: str = "5m",
 ) -> float:
     """Compute exact estimated USD cost for a Claude call."""
-    p = get_model_pricing(model)
+    total_in = max(0, int(input_tokens)) + max(0, int(cache_creation_tokens)) + max(0, int(cache_read_tokens))
+    p = get_model_pricing(model, total_input_tokens=total_in)
     write_rate = p["cache_write_1h_per_m"] if cache_write_ttl == "1h" else p["cache_write_5m_per_m"]
     return (
         (max(0, int(input_tokens)) / 1_000_000.0) * p["input_per_m"]

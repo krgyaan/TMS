@@ -93,6 +93,28 @@ def test_per_model_pricing_cache_read_rates():
     )
     assert c_s55 == pytest.approx(0.10, abs=1e-6)
 
+    # claude-haiku-5-5 (<= 100K input): $0.10/M in, $0.50/M out, $0.01/M (0.10x) read
+    c_h55_std = compute_llm_cost_usd(
+        "claude-haiku-5-5",
+        input_tokens=50_000,
+        output_tokens=10_000,
+        cache_creation_tokens=0,
+        cache_read_tokens=50_000,
+    )
+    # 0.05*0.10 + 0.01*0.50 + 0.05*0.01 = 0.005 + 0.005 + 0.0005 = 0.0105
+    assert c_h55_std == pytest.approx(0.0105, abs=1e-6)
+
+    # claude-haiku-5-5 (> 100K input): $0.50/M in, $2.50/M out, $0.625/M 5m write, $0.05/M (0.10x) read
+    c_h55_long = compute_llm_cost_usd(
+        "claude-haiku-5-5",
+        input_tokens=100_000,
+        output_tokens=0,
+        cache_creation_tokens=0,
+        cache_read_tokens=100_000,
+    )
+    # 0.10*0.50 + 0.10*0.05 = 0.05 + 0.005 = 0.055
+    assert c_h55_long == pytest.approx(0.055, abs=1e-6)
+
     assert compute_output_utilization(400, 800) == 0.5
     assert compute_output_utilization(0, 0) == 0.0
 
