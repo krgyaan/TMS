@@ -155,6 +155,15 @@ export class SaleInvoiceController {
         return this.service.update(id, body, user.id);
     }
 
+    @Put(":id")
+    updateFull(
+        @Param("id", ParseIntPipe) id: number,
+        @Body() body: unknown,
+        @CurrentUser() user: ValidatedUser,
+    ) {
+        return this.service.updateFull(id, createSaleInvoiceSchema.parse(body), user.id);
+    }
+
     @Get(":id/pdf/versions")
     getPdfVersions(@Param("id", ParseIntPipe) id: number) {
         return this.service.getSaleInvoicePdfVersions(id);

@@ -126,6 +126,19 @@ export const useUpdateSaleInvoice = () => {
     });
 };
 
+export const useUpdateSaleInvoiceFull = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ id, ...data }: { id: number } & Record<string, any>) =>
+            saleInvoiceApi.updateSaleInvoiceFull(id, data),
+        onSuccess: data => {
+            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+            invalidateSaleInvoiceInventory(queryClient, data);
+        },
+    });
+};
+
 export const useRetrySaleInvoicePdf = () => {
     const queryClient = useQueryClient();
 

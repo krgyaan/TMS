@@ -70,6 +70,10 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.patch(`/${id}`, data);
     }
 
+    async updateSaleInvoiceFull(id: number, data: Record<string, any>): Promise<any> {
+        return this.put(`/${id}`, data);
+    }
+
     async submitTlApproval(
         id: number,
         data: { tlStatus: number; tlComment?: string; editFields?: unknown[]; rejectionFields?: unknown[]; vendorSend?: unknown },

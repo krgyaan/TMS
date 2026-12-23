@@ -2457,6 +2457,268 @@ export class SaleInvoiceService {
         return updated;
     }
 
+    async updateFull(id: number, body: CreateSaleInvoiceDto, userId: number) {
+        const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
+        if (!existing) throw new NotFoundException("Sale invoice not found");
+        const previousStatus = existing.status ?? "tl_pending";
+        if (!["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(previousStatus)) {
+            throw new BadRequestException("Only pending or rejected sale invoices can be edited");
+        }
+        const projectId = Number(existing.projectId);
+        if (Number(body.projectId) !== projectId) {
+            throw new BadRequestException("Project cannot be changed while editing a sale invoice");
+        }
+        const woDetailId = body.woDetailId ?? existing.woDetailId ?? null;
+        const boqBySrNo = new Map<number, any>();
+        if (woDetailId) {
+            const rows = await this.db.select().from(woBillingBoq).where(eq(woBillingBoq.woDetailId, woDetailId));
+            for (const row of rows) boqBySrNo.set(row.srNo, row);
+            for (const item of body.items) {
+                if (!boqBySrNo.has(item.lineItemSrNo)) {
+                    throw new BadRequestException(`Line item ${item.lineItemSrNo} does not exist in the WO Billing BOQ for this project`);
+                }
+            }
+        }
+
+        const oldItems = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+        const ownReservedByInventory = new Map<number, number>();
+        for (const item of oldItems) {
+            if (item.inventoryId != null && item.inventoryQuantity != null) {
+                ownReservedByInventory.set(
+                    Number(item.inventoryId),
+                    (ownReservedByInventory.get(Number(item.inventoryId)) ?? 0) + Number(item.inventoryQuantity),
+                );
+            }
+        }
+
+        const inventoryIds = body.items
+            .map((item) => (item.inventoryId != null ? Number(item.inventoryId) : null))
+            .filter((value): value is number => value != null);
+        const stockRows = inventoryIds.length > 0
+            ? await this.db.select().from(inventory).where(inArray(inventory.id, [...new Set(inventoryIds)]))
+            : [];
+        const inventoryById = new Map(stockRows.map((row) => [row.id, row]));
+
+        const seenKeys = new Set<string>();
+        const enrichedItems = body.items.map((item) => {
+            const key = item.inventoryId != null ? `inventory:${item.inventoryId}` : `po:${item.purchaseOrderProductId}`;
+            if (seenKeys.has(key)) throw new BadRequestException("The same inventory or PO item is mapped more than once");
+            seenKeys.add(key);
+            if (item.inventoryId == null) {
+                return {
+                    ...item,
+                    inventoryId: null,
+                    inventoryQuantity: Number(item.inventoryQuantity ?? item.qty),
+                    inventoryUnit: item.inventoryUnit || item.unit || null,
+                    conversionFactor: Number(item.conversionFactor ?? 1),
+                    purchaseRate: undefined as number | undefined,
+                };
+            }
+            const stock = inventoryById.get(Number(item.inventoryId));
+            if (!stock || stock.projectId !== projectId) {
+                throw new BadRequestException(`Inventory item "${item.itemDescription || item.inventoryId}" does not belong to this project`);
+            }
+            const conversionFactor = Number(item.conversionFactor ?? 1);
+            if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
+                throw new BadRequestException("Conversion factor must be greater than zero");
+            }
+            const inventoryQuantity = Number(item.inventoryQuantity ?? Number(item.qty) * conversionFactor);
+            if (!Number.isFinite(inventoryQuantity) || inventoryQuantity <= 0) {
+                throw new BadRequestException("Inventory issue quantity must be greater than zero");
+            }
+            const availableForEdit =
+                Number(stock.remainingQty) - Number(stock.reservedQty) + (ownReservedByInventory.get(stock.id) ?? 0);
+            if (inventoryQuantity > availableForEdit + 0.0001) {
+                throw new BadRequestException(
+                    `Insufficient stock for "${stock.itemName}" — available ${availableForEdit} ${stock.unit || ""}, requested ${inventoryQuantity}`,
+                );
+            }
+            return {
+                ...item,
+                purchaseOrderProductId: item.purchaseOrderProductId ?? stock.sourcePoProductId ?? null,
+                inventoryId: stock.id,
+                inventoryQuantity,
+                inventoryUnit: item.inventoryUnit || stock.unit || null,
+                conversionFactor,
+                purchaseRate: Number(stock.price),
+                unit: item.unit || stock.unit || null,
+                hsnSac: pickHsnSac(item.hsnSac, stock.hsn),
+                itemDescription: item.itemDescription || stock.itemName,
+            };
+        });
+
+        const resolvedItems = resolveSaleInvoiceItems(
+            enrichedItems.map((item) => ({
+                ...item,
+                qty: Number(item.qty),
+                rate: Number(item.rate),
+                gstRate: Number(item.gstRate),
+                discountPercent: Number(item.discountPercent ?? 0),
+            })),
+            boqBySrNo,
+            new Map(),
+        );
+
+        let totalPreGst = 0;
+        let totalGst = 0;
+        for (const item of resolvedItems) {
+            totalPreGst += item.taxableAmount;
+            totalGst += item.gstAmount;
+        }
+        const freight = Number(body.freight || 0);
+        const otherCharges = Number(body.otherCharges || 0);
+        const roundOff = Number(body.roundOff || 0);
+        const grandTotal = totalPreGst + totalGst + freight + otherCharges + roundOff;
+
+        let transporterSnapshot: { name?: string; phone?: string; gstNo?: string; address?: string } | null = null;
+        if (body.transporterId) {
+            const [transporter] = await this.db
+                .select()
+                .from(transporters)
+                .where(and(eq(transporters.id, body.transporterId), eq(transporters.status, true)));
+            if (!transporter) throw new BadRequestException("Selected transporter was not found or is inactive");
+            transporterSnapshot = {
+                name: transporter.name ?? undefined,
+                phone: transporter.phone ?? undefined,
+                gstNo: transporter.gstNo ?? undefined,
+                address: transporter.address ?? undefined,
+            };
+        }
+
+        await this.db.transaction(async (tx) => {
+            const now = new Date();
+            for (const item of oldItems) {
+                if (item.inventoryId == null || item.inventoryQuantity == null) continue;
+                const releaseQty = Number(item.inventoryQuantity);
+                await tx
+                    .update(inventory)
+                    .set({
+                        reservedQty: sql`GREATEST(${inventory.reservedQty} - ${releaseQty}, 0)`,
+                        updatedAt: now,
+                    })
+                    .where(eq(inventory.id, Number(item.inventoryId)));
+            }
+
+            await tx.delete(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+            for (const item of resolvedItems) {
+                if (item.inventoryId != null && item.inventoryQuantity != null) {
+                    const reserveQty = Number(item.inventoryQuantity);
+                    const reserved = await tx
+                        .update(inventory)
+                        .set({ reservedQty: sql`${inventory.reservedQty} + ${reserveQty}`, updatedAt: now })
+                        .where(
+                            and(
+                                eq(inventory.id, item.inventoryId),
+                                sql`${inventory.remainingQty} - ${inventory.reservedQty} >= ${reserveQty}`,
+                            ),
+                        )
+                        .returning({ id: inventory.id });
+                    if (reserved.length === 0) {
+                        throw new BadRequestException(`Insufficient available stock for "${item.itemDescription}"`);
+                    }
+                }
+                await tx.insert(saleInvoiceItems).values({
+                    saleInvoiceId: id,
+                    purchaseOrderProductId: item.purchaseOrderProductId != null ? Number(item.purchaseOrderProductId) : null,
+                    inventoryId: item.inventoryId,
+                    lineItemSrNo: item.lineItemSrNo,
+                    unit: item.unit || null,
+                    inventoryUnit: item.inventoryUnit,
+                    conversionFactor: item.conversionFactor.toString(),
+                    hsnSac: item.hsnSac || null,
+                    srNo: item.srNo,
+                    itemDescription: item.itemDescription,
+                    quantity: item.qty.toString(),
+                    inventoryQuantity: item.inventoryQuantity != null ? item.inventoryQuantity.toString() : null,
+                    rate: item.rate.toString(),
+                    amount: item.grossAmount.toString(),
+                    discountPercent: item.discountPercent.toString(),
+                    discountAmount: item.discountAmount.toString(),
+                    purchaseRate: item.purchaseRate.toString(),
+                    purchaseAmount: item.purchaseAmount.toString(),
+                    gstRate: item.gstRate.toString(),
+                    gstAmount: item.gstAmount.toString(),
+                    totalAmount: item.totalAmount.toString(),
+                });
+            }
+
+            await tx
+                .update(saleInvoices)
+                .set({
+                    woDetailId,
+                    invoiceDate: body.invoiceDate,
+                    projectManagerName: body.projectManagerName || null,
+                    projectManagerPhone: body.projectManagerPhone || null,
+                    projectManagerEmail: body.projectManagerEmail || null,
+                    billingCustomerName: body.billingCustomerName,
+                    billingAddress: body.billingAddress,
+                    billingGst: body.billingGst,
+                    billingPin: body.billingPin || null,
+                    billingStateName: body.billingStateName || null,
+                    billingPlaceOfSupply: body.billingPlaceOfSupply || null,
+                    billingContactPerson: body.billingContactPerson || null,
+                    billingPhone: body.billingPhone || null,
+                    billingEmail: body.billingEmail || null,
+                    billingPanNo: body.billingPanNo || null,
+                    billingAddressId: body.billingAddressId ?? null,
+                    shippingCustomerName: body.shippingCustomerName,
+                    shippingAddress: body.shippingAddress,
+                    shippingGst: body.shippingGst,
+                    shippingPin: body.shippingPin || null,
+                    shippingStateName: body.shippingStateName || null,
+                    shippingPlaceOfSupply: body.shippingPlaceOfSupply || null,
+                    shippingContactPerson: body.shippingContactPerson || null,
+                    shippingPhone: body.shippingPhone || null,
+                    shippingPanNo: body.shippingPanNo || null,
+                    shippingAddressId: body.shippingAddressId ?? null,
+                    transporterId: body.transporterId ?? null,
+                    transporterDetails: transporterSnapshot,
+                    transportVia: body.transportVia || null,
+                    dispatchFromName: body.dispatchFromName || null,
+                    dispatchFromAddress: body.dispatchFromAddress || null,
+                    dispatchFromGst: body.dispatchFromGst || null,
+                    dispatchVehicleNo: body.dispatchVehicleNo || null,
+                    dispatchLrNo: body.dispatchLrNo || null,
+                    freight: freight.toString(),
+                    otherCharges: otherCharges.toString(),
+                    roundOff: roundOff.toString(),
+                    totalPreGst: totalPreGst.toString(),
+                    totalGst: totalGst.toString(),
+                    grandTotal: grandTotal.toString(),
+                    remarks: body.remarks || null,
+                    status: "tl_pending",
+                    tlStatus: 0,
+                    tlComment: null,
+                    tlFeedback: null,
+                    accountsApprovalRemark: null,
+                    approvedBy: null,
+                    approvedAt: null,
+                    changesRemark: null,
+                    updatedAt: now,
+                    actionLogs: [
+                        ...(existing.actionLogs ?? []),
+                        {
+                            action: "sale_invoice_edited",
+                            data: { previousStatus },
+                            updatedBy: userId,
+                            updatedAt: now.toISOString(),
+                        },
+                    ],
+                })
+                .where(eq(saleInvoices.id, id));
+        });
+
+        this.logger.info(`Sale Invoice #${id} edited and resubmitted for TL review`);
+        const updated = await this.getById(id);
+        try {
+            const result = await this.generateSiPdf(updated, updated.items ?? []);
+            return { ...updated, pdfGeneration: { status: result.generated ? "generated" : "unchanged", version: result.version } };
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            return { ...updated, pdfGeneration: { status: "failed", message } };
+        }
+    }
+
     async updateBillingDetails(
         id: number,
         body: { billingCustomerName: string; billingAddress: string; billingGst: string; billingPin: string },

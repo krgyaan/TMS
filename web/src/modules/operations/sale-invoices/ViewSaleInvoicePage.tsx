@@ -22,7 +22,7 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
-import { AlertCircle, ArrowLeft, Banknote, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
+import { AlertCircle, ArrowLeft, Banknote, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, Pencil, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
@@ -238,6 +238,16 @@ const ViewSaleInvoicePage = () => {
                     <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
                 </div>
                 <div className="ml-auto flex items-center gap-2">
+                    {["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(si.status) && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/operations/sale-invoices/${siId}/edit`)}
+                        >
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Edit Invoice
+                        </Button>
+                    )}
                     <Button
                         size="sm"
                         variant="outline"
