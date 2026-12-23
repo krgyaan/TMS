@@ -32,6 +32,17 @@ const InfoSheetEditPage = () => {
         )
     }
 
+    if (!isTenderLoading && tender && tender.teamMember == null) {
+        return (
+            <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                    Assign a team member to this tender before filling the info sheet.
+                </AlertDescription>
+            </Alert>
+        )
+    }
+
     const isEnquiry = tender?.enquiryId != null;
 
     if (isEnquiry) {
