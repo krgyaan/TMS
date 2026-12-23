@@ -1176,14 +1176,28 @@ export default function CreateSaleInvoicePage() {
                                                 name="billingAddress"
                                                 label={<>Address <span className="text-destructive">*</span></>}
                                             >
-                                                {(field) => (
-                                                    <Textarea
-                                                        {...field}
-                                                        placeholder="Enter billing address"
-                                                        rows={3}
-                                                        maxLength={100}
-                                                    />
-                                                )}
+                                                {(field) => {
+                                                    const length = String(field.value ?? "").length;
+                                                    return (
+                                                        <div className="space-y-1">
+                                                            <Textarea
+                                                                {...field}
+                                                                placeholder="Enter billing address"
+                                                                rows={3}
+                                                            />
+                                                            <p
+                                                                className={cn(
+                                                                    "text-right text-xs",
+                                                                    length > 100
+                                                                        ? "text-destructive"
+                                                                        : "text-muted-foreground",
+                                                                )}
+                                                            >
+                                                                {length}/100
+                                                            </p>
+                                                        </div>
+                                                    );
+                                                }}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
@@ -1310,14 +1324,28 @@ export default function CreateSaleInvoicePage() {
                                                 name="shippingAddress"
                                                 label={<>Address <span className="text-destructive">*</span></>}
                                             >
-                                                {(field) => (
-                                                    <Textarea
-                                                        {...field}
-                                                        placeholder="Enter shipping address"
-                                                        rows={3}
-                                                        maxLength={100}
-                                                    />
-                                                )}
+                                                {(field) => {
+                                                    const length = String(field.value ?? "").length;
+                                                    return (
+                                                        <div className="space-y-1">
+                                                            <Textarea
+                                                                {...field}
+                                                                placeholder="Enter shipping address"
+                                                                rows={3}
+                                                            />
+                                                            <p
+                                                                className={cn(
+                                                                    "text-right text-xs",
+                                                                    length > 100
+                                                                        ? "text-destructive"
+                                                                        : "text-muted-foreground",
+                                                                )}
+                                                            >
+                                                                {length}/100
+                                                            </p>
+                                                        </div>
+                                                    );
+                                                }}
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
