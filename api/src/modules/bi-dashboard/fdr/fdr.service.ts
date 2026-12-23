@@ -16,6 +16,9 @@ import { statuses } from "@db/schemas/master/statuses.schema";
 import { teams } from "@db/schemas/master/teams.schema";
 import { instrumentBgDetails, instrumentChequeDetails, instrumentFdrDetails, paymentInstruments, paymentRequests } from "@db/schemas/tendering/payment-requests.schema";
 import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
+import { beneficiaries } from "@db/schemas/operations/beneficiaries.schema";
+import { paymentRequests as makerPaymentRequests } from "@db/schemas/operations/payment-requests.schema";
+import { MakerRequestService } from "@/modules/operations/maker-requests/maker-request.service";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
@@ -29,6 +32,7 @@ export class FdrService {
         private readonly followUpService: FollowUpService,
         private readonly notificationService: PaymentRequestsNotificationService,
         private readonly operationNotification: OperationNotificationService,
+        private readonly makerRequestService: MakerRequestService,
     ) {
         this.logger = this.appLogger.withContext(FdrService.name);
     }
@@ -637,6 +641,131 @@ export class FdrService {
         });
     }
 
+   
+    private async createFdrMakerRequests(instrumentId: number, requestedBy?: number): Promise<void> {
+        const createdIds: number[] = [];
+        const FDR_PORTAL_LINK = 'https://cib.au.bank.in/iCashProGUI/#/paypro/master/fixeddeposit/initiate';
+        try {
+            const [instrument] = await this.db
+                .select({
+                    id: paymentInstruments.id,
+                    makerRequestId: paymentInstruments.makerRequestId,
+                    amount: paymentInstruments.amount,
+                    requestId: paymentRequests.id,
+                    projectId: paymentRequests.projectId,
+                    tenderId: paymentRequests.tenderId,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .where(eq(paymentInstruments.id, instrumentId))
+                .limit(1);
+
+            if (!instrument || (instrument.makerRequestId && instrument.makerRequestId.trim() !== '')) {
+                return;
+            }
+
+            // BG-linked FDRs are handled by the BG maker flow; never duplicate.
+            const [linkedBg] = await this.db
+                .select({ id: paymentInstruments.id })
+                .from(paymentInstruments)
+                .where(and(
+                    eq(paymentInstruments.requestId, instrument.requestId),
+                    eq(paymentInstruments.instrumentType, 'BG'),
+                ))
+                .limit(1);
+            if (linkedBg) {
+                return;
+            }
+
+            if (!requestedBy) {
+                this.logger.warn(
+                    `FDR maker requests skipped for instrument ${instrumentId}: requestedBy missing`,
+                );
+                return;
+            }
+
+            const fdrValue = Number(instrument.amount) || 0;
+            if (!Number.isFinite(fdrValue) || fdrValue <= 0) {
+                this.logger.warn(
+                    `FDR maker requests skipped for instrument ${instrumentId}: FDR amount missing`,
+                );
+                return;
+            }
+
+            const [beneficiary] = await this.db
+                .select()
+                .from(beneficiaries)
+                .where(eq(beneficiaries.accountNumber, '2502245699295242'))
+                .limit(1);
+
+            if (!beneficiary) {
+                this.logger.warn(
+                    `FDR maker requests skipped for instrument ${instrumentId}: AU_5242 beneficiary not found`,
+                );
+                return;
+            }
+
+            const isProject = Number(instrument.projectId) > 0;
+            const isEmd = !isProject && Number(instrument.tenderId) > 0;
+            const sourceCategory = isProject ? 'AU_8316' : isEmd ? 'AU_9589' : 'AU_5190';
+
+            const createMaker = async (payload: Record<string, any>) => {
+                const created = await this.makerRequestService.create(payload, requestedBy);
+                createdIds.push(created.id);
+                return created;
+            };
+
+            // 1. Source account -> AU_5242, FDR amount
+            await createMaker({
+                paymentMode: 'BANK_TRANSFER',
+                amount: fdrValue.toFixed(2),
+                category: sourceCategory,
+                beneficiaryId: beneficiary.id,
+                partyName: beneficiary.name,
+                accountNumber: beneficiary.accountNumber,
+                bankName: beneficiary.bankName,
+                ifsc: beneficiary.ifsc,
+                billFiles: [],
+                remark: `Auto-created from FDR request #${instrument.requestId} — FDR value transfer ${sourceCategory} → AU_5242`,
+            });
+
+            // 2. AU_5242 -> fixed deposit portal link, FDR amount
+            await createMaker({
+                paymentMode: 'PORTAL',
+                amount: fdrValue.toFixed(2),
+                category: 'AU_5242',
+                partyName: 'AU Bank Fixed Deposit',
+                portalLink: FDR_PORTAL_LINK,
+                billFiles: [],
+                remark: `Auto-created from FDR request #${instrument.requestId} — FDR value portal payment AU_5242`,
+            });
+
+            await this.db
+                .update(paymentInstruments)
+                .set({ makerRequestId: createdIds.join(',') })
+                .where(eq(paymentInstruments.id, instrumentId));
+
+            this.logger.log(
+                `FDR maker requests [${createdIds.join(',')}] created for instrument ${instrumentId} (${sourceCategory})`,
+            );
+        } catch (error) {
+            if (createdIds.length > 0) {
+                try {
+                    await this.db
+                        .delete(makerPaymentRequests)
+                        .where(inArray(makerPaymentRequests.id, createdIds));
+                } catch (cleanupError) {
+                    this.logger.error(
+                        `FDR maker request cleanup failed for instrument ${instrumentId}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+                    );
+                }
+            }
+            this.logger.warn(
+                `FDR maker request creation failed for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
+    }
+
     async updateAction(instrumentId: number, body: Record<string, any>, user: any) {
         const [instrument] = await this.db.select().from(paymentInstruments).where(eq(paymentInstruments.id, instrumentId)).limit(1);
 
@@ -907,6 +1036,12 @@ export class FdrService {
                         );
                 }
             }
+        }
+
+        // Auto-create maker requests (FDR value transfer + fixed deposit portal)
+        // when the Accounts Form is accepted.
+        if (body.action === "accounts-form" && body.fdr_req === "Accepted") {
+            await this.createFdrMakerRequests(instrumentId, user?.id ?? user?.sub);
         }
 
         // Create the courier dispatch from the address captured at request time
