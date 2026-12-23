@@ -346,8 +346,8 @@ class TestRole1VerificationAndRepair:
 
         doc_text = "[Main Page 1]: Performance Bank Guarantee: 5% of order value. Valid for 18 Months."
         with patch("app.services.llm_field_resolver._save_memory"), patch(
-            "app.services.llm_field_resolver.extract_scoped_context",
-            return_value=doc_text,
+            "app.services.llm_field_resolver.extract_scoped_context_with_pages",
+            return_value=(doc_text, [1]),
         ):
             res = resolver.resolve_missing_fields(
                 doc_text,
@@ -398,8 +398,8 @@ class TestRole1VerificationAndRepair:
 
         doc_text = "[Main Page 1]: Performance Bank Guarantee: 5% of order value."
         with patch("app.services.llm_field_resolver._save_memory"), patch(
-            "app.services.llm_field_resolver.extract_scoped_context",
-            return_value=doc_text,
+            "app.services.llm_field_resolver.extract_scoped_context_with_pages",
+            return_value=(doc_text, [1]),
         ):
             res = resolver.resolve_missing_fields(
                 doc_text,
