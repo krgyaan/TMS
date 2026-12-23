@@ -1058,6 +1058,36 @@ async def extract_tender(
                     boq_path = boq_dest
                     logger.info(f"[EXTRACT_API] BOQ file saved to '{boq_dest}' ({len(boq_contents)} bytes)")
 
+                # Optional hash-keyed extraction cache (flag-gated, default OFF)
+                from app.services.llm_efficiency import (
+                    compute_extraction_cache_key,
+                    get_active_feature_flags,
+                    get_default_extraction_cache,
+                    is_extraction_cache_enabled,
+                )
+                from app.services.llm_gateway import get_role_configs
+
+                cache_key: Optional[str] = None
+                if is_extraction_cache_enabled():
+                    hash_parts = [contents]
+                    for p in atc_paths:
+                        hash_parts.append(p.read_bytes())
+                    if boq_path is not None:
+                        hash_parts.append(boq_path.read_bytes())
+                    cache_key = compute_extraction_cache_key(
+                        b"||".join(hash_parts),
+                        extraction_version="1.1.0",
+                        schema_version="1",
+                        active_flags=get_active_feature_flags(),
+                        role_models={k: v.model for k, v in get_role_configs().items()},
+                    )
+                    cached_resp = get_default_extraction_cache().get(cache_key)
+                    if cached_resp is not None:
+                        if isinstance(cached_resp.get("llm_diagnostics"), dict):
+                            cached_resp["llm_diagnostics"]["cache_hit"] = True
+                        logger.info("[EXTRACT_CACHE] Hit for '%s' (key=%s)", filename, cache_key[:12])
+                        return cached_resp
+
                 # Run orchestrator in threadpool to prevent blocking the async event loop
                 infosheet_data: Dict[str, Any] = await asyncio.to_thread(
                     ingest_parent_tender_pdf,
@@ -1074,6 +1104,9 @@ async def extract_tender(
                         has_atc_default=bool(atc_paths),
                         start_time=start_time,
                     )
+
+                if cache_key is not None:
+                    get_default_extraction_cache().set(cache_key, response)
 
                 logger.info(
                     f"[EXTRACT_API] Extraction complete for '{filename}' "

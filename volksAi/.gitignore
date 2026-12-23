@@ -1,0 +1,3 @@
+# Never commit real tender PDFs
+perf_samples/*.pdf
+perf_samples/**/*.pdf

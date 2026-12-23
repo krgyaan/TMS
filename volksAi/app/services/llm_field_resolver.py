@@ -1359,28 +1359,33 @@ class LLMFieldResolver:
             raw_toks = in_tok + out_tok + cache_create + cache_read
             self.total_raw_processing_tokens += raw_toks
 
-            # Calculate cost based on role pricing constants
-            if effective_role == "role2":
-                in_rate = SONNET_5_INPUT_PRICE_PER_M
-                out_rate = SONNET_5_OUTPUT_PRICE_PER_M
-                cache_write_rate = SONNET_5_CACHE_WRITE_5M_PER_M
-                cache_read_rate = SONNET_5_CACHE_READ_PER_M
-                stage_key = "ambiguity_resolution"
-            else:
-                in_rate = HAIKU_45_INPUT_PRICE_PER_M
-                out_rate = HAIKU_45_OUTPUT_PRICE_PER_M
-                cache_write_rate = HAIKU_45_CACHE_WRITE_5M_PER_M
-                cache_read_rate = HAIKU_45_CACHE_READ_PER_M
-                stage_key = "missing_field_fallback"
+            from app.services.llm_efficiency import (
+                compute_llm_cost_usd,
+                compute_output_utilization,
+                get_model_pricing,
+            )
 
-            call_cost = (
-                (in_tok / 1_000_000 * in_rate)
-                + (out_tok / 1_000_000 * out_rate)
-                + (cache_create / 1_000_000 * cache_write_rate)
-                + (cache_read / 1_000_000 * cache_read_rate)
+            if effective_role == "role2":
+                active_model = self.role2_model
+                stage_key = "ambiguity_resolution"
+                role_max_tokens = ROLE_2_MAX_TOKENS
+            else:
+                active_model = self.role1_model
+                stage_key = "missing_field_fallback"
+                role_max_tokens = ROLE_1_MAX_TOKENS
+
+            pricing = get_model_pricing(active_model)
+            call_cost = compute_llm_cost_usd(
+                active_model,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                cache_creation_tokens=cache_create,
+                cache_read_tokens=cache_read,
             )
             self.total_cost_usd += call_cost
 
+            in_rate = pricing["input_per_m"]
+            cache_read_rate = pricing["cache_read_per_m"]
             cache_read_discount = cache_read_rate / in_rate if in_rate else 1.0
             self.total_budget_weighted_tokens += (
                 in_tok + out_tok + cache_create + (cache_read * cache_read_discount)
@@ -1396,6 +1401,8 @@ class LLMFieldResolver:
                 st["total_tokens"] += raw_toks
                 st["estimated_cost_usd"] = round(st["estimated_cost_usd"] + call_cost, 6)
                 st["calls_count"] += 1
+                st["max_tokens"] = role_max_tokens
+                st["last_output_utilization"] = compute_output_utilization(out_tok, role_max_tokens)
 
     def get_usage_summary(self) -> Dict[str, Any]:
         """Return cumulative token usage, cache metrics, and estimated cost."""
@@ -1702,6 +1709,14 @@ class LLMFieldResolver:
             results["_pages_sent"] = pages_by_cat
 
         if ready_categories:
+            from app.services.llm_efficiency import check_cache_prefix_floor
+
+            check_cache_prefix_floor(
+                role="role1",
+                model=self.role1_model,
+                tools=[tool_spec],
+                system=[{"type": "text", "text": static_system_text, "cache_control": {"type": "ephemeral"}}],
+            )
             # Wave 1: Run the highest-priority ready category first to warm the Anthropic prompt cache
             # and fail fast on non-retryable auth/quota errors without firing duplicate calls.
             first_cat, first_fields, first_scoped = ready_categories[0]
@@ -1742,7 +1757,8 @@ class LLMFieldResolver:
                         return results
                     eligible_wave2.append((cat, cat_fields, scoped_text))
 
-                max_llm_workers = max(1, int(os.getenv("VOLKSAI_LLM_CONCURRENCY", "4")))
+                parallel_enabled = os.getenv("LLM_PARALLEL_CATEGORIES", "false").lower() == "true"
+                max_llm_workers = max(1, int(os.getenv("VOLKSAI_LLM_CONCURRENCY", "4"))) if parallel_enabled else 1
                 if len(eligible_wave2) == 1 or max_llm_workers == 1:
                     for cat, cat_fields, scoped_text in eligible_wave2:
                         if self.total_budget_weighted_tokens >= LLM_TOKEN_BUDGET_PER_TENDER:
@@ -2048,6 +2064,23 @@ class LLMFieldResolver:
             f"{combined_scoped_text}\n--- END OF RELEVANT CLAUSES ---"
         )
 
+        from app.services.llm_efficiency import check_cache_prefix_floor
+
+        check_cache_prefix_floor(
+            role="role2",
+            model=self.role2_model,
+            tools=[tool_spec],
+            system=system_blocks,
+        )
+
+        r2_extra_kwargs: Dict[str, Any] = {}
+        if os.getenv("LLM_ROLE2_THINKING_BETWEEN_TOOLS", "false").lower() == "true":
+            effort = os.getenv("LLM_ROLE2_THINKING_EFFORT", "low").strip().lower()
+            if effort not in ("low", "medium", "high"):
+                effort = "low"
+            r2_extra_kwargs["thinking"] = {"type": "between_tools"}
+            r2_extra_kwargs["output_config"] = {"effort": effort}
+
         try:
             response = self.gateway.call_messages(
                 role="role2",
@@ -2060,6 +2093,7 @@ class LLMFieldResolver:
                 messages=[{"role": "user", "content": user_prompt}],
                 tools=[tool_spec],
                 tool_choice={"type": "auto"},
+                **r2_extra_kwargs,
             )
 
             if hasattr(response, "usage") and response.usage:
