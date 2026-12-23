@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.logging import setup_logging, get_logger
-from app.routers import health, extract, classify, bidding_requirements, annexures
+from app.routers import health, extract, classify, bidding_requirements, annexures, resume
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -155,4 +155,5 @@ app.include_router(classify.router)
 app.include_router(bidding_requirements.router)
 
 app.include_router(annexures.router)
+app.include_router(resume.router)
 
