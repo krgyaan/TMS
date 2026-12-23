@@ -234,7 +234,7 @@ export const useSaveItemCodes = () => {
             ...data
         }: {
             projectId: number;
-            boqItems?: Array<{ id: number; inventoryItemId: number }>;
+            boqItems?: Array<{ id: number; inventoryItemId?: number; unit?: string }>;
             poItems?: Array<{ id: number; inventoryItemId: number }>;
         }) => saleInvoiceApi.saveItemCodes(projectId, data),
         onSuccess: (data, variables) => {

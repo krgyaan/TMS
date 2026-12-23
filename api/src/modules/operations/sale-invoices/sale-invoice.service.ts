@@ -577,6 +577,34 @@ export class SaleInvoiceService {
 
     async getItemCodeReadiness(projectId: number) {
         const woDetailId = await this.getProjectWoDetailId(projectId);
+        let woDraft: string[] = [];
+
+        if (woDetailId) {
+            const [woDetail] = await this.db
+                .select({ woBasicDetailId: woDetails.woBasicDetailId })
+                .from(woDetails)
+                .where(eq(woDetails.id, woDetailId))
+                .limit(1);
+            if (woDetail) {
+                const [basicDetail] = await this.db
+                    .select({ woDraft: woBasicDetails.woDraft })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.id, woDetail.woBasicDetailId))
+                    .limit(1);
+                if (basicDetail?.woDraft) {
+                    try {
+                        const parsed = JSON.parse(basicDetail.woDraft);
+                        if (Array.isArray(parsed)) {
+                            woDraft = parsed.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
+                        } else if (typeof parsed === "string" && parsed.trim()) {
+                            woDraft = [parsed];
+                        }
+                    } catch {
+                        woDraft = basicDetail.woDraft.trim() ? [basicDetail.woDraft.trim()] : [];
+                    }
+                }
+            }
+        }
 
         const boqRows = woDetailId
             ? await this.db
@@ -648,7 +676,9 @@ export class SaleInvoiceService {
             })
             .filter((row) => row.remainingQty > 0);
 
-        const missingBoqItems = boqRows.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
+        const missingBoqItems = boqRows.filter(
+            (row) => !row.itemCode?.trim() || !row.hsnSac?.trim() || !row.unit?.trim(),
+        );
         const missingPoItems = poItems.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
 
         return {
@@ -657,13 +687,14 @@ export class SaleInvoiceService {
             poItems,
             missingBoqItems,
             missingPoItems,
+            woDraft,
         };
     }
 
     async saveItemCodes(
         projectId: number,
         body: {
-            boqItems?: Array<{ id: number; inventoryItemId: number }>;
+            boqItems?: Array<{ id: number; inventoryItemId?: number; unit?: string }>;
             poItems?: Array<{ id: number; inventoryItemId: number }>;
         },
     ) {
@@ -687,11 +718,18 @@ export class SaleInvoiceService {
             }
         }
 
-        const inventoryItemIds = [...new Set([...boqMappings, ...poMappings].map((row) => Number(row.inventoryItemId)))];
-        const inventoryRows = await this.db
-            .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, hsnCode: inventoryItems.hsnCode })
-            .from(inventoryItems)
-            .where(and(inArray(inventoryItems.id, inventoryItemIds), eq(inventoryItems.isActive, true)));
+        const inventoryItemIds = [
+            ...new Set(
+                [...boqMappings.map((row) => row.inventoryItemId), ...poMappings.map((row) => Number(row.inventoryItemId))]
+                    .filter((id): id is number => typeof id === "number" && Number.isFinite(id)),
+            ),
+        ];
+        const inventoryRows = inventoryItemIds.length > 0
+            ? await this.db
+                .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, hsnCode: inventoryItems.hsnCode, unit: inventoryItems.unit })
+                .from(inventoryItems)
+                .where(and(inArray(inventoryItems.id, inventoryItemIds), eq(inventoryItems.isActive, true)))
+            : [];
         const inventoryById = new Map(inventoryRows.map((row) => [row.id, row]));
 
         for (const id of inventoryItemIds) {
@@ -701,6 +739,17 @@ export class SaleInvoiceService {
             }
             if (!item.itemCode?.trim() || !item.hsnCode?.trim()) {
                 throw new BadRequestException(`Selected item "${item.itemCode || id}" must have both item code and HSN/SAC`);
+            }
+        }
+
+        for (const row of boqMappings) {
+            const item = row.inventoryItemId ? inventoryById.get(Number(row.inventoryItemId)) : undefined;
+            const unit = row.unit?.trim() || item?.unit?.trim();
+            if (!unit) {
+                throw new BadRequestException("Unit is required for every WO Billing BOQ item");
+            }
+            if (unit.length > 20) {
+                throw new BadRequestException("BOQ unit must be at most 20 characters");
             }
         }
 
@@ -740,15 +789,20 @@ export class SaleInvoiceService {
         await this.db.transaction(async (tx) => {
             const now = new Date();
             for (const row of boqMappings) {
-                const item = inventoryById.get(Number(row.inventoryItemId))!;
+                const item = row.inventoryItemId ? inventoryById.get(Number(row.inventoryItemId)) : undefined;
+                const unit = row.unit?.trim() || item?.unit?.trim() || null;
+                const updateValues: any = {
+                    unit,
+                    updatedAt: now,
+                };
+                if (item) {
+                    updateValues.inventoryItemId = item.id;
+                    updateValues.itemCode = item.itemCode.trim();
+                    updateValues.hsnSac = item.hsnCode?.trim() || null;
+                }
                 await tx
                     .update(woBillingBoq)
-                    .set({
-                        inventoryItemId: item.id,
-                        itemCode: item.itemCode.trim(),
-                        hsnSac: item.hsnCode?.trim() || null,
-                        updatedAt: now,
-                    })
+                    .set(updateValues)
                     .where(eq(woBillingBoq.id, row.id));
             }
             for (const row of poMappings) {

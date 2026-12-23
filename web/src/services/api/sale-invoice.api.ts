@@ -33,7 +33,7 @@ class SaleInvoiceApiService extends BaseApiService {
     async saveItemCodes(
         projectId: number,
         data: {
-            boqItems?: Array<{ id: number; inventoryItemId: number }>;
+            boqItems?: Array<{ id: number; inventoryItemId?: number; unit?: string }>;
             poItems?: Array<{ id: number; inventoryItemId: number }>;
         },
     ): Promise<ItemCodeReadiness> {

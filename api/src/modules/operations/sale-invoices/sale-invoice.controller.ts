@@ -20,9 +20,15 @@ const itemCodeMappingItemSchema = z.object({
     inventoryItemId: z.number().int().positive(),
 });
 
+const boqItemMappingSchema = z.object({
+    id: z.number().int().positive(),
+    inventoryItemId: z.number().int().positive().optional(),
+    unit: z.string().trim().max(20).optional(),
+});
+
 const itemCodeMappingSchema = z
     .object({
-        boqItems: z.array(itemCodeMappingItemSchema).optional().default([]),
+        boqItems: z.array(boqItemMappingSchema).optional().default([]),
         poItems: z.array(itemCodeMappingItemSchema).optional().default([]),
     })
     .strict();

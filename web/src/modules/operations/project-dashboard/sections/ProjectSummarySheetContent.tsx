@@ -119,7 +119,7 @@ function BoqTable({
                                 <TableCell className="font-mono text-xs">
                                     {item.itemCode || "—"}
                                 </TableCell>
-                                <TableCell>{item.itemDescription}</TableCell>
+                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{item.itemDescription}</TableCell>
                                 <TableCell>{item.unit || "—"}</TableCell>
                                 <TableCell className="text-right">
                                     {item.quantity}
@@ -178,7 +178,7 @@ function AddressCard({ address }: { address: SummarySheetAddress }) {
                 </TableRow>
                 <TableRow>
                     <TableCell>Address</TableCell>
-                    <TableCell>{address.address || "—"}</TableCell>
+                    <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{address.address || "—"}</TableCell>
                 </TableRow>
                 <TableRow>
                     <TableCell>GST</TableCell>
