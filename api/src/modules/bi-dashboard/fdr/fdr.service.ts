@@ -22,6 +22,12 @@ import { MakerRequestService } from "@/modules/operations/maker-requests/maker-r
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
+// DB `timestamp without time zone` columns store IST wall-clock values.
+// Serialize naive timestamps with an explicit IST offset so they display
+// correctly regardless of the API process timezone.
+const toIstIso = (column: any) =>
+    sql<string | null>`to_char(${column}, 'YYYY-MM-DD"T"HH24:MI:SS.MS') || '+05:30'`;
+
 @Injectable()
 export class FdrService {
     private readonly logger;
@@ -1183,8 +1189,8 @@ export class FdrService {
                 coveringLetter: paymentInstruments.coveringLetter,
                 extraPdfPaths: paymentInstruments.extraPdfPaths,
                 reqNo: paymentInstruments.reqNo,
-                createdAt: paymentInstruments.createdAt,
-                updatedAt: paymentInstruments.updatedAt,
+                createdAt: toIstIso(paymentInstruments.createdAt),
+                updatedAt: toIstIso(paymentInstruments.updatedAt),
 
                 // Payment Request fields
                 requestId: paymentRequests.id,
@@ -1192,14 +1198,14 @@ export class FdrService {
                 requestType: paymentRequests.type,
                 tenderNo: paymentRequests.tenderNo,
                 projectName: paymentRequests.projectName,
-                requestDueDate: paymentRequests.dueDate,
+                requestDueDate: toIstIso(paymentRequests.dueDate),
                 requestedBy: paymentRequests.requestedBy,
                 requestPurpose: paymentRequests.purpose,
                 amountRequired: paymentRequests.amountRequired,
                 requestStatus: paymentRequests.status,
                 requestRemarks: paymentRequests.remarks,
-                requestCreatedAt: paymentRequests.createdAt,
-                requestUpdatedAt: paymentRequests.updatedAt,
+                requestCreatedAt: toIstIso(paymentRequests.createdAt),
+                requestUpdatedAt: toIstIso(paymentRequests.updatedAt),
 
                 // FDR Details - all fields
                 fdrDetailsId: instrumentFdrDetails.id,
@@ -1219,8 +1225,8 @@ export class FdrService {
                 envelopeSlip: instrumentFdrDetails.envelopeSlip,
                 bankMailIds: instrumentFdrDetails.bankMailIds,
                 bankMailIdsCc: instrumentFdrDetails.bankMailIdsCc,
-                fdrDetailsCreatedAt: instrumentFdrDetails.createdAt,
-                fdrDetailsUpdatedAt: instrumentFdrDetails.updatedAt,
+                fdrDetailsCreatedAt: toIstIso(instrumentFdrDetails.createdAt),
+                fdrDetailsUpdatedAt: toIstIso(instrumentFdrDetails.updatedAt),
 
                 // Tender Info fields
                 tenderName: tenderInfos.tenderName,
@@ -1425,7 +1431,7 @@ export class FdrService {
                 tenderNo: paymentRequests.tenderNo,
                 tenderName: paymentRequests.projectName,
                 tenderId: paymentRequests.tenderId,
-                requestCreatedAt: paymentRequests.createdAt,
+                requestCreatedAt: toIstIso(paymentRequests.createdAt),
                 fdrNo: instrumentFdrDetails.fdrNo,
                 fdrDate: instrumentFdrDetails.fdrDate,
                 fdrSource: instrumentFdrDetails.fdrSource,
@@ -1565,7 +1571,7 @@ export class FdrService {
             tenderNo: result.tenderNo,
             tenderName: result.tenderName,
             tenderId: result.tenderId,
-            requestCreatedAt: result.requestCreatedAt ? result.requestCreatedAt.toISOString() : null,
+            requestCreatedAt: result.requestCreatedAt ?? null,
             amount: result.amount ? Number(result.amount) : null,
             favouring: result.favouring,
             payableAt: result.payableAt,
