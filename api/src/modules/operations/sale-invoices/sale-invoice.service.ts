@@ -28,6 +28,7 @@ import {
     getSaleInvoiceFinancialYear,
     isFinalSaleInvoiceNumber,
     SALE_INVOICE_NUMBER_PREFIX,
+    SALE_INVOICE_PENDING_PREFIX,
 } from "./sale-invoice-number.util";
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 import {
@@ -847,8 +848,22 @@ export class SaleInvoiceService {
         return formatSaleInvoiceNumber(fyString, seq);
     }
 
-    private generatePendingInvoiceNumber(invoiceDate?: string | null): string {
-        return formatPendingSaleInvoiceNumber(getSaleInvoiceFinancialYear(invoiceDate || new Date()));
+    private async generatePendingInvoiceNumber(invoiceDate?: string | null): Promise<string> {
+        const fyString = getSaleInvoiceFinancialYear(invoiceDate || new Date());
+        const prefix = `${SALE_INVOICE_PENDING_PREFIX}/${fyString}/`;
+        const [last] = await this.db
+            .select({ num: saleInvoices.invoiceNumber })
+            .from(saleInvoices)
+            .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
+            .orderBy(desc(saleInvoices.id))
+            .limit(1);
+
+        let seq = 1;
+        if (last?.num) {
+            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+        }
+        return formatPendingSaleInvoiceNumber(fyString, seq);
     }
 
     /**
@@ -930,7 +945,7 @@ export class SaleInvoiceService {
             teamId = woBasic?.team ?? null;
         }
 
-        const invoiceNumber = this.generatePendingInvoiceNumber(body.invoiceDate);
+        const invoiceNumber = await this.generatePendingInvoiceNumber(body.invoiceDate);
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
         const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null }>();
