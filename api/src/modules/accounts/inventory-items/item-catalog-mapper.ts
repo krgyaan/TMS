@@ -326,6 +326,7 @@ export const buildCatalogFromRows = (
     const dcMap = new Map<string, CatalogItem[]>();
     const acMap = new Map<string, CatalogItem[]>();
     const commonMap = new Map<string, CatalogItem[]>();
+    const allMap = new Map<string, CatalogItem[]>();
 
     for (const row of activeTemplates) {
         const item: CatalogItem = {
@@ -350,10 +351,15 @@ export const buildCatalogFromRows = (
         const list = targetMap.get(row.category) || [];
         list.push(item);
         targetMap.set(row.category, list);
+
+        const allList = allMap.get(row.category) || [];
+        allList.push(item);
+        allMap.set(row.category, allList);
     }
 
     const dc: CatalogCategory[] = [...dcMap.entries()].map(([name, items]) => ({ name, items }));
     const ac: CatalogCategory[] = [...acMap.entries()].map(([name, items]) => ({ name, items }));
     const common: CatalogCategory[] = [...commonMap.entries()].map(([name, items]) => ({ name, items }));
-    return { dc, ac, common, all: [...dc, ...ac, ...common] };
+    const all: CatalogCategory[] = [...allMap.entries()].map(([name, items]) => ({ name, items }));
+    return { dc, ac, common, all };
 };
