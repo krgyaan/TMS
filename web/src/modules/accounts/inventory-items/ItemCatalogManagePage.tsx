@@ -32,7 +32,9 @@ type ConversionDraft = {
     conditionField: string;
     conditionValue: string;
 };
-type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[] };
+const compactControlClass = "h-8 rounded-md border border-slate-400 bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600";
+
+type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[]; showCondition?: boolean };
 type TemplateFormState = Omit<ItemTemplatePayload, "fields"> & {
     fields: FieldDraft[];
     conversionDrafts: ConversionDraft[];
@@ -222,6 +224,7 @@ const emptyField = (): FieldDraft => ({
     suffix: "",
     listColumn: null,
     visibilityRules: "",
+    showCondition: false,
 });
 
 const emptyForm = (): TemplateFormState => ({
@@ -377,6 +380,7 @@ export default function ItemCatalogManagePage() {
                 suffix: f.suffix || "",
                 listColumn: f.listColumn ?? null,
                 visibilityRules: f.visibilityRules || "",
+                showCondition: Boolean(f.visibilityRules?.trim()),
             })),
         });
         setFormError(null);
@@ -596,7 +600,7 @@ export default function ItemCatalogManagePage() {
                             {form.fields.map((field, index) => (
                                 <div key={index} className="space-y-2 rounded-md border bg-muted/20 p-3">
                                     <div className="grid gap-2 sm:grid-cols-12">
-                                        <div className="sm:col-span-4">
+                                        <div className="sm:col-span-3">
                                             <Label className="text-[11px] text-muted-foreground">Field Label *</Label>
                                             <Input className={controlClass} placeholder="e.g. Type, Manufacturing, Wattage (Wp)" value={field.label} onChange={e => updateField(index, { label: e.target.value })} />
                                         </div>
@@ -612,7 +616,7 @@ export default function ItemCatalogManagePage() {
                                                 }}
                                             />
                                         </div>
-                                        <div className="sm:col-span-3">
+                                        <div className="sm:col-span-2">
                                             <Label className="text-[11px] text-muted-foreground">Input Type</Label>
                                             <select className={controlClass} value={field.kind} onChange={e => updateField(index, { kind: e.target.value as "select" | "number" | "text" })}>
                                                 <option value="select">Dropdown (select)</option>
@@ -620,11 +624,26 @@ export default function ItemCatalogManagePage() {
                                                 <option value="text">Text</option>
                                             </select>
                                         </div>
-                                        <div className="flex items-end justify-between gap-2 pb-1 sm:col-span-2">
-                                            <label className="flex items-center gap-1.5 text-xs">
-                                                <input type="checkbox" checked={field.isRequired} onChange={e => updateField(index, { isRequired: e.target.checked })} />Required
-                                            </label>
-                                            <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-destructive" onClick={() => setForm(f => ({ ...f, fields: f.fields.filter((_, i) => i !== index) }))}>
+                                        <div className="flex items-end justify-between gap-2 pb-1 sm:col-span-4">
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+                                                    <input type="checkbox" checked={field.isRequired} onChange={e => updateField(index, { isRequired: e.target.checked })} />Required
+                                                </label>
+                                                <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(field.showCondition || field.visibilityRules?.trim())}
+                                                        onChange={e => {
+                                                            if (e.target.checked) {
+                                                                updateField(index, { showCondition: true });
+                                                            } else {
+                                                                updateField(index, { showCondition: false, visibilityRules: "" });
+                                                            }
+                                                        }}
+                                                    />Conditional
+                                                </label>
+                                            </div>
+                                            <Button type="button" variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-destructive" onClick={() => setForm(f => ({ ...f, fields: f.fields.filter((_, i) => i !== index) }))}>
                                                 <Trash2 className="h-3.5 w-3.5" />
                                             </Button>
                                         </div>
@@ -689,6 +708,7 @@ export default function ItemCatalogManagePage() {
                                     )}
 
                                     {(() => {
+                                        const isExpanded = Boolean(field.showCondition || field.visibilityRules?.trim());
                                         const vis = parseSimpleShowWhen(field.visibilityRules);
                                         const candidateFields = form.fields.filter((other, otherIdx) => otherIdx !== index && other.fieldKey.trim());
                                         const targetField = vis.mode === "simple"
@@ -699,87 +719,91 @@ export default function ItemCatalogManagePage() {
                                             : [];
                                         const hasMissingSavedOption = Boolean(vis.value && targetOptions.length && !targetOptions.includes(vis.value));
 
-                                        if (vis.mode === "advanced") {
-                                            return (
-                                                <div className="flex flex-wrap items-center gap-2 border-t pt-2">
-                                                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Visibility rule (advanced):</span>
-                                                    <Input
-                                                        className={`${controlClass} h-8 min-w-[220px] flex-1 font-mono text-xs`}
-                                                        value={field.visibilityRules || ""}
-                                                        onChange={e => updateField(index, { visibilityRules: e.target.value })}
-                                                    />
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
-                                                        onClick={() => updateField(index, { visibilityRules: "" })}
-                                                    >
-                                                        Always show
-                                                    </Button>
-                                                </div>
-                                            );
-                                        }
-
                                         return (
-                                            <div className="flex flex-wrap items-center gap-2 border-t pt-2">
-                                                <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Show only when:</span>
-                                                <select
-                                                    className={`${controlClass} h-8 w-44 text-xs`}
-                                                    value={vis.mode === "simple" ? vis.field : ""}
-                                                    onChange={e => {
-                                                        const nextKey = e.target.value;
-                                                        if (!nextKey) {
-                                                            updateField(index, { visibilityRules: "" });
-                                                            return;
-                                                        }
-                                                        const nextTarget = candidateFields.find(other => other.fieldKey.trim() === nextKey);
-                                                        const defaultVal = nextTarget?.kind === "select"
-                                                            ? nextTarget.optionDrafts.find(o => o.value.trim())?.value.trim() || ""
-                                                            : "";
-                                                        updateField(index, { visibilityRules: `showWhen: ${nextKey}=${defaultVal}` });
-                                                    }}
-                                                >
-                                                    <option value="">Always show</option>
-                                                    {vis.mode === "simple" && vis.field && !targetField && (
-                                                        <option value={vis.field}>{vis.field}</option>
-                                                    )}
-                                                    {candidateFields.map(other => (
-                                                        <option key={other.fieldKey} value={other.fieldKey.trim()}>
-                                                            {other.label.trim() || other.fieldKey.trim()} ({other.fieldKey.trim()})
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                                {vis.mode === "simple" && vis.field && (
-                                                    <>
-                                                        <span className="text-xs text-muted-foreground">=</span>
-                                                        {targetOptions.length ? (
-                                                            <select
-                                                                className={`${controlClass} h-8 w-44 text-xs`}
-                                                                value={vis.value}
-                                                                onChange={e => updateField(index, { visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
+                                            <div
+                                                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"}`}
+                                            >
+                                                <div className="overflow-hidden">
+                                                    {vis.mode === "advanced" ? (
+                                                        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                                                            <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Visibility rule (advanced):</span>
+                                                            <Input
+                                                                className={`${compactControlClass} min-w-[220px] flex-1 font-mono`}
+                                                                value={field.visibilityRules || ""}
+                                                                onChange={e => updateField(index, { visibilityRules: e.target.value })}
+                                                            />
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+                                                                onClick={() => updateField(index, { showCondition: false, visibilityRules: "" })}
                                                             >
-                                                                <option value="">Select value…</option>
-                                                                {hasMissingSavedOption && (
-                                                                    <option value={vis.value}>{vis.value}</option>
+                                                                Always show
+                                                            </Button>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                                                            <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Show only when:</span>
+                                                            <select
+                                                                className={`${compactControlClass} min-w-[11rem]`}
+                                                                value={vis.mode === "simple" ? vis.field : ""}
+                                                                onChange={e => {
+                                                                    const nextKey = e.target.value;
+                                                                    if (!nextKey) {
+                                                                        updateField(index, { visibilityRules: "" });
+                                                                        return;
+                                                                    }
+                                                                    const nextTarget = candidateFields.find(other => other.fieldKey.trim() === nextKey);
+                                                                    const defaultVal = nextTarget?.kind === "select"
+                                                                        ? nextTarget.optionDrafts.find(o => o.value.trim())?.value.trim() || ""
+                                                                        : "";
+                                                                    updateField(index, { showCondition: true, visibilityRules: `showWhen: ${nextKey}=${defaultVal}` });
+                                                                }}
+                                                            >
+                                                                <option value="">Select field…</option>
+                                                                {vis.mode === "simple" && vis.field && !targetField && (
+                                                                    <option value={vis.field}>{vis.field}</option>
                                                                 )}
-                                                                {targetOptions.map(optVal => (
-                                                                    <option key={optVal} value={optVal}>{optVal}</option>
+                                                                {candidateFields.map(other => (
+                                                                    <option key={other.fieldKey} value={other.fieldKey.trim()}>
+                                                                        {other.label.trim() || other.fieldKey.trim()} ({other.fieldKey.trim()})
+                                                                    </option>
                                                                 ))}
                                                             </select>
-                                                        ) : (
-                                                            <Input
-                                                                className={`${controlClass} h-8 w-44 text-xs`}
-                                                                placeholder="Matching value"
-                                                                value={vis.value}
-                                                                onChange={e => updateField(index, { visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
-                                                            />
-                                                        )}
-                                                        <span className="font-mono text-[10px] text-muted-foreground">
-                                                            {field.visibilityRules}
-                                                        </span>
-                                                    </>
-                                                )}
+                                                            {vis.mode === "simple" && vis.field && (
+                                                                <>
+                                                                    <span className="text-xs text-muted-foreground">=</span>
+                                                                    {targetOptions.length ? (
+                                                                        <select
+                                                                            className={`${compactControlClass} min-w-[10rem]`}
+                                                                            value={vis.value}
+                                                                            onChange={e => updateField(index, { showCondition: true, visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
+                                                                        >
+                                                                            <option value="">Select value…</option>
+                                                                            {hasMissingSavedOption && (
+                                                                                <option value={vis.value}>{vis.value}</option>
+                                                                            )}
+                                                                            {targetOptions.map(optVal => (
+                                                                                <option key={optVal} value={optVal}>{optVal}</option>
+                                                                            ))}
+                                                                        </select>
+                                                                    ) : (
+                                                                        <Input
+                                                                            className={`${compactControlClass} w-44`}
+                                                                            placeholder="Matching value"
+                                                                            value={vis.value}
+                                                                            onChange={e => updateField(index, { showCondition: true, visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
+                                                                        />
+                                                                    )}
+                                                                    <span className="font-mono text-[10px] text-muted-foreground">
+                                                                        {field.visibilityRules}
+                                                                    </span>
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
                                         );
                                     })()}
@@ -1049,8 +1073,8 @@ export default function ItemCatalogManagePage() {
                                                             <Pencil className="h-3.5 w-3.5" />
                                                         </Button>
                                                     )}
-                                                    {canDelete("master.item-master") && t.isActive && (
-                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive" title="Deactivate template" onClick={() => { if (window.confirm(`Deactivate template "${t.itemName}"?`)) void deactivateTemplate.mutateAsync(t.id); }}>
+                                                    {canDelete("master.item-master") && (
+                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive" title="Delete template" onClick={() => { if (window.confirm(`Delete template "${t.itemName}" permanently?`)) void deactivateTemplate.mutateAsync(t.id); }}>
                                                             <Trash2 className="h-3.5 w-3.5" />
                                                         </Button>
                                                     )}
