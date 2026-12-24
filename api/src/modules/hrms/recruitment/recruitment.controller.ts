@@ -1,8 +1,25 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put } from "@nestjs/common";
+import {
+    BadRequestException,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    Param,
+    Patch,
+    Post,
+    Put,
+    Res,
+    UploadedFile,
+    UseInterceptors,
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import type { Response } from "express";
 import { ZodError, type ZodType } from "zod";
 import {
     AddCustomFunctionSchema,
     OnboardingHandoffSchema,
+    PatchCandidateSchema,
+    PatchVacancySchema,
     RecruitmentNotifySchema,
     SeedSnapshotSchema,
     UpsertCandidateSchema,
@@ -56,6 +73,12 @@ export class RecruitmentController {
         return this.recruitmentService.upsertVacancy(parsed as unknown as RecruitmentVacancyDto);
     }
 
+    @Patch("vacancies/:id")
+    patchVacancy(@Param("id") id: string, @Body() body: unknown) {
+        const parsed = parseWithSchema(PatchVacancySchema, body);
+        return this.recruitmentService.patchVacancy(id, parsed as Partial<RecruitmentVacancyDto>);
+    }
+
     @Delete("vacancies/:id")
     deleteVacancy(@Param("id") id: string) {
         return this.recruitmentService.deleteVacancy(id);
@@ -76,6 +99,36 @@ export class RecruitmentController {
     updateCandidate(@Param("id") id: string, @Body() body: unknown) {
         const parsed = parseWithSchema(UpsertCandidateSchema, { ...(body as Record<string, unknown>), id });
         return this.recruitmentService.upsertCandidate(parsed as unknown as RecruitmentCandidateDto);
+    }
+
+    @Patch("candidates/:id")
+    patchCandidate(@Param("id") id: string, @Body() body: unknown) {
+        const parsed = parseWithSchema(PatchCandidateSchema, body);
+        return this.recruitmentService.patchCandidate(id, parsed as Partial<RecruitmentCandidateDto>);
+    }
+
+    @Post("resume/extract")
+    @UseInterceptors(
+        FileInterceptor("file", {
+            limits: { fileSize: 15 * 1024 * 1024 },
+        })
+    )
+    extractResume(@UploadedFile() file: Express.Multer.File | undefined) {
+        if (!file) {
+            throw new BadRequestException("Resume file is required (multipart field 'file').");
+        }
+        return this.recruitmentService.extractResume({
+            originalname: file.originalname,
+            buffer: file.buffer,
+            mimetype: file.mimetype,
+            size: file.size,
+        });
+    }
+
+    @Get("resume/file/:filename")
+    serveResumeFile(@Param("filename") filename: string, @Res() res: Response) {
+        const filePath = this.recruitmentService.getResumeFilePath(filename);
+        res.sendFile(filePath);
     }
 
     @Delete("candidates/:id")
