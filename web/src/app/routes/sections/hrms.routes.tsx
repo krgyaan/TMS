@@ -34,6 +34,12 @@ const OfficeInventoryPage = lazy(() => import("@/modules/hrms/office-inventory/O
 
 // Recruitment
 const RecruitmentPage = lazy(() => import("@/modules/hrms/recruitment/RecruitmentPage"));
+const RecruitmentCandidateDetailPage = lazy(
+    () => import("@/modules/hrms/recruitment/pages/RecruitmentCandidateDetailPage")
+);
+const RecruitmentVacancyDetailPage = lazy(
+    () => import("@/modules/hrms/recruitment/pages/RecruitmentVacancyDetailPage")
+);
 
 
 export default function HrmsRoutes() {
@@ -71,6 +77,8 @@ export default function HrmsRoutes() {
 
             <Route path="office-inventory" element={<OfficeInventoryPage />} />
             <Route path="recruitment" element={<RecruitmentPage />} />
+            <Route path="recruitment/candidates/:id" element={<RecruitmentCandidateDetailPage />} />
+            <Route path="recruitment/vacancies/:id" element={<RecruitmentVacancyDetailPage />} />
         </Routes>
     );
 }

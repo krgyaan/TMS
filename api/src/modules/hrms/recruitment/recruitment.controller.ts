@@ -61,6 +61,11 @@ export class RecruitmentController {
         return this.recruitmentService.listVacancies();
     }
 
+    @Get("vacancies/:id")
+    getVacancyById(@Param("id") id: string) {
+        return this.recruitmentService.getVacancyById(id);
+    }
+
     @Post("vacancies")
     createVacancy(@Body() body: unknown) {
         const parsed = parseWithSchema(UpsertVacancySchema, body);
@@ -87,6 +92,11 @@ export class RecruitmentController {
     @Get("candidates")
     listCandidates() {
         return this.recruitmentService.listCandidates();
+    }
+
+    @Get("candidates/:id")
+    getCandidateById(@Param("id") id: string) {
+        return this.recruitmentService.getCandidateById(id);
     }
 
     @Post("candidates")
