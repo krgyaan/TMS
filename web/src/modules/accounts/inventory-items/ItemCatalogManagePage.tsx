@@ -199,6 +199,15 @@ const serializeDraftsToOptions = (drafts: OptionDraft[]): string | null => {
         .join("; ");
 };
 
+const parseSimpleShowWhen = (raw?: string | null): { mode: "always" | "simple" | "advanced"; field: string; value: string } => {
+    const trimmed = raw?.trim() || "";
+    if (!trimmed) return { mode: "always", field: "", value: "" };
+    if (trimmed.includes(";")) return { mode: "advanced", field: "", value: "" };
+    const match = trimmed.match(/^showWhen:\s*([A-Za-z][A-Za-z0-9_]*)=(.*)$/);
+    if (!match) return { mode: "advanced", field: "", value: "" };
+    return { mode: "simple", field: match[1], value: match[2].trim() };
+};
+
 const emptyField = (): FieldDraft => ({
     fieldKey: "",
     label: "",
@@ -272,16 +281,43 @@ export default function ItemCatalogManagePage() {
     const codePreviewSample = useMemo(() => {
         const tpl = (form.codeTemplate || "").trim();
         if (!tpl) return "ITM-0001 (auto sequence)";
-        return tpl.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
-            const field = form.fields.find(f => f.fieldKey === key);
-            if (!field) return `{${key}}`;
+        const sampleValues: Record<string, string> = {};
+        for (const field of form.fields) {
+            if (!field.fieldKey) continue;
             if (field.kind === "select") {
                 const firstOpt = field.optionDrafts.find(o => o.value.trim()) || field.optionDrafts[0];
-                return firstOpt?.codeToken?.trim() || firstOpt?.value?.trim() || `{${key}}`;
+                sampleValues[field.fieldKey] = firstOpt?.value?.trim() || "";
+            } else if (field.kind === "number") {
+                sampleValues[field.fieldKey] = "100";
+            } else {
+                sampleValues[field.fieldKey] = "ABC";
             }
-            if (field.kind === "number") return "100";
-            return "ABC";
+        }
+        const fieldVisibleInSample = (field: FieldDraft) => {
+            const rule = parseSimpleShowWhen(field.visibilityRules);
+            if (rule.mode === "simple" && rule.field && rule.value) {
+                return sampleValues[rule.field] === rule.value;
+            }
+            return true;
+        };
+        const segments = tpl.split("/").flatMap(segment => {
+            const keys = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
+            if (keys.length && keys.every(key => {
+                const field = form.fields.find(f => f.fieldKey === key);
+                return field && !fieldVisibleInSample(field);
+            })) return [];
+            return [segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
+                const field = form.fields.find(f => f.fieldKey === key);
+                if (!field) return `{${key}}`;
+                if (field.kind === "select") {
+                    const firstOpt = field.optionDrafts.find(o => o.value.trim()) || field.optionDrafts[0];
+                    return firstOpt?.codeToken?.trim() || firstOpt?.value?.trim() || `{${key}}`;
+                }
+                if (field.kind === "number") return "100";
+                return "ABC";
+            })];
         });
+        return segments.join("/");
     }, [form.codeTemplate, form.fields]);
 
     if (!isAdmin && !isSuperUser) {
@@ -389,6 +425,11 @@ export default function ItemCatalogManagePage() {
             }
             if (f.kind === "select" && !f.optionDrafts.some(o => o.value.trim())) {
                 setFormError(`Dropdown field "${f.label}" needs at least one option.`);
+                return;
+            }
+            const visRule = parseSimpleShowWhen(f.visibilityRules);
+            if (visRule.mode === "simple" && (!visRule.field || !visRule.value)) {
+                setFormError(`Field "${f.label}" has an incomplete "Show only when" condition. Choose a value or set it to Always show.`);
                 return;
             }
         }
@@ -646,6 +687,102 @@ export default function ItemCatalogManagePage() {
                                             <Input className={controlClass} placeholder="Unit suffix (e.g. Wp, Ah, mm)" value={field.suffix || ""} onChange={e => updateField(index, { suffix: e.target.value })} />
                                         </div>
                                     )}
+
+                                    {(() => {
+                                        const vis = parseSimpleShowWhen(field.visibilityRules);
+                                        const candidateFields = form.fields.filter((other, otherIdx) => otherIdx !== index && other.fieldKey.trim());
+                                        const targetField = vis.mode === "simple"
+                                            ? candidateFields.find(other => other.fieldKey.trim() === vis.field)
+                                            : undefined;
+                                        const targetOptions = targetField?.kind === "select"
+                                            ? targetField.optionDrafts.map(o => o.value.trim()).filter(Boolean)
+                                            : [];
+                                        const hasMissingSavedOption = Boolean(vis.value && targetOptions.length && !targetOptions.includes(vis.value));
+
+                                        if (vis.mode === "advanced") {
+                                            return (
+                                                <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                                                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Visibility rule (advanced):</span>
+                                                    <Input
+                                                        className={`${controlClass} h-8 min-w-[220px] flex-1 font-mono text-xs`}
+                                                        value={field.visibilityRules || ""}
+                                                        onChange={e => updateField(index, { visibilityRules: e.target.value })}
+                                                    />
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+                                                        onClick={() => updateField(index, { visibilityRules: "" })}
+                                                    >
+                                                        Always show
+                                                    </Button>
+                                                </div>
+                                            );
+                                        }
+
+                                        return (
+                                            <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                                                <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Show only when:</span>
+                                                <select
+                                                    className={`${controlClass} h-8 w-44 text-xs`}
+                                                    value={vis.mode === "simple" ? vis.field : ""}
+                                                    onChange={e => {
+                                                        const nextKey = e.target.value;
+                                                        if (!nextKey) {
+                                                            updateField(index, { visibilityRules: "" });
+                                                            return;
+                                                        }
+                                                        const nextTarget = candidateFields.find(other => other.fieldKey.trim() === nextKey);
+                                                        const defaultVal = nextTarget?.kind === "select"
+                                                            ? nextTarget.optionDrafts.find(o => o.value.trim())?.value.trim() || ""
+                                                            : "";
+                                                        updateField(index, { visibilityRules: `showWhen: ${nextKey}=${defaultVal}` });
+                                                    }}
+                                                >
+                                                    <option value="">Always show</option>
+                                                    {vis.mode === "simple" && vis.field && !targetField && (
+                                                        <option value={vis.field}>{vis.field}</option>
+                                                    )}
+                                                    {candidateFields.map(other => (
+                                                        <option key={other.fieldKey} value={other.fieldKey.trim()}>
+                                                            {other.label.trim() || other.fieldKey.trim()} ({other.fieldKey.trim()})
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                {vis.mode === "simple" && vis.field && (
+                                                    <>
+                                                        <span className="text-xs text-muted-foreground">=</span>
+                                                        {targetOptions.length ? (
+                                                            <select
+                                                                className={`${controlClass} h-8 w-44 text-xs`}
+                                                                value={vis.value}
+                                                                onChange={e => updateField(index, { visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
+                                                            >
+                                                                <option value="">Select value…</option>
+                                                                {hasMissingSavedOption && (
+                                                                    <option value={vis.value}>{vis.value}</option>
+                                                                )}
+                                                                {targetOptions.map(optVal => (
+                                                                    <option key={optVal} value={optVal}>{optVal}</option>
+                                                                ))}
+                                                            </select>
+                                                        ) : (
+                                                            <Input
+                                                                className={`${controlClass} h-8 w-44 text-xs`}
+                                                                placeholder="Matching value"
+                                                                value={vis.value}
+                                                                onChange={e => updateField(index, { visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
+                                                            />
+                                                        )}
+                                                        <span className="font-mono text-[10px] text-muted-foreground">
+                                                            {field.visibilityRules}
+                                                        </span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             ))}
                         </div>
