@@ -2469,18 +2469,23 @@ export class SaleInvoiceService {
             throw new BadRequestException("Project cannot be changed while editing a sale invoice");
         }
         const woDetailId = body.woDetailId ?? existing.woDetailId ?? null;
-        const boqBySrNo = new Map<number, any>();
-        if (woDetailId) {
-            const rows = await this.db.select().from(woBillingBoq).where(eq(woBillingBoq.woDetailId, woDetailId));
-            for (const row of rows) boqBySrNo.set(row.srNo, row);
-            for (const item of body.items) {
-                if (!boqBySrNo.has(item.lineItemSrNo)) {
-                    throw new BadRequestException(`Line item ${item.lineItemSrNo} does not exist in the WO Billing BOQ for this project`);
-                }
+        const oldItems = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+        if (body.items.length !== oldItems.length) {
+            throw new BadRequestException("Items cannot be added or removed while editing a sale invoice");
+        }
+        const oldById = new Map(oldItems.map((item) => [item.id, item]));
+        for (const submitted of body.items) {
+            if (submitted.id == null || !oldById.has(submitted.id)) {
+                throw new BadRequestException("An invoice item is missing or does not belong to this sale invoice");
+            }
+            const old = oldById.get(submitted.id)!;
+            const sameInventory =
+                (submitted.inventoryId ?? null) === (old.inventoryId ?? null);
+            if (!sameInventory || submitted.lineItemSrNo !== old.lineItemSrNo) {
+                throw new BadRequestException("Only invoice quantity and conversion factor can be changed while editing");
             }
         }
 
-        const oldItems = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
         const ownReservedByInventory = new Map<number, number>();
         for (const item of oldItems) {
             if (item.inventoryId != null && item.inventoryQuantity != null) {
@@ -2491,7 +2496,7 @@ export class SaleInvoiceService {
             }
         }
 
-        const inventoryIds = body.items
+        const inventoryIds = oldItems
             .map((item) => (item.inventoryId != null ? Number(item.inventoryId) : null))
             .filter((value): value is number => value != null);
         const stockRows = inventoryIds.length > 0
@@ -2499,51 +2504,52 @@ export class SaleInvoiceService {
             : [];
         const inventoryById = new Map(stockRows.map((row) => [row.id, row]));
 
-        const seenKeys = new Set<string>();
-        const enrichedItems = body.items.map((item) => {
-            const key = item.inventoryId != null ? `inventory:${item.inventoryId}` : `po:${item.purchaseOrderProductId}`;
-            if (seenKeys.has(key)) throw new BadRequestException("The same inventory or PO item is mapped more than once");
-            seenKeys.add(key);
-            if (item.inventoryId == null) {
-                return {
-                    ...item,
-                    inventoryId: null,
-                    inventoryQuantity: Number(item.inventoryQuantity ?? item.qty),
-                    inventoryUnit: item.inventoryUnit || item.unit || null,
-                    conversionFactor: Number(item.conversionFactor ?? 1),
-                    purchaseRate: undefined as number | undefined,
-                };
-            }
-            const stock = inventoryById.get(Number(item.inventoryId));
-            if (!stock || stock.projectId !== projectId) {
-                throw new BadRequestException(`Inventory item "${item.itemDescription || item.inventoryId}" does not belong to this project`);
-            }
-            const conversionFactor = Number(item.conversionFactor ?? 1);
+        const enrichedItems = body.items.map((submitted) => {
+            const old = oldById.get(submitted.id!)!;
+            const conversionFactor = Number(submitted.conversionFactor ?? old.conversionFactor ?? 1);
             if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
                 throw new BadRequestException("Conversion factor must be greater than zero");
             }
-            const inventoryQuantity = Number(item.inventoryQuantity ?? Number(item.qty) * conversionFactor);
+            const qty = Number(submitted.qty);
+            const inventoryQuantity = qty * conversionFactor;
+            if (!Number.isFinite(qty) || qty <= 0) {
+                throw new BadRequestException("Invoice quantity must be greater than zero");
+            }
             if (!Number.isFinite(inventoryQuantity) || inventoryQuantity <= 0) {
                 throw new BadRequestException("Inventory issue quantity must be greater than zero");
             }
-            const availableForEdit =
-                Number(stock.remainingQty) - Number(stock.reservedQty) + (ownReservedByInventory.get(stock.id) ?? 0);
-            if (inventoryQuantity > availableForEdit + 0.0001) {
-                throw new BadRequestException(
-                    `Insufficient stock for "${stock.itemName}" — available ${availableForEdit} ${stock.unit || ""}, requested ${inventoryQuantity}`,
-                );
+            let purchaseRate = Number(old.purchaseRate ?? 0);
+            if (old.inventoryId != null) {
+                const stock = inventoryById.get(Number(old.inventoryId));
+                if (!stock || stock.projectId !== projectId) {
+                    throw new BadRequestException(`Inventory item "${old.itemDescription || old.inventoryId}" does not belong to this project`);
+                }
+                const availableForEdit =
+                    Number(stock.remainingQty) - Number(stock.reservedQty) + (ownReservedByInventory.get(stock.id) ?? 0);
+                if (inventoryQuantity > availableForEdit + 0.0001) {
+                    throw new BadRequestException(
+                        `Insufficient stock for "${stock.itemName}" — available ${availableForEdit} ${stock.unit || ""}, requested ${inventoryQuantity}`,
+                    );
+                }
+                purchaseRate = Number(stock.price);
             }
             return {
-                ...item,
-                purchaseOrderProductId: item.purchaseOrderProductId ?? stock.sourcePoProductId ?? null,
-                inventoryId: stock.id,
+                id: old.id,
+                lineItemSrNo: old.lineItemSrNo ?? 0,
+                purchaseOrderProductId: old.purchaseOrderProductId,
+                inventoryId: old.inventoryId,
                 inventoryQuantity,
-                inventoryUnit: item.inventoryUnit || stock.unit || null,
+                inventoryUnit: old.inventoryUnit,
                 conversionFactor,
-                purchaseRate: Number(stock.price),
-                unit: item.unit || stock.unit || null,
-                hsnSac: pickHsnSac(item.hsnSac, stock.hsn),
-                itemDescription: item.itemDescription || stock.itemName,
+                purchaseRate,
+                qty,
+                rate: Number(old.rate ?? 0),
+                gstRate: Number(old.gstRate ?? 0),
+                discountPercent: Number(old.discountPercent ?? 0),
+                itemDescription: old.itemDescription || "",
+                unit: old.unit,
+                hsnSac: old.hsnSac,
+                srNo: old.srNo,
             };
         });
 
@@ -2555,7 +2561,7 @@ export class SaleInvoiceService {
                 gstRate: Number(item.gstRate),
                 discountPercent: Number(item.discountPercent ?? 0),
             })),
-            boqBySrNo,
+            new Map(),
             new Map(),
         );
 
@@ -2565,9 +2571,9 @@ export class SaleInvoiceService {
             totalPreGst += item.taxableAmount;
             totalGst += item.gstAmount;
         }
-        const freight = Number(body.freight || 0);
-        const otherCharges = Number(body.otherCharges || 0);
-        const roundOff = Number(body.roundOff || 0);
+        const freight = Number(existing.freight ?? 0);
+        const otherCharges = Number(existing.otherCharges ?? 0);
+        const roundOff = Number(existing.roundOff ?? 0);
         const grandTotal = totalPreGst + totalGst + freight + otherCharges + roundOff;
 
         let transporterSnapshot: { name?: string; phone?: string; gstNo?: string; address?: string } | null = null;
@@ -2685,7 +2691,7 @@ export class SaleInvoiceService {
                     totalPreGst: totalPreGst.toString(),
                     totalGst: totalGst.toString(),
                     grandTotal: grandTotal.toString(),
-                    remarks: body.remarks || null,
+                    remarks: existing.remarks,
                     status: "tl_pending",
                     tlStatus: 0,
                     tlComment: null,
