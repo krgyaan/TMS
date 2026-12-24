@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useAmc } from "@/hooks/api/useAmc";
-import { useProjectsMaster } from "@/hooks/api/useProjects";
+import { useAllProjectMasters } from "@/hooks/api/useProjectMaster";
 import { useItems } from "@/hooks/api/useItems";
 import { useUsers } from "@/hooks/api/useUsers";
 import type { AmcDetail } from "../helpers/amc.types";
@@ -95,7 +95,7 @@ function FileDownload({
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function AmcView({ amc }: { amc: AmcDetail }) {
-    const { data: projects = [] } = useProjectsMaster();
+    const { data: projects = [] } = useAllProjectMasters();
     const { data: items = [] } = useItems();
     const { data: allUsers = [] } = useUsers();
 
@@ -529,7 +529,7 @@ export function AmcView({ amc }: { amc: AmcDetail }) {
 
 export function AmcDetailsSection({ amcId }: { amcId: number }) {
     const { data: amc, isLoading } = useAmc(amcId);
-    const { data: projects = [] } = useProjectsMaster();
+    const { data: projects = [] } = useAllProjectMasters();
     const { data: items = [] } = useItems();
     const { data: allUsers = [] } = useUsers();
 
