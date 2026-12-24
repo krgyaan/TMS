@@ -228,7 +228,7 @@ const emptyField = (): FieldDraft => ({
 });
 
 const emptyForm = (): TemplateFormState => ({
-    itemGroup: "DC",
+    itemGroup: "Common",
     category: "",
     itemName: "",
     codeTemplate: "",
@@ -253,7 +253,6 @@ export default function ItemCatalogManagePage() {
     const deactivateTemplate = useDeactivateItemTemplate();
 
     const [search, setSearch] = useState("");
-    const [groupFilter, setGroupFilter] = useState<string>("");
     const [categoryFilter, setCategoryFilter] = useState<string>("");
     const [editingId, setEditingId] = useState<number | "new" | null>(null);
     const [form, setForm] = useState<TemplateFormState>(emptyForm());
@@ -269,7 +268,6 @@ export default function ItemCatalogManagePage() {
     const filteredTemplates = useMemo(() => {
         const q = search.trim().toLowerCase();
         return templates.filter(t => {
-            if (groupFilter && t.itemGroup !== groupFilter) return false;
             if (categoryFilter && t.category !== categoryFilter) return false;
             if (!q) return true;
             return (
@@ -279,7 +277,7 @@ export default function ItemCatalogManagePage() {
                 || (t.defaultHsn || "").toLowerCase().includes(q)
             );
         });
-    }, [templates, groupFilter, categoryFilter, search]);
+    }, [templates, categoryFilter, search]);
 
     const codePreviewSample = useMemo(() => {
         const tpl = (form.codeTemplate || "").trim();
@@ -514,15 +512,7 @@ export default function ItemCatalogManagePage() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         {formError && <Alert variant="destructive"><AlertDescription>{formError}</AlertDescription></Alert>}
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <div className="space-y-1">
-                                <Label className="text-xs">Team (Group) *</Label>
-                                <select className={controlClass} value={form.itemGroup} onChange={e => setForm(f => ({ ...f, itemGroup: e.target.value as "AC" | "DC" | "Common" }))}>
-                                    <option value="DC">DC</option>
-                                    <option value="AC">AC</option>
-                                    <option value="Common">Common</option>
-                                </select>
-                            </div>
+                        <div className="grid gap-3 sm:grid-cols-3">
                             <div className="space-y-1">
                                 <Label className="text-xs">Category *</Label>
                                 <select
@@ -1014,12 +1004,6 @@ export default function ItemCatalogManagePage() {
                                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input className="h-9 w-52 pl-8 text-sm" placeholder="Search templates..." value={search} onChange={e => setSearch(e.target.value)} />
                             </div>
-                            <select className="h-9 rounded-md border border-input bg-background px-2.5 text-sm" value={groupFilter} onChange={e => setGroupFilter(e.target.value)}>
-                                <option value="">All Teams</option>
-                                <option value="DC">DC</option>
-                                <option value="AC">AC</option>
-                                <option value="Common">Common</option>
-                            </select>
                             <select className="h-9 rounded-md border border-input bg-background px-2.5 text-sm" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
                                 <option value="">All Categories</option>
                                 {categories.map(c => <option key={c} value={c}>{c}</option>)}
@@ -1037,10 +1021,9 @@ export default function ItemCatalogManagePage() {
                             <table className="w-full table-fixed text-left text-sm">
                                 <thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground">
                                     <tr>
-                                        <th className="w-[6%] px-2 py-2">Team</th>
-                                        <th className="w-[14%] px-2 py-2">Category</th>
-                                        <th className="w-[16%] px-2 py-2">Item Name</th>
-                                        <th className="w-[24%] px-2 py-2">Code Template</th>
+                                        <th className="w-[16%] px-2 py-2">Category</th>
+                                        <th className="w-[18%] px-2 py-2">Item Name</th>
+                                        <th className="w-[26%] px-2 py-2">Code Template</th>
                                         <th className="w-[9%] px-2 py-2">HSN</th>
                                         <th className="w-[8%] px-2 py-2">Unit</th>
                                         <th className="w-[6%] px-2 py-2 text-center">Fields</th>
@@ -1051,7 +1034,6 @@ export default function ItemCatalogManagePage() {
                                 <tbody className="divide-y">
                                     {filteredTemplates.map(t => (
                                         <tr key={t.id} className={t.isActive ? "" : "opacity-60"}>
-                                            <td className="px-2 py-2 font-medium whitespace-nowrap">{t.itemGroup}</td>
                                             <td className="px-2 py-2 break-words">{t.category}</td>
                                             <td className="px-2 py-2 font-medium break-words">{t.itemName}</td>
                                             <td className="px-2 py-2 font-mono text-xs truncate" title={t.codeTemplate || "ITM sequence"}>{t.codeTemplate || "ITM sequence"}</td>
