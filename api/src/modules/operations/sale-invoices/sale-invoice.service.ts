@@ -578,6 +578,7 @@ export class SaleInvoiceService {
 
     async getItemCodeReadiness(projectId: number) {
         const woDetailId = await this.getProjectWoDetailId(projectId);
+        let woBasicDetailId: number | null = null;
         let woDraft: string[] = [];
 
         if (woDetailId) {
@@ -587,6 +588,7 @@ export class SaleInvoiceService {
                 .where(eq(woDetails.id, woDetailId))
                 .limit(1);
             if (woDetail) {
+                woBasicDetailId = woDetail.woBasicDetailId;
                 const [basicDetail] = await this.db
                     .select({ woDraft: woBasicDetails.woDraft })
                     .from(woBasicDetails)
@@ -689,6 +691,8 @@ export class SaleInvoiceService {
             missingBoqItems,
             missingPoItems,
             woDraft,
+            woDetailId,
+            woBasicDetailId,
         };
     }
 

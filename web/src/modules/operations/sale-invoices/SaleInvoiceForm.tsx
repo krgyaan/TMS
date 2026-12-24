@@ -27,7 +27,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Plus, Trash2, Truck } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { InventoryItemCombobox } from "./components/InventoryItemCombobox";
 import { TransporterDialog, type TransporterPayload } from "./components/TransporterDialog";
@@ -232,7 +232,11 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
 
     const { data: overview, isLoading: isProjectLoading } = useProjectOverview(projectId);
     const { data: woBillingData, isLoading: isWoDataLoading } = useWoBillingData(projectId || null);
-    const { data: itemCodeReadiness, isLoading: isItemCodeReadinessLoading } = useItemCodeReadiness(projectId || null);
+    const {
+        data: itemCodeReadiness,
+        isLoading: isItemCodeReadinessLoading,
+        refetch: refetchItemCodeReadiness,
+    } = useItemCodeReadiness(projectId || null);
     const woBasicDetailId = woBillingData?.woBasicDetailId ?? 0;
     const { data: woContacts = [] } = useWoContactsByBasicDetail(woBasicDetailId);
     const createWoContactMutation = useCreateWoContact();
@@ -523,14 +527,20 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         window.scrollTo({ top: 0 });
     }, [step]);
 
-    useEffect(() => {
-        if (isEdit) return;
-        if (isItemCodeReadinessLoading || !itemCodeReadiness) return;
-        if (!itemCodeReadiness.ready) {
-            navigate(`/operations/project-dashboard/${projectId}/sale-invoice/item-codes`, { replace: true });
-        }
-    }, [isEdit, isItemCodeReadinessLoading, itemCodeReadiness, navigate, projectId]);
-
+    const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && !itemCodeReadiness.ready);
+    const readinessPoLinks = itemCodeReadiness
+        ? Array.from(
+              new Map(
+                  itemCodeReadiness.missingPoItems.map((item) => [
+                      item.poId,
+                      { poId: item.poId, poNumber: item.poNumber, count: 0 },
+                  ]),
+              ).values(),
+          ).map((entry) => ({
+              ...entry,
+              count: itemCodeReadiness.missingPoItems.filter((item) => item.poId === entry.poId).length,
+          }))
+        : [];
     const formErrors = form.formState.errors as any;
     const selectedLinesError = formErrors?.selectedLineSrNos?.message as string | undefined;
     const itemsRootError = formErrors?.items?.message as string | undefined;
@@ -754,7 +764,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         return calculations.lines.get(srNo)?.taxable ?? 0;
     };
 
-    const isLoading = isProjectLoading || isWoDataLoading || (!isEdit && isItemCodeReadinessLoading) || (!isEdit && Boolean(itemCodeReadiness && !itemCodeReadiness.ready));
+    const isLoading = isProjectLoading || isWoDataLoading || (!isEdit && isItemCodeReadinessLoading);
 
     if (isLoading) {
         return (
@@ -807,6 +817,67 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                 </div>
             </CardHeader>
             <CardContent className="space-y-8">
+                {readinessBlocked && itemCodeReadiness && (
+                    <div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-200">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-2">
+                                <p className="font-semibold">Sale invoice cannot be created yet</p>
+                                {itemCodeReadiness.missingBoqItems.length > 0 && (
+                                    <div className="space-y-1">
+                                        <p>
+                                            • {itemCodeReadiness.missingBoqItems.length} WO Billing BOQ item
+                                            {itemCodeReadiness.missingBoqItems.length > 1 ? "s" : ""} missing item code,
+                                            HSN/SAC or unit.
+                                        </p>
+                                        {itemCodeReadiness.woDetailId != null && (
+                                            <Button type="button" size="sm" variant="outline" asChild>
+                                                <Link
+                                                    to={`/operations/work-order/details/full/${itemCodeReadiness.woDetailId}/edit`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                >
+                                                    Open WO Details
+                                                </Link>
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
+                                {readinessPoLinks.length > 0 && (
+                                    <div className="space-y-1">
+                                        <p>
+                                            • {itemCodeReadiness.missingPoItems.length} approved PO item
+                                            {itemCodeReadiness.missingPoItems.length > 1 ? "s" : ""} missing item code or HSN/SAC:
+                                        </p>
+                                        <div className="flex flex-wrap gap-2">
+                                            {readinessPoLinks.map((po) => (
+                                                <Button key={po.poId} type="button" size="sm" variant="outline" asChild>
+                                                    <Link
+                                                        to={`/operations/project-dashboard/${projectId}/purchase-order/${po.poId}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                    >
+                                                        Open PO {po.poNumber} ({po.count})
+                                                    </Link>
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                <p className="text-xs">
+                                    Fix the missing details on the linked page, then refresh readiness here before creating the invoice.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void refetchItemCodeReadiness()}
+                            >
+                                Refresh
+                            </Button>
+                        </div>
+                    </div>
+                )}
                 <StepIndicator current={step} completed={completed} onSelect={goToStep} />
                 <Form {...form}>
                     <form onSubmit={onFormSubmit}>
@@ -1921,7 +1992,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                     <Button
                                         type="button"
                                         onClick={handleFinalSubmit}
-                                        disabled={createSIMutation.isPending || updateSIMutation.isPending}
+                                        disabled={createSIMutation.isPending || updateSIMutation.isPending || readinessBlocked}
                                         className="min-w-[200px]"
                                     >
                                         {(createSIMutation.isPending || updateSIMutation.isPending) && (

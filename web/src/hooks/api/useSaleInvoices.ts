@@ -238,33 +238,6 @@ export const useItemCodeReadiness = (projectId: number | null) => {
     });
 };
 
-export const useSaveItemCodes = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: ({
-            projectId,
-            ...data
-        }: {
-            projectId: number;
-            boqItems?: Array<{ id: number; inventoryItemId?: number; unit?: string }>;
-            poItems?: Array<{ id: number; inventoryItemId: number }>;
-        }) => saleInvoiceApi.saveItemCodes(projectId, data),
-        onSuccess: (data, variables) => {
-            queryClient.setQueryData(
-                [...saleInvoiceKeys.all, "item-code-readiness", variables.projectId] as const,
-                data,
-            );
-            queryClient.invalidateQueries({
-                queryKey: saleInvoiceKeys.woBillingData(variables.projectId),
-            });
-            queryClient.invalidateQueries({
-                queryKey: purchaseOrderKeys.projectInventory(variables.projectId),
-            });
-            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-        },
-    });
-};
 
 export const useSaleInvoicePdfVersions = (id: number | null) => {
     return useQuery({
