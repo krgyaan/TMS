@@ -382,6 +382,16 @@ const CombinedPaymentRequestListPage: React.FC = () => {
 
         },
         {
+            field: "fromAccount",
+            headerName: "From Account",
+            sortable: true,
+            filter: true,
+            width: 150,
+            cellRenderer: ({ value }: CustomCellRendererProps<PaymentRequestRow>) => (
+                <span className="font-mono">{value || "—"}</span>
+            ),
+        },
+        {
             field: "netPayable" as keyof PaymentRequestRow,
             headerName: "Net Payable",
             sortable: false,

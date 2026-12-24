@@ -83,6 +83,31 @@ function FieldRow({ label, value, fullWidth = false }: { label: string; value: R
     );
 }
 
+function DocumentPairRow({
+    left,
+    right,
+}: {
+    left: { label: string; paths: string[] };
+    right: { label: string; paths: string[] };
+}) {
+    return (
+        <TableRow className="hover:bg-muted/30 transition-colors">
+            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
+                {left.label}
+            </TableCell>
+            <TableCell className="text-sm w-1/4 whitespace-normal [overflow-wrap:anywhere]">
+                <DocumentLinks paths={left.paths} />
+            </TableCell>
+            <TableCell className="text-sm font-medium text-muted-foreground w-1/4">
+                {right.label}
+            </TableCell>
+            <TableCell className="text-sm w-1/4 whitespace-normal [overflow-wrap:anywhere]">
+                <DocumentLinks paths={right.paths} />
+            </TableCell>
+        </TableRow>
+    );
+}
+
 function EmptyState({ message }: { message: string }) {
     return (
         <TableRow className="hover:bg-muted/30 transition-colors">
@@ -194,6 +219,10 @@ export function FdrView({
     const uploadDocumentDocs = toDocList(data.uploadDocuments);
     const fdrCopyDocs = toDocList(data.fdrCopy);
     const envelopeSlipDocs = toDocList(data.envelopeSlip);
+    const coverLetterDocs = toDocList(data.coverLetterPath);
+    const authorizationLetterDocs = toDocList(data.authorizationLetterPath);
+    const requestLetterDocs = toDocList(data.requestLetterPath);
+    const fdrFormDocs = toDocList(data.fdrFormPath);
 
     return (
         <Card className={className}>
@@ -419,28 +448,25 @@ export function FdrView({
                         ) : null}
 
                         {/* Documents */}
-                        {(prefilledSignedDocs.length > 0 || uploadDocumentDocs.length > 0 || fdrCopyDocs.length > 0 || envelopeSlipDocs.length > 0) && (
+                        {(prefilledSignedDocs.length > 0 || uploadDocumentDocs.length > 0 || fdrCopyDocs.length > 0 || envelopeSlipDocs.length > 0
+                            || coverLetterDocs.length > 0 || authorizationLetterDocs.length > 0 || requestLetterDocs.length > 0 || fdrFormDocs.length > 0) && (
                             <>
                                 <SectionHeader title="Documents" icon={FileText} />
-                                <FieldRow
-                                    label="Bank Form, Signed by CEO"
-                                    value={<DocumentLinks paths={prefilledSignedDocs} />}
-                                    fullWidth
+                                <DocumentPairRow
+                                    left={{ label: 'Bank Form, Signed by CEO', paths: prefilledSignedDocs }}
+                                    right={{ label: 'Request Letter, Signed by CEO', paths: uploadDocumentDocs }}
                                 />
-                                <FieldRow
-                                    label="Request Letter, Signed by CEO"
-                                    value={<DocumentLinks paths={uploadDocumentDocs} />}
-                                    fullWidth
+                                <DocumentPairRow
+                                    left={{ label: 'FDR Copy', paths: fdrCopyDocs }}
+                                    right={{ label: 'Envelope Slip (Generated)', paths: envelopeSlipDocs }}
                                 />
-                                <FieldRow
-                                    label="FDR Copy"
-                                    value={<DocumentLinks paths={fdrCopyDocs} />}
-                                    fullWidth
+                                <DocumentPairRow
+                                    left={{ label: 'Covering Letter (Generated)', paths: coverLetterDocs }}
+                                    right={{ label: 'Authorization Letter (Generated)', paths: authorizationLetterDocs }}
                                 />
-                                <FieldRow
-                                    label="Envelope Slip (Generated)"
-                                    value={<DocumentLinks paths={envelopeSlipDocs} />}
-                                    fullWidth
+                                <DocumentPairRow
+                                    left={{ label: 'Request Letter (Generated)', paths: requestLetterDocs }}
+                                    right={{ label: 'FDR Form (Generated)', paths: fdrFormDocs }}
                                 />
                             </>
                         )}
