@@ -21,7 +21,7 @@ import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { instrumentChequeDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
-import { poHasPurchaseInvoice, tryMaterializePoInventory } from "@/modules/operations/inventory/inventory.materialize";
+import { getFirstPoPurchaseInvoiceId, tryMaterializePoInventory } from "@/modules/operations/inventory/inventory.materialize";
 import {
     OperationNotificationService,
     type SubmitTlApprovalDto,
@@ -151,8 +151,9 @@ export class PoApprovalService {
                     .where(eq(purchaseOrders.id, id))
                     .returning();
 
-                if (await poHasPurchaseInvoice(tx, id)) {
-                    await tryMaterializePoInventory(tx, id, userId ?? po.poRaisedBy);
+                const firstInvoiceId = await getFirstPoPurchaseInvoiceId(tx, id);
+                if (firstInvoiceId) {
+                    await tryMaterializePoInventory(tx, id, userId ?? po.poRaisedBy, firstInvoiceId);
                 }
 
                 const pendingPrs = await tx

@@ -1,40 +1,40 @@
 import { z } from "zod";
 
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
+const requiredGstin = z
+    .string()
+    .trim()
+    .min(1, "GST number is required")
+    .regex(GSTIN_REGEX, "Enter a valid 15-character GSTIN")
+    .transform((value) => value.toUpperCase());
+const requiredPin = z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit PIN code");
+const requiredAddress = z.string().min(1, "Address is required").max(100, "Address must be 100 characters or fewer");
+
 export const createSaleInvoiceSchema = z.object({
     projectId: z.number(),
     woDetailId: z.number().optional(),
     invoiceDate: z.string().min(1, "Invoice date is required"),
-    projectManagerName: z.string().optional().default(""),
+    projectManagerName: z.string().min(1, "Project manager is required"),
     projectManagerPhone: z.string().optional().default(""),
     projectManagerEmail: z.string().optional().default(""),
     billingCustomerName: z.string().min(1, "Billing customer name is required"),
-    billingAddress: z.string().min(1, "Billing address is required"),
-    billingGst: z.string().optional().default(""),
-    billingPin: z
-        .string()
-        .trim()
-        .regex(/^(?:[1-9][0-9]{5})?$/, "Enter a valid 6-digit PIN code")
-        .optional()
-        .default(""),
-    billingStateName: z.string().optional().default(""),
+    billingAddress: requiredAddress,
+    billingGst: requiredGstin,
+    billingPin: requiredPin,
+    billingStateName: z.string().trim().min(1, "State name is required"),
     billingPlaceOfSupply: z.string().optional().default(""),
-    billingContactPerson: z.string().optional().default(""),
+    billingContactPerson: z.string().trim().min(1, "Select a contact person"),
     billingPhone: z.string().optional().default(""),
     billingEmail: z.string().optional().default(""),
     billingPanNo: z.string().optional().default(""),
     billingAddressId: z.number().optional().nullable().default(null),
     shippingCustomerName: z.string().min(1, "Shipping customer name is required"),
-    shippingAddress: z.string().min(1, "Shipping address is required"),
-    shippingGst: z.string().optional().default(""),
-    shippingPin: z
-        .string()
-        .trim()
-        .regex(/^(?:[1-9][0-9]{5})?$/, "Enter a valid 6-digit PIN code")
-        .optional()
-        .default(""),
-    shippingStateName: z.string().optional().default(""),
+    shippingAddress: requiredAddress,
+    shippingGst: requiredGstin,
+    shippingPin: requiredPin,
+    shippingStateName: z.string().trim().min(1, "State name is required"),
     shippingPlaceOfSupply: z.string().optional().default(""),
-    shippingContactPerson: z.string().optional().default(""),
+    shippingContactPerson: z.string().trim().min(1, "Select a contact person"),
     shippingPhone: z.string().optional().default(""),
     shippingPanNo: z.string().optional().default(""),
     shippingAddressId: z.number().optional().nullable().default(null),
@@ -51,8 +51,13 @@ export const createSaleInvoiceSchema = z.object({
     items: z
         .array(
             z.object({
+                id: z.number().int().positive().optional(),
                 lineItemSrNo: z.number().int().min(0, "Line item is required"),
-                purchaseOrderProductId: z.number(),
+                purchaseOrderProductId: z.number().nullable().optional(),
+                inventoryId: z.number().int().positive().optional(),
+                inventoryQuantity: z.number().positive().optional(),
+                inventoryUnit: z.string().optional(),
+                conversionFactor: z.number().positive().optional(),
                 srNo: z.number().optional(),
                 itemDescription: z.string().min(1, "Description is required"),
                 qty: z.number().positive("Qty must be greater than 0"),

@@ -138,13 +138,17 @@ export const saleInvoiceItems = pgTable("sale_invoice_items", {
         .references(() => saleInvoices.id, { onDelete: "cascade" }),
     purchaseOrderProductId: bigint("purchase_order_product_id", { mode: "number" })
         .references(() => purchaseOrderProducts.id, { onDelete: "set null" }),
+    inventoryId: bigint("inventory_id", { mode: "number" }),
     lineItemSrNo: integer("line_item_sr_no"),
     unit: varchar("unit", { length: 20 }),
+    inventoryUnit: varchar("inventory_unit", { length: 20 }),
+    conversionFactor: numeric("conversion_factor", { precision: 20, scale: 6 }).notNull().default("1"),
     hsnSac: varchar("hsn_sac", { length: 100 }),
 
     srNo: integer("sr_no"),
     itemDescription: text("item_description"),
     quantity: numeric("quantity", { precision: 20, scale: 2 }),
+    inventoryQuantity: numeric("inventory_quantity", { precision: 20, scale: 2 }),
     rate: numeric("rate", { precision: 20, scale: 2 }),
     amount: numeric("amount", { precision: 20, scale: 2 }),
     discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
