@@ -1,4 +1,5 @@
 export const SALE_INVOICE_NUMBER_PREFIX = "VE/T";
+export const SALE_INVOICE_PENDING_PREFIX = "SI/PENDING";
 export const SALE_INVOICE_PENDING_SUFFIX = "xxxx";
 
 /**
@@ -36,9 +37,9 @@ export function formatSaleInvoiceNumber(fyString: string, sequence: number): str
     return `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/${String(sequence).padStart(4, "0")}`;
 }
 
-/** Placeholder number shown until Accounts enters the final number at e-invoicing. */
-export function formatPendingSaleInvoiceNumber(fyString: string): string {
-    return `${SALE_INVOICE_NUMBER_PREFIX}/${fyString}/${SALE_INVOICE_PENDING_SUFFIX}`;
+/** Provisional number shown until Accounts enters the final number at e-invoicing. */
+export function formatPendingSaleInvoiceNumber(fyString: string, sequence: number): string {
+    return `${SALE_INVOICE_PENDING_PREFIX}/${fyString}/${String(sequence).padStart(4, "0")}`;
 }
 
 export function isFinalSaleInvoiceNumber(value: string | null | undefined): boolean {
@@ -46,5 +47,6 @@ export function isFinalSaleInvoiceNumber(value: string | null | undefined): bool
 }
 
 export function isPendingSaleInvoiceNumber(value: string | null | undefined): boolean {
-    return /^VE\/T\/\d{2}-\d{2}\/xxxx$/.test((value ?? "").trim());
+    const normalized = (value ?? "").trim();
+    return /^SI\/PENDING\/\d{2}-\d{2}\/\d{4,}$/.test(normalized) || /^VE\/T\/\d{2}-\d{2}\/xxxx$/.test(normalized);
 }

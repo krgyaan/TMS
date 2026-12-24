@@ -1,5 +1,5 @@
 import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
-import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, isNull, ne, or, sql, getTableColumns } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -28,6 +28,7 @@ import {
     getSaleInvoiceFinancialYear,
     isFinalSaleInvoiceNumber,
     SALE_INVOICE_NUMBER_PREFIX,
+    SALE_INVOICE_PENDING_PREFIX,
 } from "./sale-invoice-number.util";
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 import {
@@ -577,6 +578,7 @@ export class SaleInvoiceService {
 
     async getItemCodeReadiness(projectId: number) {
         const woDetailId = await this.getProjectWoDetailId(projectId);
+        let woBasicDetailId: number | null = null;
         let woDraft: string[] = [];
 
         if (woDetailId) {
@@ -586,6 +588,7 @@ export class SaleInvoiceService {
                 .where(eq(woDetails.id, woDetailId))
                 .limit(1);
             if (woDetail) {
+                woBasicDetailId = woDetail.woBasicDetailId;
                 const [basicDetail] = await this.db
                     .select({ woDraft: woBasicDetails.woDraft })
                     .from(woBasicDetails)
@@ -688,6 +691,8 @@ export class SaleInvoiceService {
             missingBoqItems,
             missingPoItems,
             woDraft,
+            woDetailId,
+            woBasicDetailId,
         };
     }
 
@@ -847,8 +852,22 @@ export class SaleInvoiceService {
         return formatSaleInvoiceNumber(fyString, seq);
     }
 
-    private generatePendingInvoiceNumber(invoiceDate?: string | null): string {
-        return formatPendingSaleInvoiceNumber(getSaleInvoiceFinancialYear(invoiceDate || new Date()));
+    private async generatePendingInvoiceNumber(invoiceDate?: string | null): Promise<string> {
+        const fyString = getSaleInvoiceFinancialYear(invoiceDate || new Date());
+        const prefix = `${SALE_INVOICE_PENDING_PREFIX}/${fyString}/`;
+        const [last] = await this.db
+            .select({ num: saleInvoices.invoiceNumber })
+            .from(saleInvoices)
+            .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
+            .orderBy(desc(saleInvoices.id))
+            .limit(1);
+
+        let seq = 1;
+        if (last?.num) {
+            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+        }
+        return formatPendingSaleInvoiceNumber(fyString, seq);
     }
 
     /**
@@ -930,7 +949,7 @@ export class SaleInvoiceService {
             teamId = woBasic?.team ?? null;
         }
 
-        const invoiceNumber = this.generatePendingInvoiceNumber(body.invoiceDate);
+        const invoiceNumber = await this.generatePendingInvoiceNumber(body.invoiceDate);
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
         const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null }>();
@@ -2827,8 +2846,12 @@ export class SaleInvoiceService {
 
     async getByProject(projectId: number) {
         const rows = await this.db
-            .select()
+            .select({
+                ...getTableColumns(saleInvoices),
+                raisedByName: users.name,
+            })
             .from(saleInvoices)
+            .leftJoin(users, eq(users.id, saleInvoices.raisedBy))
             .where(eq(saleInvoices.projectId, projectId))
             .orderBy(desc(saleInvoices.createdAt));
         return { saleInvoices: rows };

@@ -263,6 +263,8 @@ export interface ItemCodeReadiness {
     missingBoqItems: ItemCodeReadinessBoqItem[];
     missingPoItems: ItemCodeReadinessPoItem[];
     woDraft: string[];
+    woDetailId: number | null;
+    woBasicDetailId: number | null;
 }
 
 export interface Transporter {

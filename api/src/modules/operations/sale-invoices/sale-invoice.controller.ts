@@ -15,24 +15,6 @@ import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notific
 
 const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
 
-const itemCodeMappingItemSchema = z.object({
-    id: z.number().int().positive(),
-    inventoryItemId: z.number().int().positive(),
-});
-
-const boqItemMappingSchema = z.object({
-    id: z.number().int().positive(),
-    inventoryItemId: z.number().int().positive().optional(),
-    unit: z.string().trim().max(20).optional(),
-});
-
-const itemCodeMappingSchema = z
-    .object({
-        boqItems: z.array(boqItemMappingSchema).optional().default([]),
-        poItems: z.array(itemCodeMappingItemSchema).optional().default([]),
-    })
-    .strict();
-
 const billingCorrectionSchema = z.object({
     billingCustomerName: z.string().trim().min(1),
     billingAddress: z.string().trim().min(1),
@@ -80,15 +62,6 @@ export class SaleInvoiceController {
     @Get("project/:projectId/item-code-readiness")
     getItemCodeReadiness(@Param("projectId", ParseIntPipe) projectId: number) {
         return this.service.getItemCodeReadiness(projectId);
-    }
-
-    @Post("project/:projectId/item-codes")
-    @HttpCode(HttpStatus.OK)
-    saveItemCodes(
-        @Param("projectId", ParseIntPipe) projectId: number,
-        @Body() body: unknown,
-    ) {
-        return this.service.saveItemCodes(projectId, itemCodeMappingSchema.parse(body));
     }
 
     @Get()
