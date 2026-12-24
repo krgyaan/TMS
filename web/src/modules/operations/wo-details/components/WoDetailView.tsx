@@ -234,6 +234,7 @@ function BoqTable({
                     <TableHead>Item Code</TableHead>
                     <TableHead>Item Description</TableHead>
                     <TableHead className="text-right">Quantity</TableHead>
+                    <TableHead>Unit</TableHead>
                     <TableHead className="text-right">Rate</TableHead>
                     <TableHead className="text-right">Basic Amount</TableHead>
                     <TableHead className="text-right">GST %</TableHead>
@@ -260,6 +261,7 @@ function BoqTable({
                             <TableCell className="font-mono text-xs">{item.itemCode || "—"}</TableCell>
                             <TableCell>{item.itemDescription}</TableCell>
                             <TableCell className="text-right">{item.quantity}</TableCell>
+                            <TableCell>{item.unit || "—"}</TableCell>
                             <TableCell className="text-right">
                                 {formatINR(rate)}
                             </TableCell>
@@ -279,7 +281,7 @@ function BoqTable({
                 {items.length === 0 && (
                     <TableRow>
                         <TableCell
-                            colSpan={9}
+                            colSpan={10}
                             className="py-6 text-center text-sm italic text-muted-foreground"
                         >
                             {emptyLabel}

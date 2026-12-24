@@ -18,7 +18,7 @@ import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import type { SaleInvoiceListRow } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Eye, FileText, Search, ShieldCheck } from "lucide-react";
+import { Eye, FileText, Pencil, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -109,12 +109,22 @@ const SaleInvoiceListPage: React.FC = () => {
         navigate(`/operations/si/${row.id}/approval`);
     }, [navigate]);
 
+    const openEdit = useCallback((row: SaleInvoiceListRow) => {
+        navigate(`/operations/sale-invoices/${row.id}/edit`);
+    }, [navigate]);
+
     const siActions: ActionItem<SaleInvoiceListRow>[] = useMemo(() => {
         const actions: ActionItem<SaleInvoiceListRow>[] = [
             {
                 label: "View Details",
                 icon: <Eye className="h-4 w-4" />,
                 onClick: (row) => handleView(row),
+            },
+            {
+                label: "Edit Invoice",
+                icon: <Pencil className="h-4 w-4" />,
+                onClick: (row) => openEdit(row),
+                visible: (row) => ["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(row.status),
             },
         ];
 
@@ -127,7 +137,7 @@ const SaleInvoiceListPage: React.FC = () => {
         }
 
         return actions;
-    }, [handleView, openApproval, canViewApproval]);
+    }, [handleView, openEdit, openApproval, canViewApproval]);
 
     const siColumns = useMemo<ColDef<SaleInvoiceListRow>[]>(() => [
         {

@@ -2,17 +2,19 @@ import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useItemCodeReadiness, useSaveItemCodes } from "@/hooks/api/useSaleInvoices";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
-import { formatCurrency } from "./helpers/saleInvoice.mapper";
-import type { ItemCodeReadinessBoqItem, ItemCodeReadinessPoItem } from "./helpers/saleInvoice.types";
+import { useItemCodeReadiness, useSaveItemCodes } from "@/hooks/api/useSaleInvoices";
+import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
 import type { InventoryItemLookup } from "@/types/inventory-item.types";
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Save } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, ArrowLeft, CheckCircle2, ExternalLink, Loader2, Save } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { formatCurrency } from "./helpers/saleInvoice.mapper";
+import type { ItemCodeReadinessBoqItem, ItemCodeReadinessPoItem } from "./helpers/saleInvoice.types";
 
 type SelectionMap = Record<number, InventoryItemLookup>;
 
@@ -25,7 +27,19 @@ export default function MapSaleInvoiceItemCodesPage() {
     const saveMutation = useSaveItemCodes();
     const [boqSelections, setBoqSelections] = useState<SelectionMap>({});
     const [poSelections, setPoSelections] = useState<SelectionMap>({});
+    const [boqUnits, setBoqUnits] = useState<Record<number, string>>({});
     const [openingError, setOpeningError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!readiness) return;
+        setBoqUnits((current) => {
+            const next: Record<number, string> = {};
+            for (const row of readiness.boqItems) {
+                next[row.id] = current[row.id] ?? row.unit ?? "";
+            }
+            return next;
+        });
+    }, [readiness]);
 
     const createPath = `/operations/project-dashboard/${projectId}/sale-invoice/create`;
 
@@ -54,27 +68,38 @@ export default function MapSaleInvoiceItemCodesPage() {
         if (!readiness) return;
         setOpeningError(null);
 
-        const unmappedBoq = readiness.missingBoqItems.filter((row) => !boqSelections[row.id]);
+        const missingCode = readiness.boqItems.filter(
+            (row) => (!row.itemCode?.trim() || !row.hsnSac?.trim()) && !boqSelections[row.id],
+        );
+        const missingUnits = readiness.boqItems.filter(
+            (row) => !(boqUnits[row.id] ?? row.unit ?? "").trim(),
+        );
         const unmappedPo = readiness.missingPoItems.filter((row) => !poSelections[row.id]);
-        if (unmappedBoq.length > 0 || unmappedPo.length > 0) {
-            const count = unmappedBoq.length + unmappedPo.length;
-            setOpeningError(`Map an item code with HSN/SAC for all ${count} remaining item${count > 1 ? "s" : ""}.`);
+        if (missingCode.length > 0 || missingUnits.length > 0 || unmappedPo.length > 0) {
+            if (missingCode.length > 0) {
+                setOpeningError(`Map an item code with HSN/SAC for ${missingCode.length} item${missingCode.length > 1 ? "s" : ""}.`);
+            } else if (missingUnits.length > 0) {
+                setOpeningError(`Enter a unit for ${missingUnits.length} BOQ item${missingUnits.length > 1 ? "s" : ""}.`);
+            } else {
+                setOpeningError(`Map an item code with HSN/SAC for ${unmappedPo.length} PO item${unmappedPo.length > 1 ? "s" : ""}.`);
+            }
             return;
         }
 
         try {
             await saveMutation.mutateAsync({
                 projectId,
-                boqItems: readiness.missingBoqItems.map((row) => ({
+                boqItems: readiness.boqItems.map((row) => ({
                     id: row.id,
-                    inventoryItemId: boqSelections[row.id].id,
+                    unit: (boqUnits[row.id] ?? row.unit ?? "").trim(),
+                    ...(boqSelections[row.id] ? { inventoryItemId: boqSelections[row.id].id } : {}),
                 })),
                 poItems: readiness.missingPoItems.map((row) => ({
                     id: row.id,
                     inventoryItemId: poSelections[row.id].id,
                 })),
             });
-            toast.success("Item codes saved. You can now create the sale invoice.");
+            toast.success("Item codes and units saved. You can now create the sale invoice.");
             navigate(createPath, { replace: true });
         } catch (err) {
             setOpeningError(err instanceof Error ? err.message : "Failed to save item codes");
@@ -111,12 +136,12 @@ export default function MapSaleInvoiceItemCodesPage() {
     const projectLabel = overview?.project?.projectName ? ` — ${overview.project.projectName}` : "";
 
     return (
-        <div className="container mx-auto max-w-6xl space-y-6 py-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <Card>
+            <CardHeader className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl font-semibold">Map Item Codes before Sale Invoice</h1>
+                    <h1 className="text-2xl font-semibold">Map Item Codes &amp; Units before Sale Invoice</h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Every WO Billing BOQ row and approved PO item must have an item code and HSN/SAC before creating the sale invoice
+                        Every WO Billing BOQ row must have an item code, HSN/SAC and unit, and every approved PO item must have an item code and HSN/SAC before creating the sale invoice
                         {projectLabel}.
                     </p>
                 </div>
@@ -128,20 +153,35 @@ export default function MapSaleInvoiceItemCodesPage() {
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back to Project
                 </Button>
-            </div>
+            </CardHeader>
+
+            {readiness.woDraft.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 px-6 pb-4">
+                    {readiness.woDraft.map((file, index) => (
+                        <a
+                            key={`${file}-${index}`}
+                            href={resolveFileUrl(file, "wo-draft")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-sm text-primary underline underline-offset-4"
+                        >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            View WO Document{readiness.woDraft.length > 1 ? ` ${index + 1}` : ""}
+                        </a>
+                    ))}
+                </div>
+            )}
 
             {readiness.ready ? (
-                <Card>
-                    <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-                        <CheckCircle2 className="h-9 w-9 text-emerald-600" />
-                        <p className="font-medium">All BOQ and PO items already have item codes and HSN/SAC.</p>
-                        <Button onClick={() => navigate(createPath, { replace: true })}>Continue to Create Sale Invoice</Button>
-                    </CardContent>
-                </Card>
+                <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+                    <CheckCircle2 className="h-9 w-9 text-emerald-600" />
+                    <p className="font-medium">All BOQ and PO items already have item codes, HSN/SAC and units.</p>
+                    <Button onClick={() => navigate(createPath, { replace: true })}>Continue to Create Sale Invoice</Button>
+                </CardContent>
             ) : (
                 <>
                     {readiness.boqItems.length > 0 && (
-                        <Card>
+                        <>
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2 text-base">
                                     WO Billing BOQ Items
@@ -158,6 +198,7 @@ export default function MapSaleInvoiceItemCodesPage() {
                                                 <TableHead>SR</TableHead>
                                                 <TableHead>Description</TableHead>
                                                 <TableHead className="text-right">Qty</TableHead>
+                                                <TableHead className="w-32">Unit</TableHead>
                                                 <TableHead className="text-right">Rate</TableHead>
                                                 <TableHead>Current Code / HSN</TableHead>
                                                 <TableHead className="min-w-64">Map Item Code</TableHead>
@@ -169,6 +210,9 @@ export default function MapSaleInvoiceItemCodesPage() {
                                                     key={row.id}
                                                     row={row}
                                                     isMissing={missingBoqIds.has(row.id)}
+                                                    needsCode={!row.itemCode?.trim() || !row.hsnSac?.trim()}
+                                                    unit={boqUnits[row.id] ?? row.unit ?? ""}
+                                                    onUnitChange={(value) => setBoqUnits((current) => ({ ...current, [row.id]: value }))}
                                                     selected={boqSelections[row.id]}
                                                     onSelect={(item) => selectBoqItem(row.id, item)}
                                                 />
@@ -177,11 +221,11 @@ export default function MapSaleInvoiceItemCodesPage() {
                                     </Table>
                                 </div>
                             </CardContent>
-                        </Card>
+                        </>
                     )}
 
                     {readiness.poItems.length > 0 && (
-                        <Card>
+                        <>
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2 text-base">
                                     Approved PO Items
@@ -216,7 +260,7 @@ export default function MapSaleInvoiceItemCodesPage() {
                                     </Table>
                                 </div>
                             </CardContent>
-                        </Card>
+                        </>
                     )}
 
                     {openingError && (
@@ -237,18 +281,24 @@ export default function MapSaleInvoiceItemCodesPage() {
                     </div>
                 </>
             )}
-        </div>
+        </Card>
     );
 }
 
 function BoqRow({
     row,
     isMissing,
+    needsCode,
+    unit,
+    onUnitChange,
     selected,
     onSelect,
 }: {
     row: ItemCodeReadinessBoqItem;
     isMissing: boolean;
+    needsCode: boolean;
+    unit: string;
+    onUnitChange: (value: string) => void;
     selected?: InventoryItemLookup;
     onSelect: (item: InventoryItemLookup | null) => void;
 }) {
@@ -257,6 +307,15 @@ function BoqRow({
             <TableCell className="font-mono text-sm">{row.srNo}</TableCell>
             <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">{row.itemDescription}</TableCell>
             <TableCell className="text-right tabular-nums">{row.quantity}</TableCell>
+            <TableCell>
+                <Input
+                    value={unit}
+                    onChange={(event) => onUnitChange(event.target.value)}
+                    maxLength={20}
+                    placeholder="e.g. NOS"
+                    className={!unit.trim() ? "h-8 border-destructive text-xs" : "h-8 text-xs"}
+                />
+            </TableCell>
             <TableCell className="text-right tabular-nums">{formatCurrency(Number(row.rate || 0))}</TableCell>
             <TableCell>
                 {row.itemCode?.trim() && row.hsnSac?.trim() ? (
@@ -275,7 +334,7 @@ function BoqRow({
                 )}
             </TableCell>
             <TableCell>
-                {isMissing ? (
+                {needsCode ? (
                     <ItemCodeCombobox
                         value={selected?.itemCode ?? row.itemCode ?? ""}
                         onSelect={onSelect}

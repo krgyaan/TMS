@@ -33,7 +33,7 @@ class SaleInvoiceApiService extends BaseApiService {
     async saveItemCodes(
         projectId: number,
         data: {
-            boqItems?: Array<{ id: number; inventoryItemId: number }>;
+            boqItems?: Array<{ id: number; inventoryItemId?: number; unit?: string }>;
             poItems?: Array<{ id: number; inventoryItemId: number }>;
         },
     ): Promise<ItemCodeReadiness> {
@@ -68,6 +68,10 @@ class SaleInvoiceApiService extends BaseApiService {
 
     async updateSaleInvoice(id: number, data: Record<string, any>): Promise<any> {
         return this.patch(`/${id}`, data);
+    }
+
+    async updateSaleInvoiceFull(id: number, data: Record<string, any>): Promise<any> {
+        return this.put(`/${id}`, data);
     }
 
     async submitTlApproval(
