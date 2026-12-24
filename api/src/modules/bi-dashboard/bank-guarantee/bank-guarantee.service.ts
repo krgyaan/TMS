@@ -3144,6 +3144,41 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         return { instrumentId, requestId: result.request.id, tlApprovalStatus: 'PENDING' };
     }
 
+    /**
+     * Enriches the stored `courier_address_json` with the sender's display
+     * name at read time. Storage keeps only the user ID in `empFrom`.
+     */
+    private async resolveCourierAddressJsonSender(
+        rawJson: unknown,
+        fallback?: { empFrom?: number | null; empFromName?: string | null },
+    ): Promise<Record<string, any> | null> {
+        if (!rawJson || typeof rawJson !== 'object' || Array.isArray(rawJson)) {
+            return null;
+        }
+
+        const json = rawJson as Record<string, any>;
+        if (json.empFromName) {
+            return json;
+        }
+
+        const jsonEmpFrom = Number(json.empFrom);
+        if (!Number.isFinite(jsonEmpFrom) || jsonEmpFrom <= 0) {
+            return json;
+        }
+
+        if (fallback?.empFromName && Number(fallback.empFrom) === jsonEmpFrom) {
+            return { ...json, empFromName: fallback.empFromName };
+        }
+
+        const [sender] = await this.db
+            .select({ name: users.name })
+            .from(users)
+            .where(eq(users.id, jsonEmpFrom))
+            .limit(1);
+
+        return sender?.name ? { ...json, empFromName: sender.name } : json;
+    }
+
     async getById(id: number) {
         const tlApprover = alias(users, 'bg_tl_approver');
         const [result] = await this.db
@@ -3311,9 +3346,13 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             tenderId: result.tenderId,
             bgPo: result.bgPo,
         });
+        const courierAddressJson = await this.resolveCourierAddressJsonSender(
+            result.courierAddressJson,
+        );
 
         return {
             ...result,
+            courierAddressJson,
             ...supporting,
         };
     }
@@ -3515,6 +3554,14 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             ? jsonDocs.filter((d): d is string => typeof d === 'string')
             : (fallbackDocs ?? []);
 
+        // Resolve the courier sender name from `courier_address_json.empFrom`
+        // even when no shared `couriers` row is linked yet (e.g. req_no is
+        // empty), so the UI can display the name instead of the raw user ID.
+        const courierAddressJson = await this.resolveCourierAddressJsonSender(
+            result.courierAddressJson,
+            courierDetails ?? undefined,
+        );
+
         const currentStep = Number(result.action ?? 0);
         const hasAccountsForm1Data = currentStep >= 1;
         const hasAccountsForm2Data = currentStep >= 2;
@@ -3585,7 +3632,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             uniqueAdviceMessage: result.uniqueAdviceMessage,
             courierNo: result.courierNo,
             courierAddress: result.courierAddress,
-            courierAddressJson: (result.courierAddressJson ?? null) as Record<string, any> | null,
+            courierAddressJson,
             courierDocs,
             reqNo: result.reqNo,
             courierDetails,
