@@ -48,7 +48,7 @@ describeDb("PO closure equality gate", () => {
             : "";
 
         await cleanFixture(poId, projectId);
-        await command(`INSERT INTO projects (id, team_name, item_id, insurance_required) VALUES (${projectId}, 'Closure Gate Test', 1, false)`);
+        await command(`INSERT INTO projects (id, team, item_id, insurance_required) VALUES (${projectId}, 'Closure Gate Test', 1, false)`);
         await command(`
       INSERT INTO purchase_orders (id, tender_id, project_id, project_name, seller_name, po_date, po_approved, po_type)
       VALUES (${poId}, 1, ${projectId}, 'Closure Gate PO', 'Vendor', NOW(), true, 'new')`);

@@ -85,6 +85,13 @@
       "when": 1798007215521,
       "tag": "0174_lowly_patch",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1798117649027,
+      "tag": "0175_rename_projects_columns",
+      "breakpoints": true
     }
   ]
 }
