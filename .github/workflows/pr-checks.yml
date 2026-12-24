@@ -1,0 +1,87 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    name: Branch policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR source and target
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [[ "$BASE" == "main" ]]; then
+            if [[ "$HEAD" != "develop" || "$HEAD_REPO" != "$BASE_REPO" ]]; then
+              echo "::error::Only the develop branch of this repository may target main."
+              exit 1
+            fi
+          elif [[ "$BASE" == "develop" ]]; then
+            if [[ ! "$HEAD" =~ ^(feat|fix|refactor|docs|chore|test)/[a-zA-Z0-9][a-zA-Z0-9._/-]*$ ]]; then
+              echo "::error::Use feat/, fix/, refactor/, docs/, chore/ or test/ for work branches."
+              exit 1
+            fi
+          else
+            echo "::error::Unexpected PR target."
+            exit 1
+          fi
+
+  api:
+    name: API checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: api/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm type-check
+      - run: pnpm test --runInBand
+      - run: pnpm build
+
+  web:
+    name: Web checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm type-check
+      - run: pnpm test:unit
+      - run: pnpm lint
+      - run: pnpm build
