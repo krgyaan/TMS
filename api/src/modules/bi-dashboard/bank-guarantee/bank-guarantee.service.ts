@@ -27,8 +27,10 @@ import {
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { beneficiaries } from '@db/schemas/operations/beneficiaries.schema';
+import { woBasicDetails } from '@db/schemas/operations/work-order.schema';
 import { paymentRequests as makerPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
 import { MakerRequestService } from '@/modules/operations/maker-requests/maker-request.service';
+import { normalizeBgDocumentPath, parseBgDocumentPaths, resolveBgDocumentOnDisk } from './utils/bg-document-path.util';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm';
@@ -2804,42 +2806,33 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     }
 
     private toBgDocumentPaths(value?: unknown): string[] {
-        if (value === null || value === undefined) {
-            return [];
-        }
-        if (Array.isArray(value)) {
-            return value.filter(
-                (path): path is string =>
-                    typeof path === 'string' &&
-                    path.trim().length > 0 &&
-                    !path.includes('[object File]'),
-            );
-        }
-        if (typeof value !== 'string') {
-            return [];
-        }
-        const trimmed = value.trim();
-        if (trimmed.length === 0 || trimmed.includes('[object File]')) {
-            return [];
-        }
-        if (trimmed.startsWith('[') || trimmed.startsWith('"')) {
-            try {
-                const parsed = JSON.parse(trimmed);
-                if (typeof parsed === 'string') {
-                    return this.toBgDocumentPaths(parsed);
-                }
-                if (Array.isArray(parsed)) {
-                    return parsed.filter(
-                        (path): path is string =>
-                            typeof path === 'string' &&
-                            path.trim().length > 0 &&
-                            !path.includes('[object File]'),
-                    );
-                }
-            } catch {
+        const result: string[] = [];
+        const seen = new Set<string>();
+
+        for (const rawPath of parseBgDocumentPaths(value)) {
+            const normalized = normalizeBgDocumentPath(rawPath);
+            if (normalized && !seen.has(normalized)) {
+                seen.add(normalized);
+                result.push(normalized);
             }
         }
-        return [trimmed];
+
+        return result;
+    }
+
+    private filterExistingBgDocuments(paths: string[]): string[] {
+        const result: string[] = [];
+        const seen = new Set<string>();
+
+        for (const documentPath of paths) {
+            const resolved = resolveBgDocumentOnDisk(documentPath);
+            if (resolved && !seen.has(resolved.servePath)) {
+                seen.add(resolved.servePath);
+                result.push(resolved.servePath);
+            }
+        }
+
+        return result;
     }
 
     private parseBgTenderMainDoc(raw?: string | null): string | null {
@@ -2866,15 +2859,28 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         tenderId?: number | null;
         bgPo?: string | null;
     }) {
-        const uploaded = this.toBgDocumentPaths(request.bgPo);
+        const uploaded = this.filterExistingBgDocuments(this.toBgDocumentPaths(request.bgPo));
 
         if (request.projectId) {
             const [project] = await this.db
-                .select({ poUpload: projects.poUpload })
+                .select({ poUpload: projects.poUpload, woBasicDetailId: projects.woBasicDetailId })
                 .from(projects)
                 .where(eq(projects.id, Number(request.projectId)))
                 .limit(1);
-            const poPaths = this.toBgDocumentPaths(project?.poUpload);
+
+            let poPaths = this.filterExistingBgDocuments(this.toBgDocumentPaths(project?.poUpload));
+
+            // Older projects created from WO Basic Details may have the PO
+            // document only on the linked WO draft row.
+            if (poPaths.length === 0 && project?.woBasicDetailId) {
+                const [woBasic] = await this.db
+                    .select({ woDraft: woBasicDetails.woDraft })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.id, Number(project.woBasicDetailId)))
+                    .limit(1);
+                poPaths = this.filterExistingBgDocuments(this.toBgDocumentPaths(woBasic?.woDraft));
+            }
+
             return {
                 supportingDocuments: poPaths.length > 0 ? poPaths : uploaded,
                 supportingDocumentLabel: 'PO Document',
@@ -2888,8 +2894,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .where(eq(tenderInfos.id, Number(request.tenderId)))
                 .limit(1);
             const mainDoc = this.parseBgTenderMainDoc(tender?.documents);
+            const tenderPaths = mainDoc
+                ? this.filterExistingBgDocuments(this.toBgDocumentPaths(mainDoc))
+                : [];
             return {
-                supportingDocuments: mainDoc ? [mainDoc] : uploaded,
+                supportingDocuments: tenderPaths.length > 0 ? tenderPaths : uploaded,
                 supportingDocumentLabel: 'Tender Document',
             };
         }

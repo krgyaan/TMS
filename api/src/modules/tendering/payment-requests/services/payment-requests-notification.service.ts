@@ -14,6 +14,7 @@ import { tenderClients } from '@db/schemas/tendering/tender-info-sheet.schema';
 import { otherContacts } from '@db/schemas/shared/other-contacts.schema';
 import { BG_STATUSES } from '@/modules/tendering/payment-requests/constants/payment-request-statuses';
 import { FILE_CONFIGS } from '@/modules/file-upload/config';
+import { normalizeBgDocumentPath, parseBgDocumentPaths } from '@/modules/bi-dashboard/bank-guarantee/utils/bg-document-path.util';
 import { getIstDayBounds } from '@/utils/ist-date';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -441,10 +442,14 @@ export class PaymentRequestsNotificationService {
         paymentReq: { tenderId?: number | null; projectId?: number | null },
         bgDetails: { bgPo?: string | null } | null | undefined,
     ): Promise<{ paths: string[]; label: string }> {
+        const resolveAttachablePaths = (value: string | string[] | null | undefined): string[] =>
+            this.toAttachmentPaths(value)
+                .map((path) => normalizeBgDocumentPath(path))
+                .filter((path): path is string => !!path)
+                .filter((path) => !!this.resolveUploadAbsolutePath(path));
+
         // 1) Document uploaded from the BG dashboard form.
-        const uploaded = this.toAttachmentPaths(bgDetails?.bgPo).filter((path) =>
-            this.resolveUploadAbsolutePath(path),
-        );
+        const uploaded = resolveAttachablePaths(bgDetails?.bgPo);
         if (uploaded.length > 0) {
             return { paths: uploaded, label: 'Request Letter from Beneficiary' };
         }
@@ -452,14 +457,22 @@ export class PaymentRequestsNotificationService {
         // 2) Project dashboard: the PO document stored on projects.po_upload.
         if (paymentReq.projectId) {
             const [project] = await this.db
-                .select({ poUpload: projects.poUpload })
+                .select({ poUpload: projects.poUpload, woBasicDetailId: projects.woBasicDetailId })
                 .from(projects)
                 .where(eq(projects.id, paymentReq.projectId))
                 .limit(1);
 
-            const poPaths = this.toAttachmentPaths(project?.poUpload).filter((path) =>
-                this.resolveUploadAbsolutePath(path),
-            );
+            let poPaths = resolveAttachablePaths(project?.poUpload);
+
+            if (poPaths.length === 0 && project?.woBasicDetailId) {
+                const [woBasic] = await this.db
+                    .select({ woDraft: woBasicDetails.woDraft })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.id, Number(project.woBasicDetailId)))
+                    .limit(1);
+                poPaths = resolveAttachablePaths(woBasic?.woDraft);
+            }
+
             if (poPaths.length > 0) {
                 return { paths: poPaths, label: 'PO Document' };
             }
@@ -474,8 +487,9 @@ export class PaymentRequestsNotificationService {
                 .limit(1);
 
             const mainDoc = this.parseTenderMainDoc(tender?.documents);
-            if (mainDoc && this.resolveUploadAbsolutePath(mainDoc)) {
-                return { paths: [mainDoc], label: 'Tender Document' };
+            const tenderPaths = mainDoc ? resolveAttachablePaths(mainDoc) : [];
+            if (tenderPaths.length > 0) {
+                return { paths: tenderPaths, label: 'Tender Document' };
             }
         }
 
@@ -715,47 +729,11 @@ export class PaymentRequestsNotificationService {
         return `${apiUrl}/files/serve/${encoded}`;
     };
 
-    private toAttachmentPaths = (value: string | string[] | null | undefined): string[] => {
-        if (!value) {
-            return [];
-        }
-
-        if (Array.isArray(value)) {
-            return value.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
-        }
-
-        if (typeof value !== 'string' || value.trim().length === 0) {
-            return [];
-        }
-
-        const trimmed = value.trim();
-
-        // Dummy marker left behind when a file input was submitted without a file
-        if (trimmed.includes('[object File]')) {
-            return [];
-        }
-
-        if (trimmed.startsWith('[') || trimmed.startsWith('"')) {
-            try {
-                const parsed = JSON.parse(trimmed);
-                if (typeof parsed === 'string') {
-                    return this.toAttachmentPaths(parsed);
-                }
-                const list: string[] = Array.isArray(parsed) ? parsed : [parsed];
-                return list.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
-            } catch {
-                // Not valid JSON — fall through and treat it as a single path
-            }
-        }
-
-        return [trimmed];
-    };
+    private toAttachmentPaths = (value: string | string[] | null | undefined): string[] =>
+        parseBgDocumentPaths(value);
 
     private resolveUploadAbsolutePath = (value: string): string | null => {
-        const normalized = value
-            .replace(/\\/g, '/')
-            .replace(/^\/+/, '')
-            .replace(/^uploads\//, '');
+        const normalized = normalizeBgDocumentPath(value);
 
         if (!normalized) {
             return null;
