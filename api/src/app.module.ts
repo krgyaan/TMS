@@ -123,7 +123,6 @@ import { RecruitmentModule } from "./modules/hrms/recruitment/recruitment.module
 import { TrainingModule } from "./modules/hrms/training/training.module";
 import { CircularsModule } from "./modules/master/circulars/circulars.module";
 import { PaymentCategoriesModule } from "./modules/master/payment-categories/payment-categories.module";
-import { ProjectsMasterModule } from "./modules/master/projects-master/projects-master.module";
 import { ContractAgreementModule } from "./modules/operations/contract-agreement/contract-agreement.module";
 import { KickOffMeetingModule } from "./modules/operations/kick-off-meeting/kick-off-meeting.module";
 import { MakerRequestModule } from "./modules/operations/maker-requests/maker-request.module";
@@ -277,7 +276,6 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         FinanceDocumentsModule,
         HoItemsModule,
         SharedProjectsMasterModule,
-        ProjectsMasterModule,
         BusinessPerformanceModule,
         RequestExtensionsModule,
         SubmitQueriesModule,

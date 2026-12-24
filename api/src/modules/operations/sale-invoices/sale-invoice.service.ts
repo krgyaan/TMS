@@ -1051,7 +1051,7 @@ export class SaleInvoiceService {
         });
 
         const linkedIds = enrichedItems
-            .filter((i) => i.inventoryId == null && i.purchaseOrderProductId != null)
+            .filter((i) => i.purchaseOrderProductId != null)
             .map((i) => Number(i.purchaseOrderProductId));
 
         const poProductMap = new Map<number, any>();
@@ -1084,6 +1084,18 @@ export class SaleInvoiceService {
                 .where(inArray(purchaseOrderProducts.id, linkedIds));
 
             poProducts.forEach((p) => poProductMap.set(p.id, p));
+
+            // Inventory-backed items only carry the PO product id as metadata
+            // (from inventory.source_po_product_id or the client). That source
+            // is not FK-protected, so drop dangling references instead of
+            // failing the sale_invoice_items FK insert.
+            for (const item of enrichedItems) {
+                if (item.inventoryId != null && item.purchaseOrderProductId != null) {
+                    if (!poProductMap.has(Number(item.purchaseOrderProductId))) {
+                        item.purchaseOrderProductId = null;
+                    }
+                }
+            }
 
             for (const item of enrichedItems) {
                 if (item.inventoryId != null) continue;
@@ -2571,6 +2583,22 @@ export class SaleInvoiceService {
                 srNo: old.srNo,
             };
         });
+
+        const oldPoProductIds = enrichedItems
+            .filter((item) => item.purchaseOrderProductId != null)
+            .map((item) => Number(item.purchaseOrderProductId));
+        if (oldPoProductIds.length > 0) {
+            const existingPoProducts = await this.db
+                .select({ id: purchaseOrderProducts.id })
+                .from(purchaseOrderProducts)
+                .where(inArray(purchaseOrderProducts.id, [...new Set(oldPoProductIds)]));
+            const existingPoProductIds = new Set(existingPoProducts.map((p) => p.id));
+            for (const item of enrichedItems) {
+                if (item.purchaseOrderProductId != null && !existingPoProductIds.has(Number(item.purchaseOrderProductId))) {
+                    item.purchaseOrderProductId = null;
+                }
+            }
+        }
 
         const resolvedItems = resolveSaleInvoiceItems(
             enrichedItems.map((item) => ({
