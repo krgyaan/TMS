@@ -25,6 +25,8 @@ export const MODE_VALUE_MAP: Record<string, string> = {
     'BG': 'BG',
     'FDR': 'FDR',
     'CHEQUE': 'CHEQUE',
+    'SB': 'SURETY_BOND',
+    'SURETY_BOND': 'SURETY_BOND',
 };
 
 export const MODE_LABELS: Record<string, string> = {
@@ -36,7 +38,14 @@ export const MODE_LABELS: Record<string, string> = {
     'PORTAL': 'Payment on Portal',
     'POP': 'Payment on Portal',
     'BT': 'Bank Transfer',
+    'SB': 'Surety Bond',
+    'SURETY_BOND': 'Surety Bond',
 };
+
+export const BOND_TYPE_OPTIONS = [
+    { value: 'OFFLINE', label: 'Offline' },
+    { value: 'ONLINE', label: 'Online' },
+];
 
 export const PURPOSE_OPTIONS = [
     { value: 'EMD', label: 'EMD' },
@@ -143,7 +152,7 @@ export function normalizeModeValue(mode: string | null | undefined): string {
 
 // Helper to get allowed modes from comma-separated string or array
 export function parseAllowedModes(modes: string | string[] | null | undefined): string[] {
-    if (!modes) return ['DD', 'FDR', 'CHEQUE', 'BG', 'BANK_TRANSFER', 'PORTAL'];
+    if (!modes) return ['DD', 'FDR', 'CHEQUE', 'BG', 'BANK_TRANSFER', 'PORTAL', 'SURETY_BOND'];
 
     const modeArray = Array.isArray(modes)
         ? modes

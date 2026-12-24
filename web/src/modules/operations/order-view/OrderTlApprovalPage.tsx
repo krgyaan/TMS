@@ -1,20 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import {
-    AlertCircle,
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    CheckCircle2,
-    Download,
-    Edit3,
-    ExternalLink,
-    Eye,
-    FileText,
-    Loader2,
-    ShieldCheck,
-    XCircle,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Edit3, ExternalLink, Eye, FileText, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -25,12 +11,20 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePurchaseOrderDetails, useSubmitPoTlApproval } from "@/hooks/api/usePurchaseOrders";
-import { useVendorWorkOrderDetails, useSubmitVwoTlApproval } from "@/hooks/api/useVendorWorkOrders";
+import { AccountsApprovalPanel, type AccountsApprovalPayload } from "@/modules/operations/vendor-dispatch/components/AccountsApprovalPanel";
+import { VendorSendPicker } from "@/modules/operations/vendor-dispatch/components/VendorSendPicker";
+import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
+import { useVendorDispatchStatus } from "@/hooks/api/useVendorDispatch";
+import { usePurchaseOrderDetails, useSetTdsPercentage, useSubmitPoTlApproval } from "@/hooks/api/usePurchaseOrders";
+import { useSetVwoApproval, useVendorWorkOrderDetails, useSubmitVwoTlApproval } from "@/hooks/api/useVendorWorkOrders";
+import { useAccountsApproval, useSaleInvoice, useSubmitTlApproval } from "@/hooks/api/useSaleInvoices";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
+import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { vendorWorkOrderApi } from "@/services/api/vendor-work-order.api";
+import EInvoiceCard from "@/modules/operations/sale-invoices/components/EInvoiceCard";
+import type { SaleInvoiceApprovalView } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import type { PurchaseOrderView } from "@/modules/operations/purchase-orders/helpers/purchaseOrderView.types";
 import type { VendorWorkOrderView } from "@/modules/operations/vendor-work-orders/helpers/vwoView.types";
 import type {
@@ -71,6 +65,26 @@ const EDIT_FIELD_OPTIONS: FieldOption[] = [
     { key: "remarks", label: "Remarks / Scope Notes" },
 ];
 
+const SI_REJECT_FIELD_OPTIONS: FieldOption[] = [
+    { key: "sellerName", label: "Customer / Billing Details" },
+    { key: "sellerGstNo", label: "Billing GST / Address" },
+    { key: "line_items", label: "Line Items / Quantities" },
+    { key: "pricing", label: "Pricing / Totals" },
+    { key: "gst_taxes", label: "GST / Taxes" },
+    { key: "shippingAddress", label: "Shipping Details" },
+    { key: "remarks", label: "Remarks / Other" },
+];
+
+const SI_EDIT_FIELD_OPTIONS: FieldOption[] = [
+    { key: "sellerName", label: "Customer Name" },
+    { key: "sellerGstNo", label: "Billing GST / Address" },
+    { key: "line_items", label: "Line Items / Quantities" },
+    { key: "pricing", label: "Pricing / Totals" },
+    { key: "gst_taxes", label: "GST / Taxes" },
+    { key: "shippingAddress", label: "Shipping Address" },
+    { key: "remarks", label: "Remarks / Other" },
+];
+
 function renderTlStatusBadge(tlStatus?: number | null) {
     if (tlStatus === 1) return <Badge variant="default">Approved by TL</Badge>;
     if (tlStatus === 2) return <Badge variant="destructive">Rejected by TL</Badge>;
@@ -81,23 +95,32 @@ function renderTlStatusBadge(tlStatus?: number | null) {
 const OrderTlApprovalPage: React.FC = () => {
     const { type: rawType, id: idParam } = useParams<{ type: string; id: string }>();
     const navigate = useNavigate();
-    const { roleId, teamId, isSuperUser, isAdmin, isTeamLeader } = useAuth();
+    const { canApprove, isAdmin, hasPermission } = useAuth();
 
-    const normalizedType = rawType?.toLowerCase() === "po" ? "po" : "vwo";
-    const orderLabel = normalizedType === "po" ? "Purchase Order" : "Work Order";
-    const shortLabel = normalizedType === "po" ? "PO" : "WO";
+    const rawTypeLower = rawType?.toLowerCase();
+    const normalizedType: "po" | "vwo" | "si" = rawTypeLower === "po" ? "po" : rawTypeLower === "si" ? "si" : "vwo";
+    const orderLabel = normalizedType === "po" ? "Purchase Order" : normalizedType === "si" ? "Sale Invoice" : "Work Order";
+    const shortLabel = normalizedType === "po" ? "PO" : normalizedType === "si" ? "SI" : "WO";
+    const partyLabel = normalizedType === "si" ? "customer" : "vendor";
     const orderId = Number(idParam);
+    const rejectFieldOptions = normalizedType === "si" ? SI_REJECT_FIELD_OPTIONS : REJECT_FIELD_OPTIONS;
+    const editFieldOptions = normalizedType === "si" ? SI_EDIT_FIELD_OPTIONS : EDIT_FIELD_OPTIONS;
 
     const poQuery = usePurchaseOrderDetails(normalizedType === "po" ? orderId : 0);
     const vwoQuery = useVendorWorkOrderDetails(normalizedType === "vwo" ? orderId : 0);
+    const siQuery = useSaleInvoice(normalizedType === "si" ? orderId : null);
 
     const { mutateAsync: submitPoTl, isPending: isSubmittingPo } = useSubmitPoTlApproval();
     const { mutateAsync: submitVwoTl, isPending: isSubmittingVwo } = useSubmitVwoTlApproval();
+    const { mutateAsync: submitSiTl, isPending: isSubmittingSi } = useSubmitTlApproval();
+    const { mutateAsync: savePoTds, isPending: isSavingPoTds } = useSetTdsPercentage();
+    const { mutateAsync: saveVwoApproval, isPending: isSavingVwo } = useSetVwoApproval();
+    const { mutateAsync: saveSiAccounts, isPending: isSavingSi } = useAccountsApproval();
 
-    const isLoading = normalizedType === "po" ? poQuery.isLoading : vwoQuery.isLoading;
-    const isError = normalizedType === "po" ? poQuery.isError : vwoQuery.isError;
-    const error = normalizedType === "po" ? poQuery.error : vwoQuery.error;
-    const isSubmitting = normalizedType === "po" ? isSubmittingPo : isSubmittingVwo;
+    const isLoading = normalizedType === "po" ? poQuery.isLoading : normalizedType === "si" ? siQuery.isLoading : vwoQuery.isLoading;
+    const isError = normalizedType === "po" ? poQuery.isError : normalizedType === "si" ? siQuery.isError : vwoQuery.isError;
+    const error = normalizedType === "po" ? poQuery.error : normalizedType === "si" ? siQuery.error : vwoQuery.error;
+    const isSubmitting = normalizedType === "po" ? isSubmittingPo : normalizedType === "si" ? isSubmittingSi : isSubmittingVwo;
 
     const orderSummary = useMemo(() => {
         if (normalizedType === "po") {
@@ -111,6 +134,9 @@ const OrderTlApprovalPage: React.FC = () => {
                 date: po.poDate,
                 raisedByName: po.raisedByName,
                 sellerName: po.sellerName,
+                sellerEmail: po.sellerEmail,
+                vendorContactPersonEmail: po.vendorContactPersonEmail,
+                vendorContactPersonPhone: po.vendorContactPersonPhone,
                 sellerAddress: po.sellerAddress,
                 sellerGstNo: po.sellerGstNo,
                 shipToName: po.shipToName,
@@ -126,7 +152,61 @@ const OrderTlApprovalPage: React.FC = () => {
                 tlComment: po.tlComment ?? null,
                 tlFeedback: (po.tlFeedback ?? null) as TlFeedbackPayload | null,
                 creatorTeamId: po.creatorTeamId ?? null,
+                canTlApprove: po.canTlApprove ?? false,
                 generatedPdfVersions: po.generatedPdfVersions ?? null,
+                status: null as string | null,
+            };
+        } else if (normalizedType === "si") {
+            const si = siQuery.data as SaleInvoiceApprovalView | undefined;
+            if (!si) return null;
+            const status = si.status ?? "tl_pending";
+            return {
+                id: si.id,
+                projectId: si.projectId ?? 0,
+                number: si.invoiceNumber || `SI #${si.id}`,
+                category: "Sale Invoice",
+                date: si.invoiceDate,
+                raisedByName: si.raisedByName,
+                sellerName: si.billingCustomerName,
+                sellerEmail: si.billingEmail,
+                vendorContactPersonEmail: si.billingEmail,
+                vendorContactPersonPhone: si.billingPhone,
+                sellerAddress: si.billingAddress,
+                sellerGstNo: si.billingGst,
+                shipToName: si.shippingCustomerName,
+                shippingAddress: si.shippingAddress,
+                products: (si.items ?? []).map((item, index) => ({
+                    id: index + 1,
+                    description: item.itemDescription ?? "",
+                    qty: Number(item.quantity ?? 0),
+                    rate: Number(item.rate ?? 0),
+                    gstRate: Number(item.gstRate ?? 0),
+                })),
+                extraCharges: [],
+                termsAndConditions: [],
+                remarks: si.remarks,
+                total: {
+                    itemsTaxable: Number(si.totalPreGst ?? 0),
+                    itemsGst: Number(si.totalGst ?? 0),
+                    extraChargesTaxable: 0,
+                    extraChargesGst: 0,
+                    totalGst: Number(si.totalGst ?? 0),
+                    total: Number(si.totalPreGst ?? 0),
+                    totalWithGst: Number(si.grandTotal ?? 0),
+                },
+                approved: ["draft", "e_invoiced", "payment_received", "completed", "credit_note"].includes(status)
+                    ? true
+                    : status === "rejected"
+                      ? false
+                      : null,
+                approvalRemark: si.accountsApprovalRemark,
+                tlStatus: si.tlStatus ?? 0,
+                tlComment: si.tlComment ?? null,
+                tlFeedback: (si.tlFeedback ?? null) as TlFeedbackPayload | null,
+                creatorTeamId: null,
+                canTlApprove: si.canTlApprove ?? false,
+                generatedPdfVersions: (si.generatedPdfVersions ?? null) as Record<string, { path: string; hash: string }> | null,
+                status,
             };
         } else {
             const vwo = vwoQuery.data as VendorWorkOrderView | undefined;
@@ -139,6 +219,9 @@ const OrderTlApprovalPage: React.FC = () => {
                 date: vwo.woDate,
                 raisedByName: vwo.raisedByName,
                 sellerName: vwo.sellerName,
+                sellerEmail: vwo.sellerEmail,
+                vendorContactPersonEmail: vwo.vendorContactPersonEmail,
+                vendorContactPersonPhone: vwo.vendorContactPersonPhone,
                 sellerAddress: vwo.sellerAddress,
                 sellerGstNo: vwo.sellerGstNo,
                 shipToName: vwo.shipToName,
@@ -154,28 +237,30 @@ const OrderTlApprovalPage: React.FC = () => {
                 tlComment: vwo.tlComment ?? null,
                 tlFeedback: (vwo.tlFeedback ?? null) as TlFeedbackPayload | null,
                 creatorTeamId: vwo.creatorTeamId ?? null,
+                canTlApprove: vwo.canTlApprove ?? false,
                 generatedPdfVersions: vwo.generatedPdfVersions ?? null,
+                status: null as string | null,
             };
         }
-    }, [normalizedType, poQuery.data, vwoQuery.data]);
+    }, [normalizedType, poQuery.data, vwoQuery.data, siQuery.data]);
 
     // Extract current field values from the loaded PO/WO for the "Edit" (Old vs New) form
-    const currentFieldValues = useMemo<Record<string, string>>(() => {
+    const currentFieldValues = useMemo((): Record<string, string> => {
         if (!orderSummary) return {};
         const itemsSummary =
             orderSummary.products
-                .map((p: any, idx: number) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`)
+                .map((p, idx) => `${idx + 1}. ${p.description} (Qty: ${p.qty} @ ₹${p.rate}, GST: ${p.gstRate}%)`)
                 .join("; ") || "No line items";
         const pricingSummary = `Taxable: ${formatINR(orderSummary.total?.total ?? 0)} | Grand Total: ${formatINR(orderSummary.total?.totalWithGst ?? 0)}`;
         const gstSummary = `Total GST: ${formatINR(orderSummary.total?.totalGst ?? 0)}`;
         const termsSummary =
             (orderSummary.termsAndConditions ?? [])
-                .map((t: any) => `${t.field || "Term"}: ${t.value || ""}`)
+                .map(t => `${t.field || "Term"}: ${t.value || ""}`)
                 .filter(Boolean)
                 .join("; ") || "Standard terms";
         const chargesSummary =
             (orderSummary.extraCharges ?? [])
-                .map((c: any) => `${c.label}: ₹${c.totalAmount}`)
+                .map(c => `${c.label}: ₹${c.totalAmount}`)
                 .join("; ") || "None";
 
         return {
@@ -212,20 +297,51 @@ const OrderTlApprovalPage: React.FC = () => {
         if (normalizedType === "po") {
             return purchaseOrderApi.getPurchaseOrderPdfUrl(orderSummary.id, selectedPdfVersion);
         }
+        if (normalizedType === "si") {
+            return saleInvoiceApi.getSaleInvoicePdfUrl(orderSummary.id, selectedPdfVersion);
+        }
         return vendorWorkOrderApi.getPdfDownloadUrl(orderSummary.id, selectedPdfVersion);
     }, [normalizedType, orderSummary, selectedPdfVersion]);
 
-    const canTlApprove = useMemo(() => {
-        if (!orderSummary) return false;
-        const isSuperOrAdmin = isSuperUser || isAdmin || roleId === 1 || roleId === 2;
-        if (isSuperOrAdmin) return true;
-        const isSameTeamTl =
-            (isTeamLeader || roleId === 3) &&
-            teamId != null &&
-            orderSummary.creatorTeamId != null &&
-            Number(teamId) === Number(orderSummary.creatorTeamId);
-        return isSameTeamTl;
-    }, [orderSummary, isSuperUser, isAdmin, isTeamLeader, roleId, teamId]);
+    // Stage 1 visibility is decided by the server (self-approval, same-team and
+    // raiser-role rules live in one place on the backend).
+    const canTlApprove = orderSummary?.canTlApprove === true;
+
+    // Stage 2 is available to Accounts users once the TL has approved.
+    const accountsModule =
+        normalizedType === "po"
+            ? "accounts.purchase-orders"
+            : normalizedType === "si"
+              ? "accounts.sale-invoices"
+              : "accounts.vendor-work-orders";
+    const tlModule =
+        normalizedType === "po"
+            ? "ops.purchase-orders"
+            : normalizedType === "si"
+              ? "ops.sale-invoices"
+              : "ops.vendor-work-orders";
+    const canAccountsApprove = canApprove(accountsModule);
+    const tlPermissionOk = normalizedType === "si" ? canApprove(tlModule) : true;
+    const tlStageAvailable =
+        normalizedType === "si"
+            ? tlPermissionOk && canTlApprove && ["tl_pending", "changes_requested"].includes(orderSummary?.status ?? "")
+            : canTlApprove && orderSummary?.approved !== true;
+    // Accounts keeps the panel after approval so it can still reject/correct TDS,
+    // and Accounts-only users can reject a pending PO before TL approval.
+    const accountsRejectOnly = normalizedType !== "si" && canAccountsApprove && orderSummary?.tlStatus === 0;
+    const accountsStageAvailable =
+        normalizedType === "si"
+            ? canAccountsApprove && orderSummary?.status === "accounts_pending" && orderSummary?.tlStatus === 1
+            : canAccountsApprove && (orderSummary?.tlStatus === 1 || accountsRejectOnly);
+    const [stage, setStage] = useState<"tl" | "accounts">("tl");
+    const isSavingAccounts = normalizedType === "po" ? isSavingPoTds : normalizedType === "si" ? isSavingSi : isSavingVwo;
+
+    // Saved recipients are pre-filled when the TL re-opens an already approved order.
+    const vendorStatusQuery = useVendorDispatchStatus(normalizedType, canTlApprove || canAccountsApprove ? orderId : 0);
+    const prefilledVendorFor = useRef<number | null>(null);
+    const tlSubmittedAt = useRef<number | null>(null);
+    const tlRecipients = vendorStatusQuery.data?.recipients.tl;
+    const accountsRecipients = vendorStatusQuery.data?.recipients.accounts;
 
     // Form state for the 3-button decision UI
     const [activeMode, setActiveMode] = useState<ApprovalActionMode>("approve");
@@ -236,10 +352,12 @@ const OrderTlApprovalPage: React.FC = () => {
     const [editNewValueByKey, setEditNewValueByKey] = useState<Record<string, string>>({});
     const [editRemarkByKey, setEditRemarkByKey] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState<string | null>(null);
+    const [vendorSend, setVendorSend] = useState<VendorSendPayload>({ sendCopy: false, emails: [], numbers: [] });
 
     useEffect(() => {
         if (!orderSummary) return;
         setFormError(null);
+        setVendorSend({ sendCopy: false, emails: [], numbers: [] });
         const fb = orderSummary.tlFeedback;
         if (fb?.action === "reject") {
             setActiveMode("reject");
@@ -270,6 +388,55 @@ const OrderTlApprovalPage: React.FC = () => {
         }
     }, [orderSummary?.id, orderSummary?.tlStatus]);
 
+    useEffect(() => {
+        if (!orderSummary || orderSummary.tlStatus !== 1) {
+            prefilledVendorFor.current = null;
+            return;
+        }
+        if (prefilledVendorFor.current === orderSummary.id) return;
+        const saved = vendorStatusQuery.data;
+        if (!saved) return;
+
+        // A cached empty status must not complete prefill while the post-save
+        // refetch is still pending; wait for a status read newer than the submit.
+        const submittedAt = tlSubmittedAt.current;
+        if (submittedAt != null && vendorStatusQuery.dataUpdatedAt < submittedAt) return;
+        if (vendorStatusQuery.isFetching) return;
+
+        prefilledVendorFor.current = orderSummary.id;
+        tlSubmittedAt.current = null;
+        if (saved.recipients.tl.emails.length === 0 && saved.recipients.tl.numbers.length === 0) return;
+        setVendorSend({ sendCopy: true, emails: saved.recipients.tl.emails, numbers: saved.recipients.tl.numbers });
+    }, [
+        orderSummary,
+        vendorStatusQuery.data,
+        vendorStatusQuery.dataUpdatedAt,
+        vendorStatusQuery.isFetching,
+    ]);
+
+    useEffect(() => {
+        const defaultToAccounts = accountsStageAvailable && (orderSummary?.tlStatus === 1 || !tlStageAvailable);
+        setStage(defaultToAccounts ? "accounts" : "tl");
+    }, [orderSummary?.id, orderSummary?.tlStatus, accountsStageAvailable, tlStageAvailable]);
+
+    const submitAccountsApproval = async (payload: AccountsApprovalPayload) => {
+        if (!orderSummary) return;
+        if (normalizedType === "po") {
+            await savePoTds({ id: orderSummary.id, data: payload });
+        } else if (normalizedType === "si") {
+            await saveSiAccounts({ id: orderSummary.id, data: payload });
+        } else {
+            await saveVwoApproval({ id: orderSummary.id, data: payload });
+        }
+        toast.success(
+            payload.approve
+                ? normalizedType === "si"
+                    ? `${orderLabel} ${orderSummary.number} approved by Accounts and moved to Draft.`
+                    : `${orderLabel} ${orderSummary.number} approved and the vendor copy is being sent.`
+                : `${orderLabel} ${orderSummary.number} rejected.`
+        );
+    };
+
     const toggleRejectField = (key: string) => {
         setFormError(null);
         setSelectedRejectKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
@@ -287,9 +454,14 @@ const OrderTlApprovalPage: React.FC = () => {
         let payload: SubmitTlApprovalPayload;
 
         if (activeMode === "approve") {
+            if (vendorSend.sendCopy && vendorSend.emails.length === 0 && vendorSend.numbers.length === 0) {
+                setFormError("Select or add at least one email or WhatsApp number, or choose No.");
+                return;
+            }
             payload = {
                 tlStatus: 1,
                 tlComment: generalComment.trim() || undefined,
+                vendorSend,
             };
         } else if (activeMode === "reject") {
             if (selectedRejectKeys.length === 0) {
@@ -298,7 +470,7 @@ const OrderTlApprovalPage: React.FC = () => {
             }
             const rejectionFields: TlRejectFieldFeedback[] = [];
             for (const key of selectedRejectKeys) {
-                const opt = REJECT_FIELD_OPTIONS.find(o => o.key === key);
+                const opt = rejectFieldOptions.find(o => o.key === key);
                 const remark = (rejectRemarksByKey[key] ?? "").trim();
                 if (!remark) {
                     setFormError(`Please enter a rejection remark for "${opt?.label || key}".`);
@@ -322,7 +494,7 @@ const OrderTlApprovalPage: React.FC = () => {
             }
             const editFields: TlEditFieldFeedback[] = [];
             for (const key of selectedEditKeys) {
-                const opt = EDIT_FIELD_OPTIONS.find(o => o.key === key);
+                const opt = editFieldOptions.find(o => o.key === key);
                 const newValue = (editNewValueByKey[key] ?? "").trim();
                 if (!newValue) {
                     setFormError(`Please enter the requested new value for "${opt?.label || key}".`);
@@ -343,9 +515,12 @@ const OrderTlApprovalPage: React.FC = () => {
             };
         }
 
+        tlSubmittedAt.current = Date.now();
         try {
             if (normalizedType === "po") {
                 await submitPoTl({ id: orderSummary.id, data: payload });
+            } else if (normalizedType === "si") {
+                await submitSiTl({ id: orderSummary.id, data: payload });
             } else {
                 await submitVwoTl({ id: orderSummary.id, data: payload });
             }
@@ -357,6 +532,7 @@ const OrderTlApprovalPage: React.FC = () => {
                       : "rejected";
             toast.success(`${orderLabel} ${orderSummary.number} ${actionLabel}.`);
         } catch (err: any) {
+            tlSubmittedAt.current = null;
             const msg = err?.response?.data?.message || err?.message || `Failed to submit ${shortLabel} TL decision.`;
             setFormError(Array.isArray(msg) ? msg.join(", ") : String(msg));
         }
@@ -390,7 +566,9 @@ const OrderTlApprovalPage: React.FC = () => {
     const detailUrl =
         normalizedType === "po"
             ? `/operations/purchase-orders/${orderSummary.id}`
-            : `/operations/vendor-work-orders/${orderSummary.id}`;
+            : normalizedType === "si"
+              ? `/operations/sale-invoices/${orderSummary.id}`
+              : `/operations/vendor-work-orders/${orderSummary.id}`;
 
     return (
         <div className="space-y-4 p-3 sm:p-6">
@@ -413,7 +591,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                     )}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                                    Vendor: <strong className="text-foreground">{orderSummary.sellerName || "—"}</strong>
+                                    {normalizedType === "si" ? "Customer" : "Vendor"}: <strong className="text-foreground">{orderSummary.sellerName || "—"}</strong>
                                     {" · "}
                                     Grand Total: <strong className="text-foreground">{formatINR(orderSummary.total?.totalWithGst ?? 0)}</strong>
                                     {" · "}
@@ -570,12 +748,79 @@ const OrderTlApprovalPage: React.FC = () => {
                                         <span className="text-muted-foreground">{orderSummary.tlComment}</span>
                                     </div>
                                 )}
+
+                                {((tlRecipients?.emails.length ?? 0) + (tlRecipients?.numbers.length ?? 0) +
+                                    (accountsRecipients?.emails.length ?? 0) + (accountsRecipients?.numbers.length ?? 0)) > 0 && (
+                                    <div className="space-y-1 rounded-md bg-muted/50 p-2">
+                                        <p className="font-medium capitalize">{partyLabel} recipients</p>
+                                        {tlRecipients && tlRecipients.emails.length + tlRecipients.numbers.length > 0 && (
+                                            <p className="text-muted-foreground">
+                                                <span className="font-medium">Team Leader:</span>{" "}
+                                                {[...tlRecipients.emails, ...tlRecipients.numbers.map(number => `WhatsApp ${number}`)].join(", ")}
+                                            </p>
+                                        )}
+                                        {accountsRecipients && accountsRecipients.emails.length + accountsRecipients.numbers.length > 0 && (
+                                            <p className="text-muted-foreground">
+                                                <span className="font-medium">Accounts added:</span>{" "}
+                                                {[...accountsRecipients.emails, ...accountsRecipients.numbers.map(number => `WhatsApp ${number}`)].join(", ")}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     )}
 
-                    {/* Interactive Three-Button Form for Authorized Approvers */}
-                    {canTlApprove && orderSummary.approved !== true ? (
+                    {/* Interactive approval forms: Stage 1 (TL) and Stage 2 (Accounts) */}
+                    {tlStageAvailable || accountsStageAvailable ? (
+                        <>
+                            {tlStageAvailable && accountsStageAvailable && (
+                                <div className="mb-3 grid grid-cols-2 gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={stage === "tl" ? "default" : "outline"}
+                                        onClick={() => setStage("tl")}
+                                    >
+                                        TL Approval
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={stage === "accounts" ? "default" : "outline"}
+                                        onClick={() => setStage("accounts")}
+                                    >
+                                        Accounts Approval
+                                    </Button>
+                                </div>
+                            )}
+                            {accountsStageAvailable && stage === "accounts" ? (
+                                <AccountsApprovalPanel
+                                    docLabel={orderLabel}
+                                    number={orderSummary.number}
+                                    itemsTaxable={Number(orderSummary.total?.itemsTaxable ?? 0)}
+                                    itemsGst={Number(orderSummary.total?.itemsGst ?? 0)}
+                                    extraChargesTaxable={Number(orderSummary.total?.extraChargesTaxable ?? 0)}
+                                    extraChargesGst={Number(orderSummary.total?.extraChargesGst ?? 0)}
+                                    grandTotal={Number(orderSummary.total?.totalWithGst ?? 0)}
+                                    status={vendorStatusQuery.data}
+                                    contactEmails={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
+                                    contactNumbers={[orderSummary.vendorContactPersonPhone]}
+                                    approved={orderSummary.approved === true}
+                                    tlStatus={orderSummary.tlStatus}
+                                    rejectBlockedReason={vendorStatusQuery.data?.rejectBlockedReason}
+                                    canOverrideReject={isAdmin}
+                                    showTds={normalizedType !== "si"}
+                                    partyLabel={partyLabel}
+                                    approveCopyHint={
+                                        normalizedType === "si"
+                                            ? `Review the Sale Invoice and approve or reject. Approving moves it to Draft; the ${partyLabel} copy is sent after e-Invoiced.`
+                                            : undefined
+                                    }
+                                    isPending={isSavingAccounts}
+                                    onSubmit={submitAccountsApproval}
+                                />
+                            ) : (
                         <Card className="border-primary/30 shadow-sm">
                             <CardHeader className="pb-3">
                                 <CardTitle className="flex items-center gap-2 text-base">
@@ -658,6 +903,18 @@ const OrderTlApprovalPage: React.FC = () => {
                                     </div>
                                 )}
 
+                                {activeMode === "approve" && (
+                                    <VendorSendPicker
+                                        value={vendorSend}
+                                        onChange={setVendorSend}
+                                        emailOptions={[orderSummary.vendorContactPersonEmail, orderSummary.sellerEmail]}
+                                        numberOptions={[orderSummary.vendorContactPersonPhone]}
+                                        docLabel={orderLabel}
+                                        partyLabel={partyLabel}
+                                        disabled={isSubmitting}
+                                    />
+                                )}
+
                                 {/* 2. REJECT MODE (Multi-Select Fields + Per-Field Remarks) */}
                                 {activeMode === "reject" && (
                                     <div className="space-y-3">
@@ -666,7 +923,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                                 Select Fields with Issues (Multi-Select) *
                                             </Label>
                                             <div className="flex flex-wrap gap-1.5">
-                                                {REJECT_FIELD_OPTIONS.map(opt => {
+                                                {rejectFieldOptions.map(opt => {
                                                     const selected = selectedRejectKeys.includes(opt.key);
                                                     return (
                                                         <button
@@ -691,7 +948,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                         {selectedRejectKeys.length > 0 && (
                                             <div className="max-h-[38vh] space-y-2.5 overflow-y-auto pr-1">
                                                 {selectedRejectKeys.map(key => {
-                                                    const opt = REJECT_FIELD_OPTIONS.find(o => o.key === key);
+                                                    const opt = rejectFieldOptions.find(o => o.key === key);
                                                     return (
                                                         <div
                                                             key={key}
@@ -743,7 +1000,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                                 Select Fields to Edit (Multi-Select) *
                                             </Label>
                                             <div className="flex flex-wrap gap-1.5">
-                                                {EDIT_FIELD_OPTIONS.map(opt => {
+                                                {editFieldOptions.map(opt => {
                                                     const selected = selectedEditKeys.includes(opt.key);
                                                     return (
                                                         <button
@@ -768,7 +1025,7 @@ const OrderTlApprovalPage: React.FC = () => {
                                         {selectedEditKeys.length > 0 && (
                                             <div className="max-h-[42vh] space-y-3 overflow-y-auto pr-1">
                                                 {selectedEditKeys.map(key => {
-                                                    const opt = EDIT_FIELD_OPTIONS.find(o => o.key === key);
+                                                    const opt = editFieldOptions.find(o => o.key === key);
                                                     const oldVal = currentFieldValues[key] ?? "—";
                                                     return (
                                                         <div
@@ -877,6 +1134,8 @@ const OrderTlApprovalPage: React.FC = () => {
                                 </Button>
                             </CardContent>
                         </Card>
+                            )}
+                        </>
                     ) : (
                         <Card>
                             <CardHeader className="pb-2">
@@ -888,10 +1147,22 @@ const OrderTlApprovalPage: React.FC = () => {
                             <CardContent className="text-xs text-muted-foreground">
                                 {orderSummary.approved === true
                                     ? `This ${orderLabel} has already received final Accounts Approval.`
-                                    : `You are viewing this ${orderLabel} in read-only mode. Only the creator's Team Leader, an Admin, or a Super User can submit Stage 1 approval decisions.`}
+                                    : `You are viewing this ${orderLabel} in read-only mode. Stage 1 is limited to an Admin (any team, including their own), a Super User (unless they raised the order), or the raiser's Team Leader (when the order was not raised by a Team Leader, Admin, or Super User); Accounts submits Stage 2.`}
                             </CardContent>
                         </Card>
                     )}
+
+                    {normalizedType === "si" &&
+                        ["draft", "e_invoiced", "payment_received", "completed", "credit_note"].includes(orderSummary.status ?? "") && (
+                            <EInvoiceCard
+                                saleInvoiceId={orderSummary.id}
+                                invoiceStatus={orderSummary.status ?? ""}
+                                canManage={
+                                    hasPermission("ops.sale-invoices", "update") ||
+                                    hasPermission("accounts.sale-invoices", "update")
+                                }
+                            />
+                        )}
                 </div>
             </div>
         </div>

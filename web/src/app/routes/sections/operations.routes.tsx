@@ -26,6 +26,12 @@ const Operations_KickOffShow = lazy(() => import("@/modules/operations/kick-off/
 const Operations_ContractAgreement = lazy(() => import("@/modules/operations/contract-agreement/ContractAgreementListPage"));
 const Operations_ContractAgreementShow = lazy(() => import("@/modules/operations/contract-agreement/ContractAgreementShowPage"));
 
+const Operations_ProjectRfqList = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqListPage"));
+const Operations_ProjectRfqCreate = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqCreatePage"));
+const Operations_ProjectRfqEdit = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqEditPage"));
+const Operations_ProjectRfqView = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqViewPage"));
+const Operations_ProjectRfqResponse = lazy(() => import("@/modules/operations/project-rfqs/ProjectRfqResponseCreatePage"));
+
 const Operations_ProjectDashboard = lazy(() => import("@/modules/operations/project-dashboard/ProjectDashboardPage"));
 const Operations_ProjectListPage = lazy(() => import("@/modules/operations/project-dashboard/ProjectListPage"));
 const Operations_ProjectShowPage = lazy(() => import("@/modules/operations/project-dashboard/ProjectShowPage"));
@@ -37,6 +43,8 @@ const Operations_PurchaseOrderTabs = lazy(() => import("@/modules/operations/pur
 const Operations_RaiseSaleInvoiceFormPage = lazy(() => import("@/modules/operations/sale-invoices/CreateSaleInvoicePage"));
 const Operations_SaleInvoiceTabs = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoiceTabsPage"));
 const Operations_ViewSaleInvoice = lazy(() => import("@/modules/operations/sale-invoices/ViewSaleInvoicePage"));
+const Operations_EditSaleInvoice = lazy(() => import("@/modules/operations/sale-invoices/EditSaleInvoicePage"));
+const Operations_SaleInvoicePdfVersions = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoicePdfVersionsPage"));
 
 const Operations_RaiseVendorWoFormPage = lazy(() => import("@/modules/operations/vendor-work-orders/CreateVendorWorkOrderPage"));
 const Operations_ViewVendorWoPage = lazy(() => import("@/modules/operations/vendor-work-orders/pages/ViewVendorWorkOrderPage"));
@@ -56,6 +64,7 @@ const Operations_CreateBiBankGuarantee = lazy(() => import("@/modules/operations
 const Operations_CreateBiFdr = lazy(() => import("@/modules/operations/project-dashboard/pages/CreateBiFdrPage"));
 const Operations_CreateBiDemandDraft = lazy(() => import("@/modules/operations/project-dashboard/pages/CreateBiDemandDraftPage"));
 const Operations_BiRequestView = lazy(() => import("@/modules/operations/project-dashboard/pages/BiRequestViewPage"));
+const Operations_BiRequestList = lazy(() => import("@/modules/operations/bi-requests/pages/BiRequestListPage"));
 const Operations_ItemMaster = lazy(() => import("@/modules/accounts/inventory-items/InventoryItemListPage"));
 const Operations_ItemMaster_Detail = lazy(() => import("@/modules/accounts/inventory-items/InventoryItemShowPage"));
 
@@ -88,7 +97,14 @@ export default function OperationsRoutes() {
             <Route path="work-order/contract-agreement" element={<RouteWrapper><Operations_ContractAgreement /></RouteWrapper>} />
             <Route path="work-order/contract-agreement/:id" element={<RouteWrapper><Operations_ContractAgreementShow /></RouteWrapper>} />
 
+            <Route path="project-rfqs" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqList /></RouteWrapper>} />
+            <Route path="project-rfqs/response/:rfqId" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqResponse /></RouteWrapper>} />
+            <Route path="project-rfqs/project/:projectId/create" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "create" }}><Operations_ProjectRfqCreate /></RouteWrapper>} />
+            <Route path="project-rfqs/project/:projectId" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "read" }}><Operations_ProjectRfqView /></RouteWrapper>} />
+            <Route path="project-rfqs/:rfqId/edit" element={<RouteWrapper permission={{ module: "ops.rfqs", action: "update" }}><Operations_ProjectRfqEdit /></RouteWrapper>} />
+
             <Route path="project-dashboard" element={<RouteWrapper><Operations_ProjectListPage /></RouteWrapper>} />
+            <Route path="bi-requests" element={<RouteWrapper permission={{ module: "ops.bi-requests", action: "read" }}><Operations_BiRequestList /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId" element={<RouteWrapper><Operations_ProjectDashboard /></RouteWrapper>} />
             <Route path="project-dashboard/show/:id" element={<RouteWrapper><Operations_ProjectShowPage /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/purchase-order/create" element={<RouteWrapper><Operations_RaisePoFormPage /></RouteWrapper>} />
@@ -108,6 +124,8 @@ export default function OperationsRoutes() {
             <Route path="project-dashboard/:projectId/sale-invoice/create" element={<RouteWrapper><Operations_RaiseSaleInvoiceFormPage /></RouteWrapper>} />
             <Route path="sale-invoices" element={<RouteWrapper><Operations_SaleInvoiceTabs /></RouteWrapper>} />
             <Route path="sale-invoices/:siId" element={<RouteWrapper><Operations_ViewSaleInvoice /></RouteWrapper>} />
+            <Route path="sale-invoices/:siId/edit" element={<RouteWrapper><Operations_EditSaleInvoice /></RouteWrapper>} />
+            <Route path="sale-invoices/:siId/pdf-versions" element={<RouteWrapper><Operations_SaleInvoicePdfVersions /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_CreatePurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit" element={<RouteWrapper><Operations_EditPurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-payment-request/create" element={<RouteWrapper><Operations_CreatePaymentRequest /></RouteWrapper>} />

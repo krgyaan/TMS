@@ -1,5 +1,5 @@
 import { BaseApiService } from './base.service';
-import type { CreateSaleInvoiceDTO, WoBillingData } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
+import type { CreateSaleInvoiceDTO, ItemCodeReadiness, WoBillingData } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
 import axiosInstance from '@/lib/axios';
 
 class SaleInvoiceApiService extends BaseApiService {
@@ -26,8 +26,15 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.get(`/project/${projectId}`);
     }
 
-    async getAllSaleInvoices(): Promise<{ saleInvoices: any[] }> {
-        return this.get('/');
+    async getItemCodeReadiness(projectId: number): Promise<ItemCodeReadiness> {
+        return this.get(`/project/${projectId}/item-code-readiness`);
+    }
+
+    async getAllSaleInvoices(section?: string): Promise<{ saleInvoices: any[] }> {
+        const searchParams = new URLSearchParams();
+        if (section) searchParams.set("section", section);
+        const qs = searchParams.toString();
+        return this.get(`/${qs ? `?${qs}` : ""}`);
     }
 
     async getSaleInvoiceById(id: number): Promise<any> {
@@ -53,20 +60,26 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.patch(`/${id}`, data);
     }
 
-    async createDraft(id: number): Promise<any> {
-        return this.post(`/${id}/create-draft`, {});
+    async updateSaleInvoiceFull(id: number, data: Record<string, any>): Promise<any> {
+        return this.put(`/${id}`, data);
+    }
+
+    async submitTlApproval(
+        id: number,
+        data: { tlStatus: number; tlComment?: string; editFields?: unknown[]; rejectionFields?: unknown[]; vendorSend?: unknown },
+    ): Promise<any> {
+        return this.patch(`/${id}/tl-approval`, data);
+    }
+
+    async decideAccountApproval(
+        id: number,
+        data: { approve: boolean; remark?: string; vendorAdditions?: { emails?: string[]; numbers?: string[] } },
+    ): Promise<any> {
+        return this.put(`/${id}/approval`, data);
     }
 
     async approve(id: number): Promise<any> {
         return this.post(`/${id}/approve`, {});
-    }
-
-    async requestChanges(id: number, remark: string): Promise<any> {
-        return this.post(`/${id}/request-changes`, { remark });
-    }
-
-    async reject(id: number, remark: string): Promise<any> {
-        return this.post(`/${id}/reject`, { remark });
     }
 
     async finalize(id: number): Promise<any> {

@@ -11,6 +11,7 @@ import type {
 import { woBasicDetailsService } from '@/services/api/wo-basic-details.api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { overviewInvalidationKey } from './projectDashboard.keys';
 
 // QUERY KEYS
 export const woBasicDetailsKeys = {
@@ -97,7 +98,7 @@ export const useOrderRevisions = (id: number) => {
 };
 
 export const useWoBasicDetailsDashboardSummary = () => {
-  const { teamId, dataScope } = useTeamFilter();
+  const { teamId } = useTeamFilter();
   // Only pass teamId for Super User/Admin (dataScope === 'all') when a team is selected
     const teamIdParam = teamId !== null ? teamId : undefined;
 
@@ -172,6 +173,8 @@ export const useUpdateWoBasicDetail = () => {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: woBasicDetailsKeys.all });
       queryClient.invalidateQueries({ queryKey: woBasicDetailsKeys.detail(id) });
+      // Stored gross margin / receipt are the Planned GP fallback source.
+      queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
       toast.success('WO Basic Detail updated successfully');
     },
     onError: (error: any) => {
@@ -187,6 +190,7 @@ export const useDeleteWoBasicDetail = () => {
     mutationFn: (id: number) => woBasicDetailsService.remove(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: woBasicDetailsKeys.all });
+      queryClient.invalidateQueries({ queryKey: overviewInvalidationKey(undefined) });
       toast.success('WO Basic Detail deleted successfully');
     },
     onError: (error: any) => {

@@ -9,10 +9,10 @@ import { employeeDocuments } from '@/db/schemas/hrms/employee-documents.schema';
 import { employeeEducation } from '@/db/schemas/hrms/employee-education.schema';
 import { employeeExperience } from '@/db/schemas/hrms/employee-experience.schema';
 import { employeeProfiles } from '@/db/schemas/hrms/employee-profiles.schema';
-import { 
-  onboardingActivityLogs, onboardingBankDetails, onboardingDocuments, onboardingEducation, 
-  onboardingExperience, onboardingInduction, onboardingProfiles, OnboardingRequest, onboardingRequests 
-} from '@/db/schemas/hrms/onboarding';
+import {
+  onboardingActivityLogs, onboardingBankDetails, onboardingDocuments, onboardingEducation,
+  onboardingExperience, onboardingInduction, onboardingProfiles, OnboardingRequest, onboardingRequests
+} from '@/db/schemas/hrms/onboarding.schema';
 import { teams } from '@/db/schemas/master/teams.schema';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import * as argon2 from 'argon2';
@@ -1387,17 +1387,7 @@ export class OnboardingService {
               
             newUserId = newUser.id;
 
-            // Create a default user profile
-            await tx.insert(userProfiles).values({
-              userId: newUser.id,
-              firstName: onProf.firstName,
-              middleName: onProf.middleName,
-              lastName: onProf.lastName,
-              phone: onProf.phone,
-              altEmail: onProf.email,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            });
+            await this.syncProfileToEmployee(tx, newUser.id, onProf);
 
             // Seed default induction tasks
             await this.seedInductionTasks(tx, id);
@@ -1453,11 +1443,20 @@ export class OnboardingService {
 
       if (!latestProfile) throw new NotFoundException('Profile record not found');
 
+      // A profile may be HR-approved before the employee ever submitted it (e.g. a
+      // signup request whose data HR reviewed directly). Promote an unsubmitted
+      // profile to 'submitted' so downstream progress/completion logic treats it
+      // as submitted + approved instead of being stuck as 'pending'.
+      const nextEmployeeStatus =
+        !latestProfile.status || latestProfile.status === 'pending'
+          ? 'submitted'
+          : latestProfile.status;
+
       await tx.update(onboardingProfiles).set({
         hrStatus,
         hrRemark,
         hrCompleted: hrStatus === 'approved',
-        status: hrStatus === 'pending' ? 'submitted' : latestProfile.status,
+        status: nextEmployeeStatus,
         updatedAt: new Date(),
       }).where(eq(onboardingProfiles.id, latestProfile.id));
 
@@ -1767,7 +1766,7 @@ export class OnboardingService {
 
   // ─── Data Sync Helpers (Onboarding -> Employee) ──────────────────────────────
 
-  private async syncProfileToEmployee(tx: any, userId: number, onProf: any) {
+  async syncProfileToEmployee(tx: any, userId: number, onProf: any) {
     const sanitize = (val: any) => (val === '' || val === null || val === undefined ? null : val);
     const sanitizeNum = (val: any) => {
       if (val === '' || val === null || val === undefined) return null;
@@ -1806,6 +1805,9 @@ export class OnboardingService {
       aadharNumber: sanitize(onProf.aadharNumber),
       panNumber: sanitize(onProf.panNumber),
       pfNumber: sanitize(onProf.pfNumber),
+      dateOfJoining: sanitize(onProf.dateOfJoining),
+      emergencyContactName: sanitize(onProf.emergencyContact?.name),
+      emergencyContactPhone: sanitize(onProf.emergencyContact?.phone),
       phone: sanitize(onProf.phone),
       altEmail: sanitize(onProf.email),
       bloodGroup: sanitize(onProf.bloodGroup),

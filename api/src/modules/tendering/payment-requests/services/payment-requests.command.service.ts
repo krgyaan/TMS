@@ -7,7 +7,14 @@ import { TimersService } from '@/modules/timers/timers.service';
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
 import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentStatusHistory, instrumentTransferDetails, paymentInstruments, paymentRequestMom, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
+import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
+import { projects } from '@db/schemas/master/projects.schema';
+import { purchaseOrders } from '@db/schemas/operations/purchase-orders.schema';
+import { vendorWorkOrders } from '@db/schemas/operations/vendor-work-orders.schema';
+import { GROUPS } from '@/config/groups';
+import { OpenwaService } from '@/openwa/openwa.service';
+import { buildChequeActionAppUrl, buildChequeRequestMessage } from '@/modules/operations/operation-notification.service';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { PaymentRequestService } from '@/modules/operations/payment-requests/payment-request.service';
 import { OperationNotificationService } from '@/modules/operations/operation-notification.service';
@@ -31,6 +38,7 @@ export class PaymentRequestsCommandService {
         @Inject(forwardRef(() => PaymentRequestService))
         private readonly paymentRequestService: PaymentRequestService,
         private readonly operationNotification: OperationNotificationService,
+        private readonly openwa: OpenwaService,
     ) {
         this.logger = this.appLogger.withContext(PaymentRequestsCommandService.name);
     }
@@ -74,6 +82,23 @@ export class PaymentRequestsCommandService {
             };
         }
 
+        // BI payment cheque created from Operations > Raise Payment: run the
+        // shared WC insurance + PO/VWO approval/limit guards before creating anything.
+        if (isNonTmsRequest && payload.EMD?.mode === 'CHEQUE') {
+            const chequeDetails = payload.EMD.details;
+            const chequeAmount = extractAmountFromDetails('CHEQUE', chequeDetails);
+            await this.paymentRequestService.validatePaymentRequestConstraints(
+                {
+                    projectId: payload.projectId,
+                    paymentAgainst: chequeDetails.paymentAgainst,
+                    purchaseOrderId: chequeDetails.purchaseOrderId,
+                    vendorWorkOrderId: chequeDetails.vendorWorkOrderId,
+                    amount: chequeAmount,
+                },
+                { requireApprovedOrder: true },
+            );
+        }
+
         const createdRequests: any[] = [];
         const results: any[] = [];
         let emdRequested = false;
@@ -85,9 +110,10 @@ export class PaymentRequestsCommandService {
                 const emdAmount = isNonTmsRequest
                     ? extractAmountFromDetails(payload.EMD.mode, payload.EMD.details)
                     : Number(tender?.emd) || 0;
-                const emdRemarks = payload.EMD.mode === 'DD' && payload.projectId && payload.EMD.details?.ddRemarks
-                    ? String(payload.EMD.details.ddRemarks)
-                    : `${payload.EMD.mode} Details`;
+                const emdRemarks = payload.remarks
+                    || (payload.EMD.mode === 'DD' && payload.projectId && payload.EMD.details?.ddRemarks
+                        ? String(payload.EMD.details.ddRemarks)
+                        : `${payload.EMD.mode} Details`);
 
                 const isBlankNonTmsCheque = isNonTmsRequest && payload.EMD.mode === 'CHEQUE';
 
@@ -148,6 +174,20 @@ export class PaymentRequestsCommandService {
                             }
                         } catch (error) {
                             this.logger.warn(`Failed to auto-create project payment request for EMD payment request ${request.id}:`, error);
+                        }
+                    }
+
+                    // Auto-create Maker Request (Pay on Portal) for Surety Bond premium
+                    if (payload.EMD.mode === 'SURETY_BOND' && instrument) {
+                        try {
+                            const makerRequest = await this.autoCreateSuretyBondMakerRequest(
+                                tx, request, instrument, payload.EMD.details, tender, userId
+                            );
+                            if (makerRequest) {
+                                results.push({ request, instrument, makerRequest, isAutoCreatedMakerRequest: true });
+                            }
+                        } catch (error) {
+                            this.logger.warn(`Failed to auto-create maker request for Surety Bond payment request ${request.id}:`, error);
                         }
                     }
                 }
@@ -317,7 +357,12 @@ export class PaymentRequestsCommandService {
      * - Update tender status to 5 if tender_id exists
      */
     private async handleBackgroundOperations(
-        results: Array<{ request: any; instrument: any; isAutoCreatedCheque?: boolean }>,
+        results: Array<{
+            request: any;
+            instrument: any;
+            isAutoCreatedCheque?: boolean;
+            isAutoCreatedMakerRequest?: boolean;
+        }>,
         tenderId: number,
         tender: any,
         userId: number | undefined,
@@ -326,12 +371,32 @@ export class PaymentRequestsCommandService {
     ): Promise<void> {
         try {
             // Send email notifications for each instrument
-            for (const { request, instrument, isAutoCreatedCheque } of results) {
+            const processedSuretyBondIds = new Set<number>();
+            for (const { request, instrument, isAutoCreatedCheque, isAutoCreatedMakerRequest } of results) {
                 try {
                     const mode = instrument.instrumentType;
 
+                    if (!isAutoCreatedCheque && mode === 'Cheque') {
+                        await this.sendNewChequeWhatsAppDirect(instrument.id);
+                    }
+
                     if (!isAutoCreatedCheque && mode === 'DD') {
+                        await this.operationNotification.notifyDdCreated(instrument.id);
                         continue;
+                    }
+
+                    // The maker-request entry reuses the same Surety Bond instrument,
+                    // so skip it to avoid sending the request email twice.
+                    if (mode === 'Surety Bond') {
+                        if (isAutoCreatedMakerRequest || processedSuretyBondIds.has(instrument.id)) {
+                            continue;
+                        }
+                        processedSuretyBondIds.add(instrument.id);
+                        await this.operationNotification.notifySuretyBondCreated(instrument.id);
+                    }
+
+                    if (mode === 'FDR') {
+                        await this.operationNotification.notifyFdrCreated(instrument.id);
                     }
 
                     if (mode === 'BG') {
@@ -391,6 +456,58 @@ export class PaymentRequestsCommandService {
         }
     }
 
+    /**
+     * Temporary testing path: send the New Cheque Requested WhatsApp directly
+     * from the API process (bypassing the BullMQ operation-notification queue).
+     */
+    private async sendNewChequeWhatsAppDirect(instrumentId: number): Promise<void> {
+        try {
+            const [row] = await this.db
+                .select({
+                    amount: paymentInstruments.amount,
+                    requestId: paymentRequests.id,
+                    projectId: paymentRequests.projectId,
+                    projectName: projects.projectName,
+                    requestProjectName: paymentRequests.projectName,
+                    requestedByName: users.name,
+                    chequeNeededIn: instrumentChequeDetails.chequeNeeds,
+                    chequeNo: instrumentChequeDetails.chequeNo,
+                    paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                    poNumber: purchaseOrders.poNumber,
+                    woNumber: vendorWorkOrders.woNumber,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+                .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+                .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
+                .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+                .where(and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Cheque'),
+                ))
+                .limit(1);
+
+            if (!row) {
+                return;
+            }
+            if (!row.projectId) {
+                return;
+            }
+
+            const text = buildChequeRequestMessage(row, buildChequeActionAppUrl(instrumentId));
+
+            await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
+                eventType: 'cheque_requested',
+                referenceType: 'payment_instrument',
+                referenceId: instrumentId,
+            });
+        } catch {
+            // WhatsApp failures must not fail payment request creation.
+        }
+    }
+
     // ============================================================================
     // Update Methods
     // ============================================================================
@@ -422,6 +539,7 @@ export class PaymentRequestsCommandService {
             
             if (requestData?.details) {
                 const amount = requestData.details.amountRequired || 
+                              requestData.details.sbAmount ||
                               requestData.details.btAmount || 
                               requestData.details.portalAmount || 
                               requestData.details.ddAmount || 
@@ -468,6 +586,18 @@ export class PaymentRequestsCommandService {
                     .where(eq(instrumentBgDetails.instrumentId, instrument.id));
 
                 await this.operationNotification.notifyBgUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'Surety Bond') {
+                await this.operationNotification.notifySuretyBondUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'FDR') {
+                await this.operationNotification.notifyFdrUpdated(instrument.id, {
+                    updatedByName: user?.name ?? null,
+                });
+            } else if (instrument.instrumentType === 'DD') {
+                await this.operationNotification.notifyDdUpdated(instrument.id, {
                     updatedByName: user?.name ?? null,
                 });
             }
@@ -599,6 +729,7 @@ export class PaymentRequestsCommandService {
         };
 
         const shorthand = mode === 'BANK_TRANSFER' ? 'bt' : mode === 'PORTAL' ? 'portal' : mode.toLowerCase();
+        const isSuretyBond = mode === 'SURETY_BOND';
 
         // Build structured courier address JSONB for DD/FDR/Cheque
         const courierAddressJson = (mode === 'DD' || mode === 'CHEQUE') ? {
@@ -646,12 +777,12 @@ export class PaymentRequestsCommandService {
             .values({
                 requestId: requestId,
                 instrumentType: instrumentTypeMap[mode] || mode,
-                purpose: details[`${shorthand}Purpose`] || null,
+                purpose: isSuretyBond ? (details.sbPurpose || 'EMD') : (details[`${shorthand}Purpose`] || null),
                 amount: amount.toString(),
                 favouring: (details[`${shorthand}Favouring`] || details.btAccountName || details.portalName) || null,
                 payableAt: (details[`${shorthand}PayableAt`] || details.bgAddress) || null,
-                issueDate: (details[`${shorthand}Date`] || details.bgDate) || null,
-                expiryDate: (details[`${shorthand}ExpiryDate`] || details.bgExpiryDate || details.fdrExpiryDate) || null,
+                issueDate: isSuretyBond ? (details.bondStartDate || null) : ((details[`${shorthand}Date`] || details.bgDate) || null),
+                expiryDate: isSuretyBond ? (details.bondEndDate || null) : ((details[`${shorthand}ExpiryDate`] || details.bgExpiryDate || details.fdrExpiryDate) || null),
                 courierAddress: (details[`${shorthand}CourierAddress`] || details.bgCourierAddress || structuredCourierAddress || details.ddCourierAddress || details.fdrCourierAddress) || null,
                 courierAddressJson,
                 courierDeadline: (details[`${shorthand}CourierHours`] || details.bgCourierDays || details.ddCourierHours || details.fdrCourierHours) || null,
@@ -731,8 +862,11 @@ export class PaymentRequestsCommandService {
                     bankName: details.chequeAccount || null,
                     chequeReason: details.chequePurpose || null,
                     chequeNeeds: details.chequeNeededIn || null,
-                    handover: details.chequeHandoverTo || null,
+                    handoverTo: details.chequeHandoverTo || null,
                     deliveryMethod: details.chequeDeliveryMethod || null,
+                    paymentAgainst: details.paymentAgainst || null,
+                    purchaseOrderId: details.purchaseOrderId ?? null,
+                    vendorWorkOrderId: details.vendorWorkOrderId ?? null,
                 }).execute();
                 break;
 
@@ -753,6 +887,29 @@ export class PaymentRequestsCommandService {
                     isNetbanking: details.portalNetBanking || null,
                     isDebit: details.portalDebitCard || null,
                     paymentMethod: 'Portal Payment'
+                }).execute();
+                break;
+
+            case 'SURETY_BOND':
+                await tx.insert(instrumentSuretyBondDetails).values({
+                    instrumentId,
+                    applicationNo: details.applicationNo ?? null,
+                    bondNo: details.bondNo ?? null,
+                    bondType: details.bondType,
+                    paymentLink: details.bondType === 'ONLINE' ? (details.paymentLink ?? null) : null,
+                    totalCharges: String(details.totalCharges),
+                    stampCharges: details.stampCharges != null ? String(details.stampCharges) : null,
+                    premiumCharges: details.premiumCharges != null ? String(details.premiumCharges) : null,
+                    processingCharges: details.processingCharges != null ? String(details.processingCharges) : null,
+                    bondDate: null,
+                    bondStartDate: details.bondStartDate ?? null,
+                    bondEndDate: details.bondEndDate ?? null,
+                    bondValidity: details.bondValidity,
+                    nbiDocument: details.nbiDocument ?? [],
+                    indemnityAgreement: details.indemnityAgreement ?? [],
+                    suretyAuthorizationLetter: details.suretyAuthorizationLetter ?? [],
+                    suretyProposal: details.suretyProposal ?? [],
+                    suretyBond: details.suretyBond ?? [],
                 }).execute();
                 break;
         }
@@ -891,6 +1048,211 @@ export class PaymentRequestsCommandService {
         return null;
     }
 
+    /**
+     * Auto-create a "Pay on Portal" maker request for the Surety Bond premium
+     * when an EMD Surety Bond payment request is created. The maker request is
+     * stored with category `surety_bond` and the bond's total charges as amount.
+     */
+    private async autoCreateSuretyBondMakerRequest(
+        tx: any,
+        paymentRequest: any,
+        instrument: any,
+        details: any,
+        tender: any,
+        userId?: number
+    ): Promise<any> {
+        const amount = Number(details?.totalCharges ?? 0);
+        if (!(amount > 0)) {
+            this.logger.warn(
+                `Skipping auto-created maker request for surety bond payment request ${paymentRequest.id}: total charges is ${details?.totalCharges ?? '0'}`
+            );
+            return null;
+        }
+
+        const tenderName = tender?.tenderName || paymentRequest.projectName || 'Tender';
+        const tenderNo = tender?.tenderNo || paymentRequest.tenderNo || 'NA';
+        const portalLink = typeof details?.paymentLink === 'string' ? details.paymentLink.trim() : '';
+        const requestNo = await this.generateProjectPaymentRequestNo();
+
+        const makerRequestBody: any = {
+            projectId: null,
+            requestNo,
+            amount: amount.toString(),
+            paymentAgainst: 'surety_bond',
+            paymentMode: 'PORTAL',
+            portalLink: portalLink || null,
+            billFiles: [],
+            remark: `Auto Maker Request for Surety Bond for ${tenderName} (${tenderNo})`,
+            requestedBy: userId || 0,
+        };
+
+        const makerRequest = await this.paymentRequestService.create(makerRequestBody, userId || 0);
+        await this.linkMakerRequestToInstrument(tx, instrument.id, makerRequest?.id);
+        this.logger.log(
+            `Auto-created maker request ${makerRequest?.requestNo} for surety bond payment request ${paymentRequest.id}`
+        );
+        return makerRequest;
+    }
+
+    async getSuretyBondDocuments(instrumentId: number) {
+        const [row] = await this.db
+            .select({
+                instrumentId: paymentInstruments.id,
+                requestId: paymentInstruments.requestId,
+                amount: paymentInstruments.amount,
+                status: paymentInstruments.status,
+                action: paymentInstruments.action,
+                issueDate: paymentInstruments.issueDate,
+                expiryDate: paymentInstruments.expiryDate,
+                applicationNo: instrumentSuretyBondDetails.applicationNo,
+                bondNo: instrumentSuretyBondDetails.bondNo,
+                bondType: instrumentSuretyBondDetails.bondType,
+                bondStartDate: instrumentSuretyBondDetails.bondStartDate,
+                bondEndDate: instrumentSuretyBondDetails.bondEndDate,
+                bondValidity: instrumentSuretyBondDetails.bondValidity,
+                indemnityAgreement: instrumentSuretyBondDetails.indemnityAgreement,
+                suretyAuthorizationLetter: instrumentSuretyBondDetails.suretyAuthorizationLetter,
+                suretyProposal: instrumentSuretyBondDetails.suretyProposal,
+                suretyBond: instrumentSuretyBondDetails.suretyBond,
+            })
+            .from(paymentInstruments)
+            .leftJoin(
+                instrumentSuretyBondDetails,
+                eq(instrumentSuretyBondDetails.instrumentId, paymentInstruments.id),
+            )
+            .where(
+                and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Surety Bond'),
+                ),
+            )
+            .limit(1);
+
+        if (!row) {
+            throw new NotFoundException(`Surety Bond instrument ${instrumentId} not found`);
+        }
+
+        return {
+            ...row,
+            amount: row.amount != null ? Number(row.amount) : null,
+            bondValidity: row.bondValidity != null ? Number(row.bondValidity) : null,
+            indemnityAgreement: row.indemnityAgreement ?? [],
+            suretyAuthorizationLetter: row.suretyAuthorizationLetter ?? [],
+            suretyProposal: row.suretyProposal ?? [],
+            suretyBond: row.suretyBond ?? [],
+        };
+    }
+
+    async updateSuretyBondDocuments(instrumentId: number, body: Record<string, any>) {
+        const [instrument] = await this.db
+            .select({
+                id: paymentInstruments.id,
+                instrumentType: paymentInstruments.instrumentType,
+                status: paymentInstruments.status,
+            })
+            .from(paymentInstruments)
+            .where(eq(paymentInstruments.id, instrumentId))
+            .limit(1);
+
+        if (!instrument || instrument.instrumentType !== 'Surety Bond') {
+            throw new NotFoundException(`Surety Bond instrument ${instrumentId} not found`);
+        }
+
+        if (instrument.status !== 'ACCOUNTS_FORM_ACCEPTED' && instrument.status !== 'BOND_CREATED') {
+            throw new BadRequestException('Accounts form must be accepted before uploading documents');
+        }
+
+        const toText = (value: unknown): string | null => {
+            const text = typeof value === 'string' ? value.trim() : '';
+            return text.length > 0 ? text : null;
+        };
+        const toDate = (value: unknown): string | null => {
+            const text = typeof value === 'string' ? value.trim() : '';
+            if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return null;
+            return text.slice(0, 10);
+        };
+        const toPathArray = (value: unknown): string[] => {
+            if (!Array.isArray(value)) return [];
+            return value.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
+        };
+
+        const applicationNo = toText(body?.applicationNo);
+        if (!applicationNo) {
+            throw new BadRequestException('Application No. is required');
+        }
+
+        const bondNo = toText(body?.bondNo);
+        if (!bondNo) {
+            throw new BadRequestException('Bond No. is required');
+        }
+
+        const bondStartDate = toDate(body?.bondStartDate);
+        if (!bondStartDate) {
+            throw new BadRequestException('Bond Start Date is required');
+        }
+
+        const bondEndDate = toDate(body?.bondEndDate);
+        if (!bondEndDate) {
+            throw new BadRequestException('Bond End Date is required');
+        }
+
+        if (bondEndDate < bondStartDate) {
+            throw new BadRequestException('Bond End Date cannot be before Bond Start Date');
+        }
+
+        const suretyBond = toPathArray(body?.suretyBond);
+        if (suretyBond.length === 0) {
+            throw new BadRequestException('Surety Bond Copy is required');
+        }
+
+        await this.db.transaction(async (tx) => {
+            const [existing] = await tx
+                .select({ id: instrumentSuretyBondDetails.id })
+                .from(instrumentSuretyBondDetails)
+                .where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId))
+                .limit(1);
+
+            const detailsValues = {
+                applicationNo,
+                bondNo,
+                bondStartDate,
+                bondEndDate,
+                indemnityAgreement: toPathArray(body?.indemnityAgreement),
+                suretyAuthorizationLetter: toPathArray(body?.suretyAuthorizationLetter),
+                suretyProposal: toPathArray(body?.suretyProposal),
+                suretyBond,
+                updatedAt: new Date(),
+            };
+
+            if (existing) {
+                await tx
+                    .update(instrumentSuretyBondDetails)
+                    .set(detailsValues)
+                    .where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId));
+            } else {
+                await tx.insert(instrumentSuretyBondDetails).values({
+                    instrumentId,
+                    bondType: body?.bondType === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
+                    totalCharges: '0',
+                    ...detailsValues,
+                });
+            }
+
+            await tx
+                .update(paymentInstruments)
+                .set({
+                    issueDate: bondStartDate,
+                    expiryDate: bondEndDate,
+                    status: 'BOND_CREATED',
+                    action: 2,
+                    updatedAt: new Date(),
+                })
+                .where(eq(paymentInstruments.id, instrumentId));
+        });
+
+        return this.getSuretyBondDocuments(instrumentId);
+    }
+
     private async linkMakerRequestToInstrument(tx: any, instrumentId: number, makerRequestId?: number): Promise<void> {
         if (!makerRequestId) {
             return;
@@ -948,12 +1310,12 @@ export class PaymentRequestsCommandService {
 
         // Update main instrument
         const instrumentUpdate: Record<string, any> = {
-            purpose: (details[`${shorthand}Purpose`] || details.btPurpose || details.portalPurpose || details.ddPurpose || details.fdrPurpose || details.bgPurpose || details.chequePurpose) || null,
-            amount: (details[`${shorthand}Amount`] || details.amountRequired || details.btAmount || details.portalAmount || details.ddAmount || details.fdrAmount || details.bgAmount || details.chequeAmount)?.toString() || null,
+            purpose: (details[`${shorthand}Purpose`] || details.sbPurpose || details.btPurpose || details.portalPurpose || details.ddPurpose || details.fdrPurpose || details.bgPurpose || details.chequePurpose) || null,
+            amount: (details[`${shorthand}Amount`] || details.sbAmount || details.amountRequired || details.btAmount || details.portalAmount || details.ddAmount || details.fdrAmount || details.bgAmount || details.chequeAmount)?.toString() || null,
             favouring: (details[`${shorthand}Favouring`] || details.btAccountName || details.portalName || details.bgFavouring || details.ddFavouring || details.fdrFavouring || details.chequeFavouring) || null,
             payableAt: (details[`${shorthand}PayableAt`] || details.bgAddress || details.ddPayableAt || details.fdrPayableAt || details.btPayableAt || details.portalPayableAt || details.chequePayableAt) || null,
-            issueDate: (details[`${shorthand}Date`] || details.bgDate || details.ddDate || details.fdrDate || details.btDate || details.portalDate || details.chequeDate) || null,
-            expiryDate: (details[`${shorthand}ExpiryDate`] || details.bgExpiryDate || details.fdrExpiryDate) || null,
+            issueDate: (details[`${shorthand}Date`] || details.bondStartDate || details.bgDate || details.ddDate || details.fdrDate || details.btDate || details.portalDate || details.chequeDate) || null,
+            expiryDate: (details[`${shorthand}ExpiryDate`] || details.bondEndDate || details.bgExpiryDate || details.fdrExpiryDate) || null,
             courierAddress: (
                 details[`${shorthand}CourierAddress`] ||
                 details.bgCourierAddress ||
@@ -1112,6 +1474,29 @@ export class PaymentRequestsCommandService {
                     isDebit: details.portalDebitCard || null,
                     reason: details.portalPurpose || null,
                 }).where(eq(instrumentTransferDetails.instrumentId, instrumentId));
+                break;
+
+            case 'SURETY_BOND':
+                await tx.update(instrumentSuretyBondDetails).set({
+                    applicationNo: details.applicationNo ?? null,
+                    bondNo: details.bondNo ?? null,
+                    bondType: details.bondType,
+                    paymentLink: details.bondType === 'ONLINE' ? (details.paymentLink ?? null) : null,
+                    totalCharges: String(details.totalCharges),
+                    stampCharges: details.stampCharges != null ? String(details.stampCharges) : null,
+                    premiumCharges: details.premiumCharges != null ? String(details.premiumCharges) : null,
+                    processingCharges: details.processingCharges != null ? String(details.processingCharges) : null,
+                    bondDate: null,
+                    bondStartDate: details.bondStartDate ?? null,
+                    bondEndDate: details.bondEndDate ?? null,
+                    bondValidity: details.bondValidity,
+                    nbiDocument: details.nbiDocument ?? [],
+                    indemnityAgreement: details.indemnityAgreement ?? [],
+                    suretyAuthorizationLetter: details.suretyAuthorizationLetter ?? [],
+                    suretyProposal: details.suretyProposal ?? [],
+                    suretyBond: details.suretyBond ?? [],
+                    updatedAt: new Date(),
+                }).where(eq(instrumentSuretyBondDetails.instrumentId, instrumentId));
                 break;
         }
     }

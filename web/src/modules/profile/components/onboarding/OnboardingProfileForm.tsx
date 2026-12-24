@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";import type { ProfileData, AddressData, EmergencyContactData } from "../../types";
+import * as z from "zod";
+import type { ProfileData, AddressData, EmergencyContactData } from "../../types";
 import {
   User,
   MapPin,
@@ -345,7 +346,8 @@ export function OnboardingProfileForm({
     data?.onboardingStatus?.profileHrStatus || P.hrStatus || "pending";
   const profileHrRemark =
     data?.onboardingStatus?.profileHrRemark || P.hrRemark || null;
-  const isLocked = profileHrStatus === "approved";
+  // Employees may keep editing their profile even after HR approval.
+  const isLocked = false;
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -498,7 +500,10 @@ export function OnboardingProfileForm({
 
       await api.patch("/hrms/employee-onboarding/me/profile", payload);
       toast.success("Profile saved successfully!", {
-        description: "Your details have been submitted for review.",
+        description:
+          profileHrStatus === "approved"
+            ? "Your changes have been saved."
+            : "Your details have been submitted for review.",
         icon: <CheckCircle2 className="h-4 w-4" />,
       });
       onSuccess();
@@ -631,7 +636,8 @@ export function OnboardingProfileForm({
       {/* ── Tab Navigation ───────────────────────────────────────────── */}
       <nav aria-label="Form sections" className="relative">
         <div className="flex items-center gap-1 p-1 bg-muted/30 rounded-2xl border border-border/10">
-          {tabs.map((tab) => {            const status = getTabStatus(tab.id);
+          {tabs.map((tab) => {
+            const status = getTabStatus(tab.id);
             const errorCount = getTabErrorCount(tab.id);
 
             return (
@@ -944,7 +950,7 @@ export function OnboardingProfileForm({
                 label="PF Number"
                 error={errors.pfNumber?.message}
                 icon={Hash}
-                hint="Provident Fund Number"
+                hint="Provident Fund Number — Write NA if left blank"
               >
                 <FormInput
                   {...register("pfNumber")}
@@ -992,6 +998,7 @@ export function OnboardingProfileForm({
                 label="LinkedIn Profile"
                 error={errors.linkedinProfile?.message}
                 icon={Linkedin}
+                hint="Write NA if left blank"
                 className="sm:col-span-2"
               >
                 <FormInput

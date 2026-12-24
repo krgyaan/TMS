@@ -85,6 +85,7 @@ const compareDates = (dateA: Date | string | null, dateB: Date | string | null):
 
 const NEW_REQUEST_HIDDEN_COLUMNS = new Set([
     'bgDate',
+    'bgNo',
     'bgClaimExpiryDate',
     'bgChargesPaid',
     'bgChargesCalculated',
@@ -292,7 +293,7 @@ const BankGuaranteeListPage = () => {
             },
             {
                 field: 'bgExpiryDateCoalesced',
-                headerName: 'BG Expiry Date',
+                headerName: activeTab === 'new-requests' ? 'BG Expiry' : 'BG Expiry Date',
                 width: 130,
                 colId: 'bgExpiryDateCoalesced',
                 sortable: true,
@@ -326,7 +327,7 @@ const BankGuaranteeListPage = () => {
             },
             {
                 field: 'fdrNo',
-                headerName: 'FDR No. Linked to the BG',
+                headerName: activeTab === 'new-requests' ? 'FDR No.' : 'FDR No. Linked to the BG',
                 width: 200,
                 colId: 'fdrNo',
                 valueGetter: (params) => params.data?.fdrNo || '—',

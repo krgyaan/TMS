@@ -1,0 +1,80 @@
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.6; color: #222; max-width: 680px;">
+    <p><strong>Dear Imran/Accounts team,</strong></p>
+
+    <p>
+        Please make the following Surety Bond against EMD for Tender no.
+        <strong>{{data.tenderNo}}</strong>, Tender Name <strong>{{data.tenderName}}</strong>.
+        The due date and time of this tender is <strong>{{data.dueDateTime}}</strong>.
+    </p>
+
+    <p><strong>Please prepare the Surety Bond using the details below:</strong></p>
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+        <tr>
+            <td style="width:230px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Bond Mode</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.bondMode}}</td>
+        </tr>
+        <tr>
+            <td style="width:230px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Bond validity</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">{{data.bondValidity}} Days</td>
+        </tr>
+        <tr>
+            <td style="width:230px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Net Premium Amount</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">Rs. {{data.netPremium}}</td>
+        </tr>
+        {{#if data.stampDuty}}
+        <tr>
+            <td style="width:230px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Stamp Duty Charge</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">Rs. {{data.stampDuty}}</td>
+        </tr>
+        {{/if}}
+        {{#if data.processingFee}}
+        <tr>
+            <td style="width:230px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Processing Fee</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">Rs. {{data.processingFee}}</td>
+        </tr>
+        {{/if}}
+        {{#if data.actualPremium}}
+        <tr>
+            <td style="width:230px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">Actual Premium Amount</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">Rs. {{data.actualPremium}}</td>
+        </tr>
+        {{/if}}
+        <tr>
+            <td style="width:230px; padding:3px 0; text-align:left; font-weight:bold; white-space:nowrap; vertical-align:top;">NBI</td>
+            <td style="width:8px; padding:3px 0; text-align:left; font-weight:bold; vertical-align:top;">:</td>
+            <td style="padding:3px 0 3px 10px; text-align:left; vertical-align:top;">
+                {{#if data.nbiLinks.length}}
+                    {{#each data.nbiLinks}}
+                        <a href="{{this.url}}">{{this.label}}</a>{{#unless @last}}, {{/unless}}
+                    {{/each}}
+                {{else}}
+                    —
+                {{/if}}
+            </td>
+        </tr>
+    </table>
+
+    {{#if data.hasMakerRequest}}
+    <p>Also Maker is Requested for the Same.</p>
+    {{/if}}
+
+    <p>
+        Please make the payment within 24Hrs and share the UTR with us on time using the link below
+        or your dashboard: <a href="{{data.accountsFormLink}}">Accounts Form</a>
+    </p>
+
+    <p style="font-style: italic;">“Ensuring timely operations is the only source of growth”</p>
+
+    <p>
+        <strong>Regards,</strong><br>
+        {{#if data.senderName}}{{data.senderName}},<br>{{/if}}
+        Tender Executive,<br>
+        Approved by {{data.tlName}}
+    </p>
+</div>

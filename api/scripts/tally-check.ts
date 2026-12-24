@@ -2,7 +2,7 @@ import "dotenv/config";
 import { parseTallyEnv } from "../src/config/tally.config";
 import { TallyClient, type TallyLogger } from "../src/modules/integrations/tally/client/tally.client";
 import { createNodeTallyRequester, type TallyRequester } from "../src/modules/integrations/tally/transport/tally-http.transport";
-import { RateLimiter } from "../src/modules/integrations/tally/transport/rate-limiter";
+import { RateLimiter } from "../src/modules/integrations/shared/rate-limiter";
 
 const consoleLogger: TallyLogger = {
     info: (message, meta) => console.log(`[info] ${message}`, meta ?? ""),

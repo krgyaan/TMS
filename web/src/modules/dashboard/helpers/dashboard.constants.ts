@@ -1,5 +1,5 @@
 import { paths } from "@/app/routes/paths";
-import { FileText, Landmark, Receipt, Send, Truck, Wallet, type LucideIcon } from "lucide-react";
+import { FileText, Landmark, Receipt, Send, Truck, Wallet, Warehouse, type LucideIcon } from "lucide-react";
 
 export const getCircularFileUrl = (path?: string | null) => {
     if (!path) return "";
@@ -47,6 +47,7 @@ export interface QuickAction {
     color: string;
     bgColor: string;
     path?: string;
+    permission?: string;
 }
 
 export const mockDashboardData: DashboardData = {
@@ -145,5 +146,14 @@ export const quickActions: QuickAction[] = [
         color: "text-indigo-600",
         bgColor: "bg-indigo-50 dark:bg-indigo-950/30",
         path: paths.operations.woBasicDetailCreatePage
+    },
+    {
+        title: "HO Warehouse",
+        subtitle: "Manage HO & Project Stock",
+        icon: Warehouse,
+        color: "text-amber-600",
+        bgColor: "bg-amber-50 dark:bg-amber-950/30",
+        path: paths.shared.itemEntry,
+        permission: "shared.item-entry"
     },
 ];

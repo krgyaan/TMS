@@ -560,7 +560,9 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                     }),
                 );
 
-                expect(result).toEqual(mockExtractionResult);
+                expect(result).toEqual(expect.objectContaining(mockExtractionResult));
+                expect(result.extraction_outcome).toBe('DETERMINISTIC_FALLBACK');
+                expect(result.request_id).toBe('extract-tender-101');
             } finally {
                 global.fetch = originalFetch;
             }
@@ -759,6 +761,9 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                 expect(persistedValues.fields.metadata).toEqual({
                     llm_status: 'llm_unavailable',
                     failed_categories: ['pbg_sd', 'prs_ld'],
+                    extraction_outcome: 'DETERMINISTIC_FALLBACK',
+                    extraction_outcome_reason: 'llm_unavailable',
+                    request_id: 'extract-tender-101',
                 });
                 expect(persistedValues.fields.tenderValue).toEqual({
                     value: 2000000,
@@ -917,6 +922,9 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                 expect(persistedValues.fields.metadata).toEqual({
                     llm_status: 'ok',
                     failed_categories: [],
+                    extraction_outcome: 'DETERMINISTIC_FALLBACK',
+                    extraction_outcome_reason: 'no_llm_calls_needed',
+                    request_id: 'extract-tender-102',
                 });
             } finally {
                 global.fetch = originalFetch;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Handlebars from "handlebars";
 import { getPdfMargins, isLandscape } from "@/modules/pdf/config/pdf-config";
-import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, getGstStateCode, isValidGstin, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
+import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, getGstStateCode, isValidGstin, pickHsnSac, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
 
 const pdfItem = (
     overrides: Partial<{
@@ -42,13 +42,14 @@ const pdfItem = (
 describe("sale invoice PDF data helpers", () => {
     const templateSource = readFileSync(join(__dirname, "../../pdf/templates/si-portrait.hbs"), "utf8");
 
-    const render = (isInterstate: boolean, boqItemName = "Test BOQ item") => {
+    const render = (isInterstate: boolean, boqItemName = "Test BOQ item", hasDiscount = false) => {
         const handlebars = Handlebars.create();
         handlebars.registerHelper("inc", (value: number) => value + 1);
         handlebars.registerHelper("formatDate", (value: string) => value || "");
         handlebars.registerHelper("formatCurrency", (value: number | string) => Number(value || 0).toFixed(2));
         return handlebars.compile(templateSource)({
             is_interstate: isInterstate,
+            has_discount: hasDiscount,
             invoice_number: "SI/TEST/0001",
             invoice_date: "2026-10-23",
             project_manager: "Priya Manager",
@@ -123,6 +124,8 @@ describe("sale invoice PDF data helpers", () => {
     it("extracts a valid GST state code and rejects malformed GSTINs", () => {
         expect(getGstStateCode("29ABCDE1234F1ZW")).toBe("29");
         expect(getGstStateCode("25ABCDE1234F1Z4")).toBe("25");
+        expect(getGstStateCode("29AAAGA0049J1DV")).toBe("29");
+        expect(getGstStateCode("29AAAGA0049J1DW")).toBeNull();
         expect(getGstStateCode("29ABCDE1234F1Z")).toBeNull();
         expect(getGstStateCode("29ABCDEAB34F1Z5")).toBeNull();
         expect(isValidGstin("29ABCDE1234F1Z5")).toBe(false);
@@ -185,6 +188,25 @@ describe("sale invoice PDF data helpers", () => {
         expect(summary.map(row => row.hsn_sac)).toEqual(["1234", "—"]);
     });
 
+    it("prefers the item master HSN, then the snapshot, then the PO HSN", () => {
+        expect(pickHsnSac("  85076000 ", "1111", "2222")).toBe("85076000");
+        expect(pickHsnSac(null, " 1111 ", "2222")).toBe("1111");
+        expect(pickHsnSac("", null, "2222")).toBe("2222");
+        expect(pickHsnSac(null, undefined, "   ")).toBeNull();
+    });
+
+    it("prints the HSN/SAC of each line and hides the discount columns when no line carries a discount", () => {
+        const html = render(false);
+
+        expect(html).toContain("1234");
+        expect(html).not.toContain("Discount");
+        expect(html).not.toContain("discount_percent");
+    });
+
+    it("renders the discount columns when a line carries a discount", () => {
+        expect(render(false, "Test BOQ item", true)).toContain("Discount");
+    });
+
     it("applies a pre-GST discount when computing the taxable value", () => {
         const [item] = buildSaleInvoicePdfItems(
             [pdfItem({ amount: "200", discountPercent: "10", discountAmount: null, gstAmount: null, totalAmount: null })],
@@ -202,8 +224,8 @@ describe("sale invoice PDF data helpers", () => {
         const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
         const poDescriptionById = new Map<number, string | null>([[88, "PO A"], [99, "PO B"]]);
         const items = [
-            pdfItem({ purchaseOrderProductId: 88, quantity: "1" }),
-            pdfItem({ purchaseOrderProductId: 99, quantity: "3", srNo: 2 }),
+            pdfItem({ purchaseOrderProductId: 88, quantity: "1", hsnSac: null }),
+            pdfItem({ purchaseOrderProductId: 99, quantity: "3", srNo: 2, hsnSac: "9999" }),
         ];
 
         const [row] = aggregateSaleInvoiceItemsByBoq(items, boqBySrNo, poDescriptionById);
@@ -214,9 +236,10 @@ describe("sale invoice PDF data helpers", () => {
         expect(row.boqQuantity).toBe("10");
         expect(row.rate).toBe(100);
         expect(row.amount).toBe(400);
+        expect(row.hsnSac).toBe("9999");
     });
 
-    it("bills the BOQ line and allocates it across the mapped PO rows", () => {
+    it("prices BOQ rows from the mapped quantity", () => {
         const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
         const poProductMap = new Map([
             [88, { rate: "50", unit: "EA", hsnSac: "1111" }],
@@ -242,6 +265,23 @@ describe("sale invoice PDF data helpers", () => {
         expect(rows[0].purchaseAmount).toBe(200);
         expect(rows[1].purchaseRate).toBe(60);
         expect(rows[1].purchaseAmount).toBe(360);
+    });
+
+    it("bills only the mapped quantity for a partially mapped BOQ line", () => {
+        const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
+        const poProductMap = new Map([[88, { rate: "50", unit: "EA", hsnSac: "1111" }]]);
+        const [row] = resolveSaleInvoiceItems(
+            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO A" }],
+            boqBySrNo,
+            poProductMap,
+        );
+
+        expect(row.rate).toBe(100);
+        expect(row.grossAmount).toBe(400);
+        expect(row.discountAmount).toBe(40);
+        expect(row.taxableAmount).toBe(360);
+        expect(row.gstAmount).toBe(64.8);
+        expect(row.totalAmount).toBe(424.8);
     });
 
     it("keeps per-row pricing for projects without a BOQ", () => {
@@ -271,22 +311,21 @@ describe("sale invoice PDF data helpers", () => {
         expect(html).toContain("<b>Test BOQ item</b>");
         expect(html).toContain("Test PO description");
         expect(html).toContain(">Qty<");
-        expect(html).toContain(">Discount<");
+        expect(html).toContain(">Per<");
         expect(html).toContain(">GST<");
         expect(html).toContain("HSN/SAC");
         expect(html).toContain("1234");
         if (isInterstate) {
-            expect(html).toContain("IGST@18%");
+            expect(html).toContain("IGST<br>@18%");
         } else {
-            expect(html).toContain("CGST@9%");
-            expect(html).toContain("SGST@9%");
+            expect(html).toContain("CGST<br>@9%");
+            expect(html).toContain("SGST<br>@9%");
         }
         expect(html).toContain("Priya Manager");
         expect(html).toContain("Road");
-        expect(html).toContain("Bengaluru");
         expect(html).toContain("Buyer Contact");
         expect(html).toContain("Consignee Contact");
-        expect(html).toContain('colspan="11"');
+        expect(html).toContain('colspan="9"');
         expect(html).toMatch(/<pre[^>]*>Buyer line one\nBuyer line two<\/pre>/);
         expect(html).toMatch(/<pre[^>]*>Consignee line one\nConsignee line two<\/pre>/);
         expect(html).toMatch(/<pre[^>]*>Dispatch line one\nDispatch line two<\/pre>/);
@@ -303,13 +342,23 @@ describe("sale invoice PDF data helpers", () => {
         const queryResults: unknown[][] = [
             [{ projectName: "Test Project", projectCode: "TP-1", poNo: "PO-123", poDate: "2026-10-20" }],
             [{ srNo: 7, itemDescription: "WO BOQ item", quantity: "10", rate: "100.00", gstRate: "18.00" }],
-            [{ id: 88, description: "Live PO product description" }],
+            [{ id: 88, description: "Live PO product description", itemCode: null, hsnSac: null, masterHsnSac: null }],
         ];
         const db = {
             select: () => ({
-                from: () => ({
-                    where: () => Promise.resolve(queryResults.shift() ?? []),
-                }),
+                from: () => {
+                    const where = () => {
+                        const run = () => Promise.resolve(queryResults.shift() ?? []);
+                        return {
+                            then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => run().then(resolve, reject),
+                            limit: run,
+                        };
+                    };
+                    return {
+                        where,
+                        leftJoin: () => ({ where }),
+                    };
+                },
             }),
         };
         const generator = { grandTotalInWords: (value: number) => value.toString() };

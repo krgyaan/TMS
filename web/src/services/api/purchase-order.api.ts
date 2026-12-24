@@ -1,8 +1,10 @@
 import { BaseApiService } from './base.service';
+import type { VendorSendPayload } from './vendor-dispatch.api';
 import type {
     CreatePurchaseOrderDTO,
     UpdatePurchaseOrderDTO,
     CreatePartyDTO,
+    CreateSellerPersonDTO,
     PurchaseOrderRow,
     SetTdsDTO,
     SellerOption,
@@ -49,6 +51,10 @@ class PurchaseOrderApiService extends BaseApiService {
 
     async getSellerPersons(orgId: number): Promise<SellerPersonOption[]> {
         return this.get(`/parties/sellers/${orgId}/persons`);
+    }
+
+    async createSellerPerson(orgId: number, data: CreateSellerPersonDTO): Promise<SellerPersonOption> {
+        return this.post(`/parties/sellers/${orgId}/persons`, data);
     }
 
     async getSellerGsts(orgId: number): Promise<SellerGstOption[]> {
@@ -162,6 +168,7 @@ class PurchaseOrderApiService extends BaseApiService {
             tlComment?: string;
             rejectionFields?: Array<{ field: string; label?: string; remark: string }>;
             editFields?: Array<{ field: string; label?: string; oldValue: string; newValue: string; remark?: string }>;
+            vendorSend?: VendorSendPayload;
         }
     ): Promise<any> {
         return this.patch(`/${id}/tl-approval`, data);

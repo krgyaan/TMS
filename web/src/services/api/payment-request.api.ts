@@ -1,13 +1,41 @@
 import { BaseApiService } from "./base.service";
+import type { PaginatedResult } from "@/types/api.types";
+import type {
+    PaymentRequestListParams,
+    PaymentRequestRow,
+    PaymentRequestTabCounts,
+} from "@/modules/operations/payment-requests/helpers/paymentRequest.types";
 
 class PaymentRequestApiService extends BaseApiService {
     constructor() {
         super("/project-payment-requests");
     }
 
-    async getAll(teamId?: number) {
-        const params = teamId ? `?teamId=${teamId}` : '';
-        return this.get<any[]>(`/${params}`);
+    async getAll(params?: PaymentRequestListParams) {
+        const search = new URLSearchParams();
+        if (params?.page) search.set("page", String(params.page));
+        if (params?.limit) search.set("limit", String(params.limit));
+        if (params?.search) search.set("search", params.search);
+        if (params?.status) search.set("status", params.status);
+        if (params?.section) search.set("section", params.section);
+        if (params?.type) search.set("type", params.type);
+        if (params?.teamId) search.set("teamId", String(params.teamId));
+        if (params?.sortBy) search.set("sortBy", params.sortBy);
+        if (params?.sortOrder) search.set("sortOrder", params.sortOrder);
+
+        const queryString = search.toString();
+        return this.get<PaginatedResult<PaymentRequestRow>>(queryString ? `?${queryString}` : "");
+    }
+
+    async getCounts(params?: Pick<PaymentRequestListParams, "search" | "section" | "type" | "teamId">) {
+        const search = new URLSearchParams();
+        if (params?.search) search.set("search", params.search);
+        if (params?.section) search.set("section", params.section);
+        if (params?.type) search.set("type", params.type);
+        if (params?.teamId) search.set("teamId", String(params.teamId));
+
+        const queryString = search.toString();
+        return this.get<PaymentRequestTabCounts>(`/counts${queryString ? `?${queryString}` : ""}`);
     }
 
     async getById(id: number) {

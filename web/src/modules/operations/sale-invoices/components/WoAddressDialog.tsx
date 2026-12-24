@@ -12,6 +12,8 @@ export interface WoAddressPayload {
     gst: string;
 }
 
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
+
 interface WoAddressDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -33,7 +35,7 @@ export function WoAddressDialog({ open, onOpenChange, type, onSubmit, isLoading 
         }
     }, [open]);
 
-    const canSubmit = customerName.trim() && address.trim();
+    const canSubmit = Boolean(customerName.trim() && address.trim() && GSTIN_PATTERN.test(gst.trim().toUpperCase()));
 
     const handleSubmit = () => {
         if (!canSubmit) return;
@@ -74,14 +76,17 @@ export function WoAddressDialog({ open, onOpenChange, type, onSubmit, isLoading 
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor={`wo-addr-gst-${type}`}>GST Number</Label>
+                        <Label htmlFor={`wo-addr-gst-${type}`}>
+                            GST Number <span className="text-destructive">*</span>
+                        </Label>
                         <Input
                             id={`wo-addr-gst-${type}`}
                             value={gst}
                             onChange={(e) => setGst(e.target.value.toUpperCase())}
-                            placeholder="e.g. 27ABCDE1234F1Z5"
+                            placeholder="e.g. 07AADCV9396C1ZZ"
                             className="font-mono"
                             maxLength={15}
+                            required
                         />
                     </div>
                 </div>

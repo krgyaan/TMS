@@ -1,33 +1,26 @@
-import { Injectable, Inject, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
-import { eq, desc, aliasedTable, and, sql } from 'drizzle-orm';
-import { DRIZZLE } from '@/db/database.module';
 import type { DbInstance } from '@/db';
-import * as fs from 'fs';
+import { DRIZZLE } from '@/db/database.module';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { aliasedTable, desc, eq, sql } from 'drizzle-orm';
 import * as path from 'path';
 
 const EMPLOYEE_DOCS_UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'hrms', 'employee-documents');
 
-import { users } from '@/db/schemas/auth/users.schema';
+import { oauthAccounts } from '@/db/schemas';
 import { roles } from '@/db/schemas/auth/roles.schema';
 import { userProfiles } from '@/db/schemas/auth/user-profiles.schema';
-import { employeeProfiles } from '@/db/schemas/hrms/employee-profiles.schema';
-import { employeeDocuments } from '@/db/schemas/hrms/employee-documents.schema';
+import { users } from '@/db/schemas/auth/users.schema';
 import { employeeAssets } from '@/db/schemas/hrms/employee-assets.schema';
+import { employeeBankDetails } from '@/db/schemas/hrms/employee-bank-details.schema';
+import { employeeDocuments } from '@/db/schemas/hrms/employee-documents.schema';
 import { employeeEducation } from '@/db/schemas/hrms/employee-education.schema';
 import { employeeExperience } from '@/db/schemas/hrms/employee-experience.schema';
-import { employeeBankDetails } from '@/db/schemas/hrms/employee-bank-details.schema';
-import { 
-  onboardingRequests, 
-  onboardingDocuments, 
+import { employeeProfiles } from '@/db/schemas/hrms/employee-profiles.schema';
+import {
   onboardingProfiles,
-  onboardingEducation,
-  onboardingExperience,
-  onboardingActivityLogs,
-  onboardingInduction,
-  onboardingBankDetails
-} from '@/db/schemas/hrms/onboarding';
+  onboardingRequests
+} from '@/db/schemas/hrms/onboarding.schema';
 import { teams } from '@/db/schemas/master/teams.schema';
-import { oauthAccounts } from '@/db/schemas';
 import { OnboardingService } from '../hrms/onboarding/onboarding.service';
 
 @Injectable()

@@ -10,6 +10,27 @@ import type { DDFollowupData } from '../helpers/demandDraft.types';
 const docUrl = (doc: string): string =>
     doc.includes("/") ? fileUploadService.getFileUrl(doc) : `/uploads/courier/${doc}`;
 
+function DocLinks({ value }: { value?: string | null }) {
+    if (!value) return <span className="text-muted-foreground">Not Uploaded</span>;
+    const files = value.split(',').map((v) => v.trim()).filter(Boolean);
+    if (files.length === 0) return <span className="text-muted-foreground">Not Uploaded</span>;
+    return (
+        <div className="flex flex-wrap gap-3">
+            {files.map((file, index) => (
+                <a
+                    key={`${file}-${index}`}
+                    href={fileUploadService.getFileUrl(file)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                >
+                    <Eye className="h-3 w-3" /> {files.length > 1 ? `View ${index + 1}` : 'View'}
+                </a>
+            ))}
+        </div>
+    );
+}
+
 function SectionHeader({ title, icon: Icon }: { title: string; icon?: React.ComponentType<{ className?: string }> }) {
     return (
         <TableRow className="bg-muted/50">
@@ -294,6 +315,7 @@ export function DemandDraftView({
                                                 {data.ddDate ? formatDate(data.ddDate) : '—'}
                                             </TableCell>
                                         </TableRow>
+                                        <FieldRow label="DD Soft Copy" value={<DocLinks value={data.ddCopyPath} />} />
                                         <FieldRow label="Courier Req No" value={data.reqNo} />
                                         <TableRow className="hover:bg-muted/30 transition-colors">
                                             <TableCell className="text-sm font-medium text-muted-foreground">
@@ -358,6 +380,18 @@ export function DemandDraftView({
                                     <TableCell><Badge variant="outline">{data.linkedCheque.status || '—'}</Badge></TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Favouring</TableCell>
                                     <TableCell className="text-sm">{data.linkedCheque.favouring || '—'}</TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Soft Copy of Cheque</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        <DocLinks value={data.linkedCheque.chequeImagePath} />
+                                    </TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Receiving of Cheque handed over</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        <DocLinks value={data.linkedCheque.handover} />
+                                    </TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>

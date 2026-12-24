@@ -6,38 +6,66 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useProjectInventory } from "@/hooks/api/usePurchaseOrders";
 import {
-    useApproveSaleInvoice,
-    useCreateSaleInvoiceDraft,
     useDeleteSaleInvoicePdfVersion,
-    useFinalizeSaleInvoice,
     useRetrySaleInvoicePdf,
     useSaleInvoice,
     useSaleInvoicePdfVersions,
     useUpdateSaleInvoiceBillingDetails,
 } from "@/hooks/api/useSaleInvoices";
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
+import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
-import { AlertCircle, ArrowLeft, Banknote, Calculator, CheckCircle2, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, PencilLine, RefreshCw, Trash2, Truck } from "lucide-react";
+import { getShortId } from "@/lib/id-utils";
+import { parseFileArray } from "@/lib/utils";
+import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
+import { AlertCircle, ArrowLeft, Banknote, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, Pencil, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
-import RequestChangesDialog from "./components/RequestChangesDialog";
-import RejectDialog from "./components/RejectDialog";
+import EInvoiceCard from "./components/EInvoiceCard";
+import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
-    oe_request: { label: "OE Request", variant: "outline" },
-    draft: { label: "Draft", variant: "secondary" },
+    tl_pending: { label: "Pending TL", variant: "outline" },
     changes_requested: { label: "Changes Requested", variant: "default" },
-    approved: { label: "Approved", variant: "success" },
-    invoiced: { label: "Invoiced", variant: "secondary" },
+    accounts_pending: { label: "Account Pending", variant: "secondary" },
+    draft: { label: "Draft", variant: "secondary" },
+    e_invoiced: { label: "E-Invoiced", variant: "success" },
+    cancelled: { label: "Cancelled", variant: "destructive" },
     credit_note: { label: "Credit Note", variant: "default" },
     payment_received: { label: "Payment Received", variant: "success" },
     completed: { label: "Completed", variant: "success" },
     rejected: { label: "Rejected", variant: "destructive" },
+};
+
+const ORDER_NATURE_LABELS: Record<string, string> = {
+    supply: "Supply",
+    service: "Service",
+    sitc: "SITC",
+};
+
+const PO_RECEIVED_LABELS: Record<string, string> = {
+    received: "Received",
+    not_received: "Not Received",
+    not_applicable: "Not Applicable",
+};
+
+const WO_STAGE_LABELS: Record<string, string> = {
+    basic_details: "Basic Details",
+    wo_details: "WO Details",
+    wo_acceptance: "WO Acceptance",
+    wo_upload: "WO Upload",
+    completed: "Completed",
+};
+
+const formatTextLabel = (value: string | null | undefined, labels: Record<string, string>) => {
+    if (!value) return "—";
+    return labels[value] ?? value.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 };
 
 function DocLinks({ paths }: Readonly<{ paths: string[] }>) {
@@ -67,7 +95,6 @@ function SectionHeader({ title }: Readonly<{ title: string }>) {
 const ViewSaleInvoicePage = () => {
     const { siId: siIdParam } = useParams<{ siId: string }>();
     const navigate = useNavigate();
-    const location = useLocation();
     const siId = Number(siIdParam);
     const { user, hasPermission } = useAuth();
     const canManagePdf =
@@ -76,18 +103,15 @@ const ViewSaleInvoicePage = () => {
 
     const { data: si, isLoading, isError, error } = useSaleInvoice(siId);
     const { data: pdfVersions, isLoading: isPdfVersionsLoading } = useSaleInvoicePdfVersions(siId);
-    const approveMutation = useApproveSaleInvoice();
-    const finalizeMutation = useFinalizeSaleInvoice();
-    const createDraftMutation = useCreateSaleInvoiceDraft();
+    const { data: inventoryData, isLoading: isInventoryLoading, isError: isInventoryError } = useProjectInventory(si?.projectId ?? null);
     const deletePdfVersionMutation = useDeleteSaleInvoicePdfVersion();
     const retryPdfMutation = useRetrySaleInvoicePdf();
     const updateBillingDetailsMutation = useUpdateSaleInvoiceBillingDetails();
-    const [isRequestChangesOpen, setIsRequestChangesOpen] = useState(false);
-    const [isRejectOpen, setIsRejectOpen] = useState(false);
     const [billingCorrection, setBillingCorrection] = useState({
         billingCustomerName: "",
         billingAddress: "",
         billingGst: "",
+        billingPin: "",
     });
 
     useEffect(() => {
@@ -96,40 +120,15 @@ const ViewSaleInvoicePage = () => {
             billingCustomerName: si.billingCustomerName || "",
             billingAddress: si.billingAddress || "",
             billingGst: si.billingGst || "",
+            billingPin: si.billingPin || "",
         });
     }, [si]);
 
-    const isAccountsSection = location.pathname.includes("/accounts/");
     const latestPdfVersion = Object.keys(pdfVersions ?? {}).sort().at(-1);
     const orderedPdfVersions = Object.entries(pdfVersions ?? {}).sort(([a], [b]) => b.localeCompare(a));
 
-    const handleCreateDraft = async () => {
-        try {
-            await createDraftMutation.mutateAsync(siId);
-            toast.success("Draft created. Review the latest invoice PDF.");
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to create draft");
-        }
-    };
-
-    const handleApprove = async () => {
-        if (!window.confirm(`Approve draft for invoice ${si?.invoiceNumber}?`)) return;
-        try {
-            await approveMutation.mutateAsync(siId);
-            toast.success("Draft approved");
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to approve draft");
-        }
-    };
-
-    const handleFinalize = async () => {
-        if (!window.confirm(`Finalize invoice ${si?.invoiceNumber} and mark as Invoiced?`)) return;
-        try {
-            await finalizeMutation.mutateAsync(siId);
-            toast.success("Invoice finalized");
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to finalize invoice");
-        }
+    const openPoPdf = (poId: number) => {
+        window.open(purchaseOrderApi.getPurchaseOrderPdfUrl(poId), "_blank", "noopener,noreferrer");
     };
 
     const handleDeletePdfVersion = async (version: string) => {
@@ -156,10 +155,13 @@ const ViewSaleInvoicePage = () => {
     };
 
     const handleSaveBillingCorrection = async () => {
+        const resubmitting = si?.status === "changes_requested";
         try {
             const result = await updateBillingDetailsMutation.mutateAsync({ id: siId, ...billingCorrection });
             if (result.pdfGeneration?.status === "failed") {
                 toast.error(result.pdfGeneration.message || "Billing details saved, but PDF generation failed.");
+            } else if (resubmitting) {
+                toast.success("Billing details saved and invoice sent back to TL review.");
             } else if (result.pdfGeneration?.status === "unchanged") {
                 toast.success("Billing details saved. The latest PDF already matches.");
             } else {
@@ -221,6 +223,9 @@ const ViewSaleInvoicePage = () => {
     const paymentAdviceDocs: string[] = Array.isArray(si.paymentAdviceDocPaths) ? si.paymentAdviceDocPaths : [];
     const buybackDocs: string[] = Array.isArray(si.buybackInvoiceDocPaths) ? si.buybackInvoiceDocPaths : [];
     const actionLogs: Array<any> = Array.isArray(si.actionLogs) ? si.actionLogs : [];
+    const projectDetails = si.projectDetails ?? null;
+    const workOrderDetails = si.workOrderDetails ?? null;
+    const woDraftFiles = parseFileArray(workOrderDetails?.woDraftFiles ?? []);
 
     return (
         <Card>
@@ -233,45 +238,135 @@ const ViewSaleInvoicePage = () => {
                     <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
                 </div>
                 <div className="ml-auto flex items-center gap-2">
-                    {isAccountsSection && si.status === "oe_request" && (
-                        <>
-                            <Button size="sm" onClick={handleCreateDraft} disabled={createDraftMutation.isPending}>
-                                <FileText className="mr-2 h-4 w-4" />
-                                {createDraftMutation.isPending ? "Creating..." : "Create Draft"}
-                            </Button>
-                            <Button size="sm" variant="destructive" onClick={() => setIsRejectOpen(true)}>
-                                <AlertCircle className="mr-2 h-4 w-4" />
-                                Reject Request
-                            </Button>
-                        </>
-                    )}
-                    {isAccountsSection && si.status === "changes_requested" && (
-                        <Button size="sm" onClick={handleCreateDraft} disabled={createDraftMutation.isPending}>
-                            <PencilLine className="mr-2 h-4 w-4" />
-                            {createDraftMutation.isPending ? "Correcting..." : "Correct Draft"}
+                    {["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(si.status) && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/operations/sale-invoices/${siId}/edit`)}
+                        >
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Edit Invoice
                         </Button>
                     )}
-                    {isAccountsSection && si.status === "approved" && (
-                        <Button size="sm" onClick={handleFinalize} disabled={finalizeMutation.isPending}>
-                            <CheckCircle2 className="mr-2 h-4 w-4" />
-                            {finalizeMutation.isPending ? "Finalizing..." : "Finalize"}
-                        </Button>
-                    )}
-                    {!isAccountsSection && si.status === "draft" && (
-                        <>
-                            <Button size="sm" onClick={handleApprove} disabled={approveMutation.isPending}>
-                                <CheckCircle2 className="mr-2 h-4 w-4" />
-                                {approveMutation.isPending ? "Approving..." : "Approve Draft"}
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => setIsRequestChangesOpen(true)}>
-                                <PencilLine className="mr-2 h-4 w-4" />
-                                Request Changes
-                            </Button>
-                        </>
-                    )}
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`/operations/si/${siId}/approval`)}
+                    >
+                        <ShieldCheck className="mr-2 h-4 w-4" />
+                        Go to Approval
+                    </Button>
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
+                {["e_invoiced", "payment_received", "completed", "credit_note"].includes(si.status) && (
+                    <VendorCopyPanel
+                        docType="si"
+                        id={si.id}
+                        emailOptions={[si.billingEmail]}
+                        numberOptions={[si.billingPhone]}
+                    />
+                )}
+                {/* Project & Work Order Details */}
+                {(projectDetails || workOrderDetails) && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                                <Building2 className="h-5 w-5" />
+                                Project &amp; Work Order Details
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">Project Name</p>
+                                    <p className="text-sm font-medium">
+                                        {projectDetails?.projectName || workOrderDetails?.projectName || "—"}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">Project Code</p>
+                                    <p className="text-sm font-mono">
+                                        {projectDetails?.projectCode || workOrderDetails?.projectCode || "—"}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">WO Number</p>
+                                    <p className="text-sm font-mono">{workOrderDetails?.woNumber || "—"}</p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">WO Date</p>
+                                    <p className="text-sm">
+                                        {workOrderDetails?.woDate ? formatDate(workOrderDetails.woDate) : "—"}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">WO Value (Pre-GST)</p>
+                                    <p className="text-sm">
+                                        {workOrderDetails?.woValuePreGst != null
+                                            ? formatINR(Number(workOrderDetails.woValuePreGst))
+                                            : "—"}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">WO GST Amount</p>
+                                    <p className="text-sm">
+                                        {workOrderDetails?.woValueGstAmt != null
+                                            ? formatINR(Number(workOrderDetails.woValueGstAmt))
+                                            : "—"}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">Order Nature</p>
+                                    <p className="text-sm">
+                                        {formatTextLabel(workOrderDetails?.orderNature, ORDER_NATURE_LABELS)}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">PO Received Status</p>
+                                    <p className="text-sm">
+                                        {formatTextLabel(workOrderDetails?.poReceivedStatus, PO_RECEIVED_LABELS)}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-xs uppercase text-muted-foreground">WO Current Stage</p>
+                                    <p className="text-sm">
+                                        {formatTextLabel(workOrderDetails?.currentStage, WO_STAGE_LABELS)}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="border-t pt-4">
+                                <p className="mb-2 text-sm font-medium">WO Draft Documents</p>
+                                {woDraftFiles.length > 0 ? (
+                                    <div className="flex flex-wrap gap-2">
+                                        {woDraftFiles.map((filePath: string, idx: number) => (
+                                            <Button
+                                                key={`${filePath}-${idx}`}
+                                                variant="outline"
+                                                size="sm"
+                                                asChild
+                                                className="gap-1.5 text-xs"
+                                            >
+                                                <a
+                                                    href={resolveFileUrl(filePath, "wo-draft")}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                >
+                                                    <FileText className="h-3.5 w-3.5" />
+                                                    {filePath.split("/").pop() || filePath}
+                                                    <ExternalLink className="h-3 w-3" />
+                                                </a>
+                                            </Button>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-muted-foreground italic">No WO draft uploaded.</p>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
                 {/* Invoice Details */}
                 <Card>
                     <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5" />Invoice Details</CardTitle></CardHeader>
@@ -286,26 +381,46 @@ const ViewSaleInvoicePage = () => {
                                     <TableCell className="w-1/4"><Badge variant={statusCfg.variant}>{statusCfg.label}</Badge></TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">TL Approval</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        {Number(si.tlStatus ?? 0) === 1
+                                            ? "Approved"
+                                            : Number(si.tlStatus ?? 0) === 2
+                                              ? "Rejected"
+                                              : Number(si.tlStatus ?? 0) === 3
+                                                ? "Edit Requested"
+                                                : "Pending"}
+                                        {si.tlComment ? ` — ${si.tlComment}` : ""}
+                                    </TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Accounts Approval</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>
+                                        {si.approvedAt
+                                            ? `${si.approvedByName || "Approved"}${si.approvedAt ? ` on ${formatDate(si.approvedAt)}` : ""}`
+                                            : "Pending"}
+                                        {si.accountsApprovalRemark ? ` — ${si.accountsApprovalRemark}` : ""}
+                                    </TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Customer</TableCell>
                                     <TableCell className="text-sm">{si.billingCustomerName || '—'}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing GST</TableCell>
                                     <TableCell className="text-sm">{si.billingGst || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PIN</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.billingPin || '—'}</TableCell>
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Email</TableCell>
                                     <TableCell className="text-sm">{si.billingEmail || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingPanNo || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing MSME</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingMsmeNo || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing CIN</TableCell>
-                                    <TableCell className="text-sm font-mono">{si.billingCinNo || '—'}</TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Billing PAN</TableCell>
+                                    <TableCell className="text-sm font-mono" colSpan={3}>{si.billingPanNo || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Billing Address</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.billingAddress || '—'}</TableCell>
+                                    <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.billingAddress || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Customer</TableCell>
@@ -316,33 +431,33 @@ const ViewSaleInvoicePage = () => {
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping PAN</TableCell>
                                     <TableCell className="text-sm font-mono">{si.shippingPanNo || '—'}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground" />
-                                    <TableCell className="text-sm" />
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Shipping PIN</TableCell>
+                                    <TableCell className="text-sm font-mono">{si.shippingPin || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Shipping Address</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.shippingAddress || '—'}</TableCell>
+                                    <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.shippingAddress || '—'}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Raised By</TableCell>
-                                    <TableCell className="text-sm" colSpan={3}>{si.raisedByName || si.raisedBy || '—'}</TableCell>
+                                    <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.raisedByName || si.raisedBy || '—'}</TableCell>
                                 </TableRow>
                                 {si.remarks && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Remarks</TableCell>
-                                        <TableCell className="text-sm break-words" colSpan={3}>{si.remarks}</TableCell>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.remarks}</TableCell>
                                     </TableRow>
                                 )}
                                 {si.changesRemark && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">{si.status === "rejected" ? "Rejection Reason" : "Changes Remark"}</TableCell>
-                                        <TableCell className="text-sm break-words" colSpan={3}>{si.changesRemark}</TableCell>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.changesRemark}</TableCell>
                                     </TableRow>
                                 )}
                                 {si.approvedBy && (
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Approved By</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>
                                             {si.approvedByName || si.approvedBy}{si.approvedAt ? ` on ${formatDate(si.approvedAt)}` : ""}
                                         </TableCell>
                                     </TableRow>
@@ -352,7 +467,7 @@ const ViewSaleInvoicePage = () => {
                     </CardContent>
                 </Card>
                 {/* Dispatch Details */}
-                {(si.dispatchFromName || si.dispatchFromAddress || si.dispatchToName || si.dispatchToAddress || si.dispatchVehicleNo || si.dispatchLrNo) && (
+                {(si.dispatchFromName || si.dispatchFromAddress || si.dispatchFromGst || si.dispatchVehicleNo || si.dispatchLrNo) && (
                     <Card>
                         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Truck className="h-5 w-5" />Dispatch Details</CardTitle></CardHeader>
                         <CardContent>
@@ -367,18 +482,7 @@ const ViewSaleInvoicePage = () => {
                                     </TableRow>
                                     <TableRow className="hover:bg-muted/30 transition-colors">
                                         <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{si.dispatchFromAddress || '—'}</TableCell>
-                                    </TableRow>
-                                    <SectionHeader title="Dispatch To" />
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Name</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToName || '—'}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">GST</TableCell>
-                                        <TableCell className="text-sm">{si.dispatchToGst || '—'}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Address</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{si.dispatchToAddress || '—'}</TableCell>
+                                        <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]" colSpan={3}>{si.dispatchFromAddress || '—'}</TableCell>
                                     </TableRow>
                                     <SectionHeader title="Transport" />
                                     <TableRow className="hover:bg-muted/30 transition-colors">
@@ -443,7 +547,7 @@ const ViewSaleInvoicePage = () => {
                             ) : (
                                 <p className="text-sm text-muted-foreground">No PDF version is available. Verify the billing GSTIN, then retry generation.</p>
                             )}
-                            {canManagePdf && ["oe_request", "draft", "changes_requested"].includes(si.status) && (
+                            {canManagePdf && ["tl_pending", "accounts_pending", "changes_requested"].includes(si.status) && (
                                 <div className="mt-5 border-t pt-4">
                                     <p className="mb-3 text-sm font-medium">Correct bill-to details</p>
                                     <div className="grid gap-3 md:grid-cols-2">
@@ -454,6 +558,17 @@ const ViewSaleInvoicePage = () => {
                                         <label className="space-y-1 text-sm">
                                             <span>Billing GSTIN</span>
                                             <Input value={billingCorrection.billingGst} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingGst: event.target.value.toUpperCase() }))} />
+                                        </label>
+                                        <label className="space-y-1 text-sm">
+                                            <span>Billing PIN code</span>
+                                            <Input
+                                                value={billingCorrection.billingPin}
+                                                inputMode="numeric"
+                                                maxLength={6}
+                                                onChange={(event) =>
+                                                    setBillingCorrection((current) => ({ ...current, billingPin: event.target.value.replace(/\D/g, "").slice(0, 6) }))
+                                                }
+                                            />
                                         </label>
                                         <label className="space-y-1 text-sm md:col-span-2">
                                             <span>Billing address</span>
@@ -467,6 +582,7 @@ const ViewSaleInvoicePage = () => {
                             )}
                         </CardContent>
                 </Card>
+                <EInvoiceCard saleInvoiceId={siId} invoiceStatus={si.status} canManage={canManagePdf} />
                 {/* Invoice-level GSTs (shown when invoiced+) */}
                 {Number(si.invoiceTaxableAmount) > 0 && (
                     <Card>
@@ -638,7 +754,9 @@ const ViewSaleInvoicePage = () => {
                                         <TableRow className="bg-muted/50">
                                             <TableHead className="text-xs uppercase font-semibold">Sr No</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold">Description</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">HSN/SAC</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold">PO Ref</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Referenced Invoice</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Qty</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Rate</TableHead>
                                             <TableHead className="text-xs uppercase font-semibold text-right">Amount</TableHead>
@@ -653,13 +771,66 @@ const ViewSaleInvoicePage = () => {
                                         {items.map((item: any, idx: number) => (
                                             <TableRow key={idx} className="hover:bg-muted/30">
                                                 <TableCell className="text-sm">{item.srNo ?? idx + 1}</TableCell>
-                                                <TableCell className="text-sm">
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     {item.itemDescription}
                                                     {item.unit && <span className="ml-1 text-xs text-muted-foreground">({item.unit})</span>}
                                                 </TableCell>
-                                                <TableCell className="text-sm">
+                                                <TableCell className="text-sm font-mono text-muted-foreground">{item.hsnSac || "—"}</TableCell>
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                                                     {item.poNumber ? (
-                                                        <Badge variant="outline" className="font-mono text-xs">{item.poNumber}</Badge>
+                                                        item.purchaseOrderId != null ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openPoPdf(item.purchaseOrderId)}
+                                                                title={`Open latest PO PDF — ${item.poNumber}`}
+                                                                className="inline-flex cursor-pointer"
+                                                            >
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="font-mono text-xs hover:bg-primary/10"
+                                                                >
+                                                                    {getShortId(item.poNumber)}
+                                                                </Badge>
+                                                            </button>
+                                                        ) : (
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="font-mono text-xs"
+                                                                title={item.poNumber}
+                                                            >
+                                                                {getShortId(item.poNumber)}
+                                                            </Badge>
+                                                        )
+                                                    ) : (
+                                                        <span className="text-muted-foreground">—</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                                    {Array.isArray(item.purchaseInvoices) && item.purchaseInvoices.length > 0 ? (
+                                                        <div className="flex flex-col items-start gap-1">
+                                                            {item.purchaseInvoices.map((purchaseInvoice: any) => {
+                                                                const label = purchaseInvoice.invoiceNo || `PI #${purchaseInvoice.id}`;
+                                                                return purchaseInvoice.invoiceFile ? (
+                                                                    <a
+                                                                        key={purchaseInvoice.id}
+                                                                        href={fileUploadService.getFileUrl(purchaseInvoice.invoiceFile)}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="font-mono text-xs text-primary hover:underline whitespace-normal [overflow-wrap:anywhere]"
+                                                                        title={label}
+                                                                    >
+                                                                        {label}
+                                                                    </a>
+                                                                ) : (
+                                                                    <span
+                                                                        key={purchaseInvoice.id}
+                                                                        className="font-mono text-xs whitespace-normal [overflow-wrap:anywhere]"
+                                                                    >
+                                                                        {label}
+                                                                    </span>
+                                                                );
+                                                            })}
+                                                        </div>
                                                     ) : (
                                                         <span className="text-muted-foreground">—</span>
                                                     )}
@@ -672,6 +843,87 @@ const ViewSaleInvoicePage = () => {
                                                 <TableCell className="text-sm text-right">{Number(item.discountPercent || 0)}%</TableCell>
                                                 <TableCell className="text-sm text-right">{formatINR(Number(item.discountAmount || 0))}</TableCell>
                                                 <TableCell className="text-sm text-right font-medium">{formatINR(Number(item.totalAmount || 0))}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+                {/* Project Inventory */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                            <Package className="h-5 w-5" />
+                            Project Inventory
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        {isInventoryLoading ? (
+                            <div className="space-y-2">
+                                {[1, 2, 3].map((i) => (
+                                    <Skeleton key={i} className="h-8 w-full" />
+                                ))}
+                            </div>
+                        ) : isInventoryError ? (
+                            <p className="text-sm text-destructive">Failed to load project inventory.</p>
+                        ) : (inventoryData?.items ?? []).length === 0 ? (
+                            <p className="text-sm text-muted-foreground italic">No project inventory found.</p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="bg-muted/50">
+                                            <TableHead className="text-xs uppercase font-semibold">PO Number</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Item Code</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Description</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">HSN/SAC</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold">Unit</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Qty</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Rate</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Invoiced Qty</TableHead>
+                                            <TableHead className="text-xs uppercase font-semibold text-right">Remaining Qty</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {(inventoryData?.items ?? []).map((inv: any) => (
+                                            <TableRow key={inv.id} className="hover:bg-muted/30">
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openPoPdf(inv.poId)}
+                                                        title={`Open latest PO PDF — ${inv.poNumber}`}
+                                                        className="inline-flex cursor-pointer"
+                                                    >
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="font-mono text-xs hover:bg-primary/10"
+                                                        >
+                                                            {getShortId(inv.poNumber)}
+                                                        </Badge>
+                                                    </button>
+                                                </TableCell>
+                                                <TableCell className="text-sm font-mono text-muted-foreground">
+                                                    {inv.itemCode || "—"}
+                                                </TableCell>
+                                                <TableCell className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                                    {inv.description || "—"}
+                                                </TableCell>
+                                                <TableCell className="text-sm font-mono text-muted-foreground">
+                                                    {inv.hsnSac || "—"}
+                                                </TableCell>
+                                                <TableCell className="text-sm">{inv.unit || "—"}</TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums">{inv.qty}</TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums">
+                                                    {formatINR(Number(inv.rate || 0))}
+                                                </TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums">
+                                                    {Number(inv.invoicedQty || 0)}
+                                                </TableCell>
+                                                <TableCell className="text-sm text-right tabular-nums font-medium">
+                                                    {Number(inv.remainingQty || 0)}
+                                                </TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>
@@ -739,16 +991,6 @@ const ViewSaleInvoicePage = () => {
                     </Card>
                 )}
             </CardContent>
-            <RequestChangesDialog
-                row={si ? { id: si.id, invoiceNumber: si.invoiceNumber, billingCustomerName: si.billingCustomerName } : null}
-                open={isRequestChangesOpen}
-                onClose={() => setIsRequestChangesOpen(false)}
-            />
-            <RejectDialog
-                row={si ? { id: si.id, invoiceNumber: si.invoiceNumber, billingCustomerName: si.billingCustomerName } : null}
-                open={isRejectOpen}
-                onClose={() => setIsRejectOpen(false)}
-            />
         </Card>
     );
 };

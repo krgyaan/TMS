@@ -19,7 +19,9 @@ import { HttpLoggerMiddleware } from "./logger/http-logger.middleware";
 let app: NestExpressApplication;
 
 async function bootstrap() {
-    app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+    app = await NestFactory.create<NestExpressApplication>(AppModule, {
+        rawBody: true,
+    });
     app.use(requestIdMiddleware);
     app.useGlobalFilters(app.get(AllExceptionsFilter));
 

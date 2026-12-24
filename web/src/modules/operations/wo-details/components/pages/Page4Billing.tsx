@@ -6,14 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { FileUploader } from "@/components/file-upload";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ExternalLink, MapPin, Package, Plus, Receipt, Trash2, Truck } from "lucide-react";
-import { useCallback, useEffect, useMemo } from "react";
+import { AlertTriangle, ExternalLink, MapPin, Package, Plus, Receipt, Trash2, Truck, Upload } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField } from "@/components/form/SelectField";
 import { useAutoSave } from "@/hooks/api/useWoDetails";
+import { useUpdateWoBasicDetail } from "@/hooks/api/useWoBasicDetails";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
 import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
@@ -24,7 +26,10 @@ import type { WoBasicDetail } from "@/modules/operations/types/wo.types";
 import { formToApi } from "../../helpers/woDetail.mapper";
 
 import NumberInput from "@/components/form/NumberInput";
-import type { Address, BOQItem, Page4FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
+import type { BOQItem, Page4FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
+import { ProductsCsvImportDialog } from "@/modules/operations/products-csv/ProductsCsvImportDialog";
+import { WO_DETAILS_BOQ_CSV, type ProductsCsvRow } from "@/modules/operations/products-csv/productsCsv";
+import { isBlankBoqItem, mapProductsCsvRowsToBoqItems } from "../../helpers/woBoqCsv";
 
 interface Page4BillingProps extends PageFormProps {
     initialData?: Partial<Page4FormValues>;
@@ -37,12 +42,13 @@ const defaultBoqItem: BOQItem = {
     itemCode: "",
     itemDescription: "",
     hsnSac: "",
+    unit: "",
     quantity: 0,
     rate: 0,
     gstRate: 0,
 };
 
-const defaultAddress: Address = {
+const defaultAddress: NonNullable<Page4FormValues["billingAddresses"]>[number] = {
     srNos: "all",
     customerName: "",
     address: "",
@@ -86,6 +92,7 @@ const formatAmount = (value: number): string =>
     `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page4BillingProps) {
+    const [csvOpenFor, setCsvOpenFor] = useState<"billingBoq" | "buybackBoq" | null>(null);
     const form = useForm<Page4FormValues>({
         resolver: zodResolver(Page4FormSchema) as Resolver<Page4FormValues>,
         defaultValues: {
@@ -100,6 +107,28 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
 
     const woDraftFiles = parseFileArray(basicDetail?.woDraft);
     const sapPoFiles = parseFileArray(basicDetail?.sapPoUpload);
+    const updateBasicDetail = useUpdateWoBasicDetail();
+    const needsSapPoUpload =
+        basicDetail?.poReceivedStatus === "not_received" &&
+        sapPoFiles.length === 0;
+
+    const handleSapPoUpload = useCallback(
+        async (files: string[]) => {
+            if (!basicDetail?.id || files.length === 0) return;
+            try {
+                await updateBasicDetail.mutateAsync({
+                    id: basicDetail.id,
+                    data: {
+                        sapPoUpload: JSON.stringify(files),
+                        poReceivedStatus: "received",
+                    },
+                });
+            } catch {
+                // The mutation hook surfaces the error via toast.
+            }
+        },
+        [basicDetail?.id, updateBasicDetail],
+    );
 
     const {
         fields: billingBoqFields,
@@ -135,6 +164,23 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
 
     const buybackTotals = useMemo(() => calculateBoqTotals(watchBuybackBoq), [watchBuybackBoq]);
 
+    const importBoqRows = (namePrefix: "billingBoq" | "buybackBoq", rows: ProductsCsvRow[]) => {
+        const items = form.getValues(namePrefix) ?? [];
+        const blankIndexes = items.flatMap((item, index) => (isBlankBoqItem(item) ? [index] : []));
+        const existingItems = items.filter((item) => !isBlankBoqItem(item));
+        const firstSrNo =
+            existingItems.reduce((highest, item, index) => Math.max(highest, item.srNo ?? index + 1), 0) + 1;
+        const importedItems = mapProductsCsvRowsToBoqItems(rows, firstSrNo);
+
+        if (namePrefix === "billingBoq") {
+            if (blankIndexes.length > 0) removeBillingBoq(blankIndexes);
+            appendBillingBoq(importedItems);
+        } else {
+            if (blankIndexes.length > 0) removeBuybackBoq(blankIndexes);
+            appendBuybackBoq(importedItems);
+        }
+    };
+
     useEffect(() => {
         const subscription = form.watch((values) => {
             if (values) autoSave(values);
@@ -163,6 +209,8 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
     }, [basicDetail?.orderNature, form]);
 
     const handleSaveAndContinue = useCallback(async () => {
+        const valid = await form.trigger(["billingBoq", "buybackBoq"]);
+        if (!valid) return;
         const errors = await onSaveDraft(form.getValues());
         if (errors?.length) {
             for (const err of errors) {
@@ -185,6 +233,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
         namePrefix: "billingBoq" | "buybackBoq",
         onRemove: (index: number) => void,
         onAdd: () => void,
+        onImport: () => void,
         totals: BoqTotals,
         title: string,
         minRows: number = 0
@@ -195,14 +244,15 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                 {title}
             </h3>
             <div className="border rounded-lg overflow-x-auto">
-                <table className="w-full text-sm min-w-[1400px]">
+                <table className="w-full text-sm min-w-[1500px]">
                     <thead className="bg-muted">
                         <tr>
                             <th className="p-3 text-left w-16">Sr. No.</th>
-                            <th className="p-3 text-left min-w-[180px]">Item Code</th>
+                            <th className="p-3 text-left min-w-[180px]">Item Code *</th>
                             <th className="p-3 text-left min-w-[200px]">Item Description</th>
                             <th className="p-3 text-left w-32">HSN/SAC</th>
                             <th className="p-3 text-left w-24">Qty</th>
+                            <th className="p-3 text-left w-24">Unit</th>
                             <th className="p-3 text-left w-28">Rate</th>
                             <th className="p-3 text-left w-40">Basic Amount</th>
                             <th className="p-3 text-left w-28">GST %age</th>
@@ -227,25 +277,27 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                         </FieldWrapper>
                                     </td>
                                     <td className="p-2">
-                                        <ItemCodeCombobox
-                                            value={watchedItems?.[index]?.itemCode}
-                                            onSelect={(item) => {
-                                                const prefix = `${namePrefix}.${index}` as const;
-                                                if (!item) {
-                                                    form.setValue(`${prefix}.inventoryItemId`, null, { shouldDirty: true });
-                                                    form.setValue(`${prefix}.itemCode`, "", { shouldDirty: true });
-                                                    form.setValue(`${prefix}.hsnSac`, "", { shouldDirty: true });
-                                                    return;
-                                                }
-
-                                                form.setValue(`${prefix}.inventoryItemId`, item.id, { shouldDirty: true });
-                                                form.setValue(`${prefix}.itemCode`, item.itemCode, { shouldDirty: true });
-                                                form.setValue(`${prefix}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
-                                                if (!watchedItems?.[index]?.itemDescription?.trim()) {
-                                                    form.setValue(`${prefix}.itemDescription`, item.itemName, { shouldDirty: true });
-                                                }
-                                            }}
-                                        />
+                                        <FieldWrapper control={form.control} name={`${namePrefix}.${index}.itemCode`} label="">
+                                            {() => (
+                                                <ItemCodeCombobox
+                                                    value={watchedItems?.[index]?.itemCode}
+                                                    allowClear={false}
+                                                    onSelect={(item) => {
+                                                        if (!item) return;
+                                                        const prefix = `${namePrefix}.${index}` as const;
+                                                        form.setValue(`${prefix}.inventoryItemId`, item.id, { shouldDirty: true });
+                                                        form.setValue(`${prefix}.itemCode`, item.itemCode, { shouldDirty: true, shouldValidate: true });
+                                                        form.setValue(`${prefix}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                        if (!watchedItems?.[index]?.unit?.trim()) {
+                                                            form.setValue(`${prefix}.unit`, item.unit ?? "", { shouldDirty: true });
+                                                        }
+                                                        if (!watchedItems?.[index]?.itemDescription?.trim()) {
+                                                            form.setValue(`${prefix}.itemDescription`, item.itemName, { shouldDirty: true });
+                                                        }
+                                                    }}
+                                                />
+                                            )}
+                                        </FieldWrapper>
                                     </td>
                                     <td className="p-2">
                                         <FieldWrapper control={form.control} name={`${namePrefix}.${index}.itemDescription`} label="">
@@ -254,12 +306,25 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                     </td>
                                     <td className="p-2">
                                         <FieldWrapper control={form.control} name={`${namePrefix}.${index}.hsnSac`} label="">
-                                            {(field) => <Input {...field} value={field.value ?? ""} placeholder="HSN/SAC" className="h-8 text-xs" />}
+                                            {(field) => <Input {...field} value={field.value ?? ""} readOnly={Boolean(watchedItems?.[index]?.inventoryItemId)} placeholder="HSN/SAC" className="h-8 text-xs font-mono" />}
                                         </FieldWrapper>
                                     </td>
                                     <td className="p-2">
                                         <FieldWrapper control={form.control} name={`${namePrefix}.${index}.quantity`} label="">
                                             {(field) => <NumberInput min={0} step={0.01} className="h-8 text-xs text-right" {...field} />}
+                                        </FieldWrapper>
+                                    </td>
+                                    <td className="p-2">
+                                        <FieldWrapper control={form.control} name={`${namePrefix}.${index}.unit`} label="">
+                                            {(field) => (
+                                                <Input
+                                                    {...field}
+                                                    value={field.value ?? ""}
+                                                    maxLength={20}
+                                                    placeholder="e.g. NOS"
+                                                    className="h-8 text-xs"
+                                                />
+                                            )}
                                         </FieldWrapper>
                                     </td>
                                     <td className="p-2">
@@ -303,7 +368,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                         })}
                         {fields.length === 0 && (
                             <tr>
-                                <td colSpan={11} className="p-4 text-center text-muted-foreground">
+                                <td colSpan={12} className="p-4 text-center text-muted-foreground">
                                     No items. Add one using the button below.
                                 </td>
                             </tr>
@@ -312,7 +377,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     {fields.length > 0 && (
                         <tfoot className="bg-muted/50">
                             <tr>
-                                <td colSpan={6} className="p-3 text-right font-semibold">Total:</td>
+                                <td colSpan={7} className="p-3 text-right font-semibold">Total:</td>
                                 <td className="p-3 font-semibold tabular-nums">{formatAmount(totals.basic)}</td>
                                 <td></td>
                                 <td className="p-3 font-semibold tabular-nums text-blue-600">{formatAmount(totals.gst)}</td>
@@ -323,16 +388,16 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     )}
                 </table>
             </div>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={onAdd}
-            >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Row
-            </Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={onImport}>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Import CSV
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={onAdd}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Row
+                </Button>
+            </div>
         </div>
     );
 
@@ -396,8 +461,25 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                 {(field) => <Input {...field} placeholder="Customer name" />}
                             </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name={`${namePrefix}.${index}.gst`} label="GST Number">
-                                {(field) => <Input {...field} placeholder="27AABCU9603R1ZX" />}
+                            <FieldWrapper
+                                control={form.control}
+                                name={`${namePrefix}.${index}.gst`}
+                                label={
+                                    <>
+                                        GST Number <span className="text-destructive">*</span>
+                                    </>
+                                }
+                            >
+                                {(field) => (
+                                    <Input
+                                        {...field}
+                                        value={field.value ?? ""}
+                                        placeholder="07AADCV9396C1ZZ"
+                                        className="font-mono"
+                                        maxLength={15}
+                                        onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                    />
+                                )}
                             </FieldWrapper>
 
                             <FieldWrapper control={form.control} name={`${namePrefix}.${index}.address`} label="Address">
@@ -467,7 +549,29 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                             </div>
                             <div className="space-y-2">
                                 <Label>SAP PO</Label>
-                                {renderDocLinks(sapPoFiles, "sap-po", "SAP PO")}
+                                {needsSapPoUpload ? (
+                                    <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/20">
+                                        <p className="flex items-center gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
+                                            <AlertTriangle className="h-4 w-4" />
+                                            SAP PO not received
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            SAP PO is marked as not received and
+                                            has not been uploaded. Please upload
+                                            the SAP PO document.
+                                        </p>
+                                        <FileUploader
+                                            context="sap-po"
+                                            value={sapPoFiles}
+                                            onChange={(paths) =>
+                                                void handleSapPoUpload(paths)
+                                            }
+                                            disabled={updateBasicDetail.isPending}
+                                        />
+                                    </div>
+                                ) : (
+                                    renderDocLinks(sapPoFiles, "sap-po", "SAP PO")
+                                )}
                             </div>
                         </div>
                     </CardContent>
@@ -486,6 +590,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                             "billingBoq",
                             removeBillingBoq,
                             () => appendBillingBoq({ ...defaultBoqItem, srNo: billingBoqFields.length + 1 }),
+                            () => setCsvOpenFor("billingBoq"),
                             billingTotals,
                             "Billing BOQ",
                             1
@@ -514,6 +619,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                     "buybackBoq",
                                     removeBuybackBoq,
                                     () => appendBuybackBoq({ ...defaultBoqItem, srNo: buybackBoqFields.length + 1 }),
+                                    () => setCsvOpenFor("buybackBoq"),
                                     buybackTotals,
                                     "Buyback Purchase BOQ Items",
                                     0
@@ -561,6 +667,22 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     onSaveDraft={handleSaveDraftOnly}
                 />
             </form>
+            <ProductsCsvImportDialog
+                open={csvOpenFor === "billingBoq"}
+                onOpenChange={(open) => {
+                    if (!open) setCsvOpenFor(null);
+                }}
+                config={WO_DETAILS_BOQ_CSV}
+                onImport={(rows) => importBoqRows("billingBoq", rows)}
+            />
+            <ProductsCsvImportDialog
+                open={csvOpenFor === "buybackBoq"}
+                onOpenChange={(open) => {
+                    if (!open) setCsvOpenFor(null);
+                }}
+                config={WO_DETAILS_BOQ_CSV}
+                onImport={(rows) => importBoqRows("buybackBoq", rows)}
+            />
         </Form>
     );
 }

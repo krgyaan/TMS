@@ -1,5 +1,8 @@
-import type { CreatePartyDTO, CreatePurchaseOrderDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
+import type { CreatePartyDTO, CreatePurchaseOrderDTO, CreateSellerPersonDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
+import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
+import { VENDOR_DISPATCH_QUERY_KEY } from "@/services/api/vendor-dispatch.api";
+import { overviewInvalidationKey, projectIdFromPayload } from "./projectDashboard.keys";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export const purchaseOrderKeys = {
@@ -128,8 +131,17 @@ export const useCreatePurchaseOrder = () => {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (data: CreatePurchaseOrderDTO) => purchaseOrderApi.createPurchaseOrder(data),
-        onSuccess: () => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Create is normally unapproved, but refreshing the approved
+            // procurement aggregate keeps the overview truthful for any
+            // approval-on-create or pre-approved flow.
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    projectIdFromPayload(data) ??
+                        projectIdFromPayload(variables),
+                ),
+            });
         },
     });
 };
@@ -139,8 +151,16 @@ export const useUpdatePurchaseOrder = () => {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: UpdatePurchaseOrderDTO }) =>
             purchaseOrderApi.updatePurchaseOrder(id, data),
-        onSuccess: () => {
+        onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Approved POs can be edited (amounts, category, extra charges), all
+            // of which change the category-wise approved procurement breakdown.
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    projectIdFromPayload(data) ??
+                        projectIdFromPayload(variables.data),
+                ),
+            });
         },
     });
 };
@@ -150,8 +170,15 @@ export const useSetTdsPercentage = () => {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: SetTdsDTO }) =>
             purchaseOrderApi.setTdsPercentage(id, data),
-        onSuccess: () => {
+        onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Accounts may have added recipients.
+            queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    (data as { projectId?: unknown } | null)?.projectId,
+                ),
+            });
         },
     });
 };
@@ -169,11 +196,21 @@ export const useSubmitPoTlApproval = () => {
                 tlComment?: string;
                 rejectionFields?: Array<{ field: string; label?: string; remark: string }>;
                 editFields?: Array<{ field: string; label?: string; oldValue: string; newValue: string; remark?: string }>;
+                vendorSend?: VendorSendPayload;
             };
         }) => purchaseOrderApi.submitTlApproval(id, data),
-        onSuccess: (_data, { id }) => {
+        onSuccess: (data, { id }) => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.purchaseOrder(id) });
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+            // Saved vendor recipients can change at re-approval.
+            queryClient.invalidateQueries({ queryKey: [VENDOR_DISPATCH_QUERY_KEY] });
+            // The TL rejection branch sets poApproved = false, which changes the
+            // approved PO aggregate returned by the project overview.
+            queryClient.invalidateQueries({
+                queryKey: overviewInvalidationKey(
+                    (data as { projectId?: unknown } | null)?.projectId,
+                ),
+            });
         },
     });
 };
@@ -184,6 +221,19 @@ export const useCreatePoParty = () => {
         mutationFn: (data: CreatePartyDTO) => purchaseOrderApi.createParty(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.poParties() });
+        },
+    });
+};
+
+export const useCreateSellerPerson = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ orgId, data }: { orgId: number; data: CreateSellerPersonDTO }) =>
+            purchaseOrderApi.createSellerPerson(orgId, data),
+        onSuccess: (_, variables) => {
+            queryClient.invalidateQueries({
+                queryKey: purchaseOrderKeys.sellerPersons(variables.orgId),
+            });
         },
     });
 };

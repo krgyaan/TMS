@@ -1,0 +1,536 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { DRIZZLE } from "@db/database.module";
+import type { DbInstance } from "@db";
+import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
+import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
+import { projects } from "@db/schemas/master/projects.schema";
+import type { CreateHoInBatchDto, CreateHoItemDto, CreateHoOutBatchDto, HoItemListQueryDto, HoWarehouse, UpdateHoItemDto } from "./dto/ho-items.dto";
+
+export interface HoItemRow {
+    id: number;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemName: string | null;
+    itemDescription: string;
+    warehouse: HoWarehouse;
+    projectId: number | null;
+    projectName: string | null;
+    projectCode: string | null;
+    qty: number;
+    price: number;
+    createdBy: number | null;
+    updatedBy: number | null;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface PaginatedHoItemsResult {
+    data: HoItemRow[];
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+}
+
+type RawJoinedRow = {
+    id: number;
+    itemCode: number;
+    itemCodeLabel: string | null;
+    itemName: string | null;
+    itemDescription: string;
+    warehouse: string;
+    projectId: number | null;
+    projectName: string | null;
+    projectCode: string | null;
+    qty: string;
+    price: string;
+    createdBy: number | null;
+    updatedBy: number | null;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+@Injectable()
+export class HoItemsService {
+    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
+
+    private get qtySubquery() {
+        return sql<string>`COALESCE((
+            SELECT SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END)
+            FROM ${hoInOut}
+            WHERE ${hoInOut.hoItemId} = ${hoItem.id}
+        ), 0)`;
+    }
+
+    private mapRow(row: RawJoinedRow): HoItemRow {
+        return {
+            id: Number(row.id),
+            itemCode: Number(row.itemCode),
+            itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
+            itemName: row.itemName ?? null,
+            itemDescription: row.itemDescription,
+            warehouse: row.warehouse === "Project" ? "Project" : "HO",
+            projectId: row.projectId !== null ? Number(row.projectId) : null,
+            projectName: row.projectName ?? null,
+            projectCode: row.projectCode ?? null,
+            qty: Number(row.qty),
+            price: Number(row.price),
+            createdBy: row.createdBy !== null ? Number(row.createdBy) : null,
+            updatedBy: row.updatedBy !== null ? Number(row.updatedBy) : null,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+        };
+    }
+
+    private async assertInventoryItemExists(itemId: number): Promise<{ id: number; itemCode: string; itemName: string }> {
+        const [item] = await this.db
+            .select({
+                id: inventoryItems.id,
+                itemCode: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+            })
+            .from(inventoryItems)
+            .where(and(eq(inventoryItems.id, itemId), isNull(inventoryItems.deletedAt)))
+            .limit(1);
+
+        if (!item) {
+            throw new BadRequestException(`Item Master entry with ID ${itemId} does not exist`);
+        }
+
+        return item;
+    }
+
+    private async assertProjectExists(projectId: number): Promise<{ id: number; projectName: string | null; projectCode: string | null }> {
+        const [project] = await this.db
+            .select({
+                id: projects.id,
+                projectName: projects.projectName,
+                projectCode: projects.projectCode,
+            })
+            .from(projects)
+            .where(eq(projects.id, projectId))
+            .limit(1);
+
+        if (!project) {
+            throw new BadRequestException(`Project with ID ${projectId} does not exist`);
+        }
+
+        return project;
+    }
+
+    async findAll(filters: HoItemListQueryDto): Promise<PaginatedHoItemsResult> {
+        const page = filters.page;
+        const limit = filters.limit;
+        const offset = (page - 1) * limit;
+        const search = filters.search?.trim();
+
+        const conditions: SQL[] = [];
+
+        if (filters.warehouse) {
+            conditions.push(eq(hoItem.warehouse, filters.warehouse));
+        }
+
+        if (filters.projectId) {
+            conditions.push(eq(hoItem.projectId, filters.projectId));
+        }
+
+        if (search) {
+            const pattern = `%${search}%`;
+            const searchClause = or(
+                ilike(inventoryItems.itemCode, pattern),
+                ilike(inventoryItems.itemName, pattern),
+                ilike(hoItem.itemDescription, pattern),
+                ilike(hoItem.warehouse, pattern),
+                ilike(projects.projectName, pattern),
+                ilike(projects.projectCode, pattern)
+            );
+            if (searchClause) {
+                conditions.push(searchClause);
+            }
+        }
+
+        const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+        const orderFn = filters.sortOrder === "asc" ? asc : desc;
+        const qtyExpr = this.qtySubquery;
+
+        const orderColumn =
+            filters.sortBy === "id"
+                ? hoItem.id
+                : filters.sortBy === "itemCode"
+                  ? inventoryItems.itemCode
+                  : filters.sortBy === "itemDescription"
+                    ? hoItem.itemDescription
+                    : filters.sortBy === "warehouse"
+                      ? hoItem.warehouse
+                      : filters.sortBy === "projectName"
+                        ? projects.projectName
+                        : filters.sortBy === "qty"
+                          ? qtyExpr
+                          : filters.sortBy === "price"
+                            ? hoItem.price
+                            : filters.sortBy === "updatedAt"
+                              ? hoItem.updatedAt
+                              : hoItem.createdAt;
+
+        const [countRows, rows] = await Promise.all([
+            this.db
+                .select({ total: sql<number>`count(*)::int` })
+                .from(hoItem)
+                .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+                .leftJoin(projects, eq(projects.id, hoItem.projectId))
+                .where(whereClause),
+            this.db
+                .select({
+                    id: hoItem.id,
+                    itemCode: hoItem.itemCode,
+                    itemCodeLabel: inventoryItems.itemCode,
+                    itemName: inventoryItems.itemName,
+                    itemDescription: hoItem.itemDescription,
+                    warehouse: hoItem.warehouse,
+                    projectId: hoItem.projectId,
+                    projectName: projects.projectName,
+                    projectCode: projects.projectCode,
+                    qty: qtyExpr,
+                    price: hoItem.price,
+                    createdBy: hoItem.createdBy,
+                    updatedBy: hoItem.updatedBy,
+                    createdAt: hoItem.createdAt,
+                    updatedAt: hoItem.updatedAt,
+                })
+                .from(hoItem)
+                .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+                .leftJoin(projects, eq(projects.id, hoItem.projectId))
+                .where(whereClause)
+                .orderBy(orderFn(orderColumn), desc(hoItem.id))
+                .limit(limit)
+                .offset(offset),
+        ]);
+
+        const total = Number(countRows[0]?.total ?? 0);
+
+        return {
+            data: rows.map(row => this.mapRow(row)),
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.max(1, Math.ceil(total / limit)),
+            },
+        };
+    }
+
+    async findById(id: number): Promise<HoItemRow> {
+        const [row] = await this.db
+            .select({
+                id: hoItem.id,
+                itemCode: hoItem.itemCode,
+                itemCodeLabel: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                itemDescription: hoItem.itemDescription,
+                warehouse: hoItem.warehouse,
+                projectId: hoItem.projectId,
+                projectName: projects.projectName,
+                projectCode: projects.projectCode,
+                qty: this.qtySubquery,
+                price: hoItem.price,
+                createdBy: hoItem.createdBy,
+                updatedBy: hoItem.updatedBy,
+                createdAt: hoItem.createdAt,
+                updatedAt: hoItem.updatedAt,
+            })
+            .from(hoItem)
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(projects, eq(projects.id, hoItem.projectId))
+            .where(eq(hoItem.id, id))
+            .limit(1);
+
+        if (!row) {
+            throw new NotFoundException(`Item entry with ID ${id} not found`);
+        }
+
+        return this.mapRow(row);
+    }
+
+    async create(dto: CreateHoItemDto, userId: number | null = null): Promise<HoItemRow> {
+        const itemMeta = await this.assertInventoryItemExists(dto.itemCode);
+
+        let projectMeta: { id: number; projectName: string | null; projectCode: string | null } | null = null;
+        let normalizedProjectId: number | null = null;
+
+        if (dto.warehouse === "Project") {
+            if (!dto.projectId) {
+                throw new BadRequestException("Project is required when warehouse is Project");
+            }
+            projectMeta = await this.assertProjectExists(dto.projectId);
+            normalizedProjectId = projectMeta.id;
+        }
+
+        const formattedQty = dto.qty.toFixed(2);
+        const formattedPrice = dto.price.toFixed(2);
+
+        const created = await this.db.transaction(async tx => {
+            const [insertedItem] = await tx
+                .insert(hoItem)
+                .values({
+                    itemCode: itemMeta.id,
+                    itemDescription: dto.itemDescription.trim(),
+                    warehouse: dto.warehouse,
+                    projectId: normalizedProjectId,
+                    price: formattedPrice,
+                    createdBy: userId,
+                    updatedBy: userId,
+                })
+                .returning();
+
+            await tx.insert(hoInOut).values({
+                hoItemId: insertedItem.id,
+                movementType: "IN",
+                qty: formattedQty,
+                price: formattedPrice,
+                remark: "Initial item entry",
+                createdBy: userId,
+            });
+
+            return insertedItem;
+        });
+
+        return this.mapRow({
+            ...created,
+            qty: formattedQty,
+            itemCodeLabel: itemMeta.itemCode,
+            itemName: itemMeta.itemName,
+            projectName: projectMeta?.projectName ?? null,
+            projectCode: projectMeta?.projectCode ?? null,
+        });
+    }
+
+    async update(id: number, dto: UpdateHoItemDto, userId: number | null = null): Promise<HoItemRow> {
+        const existing = await this.findById(id);
+
+        let itemMeta: { id: number; itemCode: string; itemName: string | null } = {
+            id: existing.itemCode,
+            itemCode: existing.itemCodeLabel,
+            itemName: existing.itemName,
+        };
+
+        if (dto.itemCode !== undefined && dto.itemCode !== existing.itemCode) {
+            itemMeta = await this.assertInventoryItemExists(dto.itemCode);
+        }
+
+        const nextWarehouse: HoWarehouse = dto.warehouse ?? existing.warehouse;
+        let nextProjectId: number | null = null;
+        let projectMeta: { id: number; projectName: string | null; projectCode: string | null } | null = null;
+
+        if (nextWarehouse === "Project") {
+            const candidateProjectId = dto.projectId !== undefined ? dto.projectId : existing.projectId;
+            if (!candidateProjectId) {
+                throw new BadRequestException("Project is required when warehouse is Project");
+            }
+            projectMeta = await this.assertProjectExists(candidateProjectId);
+            nextProjectId = projectMeta.id;
+        }
+
+        const nextPrice = dto.price !== undefined ? dto.price.toFixed(2) : existing.price.toFixed(2);
+
+        const [updated] = await this.db
+            .update(hoItem)
+            .set({
+                itemCode: itemMeta.id,
+                itemDescription: dto.itemDescription !== undefined ? dto.itemDescription.trim() : existing.itemDescription,
+                warehouse: nextWarehouse,
+                projectId: nextProjectId,
+                price: nextPrice,
+                updatedBy: userId,
+                updatedAt: new Date(),
+            })
+            .where(eq(hoItem.id, id))
+            .returning();
+
+        if (!updated) {
+            throw new NotFoundException(`Item entry with ID ${id} not found`);
+        }
+
+        return this.mapRow({
+            ...updated,
+            qty: existing.qty.toFixed(2),
+            itemCodeLabel: itemMeta.itemCode,
+            itemName: itemMeta.itemName,
+            projectName: projectMeta?.projectName ?? null,
+            projectCode: projectMeta?.projectCode ?? null,
+        });
+    }
+
+    async recordInBatch(dto: CreateHoInBatchDto, userId: number | null = null): Promise<{ count: number; hoItemIds: number[] }> {
+        const directHoIds = [...new Set(dto.items.map(item => item.hoItemId).filter((id): id is number => Boolean(id)))];
+        const invIds = [...new Set(dto.items.map(item => item.inventoryItemId).filter((id): id is number => Boolean(id)))];
+
+        const touchedHoIds: number[] = [];
+
+        await this.db.transaction(async tx => {
+            const existingHoSet = new Set<number>();
+            if (directHoIds.length > 0) {
+                const existingRows = await tx.select({ id: hoItem.id }).from(hoItem).where(inArray(hoItem.id, directHoIds));
+                for (const row of existingRows) {
+                    existingHoSet.add(Number(row.id));
+                }
+                const missingId = directHoIds.find(id => !existingHoSet.has(id));
+                if (missingId !== undefined) {
+                    throw new NotFoundException(`Item entry with ID ${missingId} not found`);
+                }
+            }
+
+            const hoByInventoryId = new Map<number, number>();
+            if (invIds.length > 0) {
+                const invRows = await tx
+                    .select({ id: inventoryItems.id, itemName: inventoryItems.itemName })
+                    .from(inventoryItems)
+                    .where(and(inArray(inventoryItems.id, invIds), isNull(inventoryItems.deletedAt)));
+
+                const invMap = new Map(invRows.map(row => [Number(row.id), row]));
+                const missingInv = invIds.find(id => !invMap.has(id));
+                if (missingInv !== undefined) {
+                    throw new BadRequestException(`Item Master entry with ID ${missingInv} does not exist`);
+                }
+
+                const existingHoForInv = await tx
+                    .select({ id: hoItem.id, itemCode: hoItem.itemCode })
+                    .from(hoItem)
+                    .where(and(inArray(hoItem.itemCode, invIds), eq(hoItem.warehouse, "HO")));
+
+                for (const row of existingHoForInv) {
+                    hoByInventoryId.set(Number(row.itemCode), Number(row.id));
+                }
+
+                const missingHoInvIds = invIds.filter(id => !hoByInventoryId.has(id));
+                if (missingHoInvIds.length > 0) {
+                    const amountByInvId = new Map<number, number>();
+                    for (const item of dto.items) {
+                        if (item.inventoryItemId && !amountByInvId.has(item.inventoryItemId)) {
+                            amountByInvId.set(item.inventoryItemId, item.amount);
+                        }
+                    }
+
+                    const insertedHoRows = await tx
+                        .insert(hoItem)
+                        .values(
+                            missingHoInvIds.map(invId => ({
+                                itemCode: invId,
+                                itemDescription: invMap.get(invId)!.itemName,
+                                warehouse: "HO" as const,
+                                projectId: null,
+                                price: (amountByInvId.get(invId) ?? 0).toFixed(2),
+                                createdBy: userId,
+                                updatedBy: userId,
+                            }))
+                        )
+                        .returning({ id: hoItem.id, itemCode: hoItem.itemCode });
+
+                    for (const row of insertedHoRows) {
+                        hoByInventoryId.set(Number(row.itemCode), Number(row.id));
+                    }
+                }
+            }
+
+            const ledgerValues = dto.items.map(item => {
+                const resolvedHoItemId = item.hoItemId ?? hoByInventoryId.get(item.inventoryItemId!)!;
+                touchedHoIds.push(resolvedHoItemId);
+                return {
+                    hoItemId: resolvedHoItemId,
+                    movementType: "IN" as const,
+                    qty: item.qty.toFixed(2),
+                    price: item.amount.toFixed(2),
+                    make: item.make?.trim() || null,
+                    model: item.model?.trim() || null,
+                    proof: item.proof?.trim() || null,
+                    createdBy: userId,
+                };
+            });
+
+            await tx.insert(hoInOut).values(ledgerValues);
+
+            const uniqueTouched = [...new Set(touchedHoIds)];
+            if (uniqueTouched.length > 0) {
+                await tx
+                    .update(hoItem)
+                    .set({
+                        updatedBy: userId,
+                        updatedAt: new Date(),
+                    })
+                    .where(inArray(hoItem.id, uniqueTouched));
+            }
+        });
+
+        return { count: dto.items.length, hoItemIds: [...new Set(touchedHoIds)] };
+    }
+
+    async recordOutBatch(dto: CreateHoOutBatchDto, userId: number | null = null): Promise<{ count: number; hoItemIds: number[] }> {
+        const uniqueIds = [...new Set(dto.items.map(item => item.hoItemId))];
+
+        await this.db.transaction(async tx => {
+            const existingRows = await tx
+                .select({
+                    id: hoItem.id,
+                    itemDescription: hoItem.itemDescription,
+                    price: hoItem.price,
+                    qty: this.qtySubquery,
+                })
+                .from(hoItem)
+                .where(inArray(hoItem.id, uniqueIds));
+
+            const rowMap = new Map(existingRows.map(row => [Number(row.id), row]));
+            const missingId = uniqueIds.find(id => !rowMap.has(id));
+            if (missingId !== undefined) {
+                throw new NotFoundException(`Item entry with ID ${missingId} not found`);
+            }
+
+            const requestedTotals = new Map<number, number>();
+            for (const item of dto.items) {
+                requestedTotals.set(item.hoItemId, (requestedTotals.get(item.hoItemId) ?? 0) + item.qty);
+            }
+
+            for (const [hoItemId, totalOut] of requestedTotals.entries()) {
+                const row = rowMap.get(hoItemId)!;
+                const available = Number(row.qty);
+                if (totalOut > available) {
+                    throw new BadRequestException(`Insufficient stock for "${row.itemDescription}" (available: ${available}, requested: ${totalOut})`);
+                }
+            }
+
+            await tx.insert(hoInOut).values(
+                dto.items.map(item => {
+                    const row = rowMap.get(item.hoItemId)!;
+                    const price = item.amount !== undefined ? item.amount : Number(row.price);
+                    return {
+                        hoItemId: item.hoItemId,
+                        movementType: "OUT" as const,
+                        qty: item.qty.toFixed(2),
+                        price: price.toFixed(2),
+                        remark: item.remark?.trim() || null,
+                        createdBy: userId,
+                    };
+                })
+            );
+
+            await tx
+                .update(hoItem)
+                .set({
+                    updatedBy: userId,
+                    updatedAt: new Date(),
+                })
+                .where(inArray(hoItem.id, uniqueIds));
+        });
+
+        return { count: dto.items.length, hoItemIds: uniqueIds };
+    }
+
+    async remove(id: number): Promise<void> {
+        const [deleted] = await this.db.delete(hoItem).where(eq(hoItem.id, id)).returning({ id: hoItem.id });
+
+        if (!deleted) {
+            throw new NotFoundException(`Item entry with ID ${id} not found`);
+        }
+    }
+}

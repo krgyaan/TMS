@@ -9,20 +9,20 @@ export class ProjectClosureController {
     constructor(private readonly service: ProjectClosureService) {}
 
     @Get(":id/closure-documents")
-    getDocuments(@Param("id", ParseIntPipe) id: number) {
-        return this.service.getDocuments(id);
+    getDocuments(@Param("id", ParseIntPipe) id: number, @CurrentUser() user: ValidatedUser) {
+        return this.service.getDocuments(id, user);
     }
 
     @Post(":id/closure-documents")
     @HttpCode(HttpStatus.CREATED)
     addDocument(@Param("id", ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser() user: ValidatedUser) {
         const dto = AddProjectClosureDocumentSchema.parse(body);
-        return this.service.addDocument(id, dto, user.id);
+        return this.service.addDocument(id, dto, user);
     }
 
     @Delete(":id/closure-documents/:documentName")
     @HttpCode(HttpStatus.OK)
-    deleteDocument(@Param("id", ParseIntPipe) id: number, @Param("documentName") documentName: string) {
-        return this.service.deleteDocument(id, documentName);
+    deleteDocument(@Param("id", ParseIntPipe) id: number, @Param("documentName") documentName: string, @CurrentUser() user: ValidatedUser) {
+        return this.service.deleteDocument(id, documentName, user);
     }
 }

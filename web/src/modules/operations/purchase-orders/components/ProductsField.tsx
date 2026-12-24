@@ -11,10 +11,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { AlertCircle, Calculator, Copy, Plus, Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFieldArray, useFormContext, useWatch, type Control } from "react-hook-form";
-import { calculateTotals, formatCurrency, toPoUnit } from "../helpers/purchaseOrder.mapper";
+import { calculateTotals, toPoUnit } from "../helpers/purchaseOrder.mapper";
 import type { PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
 import { ProductsCsvImportDialog } from "../../products-csv/ProductsCsvImportDialog";
 import { PO_PRODUCTS_CSV, isBlankProductRow, type ProductsCsvRow } from "../../products-csv/productsCsv";
+import { formatINR } from "@/hooks/useINRFormatter";
 
 interface ProductsFieldProps {
     control: Control<PurchaseOrderFormValues>;
@@ -91,7 +92,7 @@ export function ProductsField({ control }: ProductsFieldProps) {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="w-[3%]">#</TableHead>
-                            <TableHead className="w-[15%]">Item Code</TableHead>
+                            <TableHead className="w-[15%]">Item Code *</TableHead>
                             <TableHead className="w-[17%]">Description *</TableHead>
                             <TableHead className="w-[8%]">HSN/SAC</TableHead>
                             <TableHead className="w-[7%]">Qty *</TableHead>
@@ -120,27 +121,27 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                         {index + 1}
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
-                                        <ItemCodeCombobox
-                                            value={product?.itemCode ?? ""}
-                                            placeholder="Select item"
-                                            onSelect={(item) => {
-                                                if (!item) {
-                                                    setValue(`products.${index}.inventoryItemId`, null, { shouldDirty: true });
-                                                    setValue(`products.${index}.itemCode`, "", { shouldDirty: true });
-                                                    setValue(`products.${index}.hsnSac`, "", { shouldDirty: true });
-                                                    return;
-                                                }
-                                                setValue(`products.${index}.inventoryItemId`, item.id, { shouldDirty: true });
-                                                setValue(`products.${index}.itemCode`, item.itemCode, { shouldDirty: true });
-                                                setValue(`products.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
-                                                if (!getValues(`products.${index}.description`)?.trim()) {
-                                                    setValue(`products.${index}.description`, item.itemName, { shouldDirty: true });
-                                                }
-                                                if (!getValues(`products.${index}.unit`)?.trim()) {
-                                                    setValue(`products.${index}.unit`, toPoUnit(item.unit), { shouldDirty: true });
-                                                }
-                                            }}
-                                        />
+                                        <FieldWrapper control={control} name={`products.${index}.itemCode`} label="">
+                                            {() => (
+                                                <ItemCodeCombobox
+                                                    value={product?.itemCode ?? ""}
+                                                    placeholder="Select item"
+                                                    allowClear={false}
+                                                    onSelect={(item) => {
+                                                        if (!item) return;
+                                                        setValue(`products.${index}.inventoryItemId`, item.id, { shouldDirty: true });
+                                                        setValue(`products.${index}.itemCode`, item.itemCode, { shouldDirty: true, shouldValidate: true });
+                                                        setValue(`products.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                        if (!getValues(`products.${index}.description`)?.trim()) {
+                                                            setValue(`products.${index}.description`, item.itemName, { shouldDirty: true });
+                                                        }
+                                                        if (!getValues(`products.${index}.unit`)?.trim()) {
+                                                            setValue(`products.${index}.unit`, toPoUnit(item.unit), { shouldDirty: true });
+                                                        }
+                                                    }}
+                                                />
+                                            )}
+                                        </FieldWrapper>
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <FieldWrapper control={control} name={`products.${index}.description`} label="">
@@ -155,6 +156,7 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                                 <Input
                                                     value={fieldProps.value ?? ""}
                                                     onChange={(e) => fieldProps.onChange(e.target.value)}
+                                                    readOnly={Boolean(product?.inventoryItemId)}
                                                     maxLength={100}
                                                     placeholder="HSN/SAC"
                                                     className="h-9 font-mono text-xs"
@@ -225,13 +227,13 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                         </FieldWrapper>
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
-                                        {qty > 0 && rate > 0 ? formatCurrency(lineTotal) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(lineTotal) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums text-blue-600">
-                                        {qty > 0 && rate > 0 ? formatCurrency(gstAmount) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(gstAmount) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 text-right align-top pt-4">
-                                        {qty > 0 && rate > 0 ? formatCurrency(total) : "-"}
+                                        {qty > 0 && rate > 0 ? formatINR(total) : "-"}
                                     </TableCell>
                                     <TableCell className="p-1 align-top pt-2">
                                         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -289,13 +291,13 @@ export function ProductsField({ control }: ProductsFieldProps) {
                                 Subtotal
                             </TableCell>
                             <TableCell className="text-right font-medium tabular-nums">
-                                {formatCurrency(calculations.subtotal)}
+                                {formatINR(calculations.subtotal)}
                             </TableCell>
                             <TableCell className="text-right font-medium tabular-nums text-blue-600">
-                                {formatCurrency(calculations.totalGst)}
+                                {formatINR(calculations.totalGst)}
                             </TableCell>
                             <TableCell className="text-right font-bold tabular-nums">
-                                {formatCurrency(calculations.grandTotal)}
+                                {formatINR(calculations.grandTotal)}
                             </TableCell>
                             <TableCell></TableCell>
                         </TableRow>

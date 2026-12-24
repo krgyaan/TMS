@@ -12,6 +12,13 @@ import { Form } from "@/components/ui/form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { VendorCopyPreview } from "@/modules/operations/vendor-dispatch/components/VendorCopyPreview";
+
+function parsePercentage(rateValue: string): number {
+    if (rateValue === "NA") return 0;
+    const parts = rateValue.split("_");
+    return Number(parts.at(-1)) || 0;
+}
 import { TDS_SECTIONS, findSectionEntry } from "@/modules/operations/helpers/tds-sections";
 
 interface SetVwoApprovalDialogProps {
@@ -63,7 +70,7 @@ export const SetVwoApprovalDialog: React.FC<SetVwoApprovalDialogProps> = ({ vwo,
 
     const isTlApproved = vwo.tlStatus === 1;
     // Allow save if rejecting, or if TL approved and a valid section is selected
-    const canSave = isReject || (isTlApproved && findSectionEntry(selectedSection)?.section !== null && tdsPercentage >= 0);
+    const canSave = isReject || (isTlApproved && findSectionEntry(selectedSection) !== undefined && tdsPercentage >= 0);
     const selectedEntry = findSectionEntry(selectedSection) ?? matchingEntry;
     const selectedLabel = selectedEntry?.label ?? "";
 
@@ -139,6 +146,8 @@ export const SetVwoApprovalDialog: React.FC<SetVwoApprovalDialogProps> = ({ vwo,
                             </>
                         )}
 
+                        {!isReject && <VendorCopyPreview docType="vwo" id={vwo.id} />}
+
                         <div>
                             <Label htmlFor="remark">Remark (optional)</Label>
                             <Textarea
@@ -152,16 +161,16 @@ export const SetVwoApprovalDialog: React.FC<SetVwoApprovalDialogProps> = ({ vwo,
                         </div>
                     </div>
                 </Form>
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button onClick={handleSave} disabled={!canSave || isPending}>
+                        {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                        {isReject ? "Reject & Save" : "Approve & Save"}
+                    </Button>
+                </DialogFooter>
             </DialogContent>
-            <DialogFooter>
-                <Button variant="outline" onClick={onClose}>
-                    Cancel
-                </Button>
-                <Button onClick={handleSave} disabled={!canSave || isPending}>
-                    {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                    {isReject ? "Reject & Save" : "Approve & Save"}
-                </Button>
-            </DialogFooter>
         </Dialog>
     );
 };

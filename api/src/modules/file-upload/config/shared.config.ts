@@ -1,4 +1,4 @@
-import { MB, DOCS, OFFICE, type FileConfig } from './common';
+import { MB, DOCS, OFFICE, type FileConfig } from "./common";
 
 /**
  * Shared module contexts (PQR, finance documents).
@@ -31,6 +31,12 @@ export const sharedConfigs: Record<string, FileConfig> = {
     },
     "finance-document": {
         maxFiles: 5,
+        maxSizeBytes: MB(10),
+        allowedMimeTypes: [...DOCS, ...OFFICE],
+        allowedExtensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".doc", ".docx", ".xls", ".xlsx"],
+    },
+    "ho-in-out-proof": {
+        maxFiles: 1,
         maxSizeBytes: MB(10),
         allowedMimeTypes: [...DOCS, ...OFFICE],
         allowedExtensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".doc", ".docx", ".xls", ".xlsx"],

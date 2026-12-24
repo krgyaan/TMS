@@ -4,10 +4,10 @@ import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ItemMasterTeam } from "@/hooks/api/useInventoryItems";
+import { useItemCatalog, type ItemMasterTeam } from "@/hooks/api/useInventoryItems";
 import { paths } from "@/app/routes/paths";
 import type { InventoryItem } from "@/types/inventory-item.types";
-import { findCatalogItem } from "../helpers/inventoryItem.catalog";
+import { findCatalogItem } from "../helpers/inventoryItem.config";
 
 const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString("en-IN") : "—";
 const formatFactor = (value?: string | null) => {
@@ -23,8 +23,10 @@ function DetailField({ label, children }: { label: string; children: ReactNode }
 export default function InventoryItemView({ item, team }: { item: InventoryItem; team: Exclude<ItemMasterTeam, "master"> }) {
     const navigate = useNavigate();
     const listPath = team === "accounts" ? paths.accounts.itemMaster : paths.operations.itemMaster;
+    const catalogQuery = useItemCatalog(team);
+    const catalog = catalogQuery.data?.categories ?? [];
     const category = item.category || "Legacy";
-    const catalogItem = findCatalogItem(category, item.itemName);
+    const catalogItem = findCatalogItem(category, item.itemName, catalog);
     const specificationLabels = new Map((catalogItem?.fields || []).map(field => [field.key, field.label]));
     const conversion = item.conversionUnit
         ? `1 ${item.unit} = ${formatFactor(item.conversionFactor)} ${item.conversionUnit}`
@@ -42,6 +44,7 @@ export default function InventoryItemView({ item, team }: { item: InventoryItem;
                     <DetailField label="Record ID">{item.id}</DetailField>
                     <DetailField label="Item code">{item.itemCode}</DetailField>
                     <DetailField label="Category">{category}</DetailField>
+                    <DetailField label="Team">{item.teamName}</DetailField>
                     <DetailField label="Item group">{item.itemGroup}</DetailField>
                     <DetailField label="Item name">{item.itemName}</DetailField>
                     <DetailField label="Type">{item.itemType}</DetailField>

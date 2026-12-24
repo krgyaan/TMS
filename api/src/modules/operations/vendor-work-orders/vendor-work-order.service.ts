@@ -1,14 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
-import { and, eq, like, desc, asc, sql, inArray, isNull, isNotNull, ne, or, type SQL } from "drizzle-orm";
-import { createHash, randomUUID } from "node:crypto";
+import { and, eq, like, desc, asc, sql, inArray, isNull, isNotNull, ne, notInArray, or, type SQL } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { rename, readFile } from "node:fs/promises";
 
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
-import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.service";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
 
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
@@ -19,6 +18,7 @@ import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.sche
 import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { paymentRequests } from "@/db/schemas/operations";
+import { instrumentChequeDetails, paymentInstruments, paymentRequests as biPaymentRequests } from "@/db/schemas/tendering/payment-requests.schema";
 import { projectParties } from "@/db/schemas/operations/project-parties.schema";
 import { vendorOrganizations } from "@/db/schemas/vendors/vendor-organizations.schema";
 import { vendors } from "@/db/schemas/vendors/vendors.schema";
@@ -32,6 +32,9 @@ import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
 import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { computeVendorWorkOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
+
+import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 
 @Injectable()
 export class VendorWorkOrderService {
@@ -39,7 +42,6 @@ export class VendorWorkOrderService {
         @Inject(DRIZZLE) private readonly db: DbInstance,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
         private readonly pdfGenerator: PdfGeneratorService,
-        private readonly insuranceService: InsurancePolicyService,
         private readonly notifications: OperationNotificationService,
         private readonly cashFlowService: CashFlowService
     ) {}
@@ -109,27 +111,20 @@ export class VendorWorkOrderService {
     }
 
     async create(body: any, userId: number) {
-        if (body.projectId) {
-            const [project] = await this.db.select({ insuranceRequired: projects.insuranceRequired }).from(projects).where(eq(projects.id, body.projectId)).limit(1);
-            if (project?.insuranceRequired) {
-                const hasWC = await this.insuranceService.hasActiveWCInsurance(body.projectId);
-                if (!hasWC) {
-                    throw new BadRequestException(
-                        "Cannot create Vendor Work Order: project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy first."
-                    );
-                }
-            }
-        }
-
         const woNumber = await this.generateWONumber(body.projectName);
 
-        const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, body.tenderId)).limit(1);
+        const tenderId = body.tenderId ?? null;
+        // Tenderless orders are supported. Only look up the WO team when a
+        // tender is actually supplied.
+        const [woBasic] = tenderId !== null
+            ? await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1)
+            : [];
 
         const wo = (
             await this.db
                 .insert(vendorWorkOrders)
                 .values({
-                    tenderId: body.tenderId,
+                    tenderId,
                     woNumber,
                     woDate: body.woDate,
                     projectName: body.projectName,
@@ -389,7 +384,7 @@ export class VendorWorkOrderService {
         return this.getById(id);
     }
 
-    async getById(id: number) {
+    async getById(id: number, actor?: ValidatedUser) {
         const wo = await this.db
             .select()
             .from(vendorWorkOrders)
@@ -430,6 +425,11 @@ export class VendorWorkOrderService {
             total: rawTotal.totalAmount + extraChargesTotals.total,
             totalGst: rawTotal.totalGstAmt + extraChargesTotals.totalGst,
             totalWithGst: rawTotal.grandTotal + extraChargesTotals.totalWithGst,
+            // Explicit breakdown so Stage 2 TDS uses the item base, not charges.
+            itemsTaxable: itemTotals.total,
+            itemsGst: itemTotals.totalGst,
+            extraChargesTaxable: extraChargesTotals.total,
+            extraChargesGst: extraChargesTotals.totalGst,
         };
 
         const enrichedProducts = items.map(product => {
@@ -446,12 +446,14 @@ export class VendorWorkOrderService {
 
         let raisedByName: string | null = null;
         let creatorTeamId: number | null = wo.team != null ? Number(wo.team) : null;
+        let raiserRoleId: number | null = null;
         if (wo.woRaisedBy) {
             const [raisedByUser] = await this.db
                 .select({
                     name: users.name,
                     primaryTeamId: users.primaryTeamId,
                     team: users.team,
+                    roleId: users.roleId,
                 })
                 .from(users)
                 .where(eq(users.id, wo.woRaisedBy));
@@ -462,6 +464,10 @@ export class VendorWorkOrderService {
                     : raisedByUser?.team != null
                       ? Number(raisedByUser.team)
                       : creatorTeamId;
+            raiserRoleId =
+                raisedByUser?.roleId != null
+                    ? Number(raisedByUser.roleId)
+                    : null;
         }
 
         const paymentRequestsData = await this.db
@@ -479,6 +485,38 @@ export class VendorWorkOrderService {
             .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
             .where(eq(paymentRequests.vendorWorkOrderId, id))
             .orderBy(desc(paymentRequests.createdAt));
+
+        // BI payment cheques raised from Operations > Raise Payment are not
+        // stored in operations.payment_requests; surface them alongside the
+        // maker entries in the VWO's Payment Requests section.
+        const chequePaymentRequestsData = await this.db
+            .select({
+                id: paymentInstruments.id,
+                requestNo: sql<string>`'CHQ-' || ${paymentInstruments.id}`,
+                partyName: paymentInstruments.favouring,
+                amount: paymentInstruments.amount,
+                status: sql<string>`CASE
+                    WHEN ${paymentInstruments.status} = 'PENDING' THEN 'pending'
+                    WHEN ${paymentInstruments.status} = 'ACCOUNTS_FORM_REJECTED' THEN 'rejected'
+                    WHEN ${paymentInstruments.status} IN ('CANCELLED_TORN', 'CANCELLED') THEN 'rejected'
+                    ELSE 'payment_done'
+                END`,
+                actualTdsDeducted: sql<string>`'0'`,
+                requestedByName: users.name,
+                createdAt: paymentInstruments.createdAt,
+                paymentMode: sql<string>`'CHEQUE'`,
+                requestId: biPaymentRequests.id,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .innerJoin(biPaymentRequests, eq(biPaymentRequests.id, paymentInstruments.requestId))
+            .leftJoin(users, eq(users.id, biPaymentRequests.requestedBy))
+            .where(and(
+                eq(paymentInstruments.instrumentType, 'Cheque'),
+                isNull(paymentInstruments.makerRequestId),
+                eq(instrumentChequeDetails.vendorWorkOrderId, id),
+            ))
+            .orderBy(desc(paymentInstruments.createdAt));
 
         const purchaseInvoicesData = await this.db
             .select({
@@ -498,13 +536,30 @@ export class VendorWorkOrderService {
         return {
             ...wo,
             creatorTeamId,
+            canTlApprove: actor
+                ? evaluateStage1Approval(
+                      {
+                          id: actor.id,
+                          roleId: actor.roleId,
+                          roleName: actor.role,
+                          teamId: actor.teamId,
+                      },
+                      {
+                          raisedById: wo.woRaisedBy,
+                          raiserRoleId,
+                          creatorTeamId,
+                      }
+                  ).allowed
+                : undefined,
             products: enrichedProducts,
             total,
             itemTotals,
             extraCharges,
             extraChargesTotals,
             raisedByName,
-            paymentRequests: paymentRequestsData,
+            paymentRequests: [...paymentRequestsData, ...chequePaymentRequestsData].sort(
+                (a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
+            ),
             purchaseInvoices: purchaseInvoicesData,
         };
     }
@@ -518,7 +573,7 @@ export class VendorWorkOrderService {
         }
 
         const effectiveAmount = sql`COALESCE(${vendorWorkOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0))`;
-        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done')`;
+        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE vendor_work_order_id = ${vendorWorkOrders.id})`;
 
         if (status === "pending") {
@@ -544,14 +599,13 @@ export class VendorWorkOrderService {
                 id: vendorWorkOrders.id,
                 projectId: vendorWorkOrders.projectId,
                 projectName: vendorWorkOrders.projectName,
+                projectCode: projects.projectCode,
                 woNumber: vendorWorkOrders.woNumber,
                 sellerName: vendorWorkOrders.sellerName,
-                sellerEmail: vendorWorkOrders.sellerEmail,
-                sellerAddress: vendorWorkOrders.sellerAddress,
                 sellerGstNo: vendorWorkOrders.sellerGstNo,
-                sellerPanNo: vendorWorkOrders.sellerPanNo,
-                sellerMsmeNo: vendorWorkOrders.sellerMsmeNo,
-                sellerCinNo: vendorWorkOrders.sellerCinNo,
+                vendorContactPersonName: vendorWorkOrders.vendorContactPersonName,
+                vendorContactPersonPhone: vendorWorkOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: vendorWorkOrders.vendorContactPersonEmail,
                 shipToName: vendorWorkOrders.shipToName,
                 shippingAddress: vendorWorkOrders.shippingAddress,
                 shipToGst: vendorWorkOrders.shipToGst,
@@ -578,12 +632,13 @@ export class VendorWorkOrderService {
                 extraChargesTotal: sql<number>`COALESCE((SELECT SUM(CAST(total_amount AS numeric)) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 totalVwiAmount: sql<number>`COALESCE((SELECT SUM(value_pre_gst::numeric + gst_amount::numeric) FROM project_purchase_invoices WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 totalVwiCount: sql<number>`COALESCE((SELECT COUNT(*) FROM project_purchase_invoices WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
-                totalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status != 'rejected'), 0)`,
-                totalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done'), 0)`,
+                totalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                totalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 generatedPdfVersions: vendorWorkOrders.generatedPdfVersions,
             })
             .from(vendorWorkOrders)
             .leftJoin(users, eq(vendorWorkOrders.woRaisedBy, users.id))
+            .leftJoin(projects, eq(projects.id, vendorWorkOrders.projectId))
             .where(conditions.length > 0 ? and(...conditions) : undefined)
             .orderBy(desc(vendorWorkOrders.id));
 
@@ -602,7 +657,7 @@ export class VendorWorkOrderService {
         };
 
         const effectiveAmount = sql`COALESCE(${vendorWorkOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0))`;
-        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done')`;
+        const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE vendor_work_order_id = ${vendorWorkOrders.id})`;
 
         const [pending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
@@ -625,15 +680,14 @@ export class VendorWorkOrderService {
                 id: vendorWorkOrders.id,
                 projectId: vendorWorkOrders.projectId,
                 projectName: vendorWorkOrders.projectName,
+                projectCode: projects.projectCode,
                 woNumber: vendorWorkOrders.woNumber,
                 woDate: vendorWorkOrders.woDate,
                 sellerName: vendorWorkOrders.sellerName,
-                sellerEmail: vendorWorkOrders.sellerEmail,
-                sellerAddress: vendorWorkOrders.sellerAddress,
                 sellerGstNo: vendorWorkOrders.sellerGstNo,
-                sellerPanNo: vendorWorkOrders.sellerPanNo,
-                sellerMsmeNo: vendorWorkOrders.sellerMsmeNo,
-                sellerCinNo: vendorWorkOrders.sellerCinNo,
+                vendorContactPersonName: vendorWorkOrders.vendorContactPersonName,
+                vendorContactPersonPhone: vendorWorkOrders.vendorContactPersonPhone,
+                vendorContactPersonEmail: vendorWorkOrders.vendorContactPersonEmail,
                 shipToName: vendorWorkOrders.shipToName,
                 shippingAddress: vendorWorkOrders.shippingAddress,
                 shipToGst: vendorWorkOrders.shipToGst,
@@ -653,6 +707,7 @@ export class VendorWorkOrderService {
                 generatedPdfVersions: vendorWorkOrders.generatedPdfVersions,
             })
             .from(vendorWorkOrders)
+            .leftJoin(projects, eq(projects.id, vendorWorkOrders.projectId))
             .where(eq(vendorWorkOrders.projectId, projectId))
             .orderBy(desc(vendorWorkOrders.id));
 
@@ -698,6 +753,21 @@ export class VendorWorkOrderService {
                     .from(paymentRequests)
                     .where(and(eq(paymentRequests.vendorWorkOrderId, wo.id), ne(paymentRequests.status, "rejected")));
 
+                const [chequeTotals] = await this.db
+                    .select({
+                        totalRequested: sql<number>`COALESCE(SUM(${paymentInstruments.amount}::numeric) FILTER (WHERE ${paymentInstruments.status} NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                        totalDone: sql<number>`COALESCE(SUM(${paymentInstruments.amount}::numeric) FILTER (WHERE ${paymentInstruments.status} NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                    })
+                    .from(paymentInstruments)
+                    .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                    .where(
+                        and(
+                            eq(paymentInstruments.instrumentType, "Cheque"),
+                            isNull(paymentInstruments.makerRequestId),
+                            eq(instrumentChequeDetails.vendorWorkOrderId, wo.id),
+                        ),
+                    );
+
                 const [raisedByUser] = wo.woRaisedBy
                     ? await this.db
                           .select({
@@ -725,8 +795,8 @@ export class VendorWorkOrderService {
                     ...totals,
                     totalVwiAmount: invoiceTotals?.totalVwiAmount || 0,
                     totalVwiCount: invoiceTotals?.totalVwiCount || 0,
-                    totalPaymentRequested: paymentTotals?.totalPaymentRequested || 0,
-                    totalPaymentDone: paymentTotals?.totalPaymentDone || 0,
+                    totalPaymentRequested: Number(paymentTotals?.totalPaymentRequested || 0) + Number(chequeTotals?.totalRequested || 0),
+                    totalPaymentDone: Number(paymentTotals?.totalPaymentDone || 0) + Number(chequeTotals?.totalDone || 0),
                     woRaisedBy: raisedByUser?.name || "—",
                 };
             })
@@ -750,6 +820,36 @@ export class VendorWorkOrderService {
             .from(paymentRequests)
             .where(and(eq(paymentRequests.vendorWorkOrderId, id), ne(paymentRequests.status, "payment_done")))
             .orderBy(desc(paymentRequests.createdAt));
+
+        const pendingCheques = await this.db
+            .select({
+                id: paymentInstruments.id,
+                amount: paymentInstruments.amount,
+                status: paymentInstruments.status,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .where(
+                and(
+                    eq(paymentInstruments.instrumentType, "Cheque"),
+                    isNull(paymentInstruments.makerRequestId),
+                    eq(instrumentChequeDetails.vendorWorkOrderId, id),
+                    eq(paymentInstruments.status, "PENDING"),
+                ),
+            )
+            .orderBy(desc(paymentInstruments.createdAt));
+
+        const remainingPayments = [
+            ...paymentRequestsData,
+            ...pendingCheques.map(cheque => ({
+                id: cheque.id,
+                requestNo: `CHQ-${cheque.id}`,
+                amount: cheque.amount,
+                status: cheque.status,
+                paymentAgainst: cheque.paymentAgainst,
+            })),
+        ];
 
         const purchaseInvoicesData = await this.db
             .select({
@@ -793,6 +893,21 @@ export class VendorWorkOrderService {
             .from(paymentRequests)
             .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "payment_done")));
 
+        const [chequePaymentTotals] = await this.db
+            .select({
+                gross: sql<string>`COALESCE(SUM(${paymentInstruments.amount}::numeric), 0)`,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .where(
+                and(
+                    eq(paymentInstruments.instrumentType, "Cheque"),
+                    isNull(paymentInstruments.makerRequestId),
+                    eq(instrumentChequeDetails.vendorWorkOrderId, id),
+                    notInArray(paymentInstruments.status, ["PENDING", "ACCOUNTS_FORM_REJECTED", "CANCELLED_TORN", "CANCELLED"]),
+                ),
+            );
+
         const [invoiceTotals] = await this.db
             .select({
                 invoiced: sql<string>`COALESCE(SUM(${purchaseInvoices.valuePreGst}::numeric + ${purchaseInvoices.gstAmount}::numeric), 0)`,
@@ -805,7 +920,7 @@ export class VendorWorkOrderService {
         const grandTotal = round2(
             Number(itemTotals.total) > 0 ? Number(itemTotals.total) + Number(chargesTotals.total) : Number(wo.amountAfterTds ?? 0) + Number(wo.tdsAmount ?? 0)
         );
-        const totalPaymentDone = round2(paymentTotals.gross);
+        const totalPaymentDone = round2(Number(paymentTotals.gross) + Number(chequePaymentTotals.gross));
         const totalTdsDeducted = round2(paymentTotals.tds);
         const totalPaidAfterTds = round2(totalPaymentDone - totalTdsDeducted);
         const totalPiAmount = round2(invoiceTotals.invoiced);
@@ -815,7 +930,7 @@ export class VendorWorkOrderService {
 
         // Symmetric settlement: invoices must cover the VWO value AND payments must
         // match the invoices, each within CLOSURE_TOLERANCE (over- and under-side).
-        const canClose = paymentRequestsData.length === 0 && Math.abs(remainingToPay) < CLOSURE_TOLERANCE && Math.abs(remainingInvoice) < CLOSURE_TOLERANCE;
+        const canClose = remainingPayments.length === 0 && Math.abs(remainingToPay) < CLOSURE_TOLERANCE && Math.abs(remainingInvoice) < CLOSURE_TOLERANCE;
 
         return {
             canClose,
@@ -827,7 +942,7 @@ export class VendorWorkOrderService {
             totalPiAmount,
             remainingToPay,
             remainingInvoice,
-            remainingPayments: paymentRequestsData,
+            remainingPayments,
             remainingInvoices: purchaseInvoicesData,
             advancePaid,
         };
@@ -931,7 +1046,32 @@ export class VendorWorkOrderService {
             .where(eq(purchaseInvoices.vendorWorkOrderId, id))
             .orderBy(desc(purchaseInvoices.createdAt));
 
-        const totalPaymentDone = round2(paymentRequestsData.filter(pr => pr.status === "payment_done").reduce((sum, pr) => sum + Number(pr.amount || 0), 0));
+        const paidCheques = await this.db
+            .select({
+                id: paymentInstruments.id,
+                amount: paymentInstruments.amount,
+                status: paymentInstruments.status,
+                paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                partyName: paymentInstruments.favouring,
+                utrNumber: paymentInstruments.utr,
+                createdAt: paymentInstruments.createdAt,
+            })
+            .from(paymentInstruments)
+            .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+            .where(
+                and(
+                    eq(paymentInstruments.instrumentType, "Cheque"),
+                    isNull(paymentInstruments.makerRequestId),
+                    eq(instrumentChequeDetails.vendorWorkOrderId, id),
+                    notInArray(paymentInstruments.status, ["PENDING", "ACCOUNTS_FORM_REJECTED", "CANCELLED_TORN", "CANCELLED"]),
+                ),
+            )
+            .orderBy(desc(paymentInstruments.createdAt));
+
+        const totalPaymentDone = round2(
+            paymentRequestsData.filter(pr => pr.status === "payment_done").reduce((sum, pr) => sum + Number(pr.amount || 0), 0) +
+            paidCheques.reduce((sum, cheque) => sum + Number(cheque.amount || 0), 0)
+        );
 
         const totalTdsDeducted = round2(paymentRequestsData.filter(pr => pr.status === "payment_done").reduce((sum, pr) => sum + Number(pr.actualTdsDeducted || 0), 0));
 
@@ -964,7 +1104,21 @@ export class VendorWorkOrderService {
             closedBy: wo.closedBy,
             closedByName,
             closureNote: wo.closureNote,
-            paymentRequests: paymentRequestsData,
+            paymentRequests: [
+                ...paymentRequestsData,
+                ...paidCheques.map(cheque => ({
+                    id: cheque.id,
+                    requestNo: `CHQ-${cheque.id}`,
+                    partyName: cheque.partyName,
+                    amount: cheque.amount,
+                    status: "payment_done",
+                    paymentMode: "CHEQUE",
+                    paymentAgainst: cheque.paymentAgainst,
+                    utrNumber: cheque.utrNumber,
+                    actualTdsDeducted: "0",
+                    createdAt: cheque.createdAt,
+                })),
+            ],
             purchaseInvoices: purchaseInvoicesData,
         };
     }
@@ -1019,41 +1173,92 @@ export class VendorWorkOrderService {
         if (!wo) throw new NotFoundException("Vendor Work Order not found");
 
         const created: any[] = [];
-        for (const item of items) {
-            const invoiceNo = (item.invoiceNo ?? "").toString().trim();
-            if (!invoiceNo) {
-                throw new BadRequestException("Invoice number is required for every purchase invoice");
-            }
+        await this.db.transaction(async tx => {
+            for (const item of items) {
+                const invoiceNo = (item.invoiceNo ?? "").toString().trim();
+                if (!invoiceNo) {
+                    throw new BadRequestException("Invoice number is required for every purchase invoice");
+                }
+                const invoiceDate = (item.invoiceDate ?? "").toString().trim();
+                if (!invoiceDate) {
+                    throw new BadRequestException("Invoice date is required for every purchase invoice");
+                }
 
-            const duplicate = await this.db
-                .select({ id: purchaseInvoices.id })
-                .from(purchaseInvoices)
-                .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
-                .limit(1)
-                .then(rows => rows[0]);
-            if (duplicate) {
-                throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
-            }
+                const duplicate = await tx
+                    .select({ id: purchaseInvoices.id })
+                    .from(purchaseInvoices)
+                    .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
+                    .limit(1)
+                    .then(rows => rows[0]);
+                if (duplicate) {
+                    throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
+                }
 
-            const pi = (
-                await this.db
-                    .insert(purchaseInvoices)
-                    .values({
-                        projectId: wo.projectId,
-                        vendorWorkOrderId: id,
-                        invoiceNo,
-                        category: item.category ?? wo.category ?? null,
-                        partyName: item.partyName ?? wo.sellerName ?? null,
-                        valuePreGst: item.valuePreGst?.toString(),
-                        gstAmount: item.gstAmount?.toString(),
-                        invoiceDate: item.invoiceDate,
-                        invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
-                        uploadedBy: userId,
-                    })
-                    .returning()
-            )[0];
-            created.push(pi);
-        }
+                const pi = (
+                    await tx
+                        .insert(purchaseInvoices)
+                        .values({
+                            projectId: wo.projectId,
+                            vendorWorkOrderId: id,
+                            invoiceNo,
+                            category: item.category ?? wo.category ?? null,
+                            partyName: item.partyName ?? wo.sellerName ?? null,
+                            valuePreGst: item.valuePreGst?.toString(),
+                            gstAmount: item.gstAmount?.toString(),
+                            invoiceDate,
+                            invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
+                            uploadedBy: userId,
+                        })
+                        .returning()
+                )[0];
+
+                const valuePreGst = Number(pi.valuePreGst ?? 0);
+                const gstAmount = Number(pi.gstAmount ?? 0);
+                const totalAmount = valuePreGst + gstAmount;
+
+                if (gstAmount > 0) {
+                    await tx.insert(gst2bReco).values({
+                        projectId: pi.projectId,
+                        poId: null,
+                        vwoId: id,
+                        invoiceId: pi.id,
+                        invoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    });
+                }
+
+                await this.cashFlowService.createInTransaction(tx, {
+                    projectId: pi.projectId,
+                    eventType: "invoice_uploaded",
+                    amount: totalAmount.toFixed(2),
+                    direction: "outflow",
+                    referenceType: "purchase_invoice",
+                    referenceId: pi.id,
+                    referenceNo: invoiceNo,
+                    gstAmount: gstAmount.toFixed(2),
+                    remark: `Purchase invoice uploaded: ${invoiceNo}`,
+                    createdBy: userId,
+                });
+
+                if (gstAmount > 0) {
+                    await this.cashFlowService.createInTransaction(tx, {
+                        projectId: pi.projectId,
+                        eventType: "gst_booked",
+                        amount: gstAmount.toFixed(2),
+                        direction: "adjustment",
+                        referenceType: "purchase_invoice",
+                        referenceId: pi.id,
+                        referenceNo: invoiceNo,
+                        gstAmount: gstAmount.toFixed(2),
+                        remark: `GST @ 18% booked on invoice ${invoiceNo}`,
+                        createdBy: userId,
+                    });
+                }
+
+                created.push(pi);
+            }
+        });
 
         this.logger.info(`Bulk created ${created.length} purchase invoices for VWO #${id}`);
         return created;
@@ -1745,46 +1950,7 @@ export class VendorWorkOrderService {
     }
 
     private computeWOHash(wo: any, products: any[], extraCharges: any[] = []): string {
-        const fields = {
-            woDate: wo.woDate,
-            woNumber: wo.woNumber,
-            projectName: wo.projectName,
-            sellerName: wo.sellerName,
-            sellerAddress: wo.sellerAddress,
-            sellerGstNo: wo.sellerGstNo,
-            sellerPanNo: wo.sellerPanNo,
-            sellerMsmeNo: wo.sellerMsmeNo,
-            sellerCinNo: wo.sellerCinNo,
-            shipToName: wo.shipToName,
-            shippingAddress: wo.shippingAddress,
-            shipToGst: wo.shipToGst,
-            shipToPan: wo.shipToPan,
-            contactPersonName: wo.contactPersonName,
-            contactPersonPhone: wo.contactPersonPhone,
-            contactPersonEmail: wo.contactPersonEmail,
-            vendorContactPersonName: wo.vendorContactPersonName,
-            vendorContactPersonPhone: wo.vendorContactPersonPhone,
-            vendorContactPersonEmail: wo.vendorContactPersonEmail,
-            termsAndConditions: wo.termsAndConditions,
-            team: wo.team,
-            certRecipient: wo.certRecipient,
-            certRecipients: wo.certRecipients,
-            remarks: wo.remarks,
-            products: (products || []).map((p: any) => ({
-                description: p.description,
-                qty: p.qty,
-                rate: p.rate,
-                gstRate: p.gstRate,
-            })),
-            extraCharges: (extraCharges || []).map((c: any) => ({
-                label: c.label,
-                gstRate: c.gstRate,
-                taxableAmount: c.taxableAmount,
-                gstAmount: c.gstAmount,
-                totalAmount: c.totalAmount,
-            })),
-        };
-        return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+        return computeVendorWorkOrderContentHash(wo, products, extraCharges);
     }
 
     private async generatePdfForWO(wo: any, products: any[]): Promise<{ generated: boolean; version?: string }> {

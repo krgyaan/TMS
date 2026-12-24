@@ -275,7 +275,7 @@ export function BasicDetailView({
                                 <Badge variant="outline">{orderNatureLabel}</Badge>
                             </TableCell>
                             <TableCell className="text-sm font-medium text-muted-foreground">
-                                PO Received
+                                SAP PO Received
                             </TableCell>
                             <TableCell className="text-sm">
                                 <Badge variant={data.poReceivedStatus === "received" ? "default" : "secondary"}>

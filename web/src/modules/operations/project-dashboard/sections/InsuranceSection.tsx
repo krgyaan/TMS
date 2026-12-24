@@ -3,32 +3,32 @@ import { createActionColumnRenderer } from "@/components/data-grid/renderers/Act
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { useProjectInsurancePolicies } from "@/hooks/api/useProjectInsurance";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
-import { useAuth } from "@/contexts/AuthContext";
-import { projectMasterService } from "@/services/api/projects-master.service";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { formatDate } from "@/hooks/useFormatedDate";
 import type { InsurancePolicyRow } from "@/modules/insurance/helpers/insurance.types";
 import type { ColDef } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { Eye, Plus, RefreshCcw } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
     CATEGORY_NAMES,
     PROJECT_INSURANCE_CATEGORIES,
     TOTAL_CATEGORIES,
     type InsuranceChecklistRow,
 } from "../helpers/projectInsurance.types";
+import { isBlockingOverviewError } from "../helpers/overviewDisplay";
+import {
+    WorkspaceSectionHeader,
+    WorkspaceSectionLoading,
+    WorkspaceSectionQueryFallback,
+    WorkspaceStaleAlert,
+} from "../workspace/WorkspaceSectionState";
+import { WCPolicyRequirementSwitch } from "../workspace/WCPolicyGate";
 
 const STATUS_BADGE_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline" | "success"> = {
     Active: "success",
@@ -56,62 +56,24 @@ function getRowStatus(row: InsuranceChecklistRow): string {
 
 export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId }) => {
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
-    const { user } = useAuth();
-    const canToggle = user?.role?.name === "Admin" || user?.role?.name === "Super User";
 
-    const { data, isLoading } = useProjectInsurancePolicies(projectId ?? 0);
-    const { data: overview } = useProjectOverview(projectId!);
-    const insuranceRequired = overview?.project?.insuranceRequired ?? true;
-    const insuranceRequiredRemark = overview?.project?.insuranceRequiredRemark ?? "";
-
-    const [remarkOpen, setRemarkOpen] = useState(false);
-    const [pendingValue, setPendingValue] = useState<boolean | null>(null);
-    const [remark, setRemark] = useState(insuranceRequiredRemark);
-    const [saving, setSaving] = useState(false);
+    const { data, isLoading, isError, error, refetch } = useProjectInsurancePolicies(projectId ?? 0);
+    const {
+        data: overview,
+        isError: isOverviewError,
+        error: overviewError,
+    } = useProjectOverview(projectId!);
+    const overviewBlocking =
+        isOverviewError &&
+        (isBlockingOverviewError(overviewError) || !overview);
+    const insuranceRequired = overviewBlocking
+        ? true
+        : overview?.project?.insuranceRequired ?? true;
+    const insuranceRequiredRemark = overviewBlocking
+        ? ""
+        : overview?.project?.insuranceRequiredRemark ?? "";
 
     const policies = useMemo(() => data ?? [], [data]);
-
-    const handleToggle = async (checked: boolean) => {
-        if (!projectId) return;
-        if (!checked) {
-            setPendingValue(false);
-            setRemarkOpen(true);
-            return;
-        }
-        setSaving(true);
-        try {
-            await projectMasterService.update(projectId, {
-                insuranceRequired: true,
-                insuranceRequiredRemark: null,
-            });
-            await queryClient.invalidateQueries({ queryKey: ["projectOverview", projectId] });
-            toast.success("Insurance requirement enabled");
-        } catch {
-            toast.error("Failed to update insurance requirement");
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handleRemarkConfirm = async () => {
-        if (!projectId || pendingValue === null) return;
-        setSaving(true);
-        try {
-            await projectMasterService.update(projectId, {
-                insuranceRequired: false,
-                insuranceRequiredRemark: remark || null,
-            });
-            await queryClient.invalidateQueries({ queryKey: ["projectOverview", projectId] });
-            setRemarkOpen(false);
-            setPendingValue(null);
-            toast.success("Insurance requirement disabled");
-        } catch {
-            toast.error("Failed to update insurance requirement");
-        } finally {
-            setSaving(false);
-        }
-    };
 
     const checklistRows = useMemo<InsuranceChecklistRow[]>(() =>
         CATEGORY_NAMES.map(categoryName => ({
@@ -275,55 +237,65 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
     if (!projectId) return null;
 
     if (isLoading) {
+        return <WorkspaceSectionLoading rows={5} />;
+    }
+
+    if (isError && (!data || isBlockingOverviewError(error))) {
         return (
-            <Card>
-                <CardHeader className="pb-4">
-                    <Skeleton className="h-6 w-48" />
-                    <Skeleton className="h-4 w-32" />
-                </CardHeader>
-                <CardContent>
-                    <Skeleton className="h-48 w-full rounded-lg" />
-                </CardContent>
-            </Card>
+            <WorkspaceSectionQueryFallback
+                title="Insurance"
+                description="Project insurance checklist and policies"
+                error={error}
+                onRetry={() => void refetch()}
+            />
         );
     }
 
     return (
         <Card>
             <CardHeader className="pb-4">
-                <div className="flex items-center justify-between gap-2">
-                    <div>
-                        <CardTitle className="text-base font-semibold">Insurance</CardTitle>
-                        <CardDescription>
-                            {coveredCount} of {TOTAL_CATEGORIES} insurance types covered
-                        </CardDescription>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        {canToggle && (
-                            <div className="flex items-center gap-2 border rounded-md px-3 py-1.5">
-                                <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-                                    WC Policy Required
-                                </span>
-                                <Switch
-                                    checked={insuranceRequired}
-                                    onCheckedChange={handleToggle}
-                                    disabled={saving}
-                                />
-                            </div>
-                        )}
-                        <Badge variant={coveredCount === TOTAL_CATEGORIES ? "success" : "secondary"}>
-                            {coveredCount}/{TOTAL_CATEGORIES}
-                        </Badge>
-                        <CardAction>
-                            <Button size="sm" variant="default" onClick={() => navigate(paths.operations.raiseProjectInsuranceForm(projectId))}>
+                <WorkspaceSectionHeader
+                    title="Insurance"
+                    description={`${coveredCount} of ${TOTAL_CATEGORIES} insurance types covered`}
+                    actions={
+                        <>
+                            <WCPolicyRequirementSwitch
+                                projectId={projectId}
+                                insuranceRequired={insuranceRequired}
+                                insuranceRequiredRemark={insuranceRequiredRemark}
+                                disabled={overviewBlocking}
+                            />
+                            <Badge
+                                variant={
+                                    coveredCount === TOTAL_CATEGORIES
+                                        ? "success"
+                                        : "secondary"
+                                }
+                            >
+                                {coveredCount}/{TOTAL_CATEGORIES}
+                            </Badge>
+                            <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                    navigate(
+                                        paths.operations.raiseProjectInsuranceForm(
+                                            projectId,
+                                        ),
+                                    )
+                                }
+                            >
                                 <Plus className="mr-1.5 h-4 w-4" />
                                 Add Insurance
                             </Button>
-                        </CardAction>
-                    </div>
-                </div>
+                        </>
+                    }
+                />
             </CardHeader>
-            <CardContent className="pt-0">
+            <CardContent className="space-y-4 pt-0">
+                {isError && (
+                    <WorkspaceStaleAlert onRetry={() => void refetch()} />
+                )}
                 <DataTable
                     data={checklistRows}
                     columnDefs={insuranceColumns}
@@ -332,33 +304,6 @@ export const InsuranceSection: React.FC<InsuranceSectionProps> = ({ projectId })
                     }}
                 />
             </CardContent>
-
-            <Dialog open={remarkOpen} onOpenChange={(open) => {
-                if (!open) { setRemarkOpen(false); setPendingValue(null); setRemark(insuranceRequiredRemark); }
-            }}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Disable WC Policy Requirement</DialogTitle>
-                        <DialogDescription>
-                            Disabling this will allow PO, VWO, and payment requests without an active WC insurance policy. Please provide a remark.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Input
-                        placeholder="Reason for disabling WC policy requirement (optional)"
-                        value={remark}
-                        onChange={(e) => setRemark(e.target.value)}
-                        maxLength={500}
-                    />
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => { setRemarkOpen(false); setPendingValue(null); setRemark(insuranceRequiredRemark); }}>
-                            Cancel
-                        </Button>
-                        <Button onClick={handleRemarkConfirm} disabled={saving}>
-                            {saving ? "Saving..." : "Confirm"}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </Card>
     );
 };

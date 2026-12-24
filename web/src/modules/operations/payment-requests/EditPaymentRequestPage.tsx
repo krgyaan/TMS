@@ -12,15 +12,22 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
 import { useBeneficiaries, useCreateBeneficiary, usePaymentRequestDetails, useUpdatePaymentRequest } from "@/hooks/api/useProjectPaymentRequests";
+import { handleQueryError } from "@/lib/react-query";
 import { PaymentAgainstField } from "./components/PaymentAgainstField";
+import { ChequeForm } from "@/modules/tendering/emds-tenderfees/components/ChequeForm";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Building2, Landmark, Loader2, Plus, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { mapPaymentRequestFormToUpdateDTO } from "./helpers/paymentRequest.mapper";
-import { paymentRequestFormSchema, type PaymentRequestFormValues } from "./helpers/paymentRequest.schema";
+import {
+    defaultChequeValues,
+    normalizeChequeFormValues,
+    paymentRequestFormSchema,
+    type PaymentRequestFormValues,
+} from "./helpers/paymentRequest.schema";
 
 export default function EditPaymentRequestPage() {
     const navigate = useNavigate();
@@ -36,6 +43,7 @@ export default function EditPaymentRequestPage() {
 
     const [isAddBeneficiaryOpen, setIsAddBeneficiaryOpen] = useState(false);
     const [newBeneficiary, setNewBeneficiary] = useState({ name: "", accountNumber: "", ifsc: "", bankName: "" });
+    const syncedBeneficiaryIdRef = useRef("");
 
     const form = useForm<PaymentRequestFormValues>({
         resolver: zodResolver(paymentRequestFormSchema) as any,
@@ -53,14 +61,18 @@ export default function EditPaymentRequestPage() {
             paymentAgainst: "",
             poFile: [],
             remark: "",
+            cheque: { ...defaultChequeValues },
         },
     });
 
     useEffect(() => {
         if (paymentRequest) {
+            // Remember which beneficiary the form was loaded with so simply opening
+            // the page does not overwrite the saved bank details with master data.
+            syncedBeneficiaryIdRef.current = paymentRequest.beneficiaryId ? String(paymentRequest.beneficiaryId) : "";
             form.reset({
-                selectedBeneficiaryId: "",
-                paymentMode: (paymentRequest.paymentMode as "BANK_TRANSFER" | "PORTAL") || "BANK_TRANSFER",
+                selectedBeneficiaryId: paymentRequest.beneficiaryId ? String(paymentRequest.beneficiaryId) : "",
+                paymentMode: (paymentRequest.paymentMode as "BANK_TRANSFER" | "PORTAL" | "CHEQUE") || "BANK_TRANSFER",
                 portalLink: paymentRequest.portalLink || "",
                 selectedPoId: paymentRequest.purchaseOrderId ? String(paymentRequest.purchaseOrderId) : "",
                 selectedVwoId: paymentRequest.vendorWorkOrderId ? String(paymentRequest.vendorWorkOrderId) : "",
@@ -72,6 +84,7 @@ export default function EditPaymentRequestPage() {
                 paymentAgainst: paymentRequest.paymentAgainst || "",
                 poFile: paymentRequest.poFile ? [paymentRequest.poFile] : [],
                 remark: paymentRequest.remark || "",
+                cheque: normalizeChequeFormValues(paymentRequest.chequeDetails),
             });
         }
     }, [paymentRequest, form]);
@@ -81,8 +94,11 @@ export default function EditPaymentRequestPage() {
 
     useEffect(() => {
         if (!selectedBeneficiaryId || !beneficiaries) return;
+        // Only mirror the master when the user actually picks a beneficiary.
+        if (selectedBeneficiaryId === syncedBeneficiaryIdRef.current) return;
         const ben = beneficiaries.find((b: any) => String(b.id) === selectedBeneficiaryId);
         if (!ben) return;
+        syncedBeneficiaryIdRef.current = selectedBeneficiaryId;
         form.setValue("partyName", ben.name || "");
         form.setValue("accountNumber", ben.accountNumber || "");
         form.setValue("bankName", ben.bankName || "");
@@ -91,7 +107,7 @@ export default function EditPaymentRequestPage() {
 
     const beneficiaryOptions = (beneficiaries || []).map((b: any) => ({
         id: String(b.id),
-        name: `${b.name} (${b.account_number})`,
+        name: `${b.name} (${b.accountNumber})`,
     }));
 
     const handleAddBeneficiary = async () => {
@@ -112,8 +128,8 @@ export default function EditPaymentRequestPage() {
             await updateMutation.mutateAsync({ id: prId, data });
             toast.success("Payment Request updated successfully.");
             navigate(paths.operations.projectDashboard(projectId));
-        } catch {
-            toast.error("Failed to update payment request.");
+        } catch (err) {
+            toast.error(handleQueryError(err));
         }
     };
 
@@ -163,7 +179,7 @@ export default function EditPaymentRequestPage() {
                             <h3 className="text-lg font-semibold">Payment Mode</h3>
                             <RadioGroup
                                 value={paymentMode}
-                                onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL")}
+                                onValueChange={(v) => form.setValue("paymentMode", v as "BANK_TRANSFER" | "PORTAL" | "CHEQUE")}
                                 className="flex gap-6"
                             >
                                 <div className="flex items-center gap-2">
@@ -173,6 +189,10 @@ export default function EditPaymentRequestPage() {
                                 <div className="flex items-center gap-2">
                                     <RadioGroupItem value="PORTAL" id="pay-on-portal" />
                                     <Label htmlFor="pay-on-portal" className="cursor-pointer">Pay on Portal</Label>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <RadioGroupItem value="CHEQUE" id="payment-cheque" />
+                                    <Label htmlFor="payment-cheque" className="cursor-pointer">Cheque</Label>
                                 </div>
                             </RadioGroup>
 
@@ -279,8 +299,12 @@ export default function EditPaymentRequestPage() {
                                 </div>
                             )}
 
+                            {paymentMode === "CHEQUE" && (
+                                <ChequeForm prefix="cheque" showAmount={false} />
+                            )}
+
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <FieldWrapper control={form.control} name="amount" label={<>Amount <span className="text-destructive">*</span></>}>
+                                <FieldWrapper control={form.control} name="amount" label={<>{paymentMode === "CHEQUE" ? "Cheque Amount" : "Amount"} <span className="text-destructive">*</span></>}>
                                     {(field) => (
                                         <Input
                                             type="number"
@@ -296,7 +320,15 @@ export default function EditPaymentRequestPage() {
 
                         <div className="border rounded-lg border-dashed p-4 space-y-4">
                             <h3 className="text-lg font-semibold">Payment Details</h3>
-                            <PaymentAgainstField control={form.control} projectId={projectId} />
+                            <PaymentAgainstField
+                                control={form.control}
+                                projectId={projectId}
+                                currentPaymentAgainst={paymentRequest?.paymentAgainst}
+                                existingRequestPoId={paymentRequest?.purchaseOrderId}
+                                existingRequestVwoId={paymentRequest?.vendorWorkOrderId}
+                                existingRequestAmount={Number(paymentRequest?.amount) || 0}
+                                existingRequestStatus={paymentRequest?.status}
+                            />
                         </div>
 
                         <div className="flex items-end justify-end">

@@ -52,10 +52,17 @@ export const PAYMENT_AGAINST_LABELS: Record<string, string> = {
     bt: 'Bank Transfer',
     pop: 'Pay On Portal',
     bg: 'Bank Guarantee',
-    sb: 'Surity Bond',
+    sb: 'Surety Bond',
+    surety_bond: 'Surety Bond',
     fdr: 'Fixed Deposit Receipt',
     sd_vendor: 'Security Deposit - Vendor',
     sd_landlord: 'Security Deposit - Landlord',
+};
+
+export const PAYMENT_MODE_LABELS: Record<string, string> = {
+    BANK_TRANSFER: "Bank Transfer",
+    PORTAL: "Pay on Portal",
+    CHEQUE: "Cheque",
 };
 
 export const STATUS_CONFIG: Record<string, { label: string; color: string }> = {

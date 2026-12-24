@@ -5,10 +5,10 @@ import { openwaConfig } from "../../config/openwa.config";
 import { OpenwaService } from "../../openwa/openwa.service";
 import { WhatsappJidResolver } from "../notifications/helpers/whatsapp-jid.resolver";
 import { PublicLinkService } from "../public-notifications/public-link.service";
-import { OperationNotificationService, WoBasicDetailsCreatedData, WoBasicDetailsRevisedData } from "./operation-notification.service";
+import { OperationNotificationSender, WoBasicDetailsCreatedData, WoBasicDetailsRevisedData } from "./operation-notification.service";
 
-describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender.notifyWoBasicDetailsCreated", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let buildUrl: jest.Mock;
     let dryRun: boolean;
@@ -28,7 +28,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: {} },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -44,7 +44,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends the WO basic details message to the WORKORDER group with a short URL", async () => {
@@ -108,17 +108,17 @@ describe("OperationNotificationService.notifyWoBasicDetailsCreated", () => {
         expect(text).toContain("- Value (preGST): N/A");
     });
 
-    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+    it("delegates to the gateway when OPENWA_DRY_RUN is enabled (gateway handles dry-run)", async () => {
         dryRun = true;
 
         await service.notifyWoBasicDetailsCreated(baseData);
 
-        expect(sendText).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenCalledTimes(1);
     });
 });
 
-describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender.notifyWoBasicDetailsUpdated", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let buildUrl: jest.Mock;
     let dryRun: boolean;
@@ -138,7 +138,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: {} },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -154,7 +154,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends the update message to the WORKORDER group with a short URL", async () => {
@@ -183,17 +183,17 @@ describe("OperationNotificationService.notifyWoBasicDetailsUpdated", () => {
         expect(text).not.toContain("click here to view full details");
     });
 
-    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+    it("delegates to the gateway when OPENWA_DRY_RUN is enabled (gateway handles dry-run)", async () => {
         dryRun = true;
 
         await service.notifyWoBasicDetailsUpdated(baseData);
 
-        expect(sendText).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenCalledTimes(1);
     });
 });
 
-describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender.notifyWoBasicDetailsRevised", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let buildUrl: jest.Mock;
     let dryRun: boolean;
@@ -215,7 +215,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: {} },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -231,7 +231,7 @@ describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends the revise message with revision number and notes", async () => {
@@ -257,17 +257,17 @@ describe("OperationNotificationService.notifyWoBasicDetailsRevised", () => {
         expect(text).toContain("- Notes: N/A");
     });
 
-    it("does not send when OPENWA_DRY_RUN is enabled", async () => {
+    it("delegates to the gateway when OPENWA_DRY_RUN is enabled (gateway handles dry-run)", async () => {
         dryRun = true;
 
         await service.notifyWoBasicDetailsRevised(baseData);
 
-        expect(sendText).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenCalledTimes(1);
     });
 });
 
-describe("OperationNotificationService payment request notifications", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender payment request notifications", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let dryRun: boolean;
 
@@ -296,7 +296,7 @@ describe("OperationNotificationService payment request notifications", () => {
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: db },
                 { provide: WhatsappJidResolver, useValue: { toJid: jest.fn() } },
@@ -312,7 +312,7 @@ describe("OperationNotificationService payment request notifications", () => {
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("sends newly routed categories to the PAYMENTS group", async () => {
@@ -363,8 +363,8 @@ describe("OperationNotificationService payment request notifications", () => {
     });
 });
 
-describe("OperationNotificationService PO POVWO Group & TL Decision notifications", () => {
-    let service: OperationNotificationService;
+describe("OperationNotificationSender PO POVWO Group & TL Decision notifications", () => {
+    let service: OperationNotificationSender;
     let sendText: jest.Mock;
     let toJid: jest.Mock;
     let buildAppShortUrl: jest.Mock;
@@ -390,7 +390,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                OperationNotificationService,
+                OperationNotificationSender,
                 { provide: OpenwaService, useValue: { sendText } },
                 { provide: DRIZZLE, useValue: db },
                 { provide: WhatsappJidResolver, useValue: { toJid } },
@@ -406,7 +406,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
             ],
         }).compile();
 
-        service = module.get(OperationNotificationService);
+        service = module.get(OperationNotificationSender);
     });
 
     it("notifyPoCreated routes only to GROUPS.POVWO with shortened PDF approval URL", async () => {
@@ -494,7 +494,10 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
         expect(sendText).toHaveBeenCalledTimes(1);
         const [, textWithTds, mentionsWithTds] = sendText.mock.calls[0];
         expect(mentionsWithTds).toEqual(["917042977096@c.us"]);
-        expect(textWithTds).toContain("After TCS (1%): ₹44460.00");
+        // TDS is only set when Accounts approves, so the TL handoff must ignore
+        // any values passed in rather than rendering a TDS/TCS line.
+        expect(textWithTds).not.toContain("After TDS");
+        expect(textWithTds).not.toContain("After TCS");
     });
 
     it("notifyPoTlDecision (Reject & Edit Requested) notifies only GROUPS.POVWO with field feedback", async () => {
@@ -680,7 +683,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
                 "",
                 "Amount: ₹125000.00",
                 "",
-                "After TCS (2%): ₹122500.00",
+                "After TDS (2%): ₹122500.00",
                 "Party: Acme Traders",
                 "",
                 "View in TMS: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
@@ -700,7 +703,7 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*PO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Incorrect TDS category");
     });
 
@@ -745,7 +748,65 @@ describe("OperationNotificationService PO POVWO Group & TL Decision notification
 
         expect(sendText).toHaveBeenCalledTimes(1);
         expect(sendText.mock.calls[0][0]).toBe(GROUPS.POVWO);
-        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected*");
+        expect(sendText.mock.calls[0][1]).toContain("*WO Rejected by Rahul Sharma*");
         expect(sendText.mock.calls[0][1]).toContain("Missing GSTIN");
+    });
+
+    it("notifyPoUpdated and notifyVwoUpdated use approval-style spacing and include amounts", async () => {
+        await service.notifyPoUpdated({
+            purchaseOrderId: 42,
+            poNumber: "PO/2026/0042",
+            sellerName: "Acme Traders",
+            projectName: "Solar Plant",
+            grandTotal: "125000.00",
+            updatedBy: 1,
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [poGroup, poText] = sendText.mock.calls[0];
+        expect(poGroup).toBe(GROUPS.POVWO);
+        expect(poText).toBe(
+            [
+                "*PO Updated — TL Approval Required* @Rahul Sharma",
+                "",
+                "PO No: PO/2026/0042",
+                "",
+                "Vendor: Acme Traders",
+                "Project: Solar Plant",
+                "",
+                "Grand Total: ₹125000.00",
+                "",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fpo%2F42%2Fapproval",
+            ].join("\n")
+        );
+
+        sendText.mockClear();
+
+        await service.notifyVwoUpdated({
+            vendorWorkOrderId: 99,
+            woNumber: "VE/Solar_Plant/2627/WO0099",
+            sellerName: "Acme Contractors",
+            projectName: "Solar Plant",
+            grandTotal: "250000.00",
+            updatedBy: 1,
+        });
+
+        expect(sendText).toHaveBeenCalledTimes(1);
+        const [woGroup, woText] = sendText.mock.calls[0];
+        expect(woGroup).toBe(GROUPS.POVWO);
+        expect(woText).toBe(
+            [
+                "*WO Updated — TL Approval Required* @Rahul Sharma",
+                "",
+                "WO No: VE/Solar_Plant/2627/WO0099",
+                "",
+                "Vendor: Acme Contractors",
+                "Project: Solar Plant",
+                "",
+                "Grand Total: ₹250000.00",
+                "",
+                "Review PDF & Approve: https://tms.example.com/n/short?to=%2Foperations%2Fwo%2F99%2Fapproval",
+            ].join("\n")
+        );
     });
 });

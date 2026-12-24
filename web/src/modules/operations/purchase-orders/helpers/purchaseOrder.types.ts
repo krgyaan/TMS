@@ -1,10 +1,15 @@
 export interface TermRow {
+    /** Stable key for the fixed PO terms template. Absent on legacy POs. */
+    key?: string;
     field: string;
+    /** Display value used by the PO preview and PDF. */
     value: string;
+    /** Selected labels for multi-value terms such as invoice documents. */
+    values?: string[];
 }
 
 export interface CreatePurchaseOrderDTO {
-    tenderId: number;
+    tenderId: number | null;
     projectId?: number;
     projectName?: string;
     poType?: string;
@@ -85,6 +90,12 @@ export interface SellerPersonOption {
     mobile?: string | null;
 }
 
+export interface CreateSellerPersonDTO {
+    name: string;
+    mobile?: string;
+    email?: string;
+}
+
 export interface SellerGstOption {
     id: number;
     gstNo?: string | null;
@@ -105,18 +116,17 @@ export interface PurchaseOrderRow {
     id: number;
     projectId: number;
     projectName?: string;
+    projectCode?: string | null;
     poNumber: string;
     sellerOrganizationId?: number;
     sellerGstId?: number;
     vendorPersonId?: number;
     shipToPartyId?: number;
     sellerName: string;
-    sellerEmail?: string;
-    sellerAddress?: string;
     sellerGstNo?: string;
-    sellerPanNo?: string;
-    sellerMsmeNo?: string;
-    sellerCinNo?: string;
+    vendorContactPersonName?: string;
+    vendorContactPersonPhone?: string;
+    vendorContactPersonEmail?: string;
     shipToName: string;
     shippingAddress: string;
     shipToGst?: string;
@@ -159,7 +169,11 @@ export interface SubmitTlApprovalDTO {
 export interface SetTdsDTO {
     approve: boolean;
     tdsPercentage?: number;
+    tdsSection?: string;
     remark?: string;
+    vendorAdditions?: { emails: string[]; numbers: string[] };
+    /** Admin-only: force rejection even when a payment is done or an invoice exists. */
+    overrideReject?: boolean;
 }
 
 export interface UpdatePurchaseOrderDTO {

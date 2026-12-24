@@ -554,13 +554,13 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                             <SelectField
                                 control={form.control}
                                 name="poReceivedStatus"
-                                label="PO Received *"
+                                label="SAP PO Received *"
                                 options={[
                                     { value: "received", label: "Received" },
                                     { value: "not_received", label: "Not Received" },
                                     { value: "not_applicable", label: "Not Applicable" },
                                 ]}
-                                placeholder="Select PO status"
+                                placeholder="Select SAP PO status"
                             />
 
                             {watchPoReceivedStatus === "received" && (

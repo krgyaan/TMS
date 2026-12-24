@@ -27,6 +27,9 @@ const ImprestVoucherViewPage = lazy(() => import("@/modules/imprest/VoucherViewP
 const Shared_MakerRequests = lazy(() => import("@/modules/shared/maker-requests/MyMakerRequests"));
 const MakerRequestCreatePage = lazy(() => import("@/modules/shared/maker-requests/CreateMakerRequestPage"));
 
+// Item Entry & Management
+const Shared_ItemEntry = lazy(() => import("@/modules/shared/item-entry/ItemEntryPage"));
+
 export default function SharedRoutes() {
     return (
         <Routes>
@@ -85,6 +88,16 @@ export default function SharedRoutes() {
                 }
             />
             <Route path="maker-requests/create" element={<RouteWrapper><MakerRequestCreatePage /></RouteWrapper>} />
+
+            {/* Item Entry & Management Routes */}
+            <Route
+                path="item-entry"
+                element={
+                    <RouteWrapper permission={{ module: "shared.item-entry", action: "read" }}>
+                        <Shared_ItemEntry />
+                    </RouteWrapper>
+                }
+            />
         </Routes>
     );
 }

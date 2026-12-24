@@ -19,7 +19,7 @@ export class TeamLeaderPerformanceController {
 
     @Get("context")
     @CanRead("performance.team-leader")
-    async getContext(@Query() query: unknown) {
+    getContext(@Query() query: unknown) {
         const parsed = PerformanceQuerySchema.parse(query);
         return this.teamLeaderPerformanceService.getContext(parsed);
     }

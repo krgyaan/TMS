@@ -11,6 +11,7 @@ import { DemandDraftForm } from './DemandDraftForm';
 import { BankGuaranteeForm } from './BankGuaranteeForm';
 import { FdrForm } from './FdrForm';
 import { ChequeForm } from './ChequeForm';
+import { SuretyBondForm } from './SuretyBondForm';
 
 export type RequestType = 'TMS' | 'OTHER_THAN_TMS' | 'OTHER_THAN_TENDER' | 'OLD_ENTRY';
 
@@ -96,6 +97,8 @@ export function PaymentSection({
             setAmountAndPurpose(`${purpose}.details.btAmount`, `${purpose}.details.btPurpose`);
         } else if (selectedMode === 'PORTAL' || selectedMode === 'POP') {
             setAmountAndPurpose(`${purpose}.details.portalAmount`, `${purpose}.details.portalPurpose`);
+        } else if (selectedMode === 'SURETY_BOND' || selectedMode === 'SB') {
+            setAmountAndPurpose(`${purpose}.details.sbAmount`, `${purpose}.details.sbPurpose`);
         } 
         // else if (selectedMode === 'CHEQUE') {
         //     setAmountAndPurpose(`${purpose}.details.chequeAmount`, `${purpose}.details.chequePurpose`);
@@ -168,7 +171,6 @@ export function PaymentSection({
                 control={control}
                 name={`${purpose}.mode`}
                 label={required ? 'Select Payment Mode *' : 'Select Payment Mode (optional)'}
-                description={required ? undefined : 'Leave blank if the EMD is provided as a Surety Bond.'}
             >
                 {() => (
                     <RadioGroup
@@ -201,6 +203,7 @@ export function PaymentSection({
                     {selectedMode === 'BG' && <BankGuaranteeForm amount={isEditMode ? undefined : amount} prefix={prefix} readOnly={!isEditMode && amount > 0} tenderId={tenderId} />}
                     {selectedMode === 'FDR' && <FdrForm amount={isEditMode ? undefined : amount} prefix={prefix} readOnly={!isEditMode && amount > 0} />}
                     {selectedMode === 'CHEQUE' && <ChequeForm prefix={prefix} readOnly={!isEditMode && amount > 0} />}
+                    {(selectedMode === 'SURETY_BOND' || selectedMode === 'SB') && <SuretyBondForm amount={isEditMode ? undefined : amount} prefix={prefix} readOnly={!isEditMode && amount > 0} />}
                 </div>
             )}
         </div>

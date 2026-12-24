@@ -8,18 +8,18 @@ export interface CreateSaleInvoiceDTO {
     billingCustomerName: string;
     billingAddress: string;
     billingGst?: string;
+    billingPin?: string;
     billingStateName?: string;
     billingPlaceOfSupply?: string;
     billingContactPerson?: string;
     billingPhone?: string;
     billingEmail?: string;
     billingPanNo?: string;
-    billingMsmeNo?: string;
-    billingCinNo?: string;
     billingAddressId?: number | null;
     shippingCustomerName: string;
     shippingAddress: string;
     shippingGst?: string;
+    shippingPin?: string;
     shippingStateName?: string;
     shippingPlaceOfSupply?: string;
     shippingContactPerson?: string;
@@ -33,9 +33,6 @@ export interface CreateSaleInvoiceDTO {
     dispatchFromGst?: string;
     dispatchVehicleNo?: string;
     dispatchLrNo?: string;
-    dispatchToName?: string;
-    dispatchToAddress?: string;
-    dispatchToGst?: string;
     freight?: number;
     otherCharges?: number;
     roundOff?: number;
@@ -44,8 +41,13 @@ export interface CreateSaleInvoiceDTO {
 }
 
 export interface SaleInvoiceItemDTO {
+    id?: number;
     lineItemSrNo: number;
-    purchaseOrderProductId: number;
+    purchaseOrderProductId?: number | null;
+    inventoryId?: number | null;
+    inventoryQuantity?: number | null;
+    inventoryUnit?: string | null;
+    conversionFactor?: number;
     srNo?: number;
     itemDescription: string;
     qty: number;
@@ -58,28 +60,67 @@ export interface SaleInvoiceItemDTO {
 
 export interface ProjectInventoryItem {
     id: number;
+    inventoryId?: number;
+    purchaseOrderProductId?: number | null;
     poId: number;
     poNumber: string;
+    warehouseName?: string | null;
+    warehouseType?: string | null;
     description: string;
+    itemCode: string | null;
     hsnSac: string | null;
     unit: string;
     qty: number;
     rate: number;
     gstRate: number;
-    invoicedQty: number;
+    invoicedQty?: number;
     remainingQty: number;
+    availableQty?: number;
 }
 
 export type SaleInvoiceStatus =
-    | "oe_request"
-    | "draft"
+    | "tl_pending"
     | "changes_requested"
-    | "approved"
-    | "invoiced"
+    | "accounts_pending"
+    | "draft"
+    | "e_invoiced"
+    | "cancelled"
     | "credit_note"
     | "payment_received"
     | "completed"
     | "rejected";
+
+export interface SaleInvoiceApprovalView {
+    id: number;
+    projectId?: number | null;
+    invoiceNumber?: string | null;
+    invoiceDate?: string | null;
+    status?: string | null;
+    tlStatus?: number | null;
+    tlComment?: string | null;
+    tlFeedback?: unknown;
+    accountsApprovalRemark?: string | null;
+    canTlApprove?: boolean;
+    raisedByName?: string | null;
+    billingCustomerName?: string | null;
+    billingAddress?: string | null;
+    billingGst?: string | null;
+    billingEmail?: string | null;
+    billingPhone?: string | null;
+    shippingCustomerName?: string | null;
+    shippingAddress?: string | null;
+    remarks?: string | null;
+    totalPreGst?: string | number | null;
+    totalGst?: string | number | null;
+    grandTotal?: string | number | null;
+    generatedPdfVersions?: Record<string, { path: string; hash: string }> | null;
+    items?: Array<{
+        itemDescription?: string | null;
+        quantity?: string | number | null;
+        rate?: string | number | null;
+        gstRate?: string | number | null;
+    }>;
+}
 
 export interface SaleInvoiceRow {
     id: number;
@@ -91,8 +132,6 @@ export interface SaleInvoiceRow {
     billingGst?: string;
     billingEmail?: string;
     billingPanNo?: string;
-    billingMsmeNo?: string;
-    billingCinNo?: string;
     shippingCustomerName: string;
     shippingAddress: string;
     shippingGst?: string;
@@ -106,6 +145,12 @@ export interface SaleInvoiceRow {
     transporterId?: number | null;
     transporterDetails?: { name?: string; phone?: string; gstNo?: string; address?: string } | null;
     status: string;
+    tlStatus?: number;
+    tlComment?: string | null;
+    accountsApprovalRemark?: string | null;
+    approvedBy?: number | null;
+    approvedAt?: string | null;
+    canTlApprove?: boolean;
     raisedBy: string;
     createdAt: string;
     remarks?: string;
@@ -115,23 +160,29 @@ export interface SaleInvoiceRow {
     dispatchFromGst?: string;
     dispatchVehicleNo?: string;
     dispatchLrNo?: string;
-    dispatchToName?: string;
-    dispatchToAddress?: string;
-    dispatchToGst?: string;
 }
 
 export interface SaleInvoiceListRow {
     id: number;
     projectId: number;
+    projectName: string;
+    projectCode: string;
     invoiceNumber: string;
     invoiceDate: string;
     billingCustomerName: string;
+    billingGst?: string | null;
+    billingContactPerson?: string | null;
+    billingPhone?: string | null;
+    billingEmail?: string | null;
     totalPreGst: string;
     totalGst: string;
     grandTotal: string;
     status: string;
+    tlStatus?: number;
+    tlComment?: string | null;
+    accountsApprovalRemark?: string | null;
+    canTlApprove?: boolean;
     invoiceDocPaths?: string[];
-    projectName: string;
     raisedByName: string;
     createdAt: string;
 }
@@ -159,6 +210,9 @@ export interface WoBoqItem {
     woDetailId: number;
     srNo: number;
     itemDescription: string;
+    itemCode?: string | null;
+    hsnSac?: string | null;
+    unit?: string | null;
     quantity: string;
     rate: string;
     amount: string | null;
@@ -169,10 +223,48 @@ export interface WoBoqItem {
 
 export interface WoBillingData {
     woDetailId: number;
+    woBasicDetailId?: number;
     billingBoq: WoBoqItem[];
     buybackBoq: WoBoqItem[];
     billingAddresses: WoBillingAddress[];
     shippingAddresses: WoShippingAddress[];
+}
+
+export interface ItemCodeReadinessBoqItem {
+    id: number;
+    srNo: number;
+    itemDescription: string;
+    itemCode: string | null;
+    hsnSac: string | null;
+    unit?: string | null;
+    quantity: string;
+    rate: string;
+    inventoryItemId: number | null;
+}
+
+export interface ItemCodeReadinessPoItem {
+    id: number;
+    poId: number;
+    poNumber: string;
+    description: string | null;
+    itemCode: string | null;
+    hsnSac: string | null;
+    inventoryItemId: number | null;
+    unit: string | null;
+    qty: number;
+    invoicedQty: number;
+    remainingQty: number;
+}
+
+export interface ItemCodeReadiness {
+    ready: boolean;
+    boqItems: ItemCodeReadinessBoqItem[];
+    poItems: ItemCodeReadinessPoItem[];
+    missingBoqItems: ItemCodeReadinessBoqItem[];
+    missingPoItems: ItemCodeReadinessPoItem[];
+    woDraft: string[];
+    woDetailId: number | null;
+    woBasicDetailId: number | null;
 }
 
 export interface Transporter {

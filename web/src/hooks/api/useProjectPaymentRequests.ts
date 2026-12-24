@@ -1,10 +1,40 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { paymentRequestApi } from "@/services/api/payment-request.api";
+import type { PaginatedResult } from "@/types/api.types";
+import type {
+    PaymentRequestListParams,
+    PaymentRequestRow,
+    PaymentRequestTabCounts,
+} from "@/modules/operations/payment-requests/helpers/paymentRequest.types";
 
-export function useAllPaymentRequests(teamId?: number) {
-    return useQuery({
-        queryKey: ["payment-requests", "all", teamId],
-        queryFn: () => paymentRequestApi.getAll(teamId),
+/**
+ * Payment requests are embedded in several other read models (PO/VWO detail,
+ * project dashboard, TDS return register). Invalidate all of them so a saved
+ * change is visible immediately instead of only after the 5 minute staleTime.
+ */
+export function invalidatePaymentRequestViews(queryClient: QueryClient) {
+    queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+    queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["projects-dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["tdsReturns"] });
+}
+
+export function usePaymentRequestsList(params: PaymentRequestListParams) {
+    return useQuery<PaginatedResult<PaymentRequestRow>>({
+        queryKey: ["payment-requests", "list", params],
+        queryFn: () => paymentRequestApi.getAll(params),
+        placeholderData: (previousData) => previousData,
+    });
+}
+
+export function usePaymentRequestTabCounts(
+    params: Pick<PaymentRequestListParams, "search" | "section" | "type" | "teamId">
+) {
+    return useQuery<PaymentRequestTabCounts>({
+        queryKey: ["payment-requests", "counts", params],
+        queryFn: () => paymentRequestApi.getCounts(params),
+        placeholderData: (previousData) => previousData,
     });
 }
 
@@ -37,7 +67,7 @@ export function useCreatePaymentRequest() {
     return useMutation({
         mutationFn: (data: any) => paymentRequestApi.create(data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -77,7 +107,7 @@ export function useUpdatePaymentRequestStatus() {
         mutationFn: ({ id, data }: { id: number; data: { status: string; utrNumber?: string; rejectionReason?: string; amount?: number | string } }) =>
             paymentRequestApi.updateStatus(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -88,7 +118,7 @@ export function useRevertPaymentRequestStatus() {
         mutationFn: ({ id, data }: { id: number; data: { status: string; remark: string } }) =>
             paymentRequestApi.revertStatus(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -99,7 +129,7 @@ export function useUploadPaymentInvoiceAfterPayment() {
         mutationFn: ({ id, files }: { id: number; files: string[] }) =>
             paymentRequestApi.uploadInvoiceAfterPayment(id, files),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }
@@ -110,7 +140,7 @@ export function useUpdatePaymentRequest() {
         mutationFn: ({ id, data }: { id: number; data: any }) =>
             paymentRequestApi.update(id, data),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["payment-requests"] });
+            invalidatePaymentRequestViews(queryClient);
         },
     });
 }

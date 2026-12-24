@@ -1,0 +1,26 @@
+<div>
+    <p>Dear Sir/Madam,</p>
+    <p>
+        Congratulations! We have placed a {{data.docLabel}} to your Company "{{data.vendorName}}"
+    </p>
+
+    <p><b>{{data.docLabel}} Details:</b></p>
+    <ul>
+        <li><b>{{data.docShortLabel}} No.:</b> {{data.docNo}}</li>
+        <li><b>Dispatch From:</b> {{data.billingAddress}}</li>
+        <li><b>Shipping Address:</b> {{data.shippingAddress}}</li>
+    </ul>
+
+    <p>You are requested to acknowledge receipt of the {{data.docLabel}} and initiate the necessary actions for execution of the order as specified in the attached {{data.docLabel}}.</p>
+    <p>Kindly confirm receipt of this email and ensure compliance with all the requirements mentioned in the {{data.docShortLabel}}.</p>
+    <br />
+    <div>
+        <b>Regards,</b>
+        <br />
+        {{data.requesterName}}
+        <br />
+        {{data.requesterEmail}} | {{data.requesterPhone}}
+        <br />
+        {{data.companyName}}
+    </div>
+</div>

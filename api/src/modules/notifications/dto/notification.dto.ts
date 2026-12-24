@@ -7,7 +7,17 @@ export type { RecipientSource };
 export type NotificationChannel = "email";
 
 /** Domain of a notification — becomes `emailLogs.referenceType` (varchar 50). */
-export type NotificationDomain = "tender" | "payment_request" | "courier" | "followup" | "operation" | "amc" | "crm";
+export type NotificationDomain =
+    | "tender"
+    | "payment_request"
+    | "courier"
+    | "followup"
+    | "operation"
+    | "amc"
+    | "crm"
+    | "purchase_order"
+    | "vendor_work_order"
+    | "sale_invoice";
 
 /** WhatsApp target resolution mode. */
 export type WaTarget = { kind: "group"; group: GroupKey } | { kind: "user"; userId: number } | { kind: "group_mention"; group: GroupKey; mentionUserIds: number[] };
@@ -38,6 +48,9 @@ export interface NotificationRequest {
     eventType: string;
 
     fromUserId: number;
+
+    /** Optional team whose Team Leader should send when `fromUserId` lacks Gmail OAuth. */
+    fallbackTeamId?: number;
 
     to: RecipientSource[];
     cc?: RecipientSource[];
