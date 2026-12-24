@@ -527,7 +527,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         window.scrollTo({ top: 0 });
     }, [step]);
 
-    const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && !itemCodeReadiness.ready);
+    const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && itemCodeReadiness.missingBoqItems.length > 0);
+    const hasPoReadinessWarnings = Boolean(itemCodeReadiness && itemCodeReadiness.missingPoItems.length > 0);
+    const showReadinessBanner = !isEdit && Boolean(itemCodeReadiness && (readinessBlocked || hasPoReadinessWarnings));
     const readinessPoLinks = itemCodeReadiness
         ? Array.from(
               new Map(
@@ -572,10 +574,6 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         if (usedProductIds.has(item.id)) return;
         const boq = hasBoq ? boqRows.find((b) => b.srNo === srNo) : undefined;
         const itemCode = (item.itemCode || boq?.itemCode || "").trim();
-        if (!itemCode) {
-            toast.error("Selected inventory item has no item code. Map the item code before adding it to the invoice.");
-            return;
-        }
         const hsnSac = (item.hsnSac || boq?.hsnSac || "").trim();
         const existingDiscount = (form.getValues("items") as any[]).find(
             (it) => Number(it?.lineItemSrNo) === srNo,
@@ -817,11 +815,15 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                 </div>
             </CardHeader>
             <CardContent className="space-y-8">
-                {readinessBlocked && itemCodeReadiness && (
+                {showReadinessBanner && itemCodeReadiness && (
                     <div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-200">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="space-y-2">
-                                <p className="font-semibold">Sale invoice cannot be created yet</p>
+                                <p className="font-semibold">
+                                    {readinessBlocked
+                                        ? "Sale invoice cannot be created yet"
+                                        : "Warning: approved PO items are missing item code or HSN/SAC"}
+                                </p>
                                 {itemCodeReadiness.missingBoqItems.length > 0 && (
                                     <div className="space-y-1">
                                         <p>
@@ -864,7 +866,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                     </div>
                                 )}
                                 <p className="text-xs">
-                                    Fix the missing details on the linked page, then refresh readiness here before creating the invoice.
+                                    {readinessBlocked
+                                        ? "Fix the missing WO BOQ details on the linked page, then refresh readiness here before creating the invoice."
+                                        : "You can still create the invoice. Update the PO details from the links above when convenient."}
                                 </p>
                             </div>
                             <Button
