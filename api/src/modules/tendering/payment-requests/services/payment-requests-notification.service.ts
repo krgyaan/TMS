@@ -2088,7 +2088,6 @@ export class PaymentRequestsNotificationService {
             .where(eq(users.email, 'imran@volksenergie.in'))
             .limit(1);
 
-        const cpContact = await this.resolveBgCoveringLetterCp(bgDetails?.bgClientCp);
         const reference = await this.resolveBgReference(paymentReq);
 
         const bgNo = String(overrides.bgNo ?? bgDetails?.bgNo ?? '').trim();
@@ -2096,9 +2095,8 @@ export class PaymentRequestsNotificationService {
 
         const coveringLetterData = {
             date: this.formatDateDDMMYYYY(new Date()),
-            cpName: cpContact.name,
-            cpDesignation: cpContact.designation,
-            courierAddress: this.resolveBgCourierAddress(instrument),
+            beneficiaryName: (bgDetails?.beneficiaryName || instrument.favouring || '').trim(),
+            beneficiaryAddress: (bgDetails?.beneficiaryAddress || '').trim(),
             referenceNo: reference?.value || '',
             referenceLabel: reference?.label || '',
             purpose: formatBgPurpose(bgDetails?.bgPurpose, 'Financial security'),
