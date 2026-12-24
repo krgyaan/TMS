@@ -17,6 +17,7 @@ const REQUIRED_STATE = z.string().refine((value) => value.trim().length > 0, "St
 const REQUIRED_CONTACT = z.string().min(1, "Select a contact person");
 
 const saleInvoiceItemSchema = z.object({
+    id: z.number().int().positive().optional(),
     lineItemSrNo: z.number().int(),
     purchaseOrderProductId: z.number().int().positive(),
     inventoryId: z.number().int().positive().optional(),

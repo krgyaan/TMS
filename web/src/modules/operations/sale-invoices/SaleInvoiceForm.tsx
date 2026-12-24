@@ -284,12 +284,20 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                 (si.projectManagerEmail && member.email === si.projectManagerEmail) ||
                 (si.projectManagerName && member.name === si.projectManagerName),
         );
-        const invoiceItems = (si.items ?? []).map((item: any) => ({
+        const invoiceItems = (si.items ?? []).map((item: any) => {
+            const stock = item.inventoryId != null
+                ? (inventoryData?.items ?? []).find((row) => Number(row.id) === Number(item.inventoryId))
+                : undefined;
+            const boq = (woBillingData?.billingBoq ?? []).find(
+                (row) => Number(row.srNo) === Number(item.lineItemSrNo),
+            );
+            return {
+            id: item.id != null ? Number(item.id) : undefined,
             lineItemSrNo: Number(item.lineItemSrNo ?? 0),
             purchaseOrderProductId: Number(item.purchaseOrderProductId ?? item.inventoryId ?? 1),
             inventoryId: item.inventoryId != null ? Number(item.inventoryId) : undefined,
-            itemDescription: item.itemDescription || "Item",
-            itemCode: item.itemCode || "",
+            itemDescription: item.itemDescription || boq?.itemDescription || stock?.itemName || "Item",
+            itemCode: item.itemCode || stock?.itemCode || boq?.itemCode || "",
             qty: Number(item.quantity ?? 0),
             conversionFactor: Number(item.conversionFactor ?? 1),
             inventoryQuantity: item.inventoryQuantity != null ? Number(item.inventoryQuantity) : undefined,
@@ -298,8 +306,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
             gstRate: Number(item.gstRate ?? 0),
             discountPercent: Number(item.discountPercent ?? 0),
             unit: item.unit || undefined,
-            hsnSac: item.hsnSac || undefined,
-        }));
+            hsnSac: item.hsnSac || stock?.hsn || boq?.hsnSac || undefined,
+            };
+        });
         const selectedSrNos: number[] = Array.from(
             new Set<number>(invoiceItems.map((item: any) => Number(item.lineItemSrNo))),
         );
@@ -345,7 +354,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
             remarks: si.remarks || "",
             items: invoiceItems,
         });
-    }, [isEdit, existingInvoice, activeTeamMembers, form]);
+    }, [isEdit, existingInvoice, activeTeamMembers, inventoryData, woBillingData, form]);
 
     const hasBoq = (woBillingData?.billingBoq?.length ?? 0) > 0;
     const boqRows = woBillingData?.billingBoq ?? [];
@@ -839,7 +848,10 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                 <TableCell>
                                                                     <Checkbox
                                                                         checked={checked}
-                                                                        onCheckedChange={(v) => toggleLine(b.srNo, v === true)}
+                                                                        disabled={isEdit}
+                                                                        onCheckedChange={(v) => {
+                                                                            if (!isEdit) toggleLine(b.srNo, v === true);
+                                                                        }}
                                                                     />
                                                                 </TableCell>
                                                                 <TableCell className="font-mono text-sm">{b.srNo}</TableCell>
@@ -890,23 +902,25 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                             </h5>
                                             
                                             {/* Inventory Item List for choose to invoice */}
-                                            <div className="space-y-1.5">
-                                                <label className="text-sm font-medium">Add PO inventory item</label>
-                                                <InventoryItemCombobox
-                                                    items={availableInventory}
-                                                    onSelect={(inv) => appendToLine(g.srNo, inv)}
-                                                    disabled={availableInventory.length === 0}
-                                                    placeholder={
-                                                        isInventoryLoading
-                                                            ? "Loading inventory..."
-                                                            : isInventoryError
-                                                              ? "Failed to load inventory"
-                                                              : availableInventory.length === 0
-                                                                ? "No available inventory stock"
-                                                                : "Choose an item to add..."
-                                                    }
-                                                />
-                                            </div>
+                                            {!isEdit && (
+                                                <div className="space-y-1.5">
+                                                    <label className="text-sm font-medium">Add PO inventory item</label>
+                                                    <InventoryItemCombobox
+                                                        items={availableInventory}
+                                                        onSelect={(inv) => appendToLine(g.srNo, inv)}
+                                                        disabled={availableInventory.length === 0}
+                                                        placeholder={
+                                                            isInventoryLoading
+                                                                ? "Loading inventory..."
+                                                                : isInventoryError
+                                                                  ? "Failed to load inventory"
+                                                                  : availableInventory.length === 0
+                                                                    ? "No available inventory stock"
+                                                                    : "Choose an item to add..."
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
 
                                             <div className="rounded-md border overflow-hidden">
                                                 <Table>
@@ -1164,15 +1178,17 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                               : "-"}
                                                                     </TableCell>
                                                                     <TableCell className="p-1 align-top pt-2">
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100"
-                                                                            onClick={() => remove(index)}
-                                                                        >
-                                                                            <Trash2 className="h-4 w-4" />
-                                                                        </Button>
+                                                                        {!isEdit && (
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="ghost"
+                                                                                size="icon"
+                                                                                className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100"
+                                                                                onClick={() => remove(index)}
+                                                                            >
+                                                                                <Trash2 className="h-4 w-4" />
+                                                                            </Button>
+                                                                        )}
                                                                     </TableCell>
                                                                 </TableRow>
                                                             );
@@ -1801,6 +1817,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                         min={0}
                                                         step={0.01}
                                                         placeholder="0"
+                                                        disabled={isEdit}
                                                         className="text-right"
                                                     />
                                                 )}
@@ -1813,6 +1830,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                         min={0}
                                                         step={0.01}
                                                         placeholder="0"
+                                                        disabled={isEdit}
                                                         className="text-right"
                                                     />
                                                 )}
@@ -1824,13 +1842,16 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                         onChange={field.onChange}
                                                         step={0.01}
                                                         placeholder="0"
+                                                        disabled={isEdit}
                                                         className="text-right"
                                                     />
                                                 )}
                                             </FieldWrapper>
                                         </div>
                                         <FieldWrapper control={form.control} name="remarks" label="Remarks">
-                                            {(field) => <Textarea {...field} placeholder="Any additional notes..." rows={3} />}
+                                            {(field) => (
+                                                <Textarea {...field} placeholder="Any additional notes..." rows={3} disabled={isEdit} />
+                                            )}
                                         </FieldWrapper>
                                     </div>
 

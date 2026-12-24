@@ -41,6 +41,7 @@ export interface CreateSaleInvoiceDTO {
 }
 
 export interface SaleInvoiceItemDTO {
+    id?: number;
     lineItemSrNo: number;
     purchaseOrderProductId?: number | null;
     inventoryId?: number | null;
