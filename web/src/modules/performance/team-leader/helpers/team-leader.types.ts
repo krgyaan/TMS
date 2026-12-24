@@ -1,6 +1,6 @@
 /* ===================== TYPES ===================== */
 
-import type { TenderKpiKey } from "../tender-executive/helpers/tender-executive.types";
+import type { TenderKpiKey } from "../../tender-executive/helpers/tender-executive.types";
 
 export interface PerformanceQuery {
     userId: number | null;
@@ -89,4 +89,16 @@ export interface ExecutiveScoring {
     onTimeWork: number;
     winRate: number;
     total: number;
+}
+
+export interface TeamMemberBidRow {
+    id: number;
+    name: string;
+    role: string;
+    assigned: number;
+    bid: number;
+    assignedValue: number;
+    bidValue: number;
+    wonValue: number;
+    lostValue: number;
 }

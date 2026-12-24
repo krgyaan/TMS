@@ -56,6 +56,7 @@ export interface PaymentRequestRow {
     bankName?: string;
     ifsc: string;
     amount: number;
+    fromAccount?: string | null;
     paymentAgainst: string;
     purchaseInvoiceId?: number;
     purchaseOrderId?: number;
@@ -127,6 +128,7 @@ export interface CreatePaymentRequestDTO {
     bankName?: string;
     ifsc?: string;
     amount: number;
+    fromAccount?: string | null;
     paymentAgainst: string;
     purchaseInvoiceId?: number;
     purchaseOrderId?: number;
@@ -147,6 +149,7 @@ export interface UpdatePaymentRequestDTO {
     bankName?: string;
     ifsc?: string;
     amount: number;
+    fromAccount?: string | null;
     paymentAgainst: string;
     purchaseInvoiceId?: number;
     purchaseOrderId?: number;
