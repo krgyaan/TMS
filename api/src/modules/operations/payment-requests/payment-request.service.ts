@@ -298,7 +298,9 @@ export class PaymentRequestService {
                     bankName: body.bankName,
                     ifsc: body.ifsc,
                     amount: body.amount?.toString(),
-                    fromAccount: body.fromAccount || null,
+                    fromAccount:
+                        body.fromAccount
+                        || (body.projectId && (body.paymentMode === "BANK_TRANSFER" || !body.paymentMode) ? "AU_8316" : null),
                     paymentAgainst: body.paymentAgainst,
                     purchaseInvoiceId: body.purchaseInvoiceId,
                     purchaseOrderId: body.purchaseOrderId,
@@ -407,7 +409,7 @@ export class PaymentRequestService {
                     bankName: body.bankName,
                     ifsc: body.ifsc,
                     amount: body.amount?.toString(),
-                    fromAccount: body.fromAccount || null,
+                    ...(body.fromAccount !== undefined ? { fromAccount: body.fromAccount || null } : {}),
                     paymentAgainst: body.paymentAgainst,
                     purchaseInvoiceId: body.purchaseInvoiceId,
                     purchaseOrderId: body.purchaseOrderId,

@@ -43,6 +43,7 @@ export function mapPaymentRequestFormToCreateDTO(
         dto.accountNumber = values.accountNumber;
         dto.bankName = values.bankName || undefined;
         dto.ifsc = values.ifsc;
+        dto.fromAccount = "AU_8316";
     } else if (values.paymentMode === "PORTAL") {
         dto.portalLink = values.portalLink || undefined;
     } else if (values.paymentMode === "CHEQUE") {
