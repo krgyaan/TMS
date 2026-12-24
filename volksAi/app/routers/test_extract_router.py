@@ -11,7 +11,7 @@ def test_extract_endpoint_response_shape():
     """
     Validates that /extract returns the exact TMS response envelope:
     {
-      "extraction_version": "1.1.0",
+      "extraction_version": "1.2.0",
       "fields": { ... },
       "missing_fields": [ ... ],
       "processing_time_ms": int
@@ -60,6 +60,9 @@ def test_extract_endpoint_response_shape():
             "pbg_required_display": "regex",
         },
         "missing_fields": ["tender_value_display", "maf_required_display"],
+        "_dual_sources": {"emdAmount": {"main_tender": {"value": "100000.0", "raw_value": "100000.0", "page": 1, "snippet": "EMD Amount: Rs. 1,00,000"}, "atc": None}},
+        "_source_page_texts": {("main", 1): "EMD Amount: Rs. 1,00,000"},
+        "_source_hashes": {"main": __import__("hashlib").sha256(b"%PDF-1.4 mock content").hexdigest()},
     }
 
     with patch("app.routers.extract.ingest_parent_tender_pdf", return_value=mock_infosheet_data):
@@ -72,7 +75,7 @@ def test_extract_endpoint_response_shape():
     data = response.json()
 
     # 1. Envelope root keys
-    assert data["extraction_version"] == "1.1.0"
+    assert data["extraction_version"] == "1.2.0"
     assert "fields" in data
     assert "missing_fields" in data
     assert "processing_time_ms" in data
@@ -206,7 +209,7 @@ def test_extract_endpoint_returns_dual_sources_with_conflict():
     - contains 'main_tender' with value, page, and snippet
     - contains 'atc' with value, page, and snippet
     - accurately computes 'has_conflict': True when values disagree
-    - preserves existing resolved value, confidence, and source intact.
+    - prevents the conflicted candidate from entering accepted infosheet values.
     """
     mock_infosheet_data = {
         "emd_amount_display": "50000.0",
@@ -281,8 +284,9 @@ def test_extract_endpoint_returns_dual_sources_with_conflict():
     fields = data["fields"]
 
     # 1. Existing contract remains untouched
-    assert fields["emdAmount"]["value"] == 50000.0
-    assert fields["emdAmount"]["confidence"] == "high"
+    assert fields["emdAmount"]["value"] is None
+    assert fields["emdAmount"]["confidence"] == "missing"
+    assert fields["emdAmount"]["evidence"]["status"] == "conflict"
     assert fields["emdAmount"]["source"] == "atc"
 
     # 2. Additive dual-source block

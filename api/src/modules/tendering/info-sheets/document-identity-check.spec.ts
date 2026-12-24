@@ -79,3 +79,33 @@ describe('documentIdentityCheck round trip', () => {
         expect(values.mock.calls[0][0]).not.toHaveProperty('documentIdentityCheck');
     });
 });
+
+describe('historical saved extraction trust', () => {
+    it('marks old verified fields unverified when source documents are not present in the extraction row', async () => {
+        const fields = {
+            emdAmount: { value: 80144, evidence: { quote: 'EMD 80144', page: 3, verified: true, status: 'verified' } },
+        };
+        const db = { select: jest.fn().mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [{
+            tenderId: 3629, fields, extractionVersion: '1.1.0:old-hash', missingFields: [], updatedAt: new Date(),
+        }] }) }) }) };
+        const service = buildService(db, { enqueueExtraction: jest.fn(), getJobStatus: jest.fn() });
+        const result: any = await service.getSavedExtraction(3629);
+
+        expect(result.fields.emdAmount.value).toBe(80144);
+        expect(result.fields.emdAmount.evidence).toMatchObject({
+            candidate_value: 80144, verified: false, status: 'historical_unverified',
+        });
+        expect(result.evidence_validation_status).toBe('historical_unverified');
+    });
+
+    it('marks old completed job payloads historical without deleting their candidate values', async () => {
+        const service = buildService({} as any, {
+            getJobStatus: jest.fn().mockResolvedValue({ state: 'completed', jobId: 'legacy', result: {
+                extraction_version: '1.0.0', fields: { tenderValue: { value: 500000, evidence: { verified: true, status: 'verified' } } },
+            } }),
+        });
+        const result: any = await service.getAutoExtractStatus('legacy');
+        expect(result.fields.tenderValue.value).toBe(500000);
+        expect(result.fields.tenderValue.evidence.status).toBe('historical_unverified');
+    });
+});

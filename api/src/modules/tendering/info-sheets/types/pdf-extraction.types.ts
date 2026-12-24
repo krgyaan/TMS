@@ -4,6 +4,7 @@ export interface VolksAiExtractionPayload {
     mainTenderPath: string;
     atcPaths: string[];
     boqPath: string | null;
+    supportingPaths?: string[];
     userId: number;
     force?: boolean;
     documentHash?: string;
@@ -17,6 +18,7 @@ export interface PdfExtractionJobData {
     mainTenderPath?: string;
     atcPaths?: string[];
     boqPath?: string | null;
+    supportingPaths?: string[];
     userId: number;
     force?: boolean;
     documentHash?: string;
@@ -58,6 +60,20 @@ export interface PdfExtractionFieldValue<T = unknown> {
     source: string | null;
     sources?: FieldSources;
     flags?: ExtractionFieldFlag[];
+    /** Additive trust metadata for historical/unverified extraction values. */
+    trust_status?: 'historical_unverified' | 'user_reviewed_historical' | string;
+    evidence?: {
+        value?: unknown;
+        candidate_value?: unknown;
+        quote?: string;
+        page?: number | null;
+        document?: 'main' | 'atc' | null;
+        document_hash?: string;
+        verified?: boolean;
+        status?: string;
+        reason?: string;
+        [key: string]: unknown;
+    };
 }
 
 export type ExtractionOutcome =

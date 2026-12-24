@@ -1,6 +1,7 @@
 import time
 import re
 import os
+import hashlib
 from pathlib import Path
 from typing import Dict, Any, List, Optional, cast, Tuple
 from app.services.pdf_text_extractor import extract_pdf_text_hybrid
@@ -23,6 +24,31 @@ logger = get_logger(__name__)
 
 MAIN_TENDER_MAX_PAGES = int(os.getenv("MAIN_TENDER_MAX_PAGES", "150"))
 CHILD_PDF_MAX_PAGES = int(os.getenv("CHILD_PDF_MAX_PAGES", "400"))
+
+
+def _document_provenance(path: Path, role: str, pages: List[Dict[str, Any]], *, ordinal: int = 0) -> Dict[str, Any]:
+    """Stable per-content document identity and additive upload metadata."""
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    # Role is part of identity so identical bytes uploaded in different roles stay distinct.
+    doc_id = f"{role}:{digest}" + (f":{ordinal}" if ordinal else "")
+    name = re.sub(r"^(?:atc_\d+_|boq_)", "", path.name)
+    for index, page in enumerate(pages, 1):
+        page.update({"document_id": doc_id, "document_hash": digest, "document_role": role,
+                     "source_filename": name, "page_number": int(page.get("page", index)),
+                     "extraction_method": page.get("source", "unknown"),
+                     "page_quality": page.get("quality_status") or ("ok" if str(page.get("text") or "").strip() else "empty")})
+    return {"document_id": doc_id, "document_hash": digest, "document_role": role,
+            "source_filename": name, "page_count": len(pages), "classification_status": "classified"}
+
+
+def _uploaded_child_role(path: Path) -> str:
+    """Use explicit amendment wording when present; otherwise retain child role."""
+    name = path.name.lower()
+    if "corrigendum" in name or "corrigenda" in name:
+        return "corrigendum"
+    if "addendum" in name or "addenda" in name or "amendment" in name:
+        return "addendum"
+    return "atc"
 
 
 # BUG 3 FIX: Field precedence constants defining field ownership rules
@@ -376,6 +402,7 @@ def ingest_parent_tender_pdf(
     original_filename: str,
     explicit_atc_paths: Optional[List[Path]] = None,
     explicit_boq_path: Optional[Path] = None,
+    explicit_supporting_paths: Optional[List[Path]] = None,
     deadline_sec: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
@@ -421,6 +448,10 @@ def ingest_parent_tender_pdf(
 
     logger.info(f"[INGEST_PIPELINE][Job {job_id}] Step 1: Extracting text & page structures from PDF...")
     page_texts = extract_pdf_text_hybrid(str(pdf_path), pages_dir, max_pages=MAIN_TENDER_MAX_PAGES)
+    document_manifest: List[Dict[str, Any]] = [_document_provenance(Path(pdf_path), "main", page_texts)]
+    atc_page_texts: List[Dict[str, Any]] = []
+    boq_page_texts: List[Dict[str, Any]] = []
+    supporting_page_texts: List[Dict[str, Any]] = []
     all_pages = list(page_texts)
     # Read before anything is appended to page_texts (self-classified ATC aliases it).
     main_identity = extract_document_identity(page_texts)
@@ -443,6 +474,8 @@ def ingest_parent_tender_pdf(
     from app.ocr.pipeline import classify_document_type
     with stage_timer("page_and_doc_classification", request_id=job_id):
         doc_type = classify_document_type(page1_text)
+    document_manifest[0]["classification_status"] = "classified" if doc_type else "unclassified"
+    document_manifest[0]["classification"] = doc_type
     
     logger.info(f"[INGEST_PIPELINE][Job {job_id}] Step 3: Running Layer 1 spatial field extraction (doc_type='{doc_type}')...")
     with stage_timer("field_extractor:main_tender", request_id=job_id):
@@ -643,6 +676,7 @@ def ingest_parent_tender_pdf(
                                 extracted_child_map[c_pdf] = fut.result()
                             except Exception as c_err:
                                 logger.debug(f"Could not parse extra child PDF {c_pdf}: {c_err}")
+
             else:
                 all_atc_pdfs = [Path(atc_path)] + list(valid_child_pdfs)
                 extracted_child_map = {}
@@ -680,6 +714,18 @@ def ingest_parent_tender_pdf(
                 all_pages.extend(atc_page_texts)
                 with stage_timer("field_extractor:atc", request_id=job_id):
                     atc_sections = extract_tender_fields(atc_page_texts, f"{title_raw} ATC", document_type="generic_nit")
+
+            # Tag each child independently before pages are merged into the ATC working set.
+            for child_index, (child_path, child_pages) in enumerate(extracted_child_map.items()):
+                if child_pages:
+                    child_role = _uploaded_child_role(Path(child_path))
+                    child_manifest = _document_provenance(Path(child_path), child_role, child_pages)
+                    duplicate_count = sum(1 for old in document_manifest if old.get("document_role") == child_role and old.get("document_hash") == child_manifest["document_hash"])
+                    if duplicate_count:
+                        child_manifest["document_id"] = f"{child_manifest['document_id']}:{duplicate_count + 1}"
+                        for page in child_pages:
+                            page["document_id"] = child_manifest["document_id"]
+                    document_manifest.append(child_manifest)
 
             for c_pdf in valid_child_pdfs:
                 c_texts = extracted_child_map.get(c_pdf)
@@ -879,11 +925,31 @@ def ingest_parent_tender_pdf(
         if boq_p.exists() and boq_p != pdf_path and boq_p != atc_path:
             try:
                 boq_page_texts = extract_pdf_text_hybrid(str(boq_p), job_dir / "boq_pages", max_pages=CHILD_PDF_MAX_PAGES)
+                document_manifest.append(_document_provenance(boq_p, "boq", boq_page_texts))
                 all_pages.extend(boq_page_texts)
                 boq_full_text = "\n".join([p.get("text", "") for p in boq_page_texts])
                 logger.info(f"[BOQ] Merged explicit BOQ file text: '{boq_p}' ({len(boq_page_texts)} pages)")
+
             except Exception as boq_err:
                 logger.warning(f"[BOQ] Failed to parse explicit BOQ file '{boq_p}': {boq_err}. Continuing without it.")
+
+    for support_index, supporting_path in enumerate(explicit_supporting_paths or []):
+        support_path = Path(supporting_path)
+        if not support_path.is_file() or support_path == pdf_path or support_path == explicit_boq_path:
+            continue
+        try:
+            support_pages = extract_pdf_text_hybrid(str(support_path), job_dir / f"support_pages_{support_index}", max_pages=CHILD_PDF_MAX_PAGES)
+            support_role = _uploaded_child_role(support_path)
+            support_manifest = _document_provenance(support_path, support_role, support_pages)
+            duplicate_count = sum(1 for old in document_manifest if old.get("document_role") == support_role and old.get("document_hash") == support_manifest["document_hash"])
+            if duplicate_count:
+                support_manifest["document_id"] = f"{support_manifest['document_id']}:{duplicate_count + 1}"
+                for page in support_pages:
+                    page["document_id"] = support_manifest["document_id"]
+            document_manifest.append(support_manifest)
+            supporting_page_texts.extend(support_pages)
+        except Exception as support_error:
+            logger.warning("Could not extract supporting PDF %s: %s", support_path.name, support_error)
 
     # 3b. Normalize Financial Exemption status if Financial Criteria is NOT APPLICABLE
     from app.services.tender_mapper import is_unconditional_financial_exemption
@@ -1458,6 +1524,13 @@ def ingest_parent_tender_pdf(
     if isinstance(infosheet_data, dict):
         infosheet_data.pop("consignee_address_display", None)
         infosheet_data["_dual_sources"] = dual_sources
+        infosheet_data["_source_page_texts"] = {
+            (str(p.get("document_id")), int(p.get("page_number", p.get("page", i + 1)))): str(p.get("text") or "")
+            for i, p in enumerate([*page_texts, *atc_page_texts, *boq_page_texts, *supporting_page_texts]) if p.get("document_id")
+        }
+        source_hashes = {str(doc["document_id"]): str(doc["document_hash"]) for doc in document_manifest}
+        infosheet_data["_source_documents"] = document_manifest
+        infosheet_data["_source_hashes"] = source_hashes
         infosheet_data["_self_classified_atc"] = is_self_classified_atc
         infosheet_data["_has_atc"] = has_atc
         identity_check = build_document_identity_check(

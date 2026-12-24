@@ -23,6 +23,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, InternalSer
 import { ConfigService } from '@nestjs/config';
 import { eq, inArray, or } from 'drizzle-orm';
 import { countExtractionFieldKeys, extractionFieldsUpsertValue } from './extraction-fields-merge';
+import { isCurrentEvidenceExtractionVersion, markHistoricalExtractionUnverified } from './extraction-trust';
 import { buildFileServeUrl, resolveTenderDocumentPaths } from '@/utils/tender-documents.util';
 
 export type TechnicalDocument = {
@@ -1844,6 +1845,7 @@ export class TenderInfoSheetsService {
             mainTenderPath: resolvedDocs.mainTenderPath,
             atcPaths: resolvedDocs.atcPaths,
             boqPath: resolvedDocs.boqPath,
+            supportingPaths: resolvedDocs.otherDocumentsPaths.filter((p) => p.toLowerCase().endsWith('.pdf')),
             userId,
             ...(force ? { force: true } : {}),
         };
@@ -1895,10 +1897,11 @@ export class TenderInfoSheetsService {
             }
 
             const isStale = row.extractionVersion === 'stale';
+            const evidenceCurrent = isCurrentEvidenceExtractionVersion(row.extractionVersion);
             const metadata = (row.fields as any)?.metadata;
             return {
                 tenderId: row.tenderId,
-                fields: row.fields as Record<string, any>,
+                fields: evidenceCurrent ? row.fields as Record<string, any> : markHistoricalExtractionUnverified(row.fields),
                 missing_fields: row.missingFields || [],
                 extraction_version: row.extractionVersion || '1.1.0',
                 processing_time_ms: row.processingTimeMs || 0,
@@ -1911,6 +1914,7 @@ export class TenderInfoSheetsService {
                 failed_categories: metadata?.failed_categories || [],
                 stale: isStale,
                 isStale: isStale,
+                evidence_validation_status: evidenceCurrent ? 'current' : 'historical_unverified',
             };
         } catch (error: any) {
             const underlyingError = error?.cause?.message || error?.message || String(error);
@@ -2011,7 +2015,10 @@ export class TenderInfoSheetsService {
                     tenderId,
                     fields: fieldsToPersist,
                     missingFields: data.missing_fields || [],
-                    extractionVersion: data.extraction_version || '1.1.0',
+                    // This deprecated client save path has no source material with
+                    // which to prove current evidence, so caller-supplied versions
+                    // must never promote data to current verification.
+                    extractionVersion: 'legacy-unverified',
                     processingTimeMs: data.processing_time_ms || null,
                     userId,
                     updatedAt: new Date(),
@@ -2023,7 +2030,7 @@ export class TenderInfoSheetsService {
                         // (the bidding-requirements analysis) instead of wiping them.
                         fields: extractionFieldsUpsertValue(fieldsToPersist),
                         missingFields: data.missing_fields || [],
-                        extractionVersion: data.extraction_version || '1.1.0',
+                        extractionVersion: 'legacy-unverified',
                         processingTimeMs: data.processing_time_ms || null,
                         userId,
                         updatedAt: new Date(),
@@ -2073,7 +2080,7 @@ export class TenderInfoSheetsService {
                 rawExtraction: {
                     fields: data.fields,
                     missing_fields: data.missing_fields || [],
-                    extraction_version: data.extraction_version || '1.1.0',
+                    extraction_version: 'legacy-unverified',
                     processing_time_ms: data.processing_time_ms || null,
                 },
             };
@@ -2104,13 +2111,18 @@ export class TenderInfoSheetsService {
         }
 
         if (jobStatus.state === 'completed') {
+            const extractionVersion = jobStatus.result?.extraction_version ?? '1.1.0';
+            const evidenceCurrent = isCurrentEvidenceExtractionVersion(extractionVersion);
             const metadata = (jobStatus.result?.fields as any)?.metadata;
             return {
                 jobId: jobStatus.jobId,
                 status: 'completed',
-                fields: jobStatus.result?.fields ?? {},
+                fields: evidenceCurrent
+                    ? jobStatus.result?.fields ?? {}
+                    : markHistoricalExtractionUnverified(jobStatus.result?.fields),
                 missing_fields: jobStatus.result?.missing_fields ?? [],
-                extraction_version: jobStatus.result?.extraction_version ?? '1.1.0',
+                extraction_version: extractionVersion,
+                evidence_validation_status: evidenceCurrent ? 'current' : 'historical_unverified',
                 processing_time_ms: jobStatus.result?.processing_time_ms ?? 0,
                 self_classified_atc: jobStatus.result?.self_classified_atc,
                 has_atc: jobStatus.result?.has_atc,

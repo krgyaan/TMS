@@ -129,7 +129,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
             expect(mockQueue.add).not.toHaveBeenCalled();
         });
 
-        it('should return existing_completed and preserve cache to prevent token burn when force is not set', async () => {
+        it('should not reuse a completed job without a current evidence version', async () => {
             const mockExistingJob = {
                 id: 'extract-tender-101',
                 getState: jest.fn().mockResolvedValue('completed'),
@@ -146,15 +146,9 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
 
             const result = await producer.enqueueExtraction(jobData);
 
-            expect(result).toEqual({
-                jobId: 'extract-tender-101',
-                status: 'existing_completed',
-                fields: { tenderValue: { value: 1000 } },
-                missing_fields: undefined,
-            });
-
-            expect(mockExistingJob.remove).not.toHaveBeenCalled();
-            expect(mockQueue.add).not.toHaveBeenCalled();
+            expect(result).toEqual({ jobId: 'extract-tender-101', status: 'enqueued' });
+            expect(mockExistingJob.remove).toHaveBeenCalled();
+            expect(mockQueue.add).toHaveBeenCalled();
         });
 
         it('should remove old completed job and re-enqueue when force: true is specified', async () => {
@@ -261,7 +255,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
             };
 
             const hash = await producer.computeDocumentHash(data);
-            const matchingVersion = `1.1.0:${hash.slice(0, 32)}`;
+            const matchingVersion = `${PdfExtractionProducer.EXTRACTION_VERSION}:${hash.slice(0, 32)}`;
 
             const mockDb: any = {
                 select: jest.fn().mockReturnValue({
@@ -323,7 +317,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
             );
 
             // Even if DB has a matching extractionVersion, because isNonCacheable=true, it MUST NOT return existing_completed
-            const matchingVersion = `1.1.0:${hash.slice(0, 32)}`;
+            const matchingVersion = `${PdfExtractionProducer.EXTRACTION_VERSION}:${hash.slice(0, 32)}`;
             const mockDb: any = {
                 select: jest.fn().mockReturnValue({
                     from: jest.fn().mockReturnValue({
@@ -427,7 +421,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                 progress: 100,
                 data: { tenderId: 101 },
                 returnvalue: {
-                    extraction_version: '1.1.0',
+                    extraction_version: '1.2.0',
                     fields: { emdAmount: { value: 50000, confidence: 'high', source: 'regex' } },
                     missing_fields: [],
                     processing_time_ms: 1250,
@@ -443,7 +437,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                 progress: 100,
                 data: { tenderId: 101 },
                 result: expect.objectContaining({
-                    extraction_version: '1.1.0',
+                    extraction_version: '1.2.0',
                     processing_time_ms: 1250,
                 }),
                 failedReason: null,
@@ -862,7 +856,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                     pbgPercentage: { value: 5, confidence: 'high', source: 'claude' },
                 },
                 missing_fields: [],
-                extraction_version: '1.1.0',
+                extraction_version: '1.2.0',
                 processing_time_ms: 2100,
                 llm_status: 'ok',
                 failed_categories: [],
@@ -937,7 +931,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                     tenderValue: { value: 6000000, confidence: 'high', source: 'regex' },
                 },
                 missing_fields: [],
-                extraction_version: '1.1.0',
+                extraction_version: '1.2.0',
                 processing_time_ms: 1200,
                 llm_status: 'ok',
                 failed_categories: [],
@@ -996,15 +990,15 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                         tenderId: 104,
                         pdfPath: tempPdfFile,
                         userId: 1,
-                        extractionVersion: '1.1.0:fresh_hash_abc123',
+                        extractionVersion: '1.2.0:fresh_hash_abc123',
                     },
                 };
 
                 await processorWithDb.processJob(mockJob, 'http://localhost:8001', 120000);
 
                 expect(mockDb.insert).toHaveBeenCalled();
-                expect(persistedValues.extractionVersion).toBe('1.1.0:fresh_hash_abc123');
-                expect(updatedValues.extractionVersion).toBe('1.1.0:fresh_hash_abc123');
+                expect(persistedValues.extractionVersion).toBe('1.2.0:fresh_hash_abc123');
+                expect(updatedValues.extractionVersion).toBe('1.2.0:fresh_hash_abc123');
                 expect(updatedValues.extractionVersion).not.toBe('stale');
             } finally {
                 global.fetch = originalFetch;

@@ -14,6 +14,7 @@ import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.s
 import { startHeartbeat } from '@/infra/queue/worker-heartbeat';
 import { ExtractionOutcome, PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
 import { extractionFieldsUpsertValue } from './extraction-fields-merge';
+import { isCurrentEvidenceExtractionVersion } from './extraction-trust';
 import { BiddingRequirementsService } from '@/modules/tendering/checklists/bidding-requirements.service';
 
 @Injectable()
@@ -101,7 +102,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
         serviceUrl: string,
         timeoutMs: number,
     ): Promise<PdfExtractionJobResult> {
-        const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, userId } = job.data;
+        const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, supportingPaths, userId } = job.data;
         const primaryPdf = mainTenderPath || pdfPath;
 
         this.logger.info(`[AutoExtract] Extraction started for tender ${tenderId}`, {
@@ -166,6 +167,18 @@ export class PdfExtractionProcessor implements OnModuleInit {
             }
         }
 
+        for (const supportingPath of supportingPaths || []) {
+            try {
+                const resolvedSupporting = this.resolvePdfPath(supportingPath);
+                if (fs.existsSync(resolvedSupporting) && resolvedSupporting.toLowerCase().endsWith('.pdf')) {
+                    const supportingBuffer = await fs.promises.readFile(resolvedSupporting);
+                    formData.append('supporting_files', new Blob([supportingBuffer], { type: 'application/pdf' }), path.basename(resolvedSupporting));
+                }
+            } catch (supportingErr) {
+                this.logger.warn(`[PdfExtractionProcessor] Could not load supporting PDF '${supportingPath}': ${(supportingErr as Error).message}`);
+            }
+        }
+
         if (userId) {
             formData.append('user_id', String(userId));
         }
@@ -212,6 +225,9 @@ export class PdfExtractionProcessor implements OnModuleInit {
         }
 
         const extractionResult = (await response.json()) as PdfExtractionJobResult;
+        const persistedExtractionVersion = isCurrentEvidenceExtractionVersion(extractionResult.extraction_version)
+            ? (job.data as any)?.extractionVersion || extractionResult.extraction_version
+            : extractionResult.extraction_version || 'legacy-unverified';
 
         const fieldCount = Object.keys(extractionResult.fields || {}).length;
         const missingCount = (extractionResult.missing_fields || []).length;
@@ -372,7 +388,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                             tenderId,
                             fields: fieldsToPersist,
                             missingFields: extractionResult.missing_fields,
-                            extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                            extractionVersion: persistedExtractionVersion,
                             processingTimeMs: extractionResult.processing_time_ms,
                             userId: userId || null,
                             updatedAt: new Date(),
@@ -384,7 +400,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                                 // (the bidding-requirements analysis) instead of wiping them.
                                 fields: extractionFieldsUpsertValue(fieldsToPersist),
                                 missingFields: extractionResult.missing_fields,
-                                extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                                extractionVersion: persistedExtractionVersion,
                                 processingTimeMs: extractionResult.processing_time_ms,
                                 userId: userId || null,
                                 updatedAt: new Date(),
@@ -452,7 +468,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     rawExtraction: {
                         fields: fieldsToPersist,
                         missing_fields: extractionResult.missing_fields,
-                        extraction_version: extractionResult.extraction_version || '1.1.0',
+                        extraction_version: extractionResult.extraction_version || 'legacy-unverified',
                         processing_time_ms: extractionResult.processing_time_ms,
                     },
                 };

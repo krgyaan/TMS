@@ -12,7 +12,7 @@ MAIN_FIELD_ALIASES: Dict[str, List[str]] = {
         "ePBG Detail",
         "Performance Bank Guarantee",
         "PBG %",
-        "pbg_percentage_display"
+        "pbg_percentage_display", "PBG"
     ],
     "pbg_duration": [
         "PBG Duration (Months)",
@@ -70,7 +70,7 @@ MAIN_FIELD_ALIASES: Dict[str, List[str]] = {
         "Delivery Schedules",
         "Delivery Period",
         "Delivery Days",
-        "Delivery Period (Days)"
+        "Delivery Period (Days)", "Supply Delivery", "Supply Period"
     ],
     "delivery_time_installation": [
         "Delivery Time Installation (Days)",
@@ -79,6 +79,16 @@ MAIN_FIELD_ALIASES: Dict[str, List[str]] = {
         "delivery_time_installation_days",
         "delivery_time_installation_display"
     ],
+    "tender_value": ["Tender Value", "Estimated Tender Value", "Estimated Contract Value", "tender_value_display"],
+    "tender_fee_amount": ["Tender Fee", "Tender Fee Amount", "Cost of Tender Document", "tender_fee_amount_display"],
+    "processing_fee_amount": ["Processing Fee", "Processing Fee Amount", "Transaction Fee", "processing_fee_amount_display"],
+    "order_value_1": ["Single Order Value", "Order Value 1", "Executed Order Value", "order_value_1_display"],
+    "order_value_2": ["Order Value 2", "Second Order Value", "order_value_2_display"],
+    "order_value_3": ["Order Value 3", "Third Order Value", "order_value_3_display"],
+    "avg_annual_turnover_value": ["Average Annual Turnover", "Avg Annual Turnover", "Annual Turnover Value", "avg_annual_turnover_value_display"],
+    "working_capital_value": ["Working Capital", "Working Capital Requirement", "working_capital_value_display"],
+    "solvency_certificate_value": ["Solvency Certificate Value", "Solvency Amount", "solvency_certificate_value_display"],
+    "net_worth_value": ["Net Worth", "Net Worth Value", "net_worth_value_display"],
     "eligibility_criterion_years": [
         "Eligibility Criterion (Years)",
         "Eligibility Criterion",
@@ -96,6 +106,7 @@ MAIN_FIELD_ALIASES: Dict[str, List[str]] = {
         "Validity of Offer",
         "bid_validity_days"
     ],
+    "bid_validity_days": ["Bid Validity (Days)", "Bid Validity Period", "Bid Validity Days", "Validity of Offer"],
     "emd_amount": [
         "EMD Amount",
         "Earnest Money Deposit",
@@ -172,14 +183,23 @@ MAIN_FIELD_ALIASES: Dict[str, List[str]] = {
         "ld_percentage_per_week",
         "prs_rate",
         "prs_ld",
-        "ld_percentage_display"
+        "ld_percentage_display",
+        "LD Rate", "LD Rate per Week", "Liquidated Damages", "Liquidated Damages Rate"
     ],
+    "ld_percentage": ["LD Percentage Per Week", "LD Rate", "LD Rate per Week", "Liquidated Damages Rate", "ld_percentage_display"],
     "max_ld_percentage": [
         "Max LD Percentage",
         "max_ld_percentage",
         "prs_max",
-        "max_ld_percentage_display"
+        "max_ld_percentage_display",
+        "Maximum LD", "Maximum Liquidated Damages", "Liquidated Damages Cap", "LD Cap"
     ],
+    "physical_docs_deadline": [
+        "Physical Docs Deadline", "Physical Documents Deadline", "Deadline for Physical Documents",
+        "Submission of Physical Documents By", "physical_docs_deadline_display"
+    ],
+    "gem_bid_end_date": ["Bid End Date", "Bid Submission End Date", "gem_bid_end_date_display"],
+    "gem_bid_opening_date": ["Bid Opening Date", "Bid Opening Date/Time", "gem_bid_opening_date_display"],
     "maf_required": [
         "MAF Required",
         "maf_required",
