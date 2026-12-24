@@ -37,6 +37,10 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
             <p>{detail.partyName}</p>
         </div>
         <div>
+            <Label className="text-muted-foreground text-xs">From Account</Label>
+            <p className="font-mono">{detail.fromAccount || "—"}</p>
+        </div>
+        <div>
             <Label className="text-muted-foreground text-xs">Amount</Label>
             <p className="font-medium">{formatINR(detail.amount)}</p>
         </div>

@@ -1034,6 +1034,7 @@ export class PaymentRequestsCommandService {
                 accountNumber: transferDetail?.accountNumber || null,
                 ifsc: transferDetail?.ifsc || null,
                 amount: paymentRequest.amountRequired || '0',
+                fromAccount: 'AU_9589',
                 paymentAgainst: purpose,
                 paymentMode: mode,
                 billFiles: [],
