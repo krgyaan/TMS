@@ -685,7 +685,7 @@ export class SaleInvoiceService {
         const missingPoItems = poItems.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
 
         return {
-            ready: missingBoqItems.length === 0 && missingPoItems.length === 0,
+            ready: missingBoqItems.length === 0,
             boqItems: boqRows,
             poItems,
             missingBoqItems,
@@ -952,7 +952,7 @@ export class SaleInvoiceService {
         const invoiceNumber = await this.generatePendingInvoiceNumber(body.invoiceDate);
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
-        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null }>();
+        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null; unit: string | null }>();
         if (body.woDetailId) {
             const boqRows = await this.db
                 .select({
@@ -960,6 +960,7 @@ export class SaleInvoiceService {
                     itemDescription: woBillingBoq.itemDescription,
                     itemCode: woBillingBoq.itemCode,
                     hsnSac: woBillingBoq.hsnSac,
+                    unit: woBillingBoq.unit,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -1105,27 +1106,33 @@ export class SaleInvoiceService {
                         `Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`,
                     );
                 }
+            }
+        }
+
+        // Item code, HSN/SAC and unit are validated only against the WO Billing
+        // BOQ. Missing PO item details are surfaced as non-blocking warnings in
+        // getItemCodeReadiness(), not as create-time errors.
+        if (boqBySrNo.size > 0) {
+            const checkedSrNos = new Set<number>();
+            for (const item of enrichedItems) {
+                if (checkedSrNos.has(item.lineItemSrNo)) continue;
+                checkedSrNos.add(item.lineItemSrNo);
                 const boqRow = boqBySrNo.get(item.lineItemSrNo);
-                const boqItemCode = boqRow?.itemCode;
-                const hasItemCode = Boolean(
-                    prod.poItemCode?.trim() ||
-                    prod.masterItemCode?.trim() ||
-                    boqItemCode?.trim(),
-                );
-                if (!hasItemCode) {
+                if (!boqRow) continue;
+                const label = boqRow.itemDescription || item.itemDescription || "unknown";
+                if (!boqRow.itemCode?.trim()) {
                     throw new BadRequestException(
-                        `Item "${item.itemDescription || "unknown"}" does not have an item code selected`,
+                        `WO BOQ item "${label}" does not have an item code selected`,
                     );
                 }
-                const hasHsnSac = Boolean(
-                    prod.hsnSac?.trim() ||
-                    prod.masterHsnSac?.trim() ||
-                    boqRow?.hsnSac?.trim() ||
-                    item.hsnSac?.trim(),
-                );
-                if (!hasHsnSac) {
+                if (!boqRow.hsnSac?.trim()) {
                     throw new BadRequestException(
-                        `Item "${item.itemDescription || "unknown"}" does not have an HSN/SAC selected`,
+                        `WO BOQ item "${label}" does not have an HSN/SAC selected`,
+                    );
+                }
+                if (!boqRow.unit?.trim()) {
+                    throw new BadRequestException(
+                        `WO BOQ item "${label}" does not have a unit selected`,
                     );
                 }
             }
