@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, Plus } from "lucide-react";
+import { Download, MoreHorizontal, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     AlertDialog,
@@ -20,6 +20,20 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { QuickFilter } from "@/components/ui/quick-filter";
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentUser } from "@/hooks/api/useAuth";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
@@ -89,6 +103,9 @@ import {
     type TodaysCallRow,
 } from "./components/TodaysCallsTab";
 import { VacanciesTab } from "./components/VacanciesTab";
+import {
+    ProgressiveCandidateDrawer,
+} from "./components/ProgressiveCandidateDrawer";
 import {
     VacancyDrawerForms,
     type VacancyDrawerState,
@@ -181,6 +198,10 @@ export default function RecruitmentPage() {
     );
     const [deleteTarget, setDeleteTarget] = useState<
         { type: "vacancy"; id: string; label: string } | { type: "candidate"; id: string; label: string } | null
+    >(null);
+    const [todayActionMode, setTodayActionMode] = useState<"calls" | "interviews">("calls");
+    const [secondarySheet, setSecondarySheet] = useState<
+        "referrals" | "whatsapp-templates" | "reference" | null
     >(null);
     const [candidateStepperDrawer, setCandidateStepperDrawer] =
         useState<CandidateStepperDrawerState>(CLOSED_STEPPER_DRAWER);
@@ -1078,13 +1099,6 @@ export default function RecruitmentPage() {
     return (
         <Card className="rec-module-card">
             <CardHeader>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>HRMS</span>
-                    <span>&gt;</span>
-                    <span className="font-medium text-foreground">
-                        Recruitment
-                    </span>
-                </div>
                 <CardTitle>Recruitment Management</CardTitle>
                 <CardAction>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1181,21 +1195,54 @@ export default function RecruitmentPage() {
                 )}
 
                 <Tabs
-                    value={activeTab}
-                    onValueChange={handleTabChange}
+                    value={
+                        activeTab === "interviews" ? "todays-calls" : activeTab
+                    }
+                    onValueChange={val => {
+                        if (val === "todays-calls") {
+                            handleTabChange("todays-calls");
+                        } else {
+                            handleTabChange(val);
+                        }
+                    }}
                     className="w-full"
                 >
-                    <TabsList className="w-full justify-start overflow-x-auto">
-                        {RECRUITMENT_TABS.map(tab => (
-                            <TabsTrigger
-                                key={tab.key}
-                                value={tab.key}
-                                className="data-[state=active]:shadow-sm"
-                            >
-                                {tab.label}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <TabsList className="justify-start overflow-x-auto">
+                            <TabsTrigger value="vacancies" className="data-[state=active]:shadow-sm">
+                                Vacancies
                             </TabsTrigger>
-                        ))}
-                    </TabsList>
+                            <TabsTrigger value="candidates" className="data-[state=active]:shadow-sm">
+                                Candidates
+                            </TabsTrigger>
+                            <TabsTrigger value="todays-calls" className="data-[state=active]:shadow-sm">
+                                Today&apos;s Actions
+                            </TabsTrigger>
+                            <TabsTrigger value="filled-archive" className="data-[state=active]:shadow-sm">
+                                Filled / Archive
+                            </TabsTrigger>
+                        </TabsList>
+
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                    More
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => setSecondarySheet("reference")}>
+                                    Target Companies &amp; Searches
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setSecondarySheet("whatsapp-templates")}>
+                                    WA Templates
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setSecondarySheet("referrals")}>
+                                    Referrals &amp; Incentives
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
 
                     {/* TAB 1: VACANCIES */}
                     <TabsContent
@@ -1245,102 +1292,87 @@ export default function RecruitmentPage() {
                             ))}
                     </TabsContent>
 
-                    {/* TAB 2: CANDIDATES */}
+                    {/* TAB 2: CANDIDATES (6 clean columns + Progressive Slide-Over Drawer) */}
                     <TabsContent
                         value="candidates"
                         className="mt-3 data-[state=inactive]:hidden"
                     >
-                        {activeTab === "candidates" &&
-                            (selectedCandidate ? (
-                                <CandidateDetailPage
-                                    candidate={selectedCandidate}
-                                    vacancy={selectedCandidateVacancy}
-                                    referral={selectedCandidateReferral}
-                                    activeRole={activeRole}
-                                    canManage={perms.canManageCandidates}
-                                    onBack={handleClearSelectedCandidate}
-                                    onOpenStepper={setCandidateStepperDrawer}
-                                    onOpenStageDrawer={setCandidateStageDrawer}
-                                    onSendWhatsApp={handleSendCandidateWhatsApp}
-                                    onReopenCandidate={handleReopenCandidate}
-                                    onAddNote={handleAddCandidateNote}
-                                />
-                            ) : (
-                                <CandidatesTab
-                                    candidates={roleFilteredCandidates}
-                                    vacancies={vacancies}
-                                    loading={isLoading}
-                                    canManage={perms.canManageCandidates}
-                                    search={search}
-                                    onSearchChange={setSearch}
-                                    initialVacancyFilterId={filterVacancyId}
-                                    initialStageFilter={filterStage}
-                                    onClearExternalFilters={
-                                        handleClearExternalCandidateFilters
-                                    }
-                                    onSelectCandidate={setSelectedCandidateId}
-                                    onOpenStepper={setCandidateStepperDrawer}
-                                    onSendWhatsApp={handleSendCandidateWhatsApp}
-                                    onDeleteCandidate={c =>
-                                        setDeleteTarget({
-                                            type: "candidate",
-                                            id: c.id,
-                                            label: `${c.candidateCode} (${c.candidateName})`,
-                                        })
-                                    }
-                                    onStageAction={handleStageActionFromRowMenu}
-                                    onFilteredRowsChange={
-                                        handleFilteredCandidatesChange
-                                    }
-                                />
-                            ))}
-                    </TabsContent>
-
-                    {/* TAB 3: TODAY'S CALLS */}
-                    <TabsContent
-                        value="todays-calls"
-                        className="mt-3 data-[state=inactive]:hidden"
-                    >
-                        {activeTab === "todays-calls" && (
-                            <TodaysCallsTab
+                        {activeTab === "candidates" && (
+                            <CandidatesTab
                                 candidates={roleFilteredCandidates}
+                                vacancies={vacancies}
                                 loading={isLoading}
                                 canManage={perms.canManageCandidates}
                                 search={search}
                                 onSearchChange={setSearch}
-                                onSelectCandidate={
-                                    handleNavigateToCandidateDetail
+                                initialVacancyFilterId={filterVacancyId}
+                                initialStageFilter={filterStage}
+                                onClearExternalFilters={
+                                    handleClearExternalCandidateFilters
                                 }
-                                onLogCall={handleLogCallFromQueue}
+                                onSelectCandidate={setSelectedCandidateId}
+                                onOpenStepper={setCandidateStepperDrawer}
                                 onSendWhatsApp={handleSendCandidateWhatsApp}
-                                onRescheduleCall={handleRescheduleCallFromQueue}
-                                onFilteredRowsChange={handleFilteredCallsChange}
+                                onDeleteCandidate={c =>
+                                    setDeleteTarget({
+                                        type: "candidate",
+                                        id: c.id,
+                                        label: `${c.candidateCode} (${c.candidateName})`,
+                                    })
+                                }
+                                onStageAction={handleStageActionFromRowMenu}
+                                onFilteredRowsChange={
+                                    handleFilteredCandidatesChange
+                                }
                             />
                         )}
                     </TabsContent>
 
-                    {/* TAB 4: INTERVIEWS */}
+                    {/* TAB 3: TODAY'S ACTIONS (Calls + Scheduled Interviews toggle) */}
                     <TabsContent
-                        value="interviews"
-                        className="mt-3 data-[state=inactive]:hidden"
+                        value="todays-calls"
+                        className="mt-3 space-y-3 data-[state=inactive]:hidden"
                     >
-                        {activeTab === "interviews" && (
-                            <InterviewsTab
-                                candidates={roleFilteredCandidates}
-                                loading={isLoading}
-                                activeRole={activeRole}
-                                search={search}
-                                onSearchChange={setSearch}
-                                onSelectCandidate={
-                                    handleNavigateToCandidateDetail
-                                }
-                                onOpenInterviewDrawer={
-                                    handleOpenInterviewRoundDrawer
-                                }
-                                onFilteredRowsChange={
-                                    handleFilteredInterviewsChange
-                                }
-                            />
+                        {(activeTab === "todays-calls" || activeTab === "interviews") && (
+                            <>
+                                <QuickFilter
+                                    options={[
+                                        { value: "calls", label: `Today's Calls (${summaryTotals.todaysCalls})` },
+                                        { value: "interviews", label: `Scheduled Interviews (${summaryTotals.upcomingInterviews})` },
+                                    ]}
+                                    value={todayActionMode}
+                                    onChange={v => setTodayActionMode(v as "calls" | "interviews")}
+                                />
+                                {todayActionMode === "calls" ? (
+                                    <TodaysCallsTab
+                                        candidates={roleFilteredCandidates}
+                                        loading={isLoading}
+                                        canManage={perms.canManageCandidates}
+                                        search={search}
+                                        onSearchChange={setSearch}
+                                        onSelectCandidate={setSelectedCandidateId}
+                                        onLogCall={handleLogCallFromQueue}
+                                        onSendWhatsApp={handleSendCandidateWhatsApp}
+                                        onRescheduleCall={handleRescheduleCallFromQueue}
+                                        onFilteredRowsChange={handleFilteredCallsChange}
+                                    />
+                                ) : (
+                                    <InterviewsTab
+                                        candidates={roleFilteredCandidates}
+                                        loading={isLoading}
+                                        activeRole={activeRole}
+                                        search={search}
+                                        onSearchChange={setSearch}
+                                        onSelectCandidate={setSelectedCandidateId}
+                                        onOpenInterviewDrawer={
+                                            handleOpenInterviewRoundDrawer
+                                        }
+                                        onFilteredRowsChange={
+                                            handleFilteredInterviewsChange
+                                        }
+                                    />
+                                )}
+                            </>
                         )}
                     </TabsContent>
 
@@ -1432,6 +1464,75 @@ export default function RecruitmentPage() {
                         )}
                     </TabsContent>
                 </Tabs>
+
+                <ProgressiveCandidateDrawer
+                    candidate={selectedCandidate}
+                    vacancy={selectedCandidateVacancy}
+                    referral={selectedCandidateReferral}
+                    templatesByStatus={templatesByTargetStatus}
+                    authorName={currentUserName}
+                    mutations={mutations}
+                    onClose={handleClearSelectedCandidate}
+                    onOpenFullWhatsApp={handleSendCandidateWhatsApp}
+                />
+
+                {/* Secondary Slide-Over Drawer for Target Companies, WA Templates & Referrals */}
+                <Sheet
+                    open={Boolean(secondarySheet)}
+                    onOpenChange={open => !open && setSecondarySheet(null)}
+                >
+                    <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-4xl">
+                        <SheetHeader className="border-b px-6 py-4">
+                            <SheetTitle>
+                                {secondarySheet === "reference" && "Target Companies, Searches & Locations"}
+                                {secondarySheet === "whatsapp-templates" && "WhatsApp Message Templates"}
+                                {secondarySheet === "referrals" && "Referrals & 90-Day Incentives"}
+                            </SheetTitle>
+                            <SheetDescription>
+                                Supporting reference tools kept out of the main pipeline view.
+                            </SheetDescription>
+                        </SheetHeader>
+                        <div className="flex-1 overflow-y-auto p-6">
+                            {secondarySheet === "reference" && (
+                                <ReferenceTab
+                                    locations={SAMPLE_LOCATIONS}
+                                    vacancies={vacancies}
+                                    targetCompanies={targetCompanies}
+                                    searchLogs={searchLogs}
+                                    loading={isLoading}
+                                    search={search}
+                                    onSearchChange={setSearch}
+                                    onExportSnapshotChange={handleReferenceExportSnapshotChange}
+                                />
+                            )}
+                            {secondarySheet === "whatsapp-templates" && (
+                                <WhatsAppTemplatesTab
+                                    templates={whatsappTemplates}
+                                    loading={isLoading}
+                                    search={search}
+                                    onSearchChange={setSearch}
+                                    onFilteredRowsChange={handleFilteredTemplatesChange}
+                                />
+                            )}
+                            {secondarySheet === "referrals" && (
+                                <ReferralsTab
+                                    referrals={referrals}
+                                    candidates={candidates}
+                                    loading={isLoading}
+                                    canManage={perms.canManageReferrals}
+                                    search={search}
+                                    onSearchChange={setSearch}
+                                    onSelectCandidate={id => {
+                                        setSecondarySheet(null);
+                                        setSelectedCandidateId(id);
+                                    }}
+                                    onUpdatePayout={handleUpdateReferralPayout}
+                                    onFilteredRowsChange={handleFilteredReferralsChange}
+                                />
+                            )}
+                        </div>
+                    </SheetContent>
+                </Sheet>
 
                 <VacancyDrawerForms
                     drawer={vacancyDrawer}

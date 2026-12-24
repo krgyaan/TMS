@@ -63,10 +63,12 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
 
     const openReviewDialog = () => {
         setInvoiceDateInput(getTodayInput());
+        const isPending =
+            !invoiceNumber ||
+            /^SI\/PENDING\/\d{2}-\d{2}\/\d{4,}$/.test(invoiceNumber) ||
+            /^VE\/T\/\d{2}-\d{2}\/xxxx$/.test(invoiceNumber);
         setInvoiceNumberInput(
-            invoiceNumber && !/\/xxxx$/.test(invoiceNumber)
-                ? invoiceNumber
-                : `VE/T/${getCurrentFinancialYear()}/`,
+            isPending ? `VE/T/${getCurrentFinancialYear()}/` : invoiceNumber,
         );
         setReviewOpen(true);
     };

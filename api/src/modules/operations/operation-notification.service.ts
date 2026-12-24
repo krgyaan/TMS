@@ -2039,7 +2039,7 @@ export class OperationNotificationSender {
       ];
       if (siUrl) lines.push(`Review PDF & Approve: ${siUrl}`);
       else lines.push('Kindly review and approve in TMS.');
-      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI });
     } catch (err) {
       this.logger.warn(`Failed to send SI created notification: ${err}`);
     }
@@ -2068,7 +2068,7 @@ export class OperationNotificationSender {
           `Customer: ${data.buyerName || 'N/A'}`,
         ];
         if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
-        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO }, [jid]);
+        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI }, [jid]);
       } else if (data.tlStatus === 3) {
         const lines: string[] = [
           `*Sale Invoice Edit Requested by Team Leader*`,
@@ -2087,7 +2087,7 @@ export class OperationNotificationSender {
           lines.push(`Details: ${data.tlComment}`);
         }
         if (siUrl) lines.push(`View in TMS: ${siUrl}`);
-        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI });
       } else {
         const lines: string[] = [
           `*Sale Invoice Rejected by Team Leader*`,
@@ -2108,7 +2108,7 @@ export class OperationNotificationSender {
           }
         }
         if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
-        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+        await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI });
       }
     } catch (err) {
       this.logger.warn(`Failed to send SI TL decision notification: ${err}`);
@@ -2133,7 +2133,7 @@ export class OperationNotificationSender {
         `Customer: ${data.buyerName || 'N/A'}`,
       ];
       if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
-      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI });
     } catch (err) {
       this.logger.warn(`Failed to send SI approval notification: ${err}`);
     }
@@ -2159,7 +2159,7 @@ export class OperationNotificationSender {
         `Reason: ${data.remark || 'N/A'}`,
       ];
       if (siUrl) lines.push('', `View in TMS: ${siUrl}`);
-      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI });
     } catch (err) {
       this.logger.warn(`Failed to send SI rejected notification: ${err}`);
     }
@@ -2184,7 +2184,7 @@ export class OperationNotificationSender {
       if (data.projectName) lines.push(`Project: ${data.projectName}`);
       if (data.grandTotal != null) lines.push('', `Grand Total: ₹${data.grandTotal}`);
       if (siUrl) lines.push('', `Review PDF & Approve: ${siUrl}`);
-      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.POVWO });
+      await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI });
     } catch (err) {
       this.logger.warn(`Failed to send SI updated notification: ${err}`);
     }

@@ -1,33 +1,39 @@
-import type { Control } from "react-hook-form";
+import type { Control, FieldValues } from "react-hook-form";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import SelectField from "@/components/form/SelectField";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
-import type { PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
 
-interface VendorContactBlockProps {
-    control: Control<PurchaseOrderFormValues>;
+type VendorContactFormValues = {
+    vendorPersonId: string;
+    vendorContactPersonName: string;
+    vendorContactPersonPhone: string;
+    vendorContactPersonEmail: string;
+};
+
+interface VendorContactBlockProps<T extends FieldValues & VendorContactFormValues> {
+    control: Control<T>;
     options: Array<{ id: string; name: string }>;
     placeholder: string;
     disabled?: boolean;
     onAddContact: () => void;
 }
 
-export function VendorContactBlock({
+export function VendorContactBlock<T extends FieldValues & VendorContactFormValues>({
     control,
     options,
     placeholder,
     disabled,
     onAddContact,
-}: VendorContactBlockProps) {
+}: VendorContactBlockProps<T>) {
     return (
         <div className="md:col-span-2 space-y-4">
             <div className="flex items-end gap-2">
                 <div className="flex-1 min-w-0">
                     <SelectField
                         control={control}
-                        name="vendorPersonId"
+                        name={"vendorPersonId" as never}
                         label="Vendor Contact Person"
                         options={options}
                         placeholder={placeholder}
@@ -46,30 +52,20 @@ export function VendorContactBlock({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                <FieldWrapper control={control} name="vendorContactPersonName" label="Vendor Contact Name">
+                <FieldWrapper control={control} name={"vendorContactPersonName" as never} label="Vendor Contact Name">
                     {field => <Input {...field} placeholder="Enter vendor contact name" />}
                 </FieldWrapper>
                 <FieldWrapper
                     control={control}
-                    name="vendorContactPersonPhone"
-                    label={
-                        <>
-                            
-                            Vendor Contact Phone
-                        </>
-                    }
+                    name={"vendorContactPersonPhone" as never}
+                    label="Vendor Contact Phone"
                 >
                     {field => <Input {...field} placeholder="e.g. +91-9876543210" />}
                 </FieldWrapper>
                 <FieldWrapper
                     control={control}
-                    name="vendorContactPersonEmail"
-                    label={
-                        <>
-                            
-                            Vendor Contact Email
-                        </>
-                    }
+                    name={"vendorContactPersonEmail" as never}
+                    label="Vendor Contact Email"
                 >
                     {field => <Input {...field} type="email" placeholder="contact@example.com" />}
                 </FieldWrapper>

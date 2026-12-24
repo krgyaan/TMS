@@ -320,6 +320,7 @@ export const BOQItemSchema = z.object({
   itemCode: z.string().trim().max(80).nullable().optional(),
   itemDescription: z.string().min(1, 'Item description is required'),
   hsnSac: z.string().trim().max(100).nullable().optional(),
+  unit: z.string().trim().max(20).nullable().optional(),
   quantity: DecimalSchema,
   rate: DecimalSchema,
   amount: DecimalSchema.optional(),

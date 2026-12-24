@@ -119,8 +119,12 @@ export class OfficeInventoryController {
     }
 
     @Patch("equipment/:id")
-    updateEquipment(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
-        return this.service.updateEquipment(id, UpdateEquipmentSchema.parse(body));
+    updateEquipment(
+        @CurrentUser("id") userId: number,
+        @Param("id", ParseIntPipe) id: number,
+        @Body() body: unknown
+    ) {
+        return this.service.updateEquipment(id, UpdateEquipmentSchema.parse(body), userId);
     }
 
     @Delete("equipment/:id")

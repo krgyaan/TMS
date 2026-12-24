@@ -7,6 +7,8 @@ export const HO_PROJECT_ID = 151;
 
 export type WarehouseType = "ho_main" | "ho_sub" | "project_location";
 
+export const OWN_GSTINS: string[] = ["07AADCV9396C1ZZ"];
+
 export const OWN_ADDRESS_PATTERNS: RegExp[] = [
     /volks\s*energi/i,
     /\bvepl\b/i,
@@ -70,7 +72,7 @@ export async function ensureProjectWarehouses(tx: DbInstance, projectId: number,
 export async function resolveEntryWarehouseId(
     tx: DbInstance,
     projectId: number,
-    shipping: { shippingAddress?: string | null; shipToName?: string | null }
+    shipping: { shippingAddress?: string | null; shipToName?: string | null; shipToGst?: string | null }
 ): Promise<number> {
     if (projectId === HO_PROJECT_ID) {
         const hoMain = await tx
@@ -83,5 +85,9 @@ export async function resolveEntryWarehouseId(
     }
 
     const { projectLocation, hoSub } = await ensureProjectWarehouses(tx, projectId);
+    const shipToGst = shipping.shipToGst?.trim().toUpperCase();
+    if (shipToGst) {
+        return OWN_GSTINS.includes(shipToGst) ? hoSub.id : projectLocation.id;
+    }
     return isOwnAddress(shipping) ? hoSub.id : projectLocation.id;
 }

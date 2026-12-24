@@ -151,7 +151,7 @@ const TenderListPage = () => {
             label: "Fill Info Sheet",
             onClick: (row: TenderWithRelations) => (row.infoSheet ? navigate(paths.tendering.infoSheetEdit(row.id)) : navigate(paths.tendering.infoSheetCreate(row.id))),
             icon: <FilePlus className="h-4 w-4" />,
-            visible: (row) => !(row.enquiryId && row.status === 0) && elligibleForEditing(row), 
+            visible: (row) => !!row.teamMember && !(row.enquiryId && row.status === 0) && elligibleForEditing(row), 
         },
         {
             label: "Reject Tender",

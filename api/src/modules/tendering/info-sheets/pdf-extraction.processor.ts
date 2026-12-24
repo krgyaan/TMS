@@ -12,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import { FileUploadService } from '@/modules/file-upload/file-upload.service';
 import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.service';
 import { startHeartbeat } from '@/infra/queue/worker-heartbeat';
-import { PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
+import { ExtractionOutcome, PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
 import { extractionFieldsUpsertValue } from './extraction-fields-merge';
 import { BiddingRequirementsService } from '@/modules/tendering/checklists/bidding-requirements.service';
 
@@ -79,7 +79,9 @@ export class PdfExtractionProcessor implements OnModuleInit {
         });
 
         this.worker.on('error', (err) => {
-            // Suppress unhandled error crash when Redis is offline in local development
+            this.logger.warn('[PdfExtractionProcessor] Redis worker error', {
+                error: err?.message || String(err),
+            });
         });
 
         this.logger.info(
@@ -169,8 +171,11 @@ export class PdfExtractionProcessor implements OnModuleInit {
         }
 
         const endpoint = `${serviceUrl.replace(/\/+$/, '')}/extract`;
+        const correlationId = String(job.id || `extract-tender-${tenderId}`);
         this.logger.info(`[PdfExtractionProcessor] Dispatching POST to ${endpoint} with ${timeoutMs}ms timeout...`, {
             tenderId,
+            jobId: correlationId,
+            requestId: correlationId,
             endpoint,
         });
 
@@ -178,6 +183,9 @@ export class PdfExtractionProcessor implements OnModuleInit {
         try {
             response = await fetch(endpoint, {
                 method: 'POST',
+                headers: {
+                    'X-Request-ID': correlationId,
+                },
                 body: formData,
                 signal: AbortSignal.timeout(timeoutMs),
             });
@@ -207,14 +215,35 @@ export class PdfExtractionProcessor implements OnModuleInit {
 
         const fieldCount = Object.keys(extractionResult.fields || {}).length;
         const missingCount = (extractionResult.missing_fields || []).length;
+        const resolvedOutcome = this.resolveExtractionOutcome(extractionResult);
+        const failedCats = extractionResult.failed_categories ?? (extractionResult.fields as any)?.metadata?.failed_categories ?? [];
+        const errorCode =
+            extractionResult.llm_diagnostics?.error_code ??
+            extractionResult.last_error?.code ??
+            null;
+        const circuitState = extractionResult.llm_diagnostics?.circuit_state ?? null;
+        const responseRequestId = extractionResult.request_id || correlationId;
+        const effectiveLogFn = resolvedOutcome.outcome === 'FULL_SUCCESS'
+            ? this.logger.info.bind(this.logger)
+            : this.logger.warn.bind(this.logger);
 
-        this.logger.info(
-            `[AutoExtract] Extraction result received for tender ${tenderId}: ${fieldCount} fields resolved, ${missingCount} missing, ${extractionResult.processing_time_ms}ms server time`,
+        effectiveLogFn(
+            `[AutoExtract] Extraction result received for tender ${tenderId}: outcome=${resolvedOutcome.outcome} (${resolvedOutcome.reason}), llm_status=${extractionResult.llm_status ?? 'unknown'}, ${fieldCount} fields resolved, ${missingCount} missing, ${failedCats.length} failed categories, ${extractionResult.processing_time_ms}ms server time`,
             {
                 event_type: 'autoextract_save',
                 action: 'extraction_result_received',
                 tenderId,
                 jobId: job.id,
+                requestId: responseRequestId,
+                extractionOutcome: resolvedOutcome.outcome,
+                outcomeReason: resolvedOutcome.reason,
+                llmStatus: extractionResult.llm_status ?? null,
+                errorCode,
+                circuitState,
+                failedCategories: failedCats,
+                failedCategoriesCount: failedCats.length,
+                hasAtc: Boolean(extractionResult.has_atc),
+                selfClassifiedAtc: Boolean(extractionResult.self_classified_atc),
                 fieldsCount: fieldCount,
                 missingCount,
                 processingTimeMs: extractionResult.processing_time_ms,
@@ -317,7 +346,12 @@ export class PdfExtractionProcessor implements OnModuleInit {
             fieldsToPersist.metadata = {
                 llm_status: effectiveLlmStatus,
                 failed_categories: effectiveFailedCategories,
+                extraction_outcome: resolvedOutcome.outcome,
+                extraction_outcome_reason: resolvedOutcome.reason,
                 ...(effectiveLastError !== null && effectiveLastError !== undefined ? { last_error: effectiveLastError } : {}),
+                ...(errorCode ? { error_code: errorCode } : {}),
+                ...(circuitState ? { circuit_state: circuitState } : {}),
+                request_id: responseRequestId,
             };
             extractionResult.fields = fieldsToPersist as any;
             const totalPersistFieldCount = Object.keys(fieldsToPersist).length;
@@ -441,8 +475,75 @@ export class PdfExtractionProcessor implements OnModuleInit {
             }
         }
 
-        return extractionResult;
+        return {
+            ...extractionResult,
+            extraction_outcome: extractionResult.extraction_outcome ?? resolvedOutcome.outcome,
+            extraction_outcome_reason: extractionResult.extraction_outcome_reason ?? resolvedOutcome.reason,
+            request_id: responseRequestId,
+        };
 
+    }
+
+    /**
+     * Conservatively derives an explicit ExtractionOutcome so NestJS never
+     * reports FULL_SUCCESS when Claude was not successfully invoked.
+     */
+    public resolveExtractionOutcome(result: PdfExtractionJobResult): { outcome: ExtractionOutcome; reason: string } {
+        const declared = result.extraction_outcome;
+        if (
+            declared === 'FULL_SUCCESS' ||
+            declared === 'PARTIAL_SUCCESS' ||
+            declared === 'DETERMINISTIC_FALLBACK' ||
+            declared === 'FAILED'
+        ) {
+            return {
+                outcome: declared,
+                reason: result.extraction_outcome_reason || 'declared_by_volksai',
+            };
+        }
+
+        const llmStatus = String(result.llm_status || 'unknown');
+        const failedCats = result.failed_categories || [];
+        const hasError = Boolean(result.last_error || result.llm_diagnostics?.error_code);
+        const usableFieldsCount = Object.values(result.fields || {}).filter(
+            (f: any) => f && typeof f === 'object' && f.value !== null && f.value !== undefined && f.value !== '',
+        ).length;
+
+        const stages = result.llm_usage?.stages || {};
+        let llmCalls = 0;
+        if (stages && typeof stages === 'object') {
+            for (const st of Object.values(stages) as any[]) {
+                if (st && typeof st === 'object') {
+                    llmCalls += Number(st.calls_count || 0);
+                }
+            }
+        }
+        if (
+            llmCalls === 0 &&
+            (result.llm_usage?.input_tokens || result.llm_usage?.output_tokens || result.llm_usage?.total_input_tokens)
+        ) {
+            llmCalls = 1;
+        }
+
+        if (usableFieldsCount === 0 && (hasError || (llmStatus !== 'ok' && llmStatus !== 'unknown'))) {
+            return { outcome: 'FAILED', reason: result.llm_diagnostics?.error_code || llmStatus };
+        }
+        if (llmCalls > 0 && llmStatus === 'ok' && failedCats.length === 0 && !hasError) {
+            return { outcome: 'FULL_SUCCESS', reason: 'llm_completed' };
+        }
+        if (llmCalls > 0 && (failedCats.length > 0 || hasError || llmStatus !== 'ok')) {
+            return { outcome: 'PARTIAL_SUCCESS', reason: llmStatus !== 'ok' ? `llm_partial:${llmStatus}` : 'llm_failed_categories' };
+        }
+        if (llmStatus !== 'ok' && llmStatus !== 'unknown') {
+            return {
+                outcome: 'DETERMINISTIC_FALLBACK',
+                reason: llmStatus.startsWith('llm_') ? llmStatus : `llm_${llmStatus}`,
+            };
+        }
+        if (hasError) {
+            return { outcome: 'DETERMINISTIC_FALLBACK', reason: result.llm_diagnostics?.error_code || 'llm_error' };
+        }
+        return { outcome: 'DETERMINISTIC_FALLBACK', reason: 'no_llm_calls_needed' };
     }
 
     /**

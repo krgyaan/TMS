@@ -42,6 +42,7 @@ const defaultBoqItem: BOQItem = {
     itemCode: "",
     itemDescription: "",
     hsnSac: "",
+    unit: "",
     quantity: 0,
     rate: 0,
     gstRate: 0,
@@ -243,7 +244,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                 {title}
             </h3>
             <div className="border rounded-lg overflow-x-auto">
-                <table className="w-full text-sm min-w-[1400px]">
+                <table className="w-full text-sm min-w-[1500px]">
                     <thead className="bg-muted">
                         <tr>
                             <th className="p-3 text-left w-16">Sr. No.</th>
@@ -251,6 +252,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                             <th className="p-3 text-left min-w-[200px]">Item Description</th>
                             <th className="p-3 text-left w-32">HSN/SAC</th>
                             <th className="p-3 text-left w-24">Qty</th>
+                            <th className="p-3 text-left w-24">Unit</th>
                             <th className="p-3 text-left w-28">Rate</th>
                             <th className="p-3 text-left w-40">Basic Amount</th>
                             <th className="p-3 text-left w-28">GST %age</th>
@@ -286,6 +288,9 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                                         form.setValue(`${prefix}.inventoryItemId`, item.id, { shouldDirty: true });
                                                         form.setValue(`${prefix}.itemCode`, item.itemCode, { shouldDirty: true, shouldValidate: true });
                                                         form.setValue(`${prefix}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                        if (!watchedItems?.[index]?.unit?.trim()) {
+                                                            form.setValue(`${prefix}.unit`, item.unit ?? "", { shouldDirty: true });
+                                                        }
                                                         if (!watchedItems?.[index]?.itemDescription?.trim()) {
                                                             form.setValue(`${prefix}.itemDescription`, item.itemName, { shouldDirty: true });
                                                         }
@@ -307,6 +312,19 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                                     <td className="p-2">
                                         <FieldWrapper control={form.control} name={`${namePrefix}.${index}.quantity`} label="">
                                             {(field) => <NumberInput min={0} step={0.01} className="h-8 text-xs text-right" {...field} />}
+                                        </FieldWrapper>
+                                    </td>
+                                    <td className="p-2">
+                                        <FieldWrapper control={form.control} name={`${namePrefix}.${index}.unit`} label="">
+                                            {(field) => (
+                                                <Input
+                                                    {...field}
+                                                    value={field.value ?? ""}
+                                                    maxLength={20}
+                                                    placeholder="e.g. NOS"
+                                                    className="h-8 text-xs"
+                                                />
+                                            )}
                                         </FieldWrapper>
                                     </td>
                                     <td className="p-2">
@@ -350,7 +368,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                         })}
                         {fields.length === 0 && (
                             <tr>
-                                <td colSpan={11} className="p-4 text-center text-muted-foreground">
+                                <td colSpan={12} className="p-4 text-center text-muted-foreground">
                                     No items. Add one using the button below.
                                 </td>
                             </tr>
@@ -359,7 +377,7 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     {fields.length > 0 && (
                         <tfoot className="bg-muted/50">
                             <tr>
-                                <td colSpan={6} className="p-3 text-right font-semibold">Total:</td>
+                                <td colSpan={7} className="p-3 text-right font-semibold">Total:</td>
                                 <td className="p-3 font-semibold tabular-nums">{formatAmount(totals.basic)}</td>
                                 <td></td>
                                 <td className="p-3 font-semibold tabular-nums text-blue-600">{formatAmount(totals.gst)}</td>

@@ -32,6 +32,12 @@ import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException 
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
+// DB `timestamp without time zone` columns store IST wall-clock values.
+// Serialize naive timestamps with an explicit IST offset so they display
+// correctly regardless of the API process timezone.
+const toIstIso = (column: any) =>
+    sql<string | null>`to_char(${column}, 'YYYY-MM-DD"T"HH24:MI:SS.MS') || '+05:30'`;
+
 @Injectable()
 export class ChequeService {
     private readonly logger;
@@ -943,7 +949,7 @@ export class ChequeService {
                 amountRequired: paymentRequests.amountRequired,
                 requestStatus: paymentRequests.status,
                 requestRemarks: paymentRequests.remarks,
-                requestCreatedAt: paymentRequests.createdAt,
+                requestCreatedAt: toIstIso(paymentRequests.createdAt),
                 requestUpdatedAt: paymentRequests.updatedAt,
 
                 // Cheque Details - all fields
@@ -1111,7 +1117,7 @@ export class ChequeService {
                 tenderName: paymentRequests.projectName,
                 tenderId: paymentRequests.tenderId,
                 requestPurpose: paymentRequests.purpose,
-                requestCreatedAt: paymentRequests.createdAt,
+                requestCreatedAt: toIstIso(paymentRequests.createdAt),
                 requestedByName: users.name,
                 chequeNo: instrumentChequeDetails.chequeNo,
                 chequeDate: instrumentChequeDetails.chequeDate,
@@ -1171,7 +1177,7 @@ export class ChequeService {
             purpose: result.purpose,
             requestPurpose: result.requestPurpose,
             requestedByName: result.requestedByName?.toString() || null,
-            requestCreatedAt: result.requestCreatedAt ? result.requestCreatedAt.toISOString() : null,
+            requestCreatedAt: result.requestCreatedAt ?? null,
             chequeNo: result.chequeNo,
             chequeDate: result.chequeDate ? new Date(result.chequeDate) : null,
             dueDate: result.dueDate ? new Date(result.dueDate) : null,

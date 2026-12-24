@@ -23,7 +23,7 @@ import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-pr
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
-import { tryMaterializePoInventory, poHasPurchaseInvoice, assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
+import { tryMaterializePoInventory, assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
 import { woBasicDetails } from "@/db/schemas/operations/work-order.schema";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";

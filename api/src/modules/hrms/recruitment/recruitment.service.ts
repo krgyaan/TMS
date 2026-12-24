@@ -13,7 +13,11 @@ import {
     type RecruitmentWhatsappTemplateRow,
 } from "@/db/schemas/hrms/recruitment.schema";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { desc, eq } from "drizzle-orm";
+import { ConfigService } from "@nestjs/config";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { basename, extname, join, resolve } from "node:path";
+import { desc, eq, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import type { Logger } from "winston";
 import type {
@@ -26,9 +30,37 @@ import type {
     RecruitmentTargetCompanyDto,
     RecruitmentVacancyDto,
     RecruitmentWhatsappTemplateDto,
+    ResumeExtractionMetaDto,
+    ResumeExtractResultDto,
 } from "./recruitment.types";
 
 const DEFAULT_FUNCTIONS = ["Admin.", "HVAC", "DC", "F&A"];
+const RESUMES_UPLOAD_DIR = resolve(process.cwd(), "uploads", "hrms", "resumes");
+
+function ensureResumesDir(): string {
+    if (!existsSync(RESUMES_UPLOAD_DIR)) {
+        mkdirSync(RESUMES_UPLOAD_DIR, { recursive: true });
+    }
+    return RESUMES_UPLOAD_DIR;
+}
+
+function emptyResumeFields(): ResumeExtractResultDto["fields"] {
+    return {
+        full_name: null,
+        email: null,
+        phone: null,
+        current_location: null,
+        total_experience_years: null,
+        current_company: null,
+        current_role: null,
+        current_ctc: null,
+        expected_ctc: null,
+        notice_period: null,
+        skills: [],
+        education: [],
+        summary: null,
+    };
+}
 
 function toNullableNumber(val: string | number | null | undefined): number | null {
     if (val === null || val === undefined || val === "") return null;
@@ -93,6 +125,14 @@ function mapCandidateRow(row: RecruitmentCandidateRow): RecruitmentCandidateDto 
         education: row.education ?? null,
         companyTurnover: row.companyTurnover ?? null,
         cvFileName: row.cvFileName ?? null,
+        currentCtc: row.currentCtc ?? null,
+        expectedCtc: row.expectedCtc ?? null,
+        noticePeriod: row.noticePeriod ?? null,
+        skills: (row.skills as string[]) ?? [],
+        summary: row.summary ?? null,
+        resumeRawText: row.resumeRawText ?? null,
+        resumeFilePath: row.resumeFilePath ?? null,
+        resumeExtractionMeta: (row.resumeExtractionMeta as ResumeExtractionMetaDto | null) ?? null,
         initialNote: row.initialNote ?? null,
         currentStatus: row.currentStatus,
         stageBucket: row.stageBucket,
@@ -146,7 +186,8 @@ function mapTemplateRow(row: RecruitmentWhatsappTemplateRow): RecruitmentWhatsap
 export class RecruitmentService {
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
+        @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
+        private readonly configService: ConfigService
     ) {}
 
     async getSnapshot(): Promise<RecruitmentSnapshotDto> {
@@ -247,6 +288,14 @@ export class RecruitmentService {
             education: dto.education ?? null,
             companyTurnover: dto.companyTurnover ?? null,
             cvFileName: dto.cvFileName ?? null,
+            currentCtc: dto.currentCtc ?? null,
+            expectedCtc: dto.expectedCtc ?? null,
+            noticePeriod: dto.noticePeriod ?? null,
+            skills: dto.skills ?? [],
+            summary: dto.summary ?? null,
+            resumeRawText: dto.resumeRawText ?? null,
+            resumeFilePath: dto.resumeFilePath ?? null,
+            resumeExtractionMeta: dto.resumeExtractionMeta ?? null,
             initialNote: dto.initialNote ?? null,
             currentStatus: dto.currentStatus,
             stageBucket: dto.stageBucket,
@@ -415,6 +464,14 @@ export class RecruitmentService {
                         education: c.education ?? null,
                         companyTurnover: c.companyTurnover ?? null,
                         cvFileName: c.cvFileName ?? null,
+                        currentCtc: c.currentCtc ?? null,
+                        expectedCtc: c.expectedCtc ?? null,
+                        noticePeriod: c.noticePeriod ?? null,
+                        skills: c.skills ?? [],
+                        summary: c.summary ?? null,
+                        resumeRawText: c.resumeRawText ?? null,
+                        resumeFilePath: c.resumeFilePath ?? null,
+                        resumeExtractionMeta: c.resumeExtractionMeta ?? null,
                         initialNote: c.initialNote ?? null,
                         currentStatus: c.currentStatus,
                         stageBucket: c.stageBucket,
@@ -472,20 +529,21 @@ export class RecruitmentService {
                 );
             }
 
-            const referenceEntries: Array<{ key: string; data: unknown }> = [
-                { key: "custom_functions", data: snapshot.customFunctions ?? DEFAULT_FUNCTIONS },
-                { key: "target_companies", data: snapshot.targetCompanies ?? [] },
-                { key: "search_logs", data: snapshot.searchLogs ?? [] },
+            const referenceEntries: Array<{ key: string; data: unknown; updatedAt: Date }> = [
+                { key: "custom_functions", data: snapshot.customFunctions ?? DEFAULT_FUNCTIONS, updatedAt: now },
+                { key: "target_companies", data: snapshot.targetCompanies ?? [], updatedAt: now },
+                { key: "search_logs", data: snapshot.searchLogs ?? [], updatedAt: now },
             ];
-            for (const entry of referenceEntries) {
-                await tx
-                    .insert(recruitmentReference)
-                    .values({ key: entry.key, data: entry.data, updatedAt: now })
-                    .onConflictDoUpdate({
-                        target: recruitmentReference.key,
-                        set: { data: entry.data, updatedAt: now },
-                    });
-            }
+            await tx
+                .insert(recruitmentReference)
+                .values(referenceEntries)
+                .onConflictDoUpdate({
+                    target: recruitmentReference.key,
+                    set: {
+                        data: sql`excluded.data`,
+                        updatedAt: sql`excluded.updated_at`,
+                    },
+                });
         });
 
         return this.getSnapshot();
@@ -542,6 +600,249 @@ export class RecruitmentService {
             throw new NotFoundException(`Vacancy ${id} not found`);
         }
         return { deleted: true, id };
+    }
+
+    async patchCandidate(id: string, patch: Partial<RecruitmentCandidateDto>): Promise<RecruitmentCandidateDto> {
+        const updateSet: Record<string, unknown> = { updatedAt: new Date() };
+        const copyFields: Array<keyof RecruitmentCandidateDto> = [
+            "vacancyId",
+            "appliedRole",
+            "source",
+            "referrer",
+            "candidateName",
+            "employer",
+            "designation",
+            "contactNo",
+            "email",
+            "currentLocation",
+            "preferredLocation",
+            "education",
+            "companyTurnover",
+            "cvFileName",
+            "currentCtc",
+            "expectedCtc",
+            "noticePeriod",
+            "skills",
+            "summary",
+            "resumeRawText",
+            "resumeFilePath",
+            "resumeExtractionMeta",
+            "initialNote",
+            "currentStatus",
+            "stageBucket",
+            "nextAction",
+            "isClosed",
+            "assignedHr",
+            "assignedTl",
+            "screening",
+            "callLogs",
+            "interviews",
+            "offer",
+            "joining",
+            "closure",
+            "messagesSent",
+            "activityLog",
+        ];
+        for (const key of copyFields) {
+            if (key in patch && patch[key] !== undefined) {
+                updateSet[key] = patch[key];
+            }
+        }
+        if ("annualSalary" in patch && patch.annualSalary !== undefined) {
+            updateSet.annualSalary = toNullableNumericString(patch.annualSalary);
+        }
+        if ("experience" in patch && patch.experience !== undefined) {
+            updateSet.experience = toNullableNumericString(patch.experience);
+        }
+
+        const [updated] = await this.db
+            .update(recruitmentCandidates)
+            .set(updateSet)
+            .where(eq(recruitmentCandidates.id, id))
+            .returning();
+
+        if (!updated) {
+            throw new NotFoundException(`Candidate ${id} not found`);
+        }
+        return mapCandidateRow(updated);
+    }
+
+    async patchVacancy(id: string, patch: Partial<RecruitmentVacancyDto>): Promise<RecruitmentVacancyDto> {
+        const updateSet: Record<string, unknown> = { updatedAt: new Date() };
+        const copyFields: Array<keyof RecruitmentVacancyDto> = [
+            "position",
+            "functionName",
+            "location",
+            "startDate",
+            "totalVacancies",
+            "reportingTo",
+            "salaryPeriod",
+            "status",
+            "jdStatus",
+            "jdFileName",
+            "assignedHr",
+            "initialRemarks",
+            "statusReason",
+            "statusEffectiveDate",
+            "overrideFilledReason",
+            "progress",
+            "searchStrings",
+            "activityLog",
+        ];
+        for (const key of copyFields) {
+            if (key in patch && patch[key] !== undefined) {
+                updateSet[key] = patch[key];
+            }
+        }
+        if ("salaryMin" in patch && patch.salaryMin !== undefined) {
+            updateSet.salaryMin = toNullableNumericString(patch.salaryMin);
+        }
+        if ("salaryMax" in patch && patch.salaryMax !== undefined) {
+            updateSet.salaryMax = toNullableNumericString(patch.salaryMax);
+        }
+
+        const [updated] = await this.db
+            .update(recruitmentVacancies)
+            .set(updateSet)
+            .where(eq(recruitmentVacancies.id, id))
+            .returning();
+
+        if (!updated) {
+            throw new NotFoundException(`Vacancy ${id} not found`);
+        }
+        return mapVacancyRow(updated);
+    }
+
+    async extractResume(file: { originalname: string; buffer: Buffer; mimetype: string; size: number }): Promise<ResumeExtractResultDto> {
+        const originalName = basename(file.originalname || "resume.pdf").replace(/[^\w.\- ()]/g, "_");
+        const ext = extname(originalName).toLowerCase() || ".pdf";
+        const storedFileName = `${randomUUID()}${ext}`;
+        const fileUrl = `/hrms/recruitment/resume/file/${storedFileName}`;
+
+        try {
+            const dir = ensureResumesDir();
+            writeFileSync(join(dir, storedFileName), file.buffer);
+        } catch (err) {
+            this.logger.warn("Failed to persist uploaded resume file to disk", {
+                originalName,
+                error: err instanceof Error ? err.message : String(err),
+            });
+        }
+
+        const serviceUrl = (this.configService.get<string>("volksAi.serviceUrl") || "http://localhost:8001").replace(/\/+$/, "");
+        const timeoutMs = Math.min(this.configService.get<number>("volksAi.timeoutMs") || 60000, 90000);
+
+        const missingAll = Object.keys(emptyResumeFields());
+        const confidenceAll = Object.fromEntries(missingAll.map(k => [k, "missing" as const]));
+
+        if (!file.buffer || file.buffer.length === 0) {
+            return {
+                status: "failed",
+                filename: originalName,
+                storedFileName,
+                fileUrl,
+                extractionMethod: "none",
+                ocrUsed: false,
+                llmUsed: false,
+                pageCount: 0,
+                rawText: "",
+                fields: emptyResumeFields(),
+                fieldConfidence: confidenceAll,
+                missingFields: missingAll,
+                warnings: ["Uploaded file is empty (0 bytes)."],
+            };
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            const formData = new FormData();
+            const blob = new Blob([new Uint8Array(file.buffer)], {
+                type: file.mimetype || "application/octet-stream",
+            });
+            formData.append("file", blob, originalName);
+
+            const res = await fetch(`${serviceUrl}/resume/extract`, {
+                method: "POST",
+                body: formData,
+                signal: controller.signal,
+            });
+
+            if (!res.ok) {
+                const detail = await res.text().catch(() => "");
+                throw new Error(`volksAi responded ${res.status}: ${detail.slice(0, 200)}`);
+            }
+
+            const data = (await res.json()) as Record<string, unknown>;
+            const rawFields = (data.fields as Record<string, unknown>) || {};
+            const fields: ResumeExtractResultDto["fields"] = {
+                full_name: (rawFields.full_name as string | null) ?? null,
+                email: (rawFields.email as string | null) ?? null,
+                phone: (rawFields.phone as string | null) ?? null,
+                current_location: (rawFields.current_location as string | null) ?? null,
+                total_experience_years:
+                    rawFields.total_experience_years === null || rawFields.total_experience_years === undefined
+                        ? null
+                        : Number(rawFields.total_experience_years),
+                current_company: (rawFields.current_company as string | null) ?? null,
+                current_role: (rawFields.current_role as string | null) ?? null,
+                current_ctc: (rawFields.current_ctc as string | null) ?? null,
+                expected_ctc: (rawFields.expected_ctc as string | null) ?? null,
+                notice_period: (rawFields.notice_period as string | null) ?? null,
+                skills: Array.isArray(rawFields.skills) ? rawFields.skills.map(String) : [],
+                education: Array.isArray(rawFields.education) ? rawFields.education.map(String) : [],
+                summary: (rawFields.summary as string | null) ?? null,
+            };
+
+            return {
+                status: (data.status as ResumeExtractResultDto["status"]) || "partial",
+                filename: originalName,
+                storedFileName,
+                fileUrl,
+                extractionMethod: (data.extraction_method as ResumeExtractResultDto["extractionMethod"]) || "none",
+                ocrUsed: Boolean(data.ocr_used),
+                llmUsed: Boolean(data.llm_used),
+                pageCount: Number(data.page_count || 0),
+                rawText: String(data.raw_text || ""),
+                fields,
+                fieldConfidence: (data.field_confidence as ResumeExtractResultDto["fieldConfidence"]) || confidenceAll,
+                missingFields: Array.isArray(data.missing_fields) ? data.missing_fields.map(String) : missingAll,
+                warnings: Array.isArray(data.warnings) ? data.warnings.map(String) : [],
+            };
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            this.logger.warn("volksAi resume extraction failed; returning graceful empty parse", {
+                originalName,
+                serviceUrl,
+                error: msg,
+            });
+            return {
+                status: "partial",
+                filename: originalName,
+                storedFileName,
+                fileUrl,
+                extractionMethod: "none",
+                ocrUsed: false,
+                llmUsed: false,
+                pageCount: 0,
+                rawText: "",
+                fields: emptyResumeFields(),
+                fieldConfidence: confidenceAll,
+                missingFields: missingAll,
+                warnings: [`Resume parser service unavailable (${msg}). File saved; please enter details manually.`],
+            };
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    getResumeFilePath(filename: string): string {
+        const safe = basename(filename);
+        const fullPath = resolve(ensureResumesDir(), safe);
+        if (!fullPath.startsWith(RESUMES_UPLOAD_DIR) || !existsSync(fullPath)) {
+            throw new NotFoundException(`Resume file ${safe} not found`);
+        }
+        return fullPath;
     }
 
     async deleteCandidate(id: string): Promise<{ deleted: true; id: string }> {
