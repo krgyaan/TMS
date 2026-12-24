@@ -1,0 +1,5 @@
+# Initial owner for governance-sensitive changes. Add an independent backup
+# maintainer before requiring code-owner reviews on owner-authored PRs.
+/.github/ @krgyaan
+/CONTRIBUTING.md @krgyaan
+/docs/release-and-deployment.md @krgyaan
