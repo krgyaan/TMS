@@ -208,7 +208,7 @@ export class PurchaseInvoiceService {
                 .returning();
 
             if (isPoInvoice) {
-                await tryMaterializePoInventory(tx, Number(body.purchaseOrderId), userId);
+                await tryMaterializePoInventory(tx, Number(body.purchaseOrderId), userId, row.id);
             }
 
             // Create GST 2B reconciliation record for the invoice (PO or VWO)

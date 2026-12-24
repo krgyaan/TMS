@@ -49,8 +49,8 @@ const hrTeam = { id: 8, name: "HR" };
 const teamAHasProjects = [{ id: 1 }];
 
 describe("ProjectAccessService.resolveScope", () => {
-    it("shows every project to Admin/Super User without an explicit team", async () => {
-        for (const roleId of [1, 2]) {
+    it("shows every project to Admin/Super User/Coordinator without an explicit team", async () => {
+        for (const roleId of [1, 2, 4]) {
             const { db, select } = createDbMock([]);
             const service = new ProjectAccessService(db);
 
@@ -62,12 +62,14 @@ describe("ProjectAccessService.resolveScope", () => {
     });
 
     it("narrows a privileged user to the requested team", async () => {
-        const { db } = createDbMock([[operationsTeam], teamAHasProjects]);
-        const service = new ProjectAccessService(db);
+        for (const roleId of [1, 4]) {
+            const { db } = createDbMock([[operationsTeam], teamAHasProjects]);
+            const service = new ProjectAccessService(db);
 
-        const scope = await service.resolveScope(makeUser({ roleId: 1, teamId: 7, canSwitchTeams: true }), operationsTeam.id);
+            const scope = await service.resolveScope(makeUser({ roleId, teamId: 7, canSwitchTeams: true }), operationsTeam.id);
 
-        expect(scope).toEqual({ kind: "team", teamName: "Operations" });
+            expect(scope).toEqual({ kind: "team", teamName: "Operations" });
+        }
     });
 
     it("narrows a privileged user to the fixed Accounts project ids", async () => {

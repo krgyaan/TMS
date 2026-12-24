@@ -1,7 +1,7 @@
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 
-/** Roles that can already see every project in the project list. */
-const PROJECT_LIST_PRIVILEGED_ROLE_IDS = new Set([1, 2]);
+/** Roles that can already see every project in the project list: Super User, Admin, Coordinator. */
+const PROJECT_LIST_PRIVILEGED_ROLE_IDS = new Set([1, 2, 4]);
 
 /** Accounts team receives a fixed default project list instead of its own projects. */
 export const ACCOUNT_TEAM_ID = 5;

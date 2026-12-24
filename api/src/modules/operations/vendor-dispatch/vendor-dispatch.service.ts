@@ -969,7 +969,7 @@ export class VendorDispatchService {
 
         const cc: RecipientSource[] = [{ type: "emails", emails: [ACCOUNTS_MAILBOX] }];
         for (const teamId of [...new Set(teamIds)]) {
-            cc.push({ type: "role", role: "Admin", teamId }, { type: "role", role: "Team Leader", teamId });
+            cc.push({ type: "role", role: "Team Leader", teamId });
         }
         return cc;
     }

@@ -1970,7 +1970,7 @@ export class TenderExecutiveService {
 
     async resolveEffectiveTeamId(userId: number): Promise<number | null> {
         const rows = await this.db
-            .select({ teamId: sql<number | null>`COALESCE(${users.primaryTeamId}, ${users.team})` })
+            .select({ teamId: sql<number | null>`COALESCE(${users.primaryTeamId}, ${users.team})::int` })
             .from(users)
             .where(eq(users.id, userId))
             .limit(1);

@@ -60,6 +60,12 @@ export interface PdfExtractionFieldValue<T = unknown> {
     flags?: ExtractionFieldFlag[];
 }
 
+export type ExtractionOutcome =
+    | 'FULL_SUCCESS'
+    | 'PARTIAL_SUCCESS'
+    | 'DETERMINISTIC_FALLBACK'
+    | 'FAILED';
+
 export interface PdfExtractionJobResult {
     extraction_version: string;
     fields: Record<string, PdfExtractionFieldValue>;
@@ -67,8 +73,18 @@ export interface PdfExtractionJobResult {
     processing_time_ms: number;
     llm_usage?: Record<string, any>;
     llm_status?: string;
+    extraction_outcome?: ExtractionOutcome;
+    extraction_outcome_reason?: string | null;
+    request_id?: string | null;
+    llm_diagnostics?: {
+        status?: string;
+        error_code?: string | null;
+        circuit_state?: string | null;
+        llm_skipped?: boolean;
+    };
     failed_categories?: string[];
     last_error?: {
+        code?: string;
         status?: number | null;
         type?: string;
         message?: string;

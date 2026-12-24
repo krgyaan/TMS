@@ -37,6 +37,10 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
             <p>{detail.partyName}</p>
         </div>
         <div>
+            <Label className="text-muted-foreground text-xs">From Account</Label>
+            <p className="font-mono">{detail.fromAccount || "—"}</p>
+        </div>
+        <div>
             <Label className="text-muted-foreground text-xs">Amount</Label>
             <p className="font-medium">{formatINR(detail.amount)}</p>
         </div>
@@ -49,6 +53,8 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
             const isPo = detail.purchaseOrderId != null;
             const documentPct = isPo ? Number(detail.poTdsPercentage ?? prTdsPct) : Number(detail.vwoTdsPercentage ?? prTdsPct);
             const documentCap = isPo ? Number(detail.poTdsAmount ?? 0) : Number(detail.vwoTdsAmount ?? 0);
+            const alreadyDeducted = Number((isPo ? detail.poTdsAlreadyDeducted : detail.vwoTdsAlreadyDeducted) ?? 0);
+            const alreadyPaid = Number((isPo ? detail.poOtherPaidAmount : detail.vwoOtherPaidAmount) ?? 0);
             const ratePct = documentCap > 0 ? documentPct : prTdsPct;
 
             const { tdsAmount: displayTds, netPayable: displayNet, capped } = computeTdsDisplay({
@@ -57,6 +63,8 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                 actualTds,
                 isFinal,
                 documentCap,
+                alreadyDeducted,
+                alreadyPaid,
             });
 
             return (
@@ -69,7 +77,9 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                             : `TDS @ ${ratePct}% (est.) (-${formatINR(displayTds)}) = Net Payable ${formatINR(displayNet)}`}
                     </Label>
                     {capped && (
-                        <p className="text-[11px] text-amber-600">Capped to the document TDS amount.</p>
+                        <p className="text-[11px] text-amber-600">
+                            Capped to the {isFinal ? "document" : "remaining document"} TDS amount.
+                        </p>
                     )}
                 </div>
             );

@@ -24,6 +24,7 @@ import type {
 import { buildEntityByIdMap, mapToCandidateListDtos, todayIsoDate } from "../utils";
 import { StatusPill } from "./StatusPill";
 import type { CandidateStepperDrawerState } from "./CandidateStepperDrawer";
+import { getPrimaryActionLabel } from "./ProgressiveCandidateDrawer";
 
 export type CandidateChipFilter =
     | "All"
@@ -320,61 +321,39 @@ export const CandidatesTab = memo(function CandidatesTab({
     const columns = useMemo<ColDef<CandidateListItemDto>[]>(
         () => [
             {
-                field: "candidateCode",
-                headerName: "Candidate Code",
-                width: 122,
-                minWidth: 110,
-                cellClass: "font-mono text-xs font-semibold text-primary",
-            },
-            {
                 field: "candidateName",
-                headerName: "Candidate Name",
-                flex: 1.3,
-                minWidth: 165,
-                cellRenderer: (p: { data?: CandidateListItemDto }) =>
-                    p.data ? (
-                        <span className="truncate font-medium">
-                            {p.data.candidateName}
-                        </span>
-                    ) : (
-                        "—"
-                    ),
+                headerName: "Candidate",
+                flex: 1.5,
+                minWidth: 210,
+                cellRenderer: (p: { data?: CandidateListItemDto }) => {
+                    if (!p.data) return "—";
+                    const contact = [p.data.contactNo, p.data.email]
+                        .filter(Boolean)
+                        .join(" · ");
+                    return (
+                        <div className="flex flex-col justify-center leading-tight py-1">
+                            <span className="truncate font-medium text-foreground">
+                                {p.data.candidateName}
+                            </span>
+                            <span className="truncate text-[11px] text-muted-foreground">
+                                {p.data.candidateCode}
+                                {contact ? ` · ${contact}` : ""}
+                            </span>
+                        </div>
+                    );
+                },
             },
             {
                 field: "appliedRole",
-                headerName: "Applied Role",
-                flex: 1.2,
-                minWidth: 160,
-            },
-            {
-                field: "source",
-                headerName: "Source",
-                width: 135,
-                minWidth: 120,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? <Badge variant="outline">{p.value}</Badge> : "—",
-            },
-            {
-                field: "experience",
-                headerName: "Experience",
-                width: 105,
-                minWidth: 95,
-                valueFormatter: p =>
-                    p.value !== null && p.value !== undefined
-                        ? `${p.value} yrs`
-                        : "—",
-            },
-            {
-                field: "currentLocation",
-                headerName: "Current Location",
-                width: 130,
-                minWidth: 115,
+                headerName: "Role",
+                flex: 1.1,
+                minWidth: 150,
             },
             {
                 field: "overallScore",
-                headerName: "Relevance Score",
-                width: 128,
-                minWidth: 115,
+                headerName: "Score",
+                width: 115,
+                minWidth: 100,
                 cellRenderer: (p: { value?: number | null }) =>
                     p.value !== null && p.value !== undefined ? (
                         <Badge variant="secondary" className="font-mono tabular-nums">
@@ -386,42 +365,53 @@ export const CandidatesTab = memo(function CandidatesTab({
             },
             {
                 field: "currentStatus",
-                headerName: "Current Status",
-                width: 155,
-                minWidth: 140,
+                headerName: "Consolidated Status",
+                width: 165,
+                minWidth: 145,
                 cellRenderer: (p: { value?: string }) => (
                     <StatusPill status={p.value} />
                 ),
             },
             {
                 field: "nextAction",
-                headerName: "Next Action",
-                flex: 1.2,
-                minWidth: 170,
+                headerName: "Next Follow-up",
+                flex: 1.1,
+                minWidth: 150,
                 cellClass: "text-xs text-muted-foreground",
             },
             {
-                field: "assignedHr",
-                headerName: "Assigned HR",
-                width: 140,
-                minWidth: 125,
-            },
-            {
-                headerName: "Actions",
+                headerName: "Action",
                 filter: false,
                 sortable: false,
-                width: 72,
-                minWidth: 68,
-                maxWidth: 76,
-                cellRenderer: createActionColumnRenderer(rowActions),
+                width: 165,
+                minWidth: 150,
+                cellRenderer: (p: { data?: CandidateListItemDto }) => {
+                    if (!p.data) return null;
+                    const row = p.data;
+                    const label = getPrimaryActionLabel(row);
+                    return (
+                        <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={row.isClosed ? "outline" : "default"}
+                                className="h-7 px-2.5 text-xs"
+                                onClick={() => onSelectCandidate(row.id)}
+                            >
+                                {label}
+                            </Button>
+                            {createActionColumnRenderer(rowActions)({ data: row } as never)}
+                        </div>
+                    );
+                },
                 cellStyle: {
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "center",
+                    justifyContent: "flex-end",
                 } as ColDef<CandidateListItemDto>["cellStyle"],
             },
         ],
-        [rowActions]
+        [rowActions, onSelectCandidate]
     );
 
     const quickFilterOptions = useMemo(

@@ -4,7 +4,7 @@ python-multipart
 pymupdf
 pytesseract
 pillow==12.3.0
-anthropic
+anthropic==1.3.0
 requests
 httpx
 # paddlepaddle 2.6.x and its opencv-python/opencv-contrib-python dependencies

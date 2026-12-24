@@ -15,18 +15,6 @@ import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notific
 
 const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
 
-const itemCodeMappingItemSchema = z.object({
-    id: z.number().int().positive(),
-    inventoryItemId: z.number().int().positive(),
-});
-
-const itemCodeMappingSchema = z
-    .object({
-        boqItems: z.array(itemCodeMappingItemSchema).optional().default([]),
-        poItems: z.array(itemCodeMappingItemSchema).optional().default([]),
-    })
-    .strict();
-
 const billingCorrectionSchema = z.object({
     billingCustomerName: z.string().trim().min(1),
     billingAddress: z.string().trim().min(1),
@@ -74,15 +62,6 @@ export class SaleInvoiceController {
     @Get("project/:projectId/item-code-readiness")
     getItemCodeReadiness(@Param("projectId", ParseIntPipe) projectId: number) {
         return this.service.getItemCodeReadiness(projectId);
-    }
-
-    @Post("project/:projectId/item-codes")
-    @HttpCode(HttpStatus.OK)
-    saveItemCodes(
-        @Param("projectId", ParseIntPipe) projectId: number,
-        @Body() body: unknown,
-    ) {
-        return this.service.saveItemCodes(projectId, itemCodeMappingSchema.parse(body));
     }
 
     @Get()
@@ -147,6 +126,15 @@ export class SaleInvoiceController {
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.service.update(id, body, user.id);
+    }
+
+    @Put(":id")
+    updateFull(
+        @Param("id", ParseIntPipe) id: number,
+        @Body() body: unknown,
+        @CurrentUser() user: ValidatedUser,
+    ) {
+        return this.service.updateFull(id, createSaleInvoiceSchema.parse(body), user.id);
     }
 
     @Get(":id/pdf/versions")

@@ -1,6 +1,6 @@
 /* ===================== TYPES ===================== */
 
-import { access } from "fs";
+import type { TenderKpiKey } from "../../tender-executive/helpers/tender-executive.types";
 
 export interface PerformanceQuery {
     userId: number | null;
@@ -19,18 +19,46 @@ export interface PerformanceSummary {
     onTimeRate: number;
 }
 
+export interface OutcomeTender {
+    id: number;
+    tenderNo: string | null;
+    tenderName: string | null;
+    organizationName: string | null;
+    dueDate: string;
+    value: number;
+    statusBucket: TenderKpiKey;
+}
+
 export interface PerformanceOutcomes {
-    resultAwaited: number;
+    allocated: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    bid: number;
     missed: number;
+    resultAwaited: number;
     won: number;
     lost: number;
-    notBid: number;
+    disqualified: number;
+    tendersByKpi: Record<TenderKpiKey, OutcomeTender[]>;
+}
+
+export interface StageMatrixDrilldownItem {
+    tenderId: number;
+    tenderNo?: string | null;
+    tenderName?: string | null;
+    stageKey: string;
+    deadline?: string | null;
+    completedAt?: string | null;
+    daysOverdue?: number | null;
+    meta?: Record<string, string | number | boolean | null>;
 }
 
 export interface StageMatrixRow {
     key: string;
     label: string;
     data: number[];
+    drilldown: StageMatrixDrilldownItem[][];
 }
 
 export interface StageMatrixResponse {
@@ -48,15 +76,29 @@ export interface TenderListRow {
     dueDate: string;
 }
 
-export interface PerformanceTrends {
+export interface PerformanceTrend {
     label: string;
     completion: number;
     onTime: number;
 }
+
+export type PerformanceTrends = PerformanceTrend[];
 
 export interface ExecutiveScoring {
     workCompletion: number;
     onTimeWork: number;
     winRate: number;
     total: number;
+}
+
+export interface TeamMemberBidRow {
+    id: number;
+    name: string;
+    role: string;
+    assigned: number;
+    bid: number;
+    assignedValue: number;
+    bidValue: number;
+    wonValue: number;
+    lostValue: number;
 }

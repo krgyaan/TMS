@@ -352,7 +352,7 @@ export function Page8Review({ woDetailId, onSubmit, onBack }: Page8ReviewProps) 
                                     <span>{item.itemDescription || "—"}</span>
                                 </span>
                                 <span className="shrink-0 text-muted-foreground">
-                                    {item.quantity || "0"} × ₹{item.rate || "0"}
+                                    {item.quantity || "0"}{item.unit ? ` ${item.unit}` : ""} x ₹{item.rate || "0"}
                                 </span>
                             </div>
                         ))}
