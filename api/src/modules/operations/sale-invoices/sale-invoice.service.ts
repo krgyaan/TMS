@@ -1,5 +1,5 @@
 import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
-import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, isNull, ne, or, sql, getTableColumns } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -2827,8 +2827,12 @@ export class SaleInvoiceService {
 
     async getByProject(projectId: number) {
         const rows = await this.db
-            .select()
+            .select({
+                ...getTableColumns(saleInvoices),
+                raisedByName: users.name,
+            })
             .from(saleInvoices)
+            .leftJoin(users, eq(users.id, saleInvoices.raisedBy))
             .where(eq(saleInvoices.projectId, projectId))
             .orderBy(desc(saleInvoices.createdAt));
         return { saleInvoices: rows };
