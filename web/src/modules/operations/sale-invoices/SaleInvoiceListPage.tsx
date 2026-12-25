@@ -19,10 +19,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 const SUBTABS = [
     {
-        key: "pending",
-        label: "Pending",
-        statuses: ["tl_pending", "accounts_pending", "changes_requested"],
+        key: "tlPending",
+        label: "TL Pending",
+        statuses: ["tl_pending", "changes_requested"],
     },
+    { key: "accountsPending", label: "A/c Pending", statuses: ["accounts_pending"] },
     { key: "draft", label: "Draft", statuses: ["draft"] },
     { key: "e_invoiced", label: "E-Invoiced", statuses: ["e_invoiced"] },
     { key: "rejected", label: "Rejected", statuses: ["rejected"] },
@@ -31,12 +32,13 @@ const SUBTABS = [
 
 type SubTabKey = (typeof SUBTABS)[number]["key"];
 
-const LEGACY_PENDING_TABS = new Set(["tl_pending", "accounts_pending", "changes_requested"]);
+const LEGACY_TL_PENDING_TABS = new Set(["pending", "tl_pending", "changes_requested"]);
 
 function normalizeSubTab(key: string): SubTabKey {
     if (SUBTABS.some((tab) => tab.key === key)) return key as SubTabKey;
-    if (LEGACY_PENDING_TABS.has(key)) return "pending";
-    return "pending";
+    if (key === "accounts_pending") return "accountsPending";
+    if (LEGACY_TL_PENDING_TABS.has(key)) return "tlPending";
+    return "tlPending";
 }
 
 const SaleInvoiceListPage: React.FC = () => {
@@ -56,7 +58,7 @@ const SaleInvoiceListPage: React.FC = () => {
 
     const { activeTab: activeSubTab, setActiveTab: setActiveSubTab } = usePersistentTableState<SubTabKey>({
         storageKey: "sale-invoices-subtab",
-        defaultTab: "pending",
+        defaultTab: "tlPending",
         tabParam: "subtab",
     });
     const resolvedSubTab = normalizeSubTab(activeSubTab);
