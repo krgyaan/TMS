@@ -14,7 +14,8 @@ import {
     saleInvoiceTabCountsQuerySchema,
 } from "./dto/sale-invoice-query.dto";
 import { PdfRetryGuard } from "@/modules/pdf/pdf-retry.guard";
-import { isValidGstin, SaleInvoiceService } from "./sale-invoice.service";
+import { SaleInvoiceService } from "./sale-invoice.service";
+import { isValidGstin } from "@/utils/gst.util";
 import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
 
 const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;

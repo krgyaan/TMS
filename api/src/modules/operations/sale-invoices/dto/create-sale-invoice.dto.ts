@@ -1,12 +1,12 @@
 import { z } from "zod";
+import { isValidGstin } from "@/utils/gst.util";
 
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
 const requiredGstin = z
     .string()
     .trim()
     .min(1, "GST number is required")
-    .regex(GSTIN_REGEX, "Enter a valid 15-character GSTIN")
-    .transform((value) => value.toUpperCase());
+    .transform((value) => value.toUpperCase())
+    .refine(isValidGstin, "Enter a valid 15-character GSTIN");
 const requiredPin = z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit PIN code");
 const requiredAddress = z.string().min(1, "Address is required").max(100, "Address must be 100 characters or fewer");
 

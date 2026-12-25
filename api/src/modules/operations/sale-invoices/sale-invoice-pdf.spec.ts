@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Handlebars from "handlebars";
 import { getPdfMargins, isLandscape } from "@/modules/pdf/config/pdf-config";
-import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, getGstStateCode, isValidGstin, pickHsnSac, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
+import { getGstStateCode, isValidGstin } from "@/utils/gst.util";
+import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, pickHsnSac, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
 
 const pdfItem = (
     overrides: Partial<{

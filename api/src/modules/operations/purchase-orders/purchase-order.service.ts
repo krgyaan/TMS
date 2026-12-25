@@ -29,7 +29,7 @@ import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
-import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { getGstStateNameFromGstin } from "@/utils/gst.util";
 import { computePurchaseOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
 
 import { evaluateStage1Approval } from "./stage1-approval.policy";
