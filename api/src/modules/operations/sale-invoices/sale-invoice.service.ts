@@ -22,6 +22,7 @@ import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import { SALE_INVOICE_TABS, type SaleInvoiceTab } from "./dto/sale-invoice-query.dto";
 import {
     formatPendingSaleInvoiceNumber,
     formatSaleInvoiceNumber,
@@ -2270,12 +2271,33 @@ export class SaleInvoiceService {
         });
     }
 
-    async getAll(actor?: ValidatedUser, section?: string) {
+    private readonly saleInvoiceTabStatuses: Record<SaleInvoiceTab, string[]> = {
+        tlPending: ["tl_pending", "changes_requested"],
+        accountsPending: ["accounts_pending"],
+        draft: ["draft"],
+        e_invoiced: ["e_invoiced"],
+        rejected: ["rejected"],
+        cancelled: ["cancelled"],
+    };
+
+    private buildSaleInvoiceScopeConditions(actor?: ValidatedUser, section?: string) {
         const conditions: any[] = [];
         if (section === "operations" && actor && actor.dataScope !== "all" && actor.teamId) {
             conditions.push(eq(saleInvoices.team, actor.teamId));
         }
+        return conditions;
+    }
 
+    private buildSaleInvoiceListConditions(actor?: ValidatedUser, section?: string, tab?: SaleInvoiceTab) {
+        const conditions = this.buildSaleInvoiceScopeConditions(actor, section);
+        if (tab) {
+            conditions.push(inArray(saleInvoices.status, this.saleInvoiceTabStatuses[tab]));
+        }
+        return conditions;
+    }
+
+    async getAll(actor?: ValidatedUser, section?: string, tab?: SaleInvoiceTab) {
+        const conditions = this.buildSaleInvoiceListConditions(actor, section, tab);
         const rows = await this.db
             .select({
                 id: saleInvoices.id,
@@ -2335,6 +2357,35 @@ export class SaleInvoiceService {
                     ).allowed,
                 };
             }),
+        };
+    }
+
+    async getTabCounts(actor?: ValidatedUser, section?: string) {
+        const scopeConditions = this.buildSaleInvoiceScopeConditions(actor, section);
+        const countFor = async (tab: SaleInvoiceTab): Promise<number> => {
+            const [row] = await this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(saleInvoices)
+                .where(
+                    and(
+                        ...scopeConditions,
+                        inArray(saleInvoices.status, this.saleInvoiceTabStatuses[tab]),
+                    ),
+                );
+            return Number(row?.count ?? 0);
+        };
+
+        const [tlPending, accountsPending, draft, eInvoiced, rejected, cancelled] = await Promise.all(
+            SALE_INVOICE_TABS.map((tab) => countFor(tab)),
+        );
+
+        return {
+            tlPending,
+            accountsPending,
+            draft,
+            e_invoiced: eInvoiced,
+            rejected,
+            cancelled,
         };
     }
 

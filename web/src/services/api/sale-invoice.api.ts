@@ -1,5 +1,11 @@
 import { BaseApiService } from './base.service';
-import type { CreateSaleInvoiceDTO, ItemCodeReadiness, WoBillingData } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
+import type {
+    CreateSaleInvoiceDTO,
+    ItemCodeReadiness,
+    SaleInvoiceTab,
+    SaleInvoiceTabCounts,
+    WoBillingData,
+} from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
 import axiosInstance from '@/lib/axios';
 
 class SaleInvoiceApiService extends BaseApiService {
@@ -30,11 +36,19 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.get(`/project/${projectId}/item-code-readiness`);
     }
 
-    async getAllSaleInvoices(section?: string): Promise<{ saleInvoices: any[] }> {
+    async getAllSaleInvoices(section?: string, tab?: SaleInvoiceTab): Promise<{ saleInvoices: any[] }> {
+        const searchParams = new URLSearchParams();
+        if (section) searchParams.set("section", section);
+        if (tab) searchParams.set("tab", tab);
+        const qs = searchParams.toString();
+        return this.get(`/${qs ? `?${qs}` : ""}`);
+    }
+
+    async getTabCounts(section?: string): Promise<SaleInvoiceTabCounts> {
         const searchParams = new URLSearchParams();
         if (section) searchParams.set("section", section);
         const qs = searchParams.toString();
-        return this.get(`/${qs ? `?${qs}` : ""}`);
+        return this.get(`/tab-counts${qs ? `?${qs}` : ""}`);
     }
 
     async getSaleInvoiceById(id: number): Promise<any> {
