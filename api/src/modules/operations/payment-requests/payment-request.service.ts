@@ -942,7 +942,7 @@ export class PaymentRequestService {
 
     /**
      * Visibility rules mirrored from the payment-request list UI:
-     * - accounts section hides po_approval_pending
+     * - accounts section hides po_approval_pending except on its dedicated tab
      * - Admin / Super User see everything
      * - team 5 categories are restricted to team 5 or specific users
      * - salary / related_party / investment are restricted to specific users
@@ -1013,10 +1013,6 @@ export class PaymentRequestService {
             conditions.push(sql`${paymentRequests.projectId} IS NULL`);
         }
 
-        if (filters.section === "accounts") {
-            conditions.push(ne(paymentRequests.status, "po_approval_pending"));
-        }
-
         conditions.push(...this.buildPaymentRequestVisibilityConditions(user));
 
         const term = filters.search?.trim();
@@ -1039,11 +1035,7 @@ export class PaymentRequestService {
         }
 
         if (filters.status) {
-            if (filters.status === "pending") {
-                conditions.push(inArray(paymentRequests.status, ["pending", "po_approval_pending"]));
-            } else {
-                conditions.push(eq(paymentRequests.status, filters.status));
-            }
+            conditions.push(eq(paymentRequests.status, filters.status));
         }
 
         return conditions;
@@ -1057,6 +1049,10 @@ export class PaymentRequestService {
         const sortBy = filters.sortBy ?? "createdAt";
 
         const conditions = this.buildPaymentRequestListConditions(filters, user);
+        // Accounts keeps po_approval_pending hidden except on its dedicated tab.
+        if (filters.section === "accounts" && filters.status !== "po_approval_pending") {
+            conditions.push(ne(paymentRequests.status, "po_approval_pending"));
+        }
         const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
         const sortColumnMap: Record<string, AnyColumn> = {
@@ -1134,14 +1130,16 @@ export class PaymentRequestService {
             return Number(row?.count ?? 0);
         };
 
-        const [pending, makerDone, paymentDone, rejected] = await Promise.all([
-            countFor(inArray(paymentRequests.status, ["pending", "po_approval_pending"])),
+        const [pending, poApprovalPending, makerDone, paymentDone, rejected] = await Promise.all([
+            countFor(eq(paymentRequests.status, "pending")),
+            countFor(eq(paymentRequests.status, "po_approval_pending")),
             countFor(eq(paymentRequests.status, "maker_done")),
             countFor(eq(paymentRequests.status, "payment_done")),
             countFor(eq(paymentRequests.status, "rejected")),
         ]);
 
         return {
+            po_approval_pending: poApprovalPending,
             pending,
             maker_done: makerDone,
             payment_done: paymentDone,
