@@ -171,6 +171,10 @@ export class PurchaseOrderService {
 
         if (status === "pending") {
             conditions.push(isNull(purchaseOrders.poApproved));
+        } else if (status === "tl-pending") {
+            conditions.push(sql`${purchaseOrders.poApproved} IS NULL AND ${purchaseOrders.tlStatus} <> 1`);
+        } else if (status === "accounts-pending") {
+            conditions.push(sql`${purchaseOrders.poApproved} IS NULL AND ${purchaseOrders.tlStatus} = 1`);
         } else if (status === "approved") {
             // approved but not yet closed: payment progress is no longer what
             // separates these two tabs, `closed_at` is (see closePurchaseOrder).
@@ -254,8 +258,10 @@ export class PurchaseOrderService {
         const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id})`;
 
-        const [pending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
+        const [pending, tlPending, accountsPending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
             buildCount(isNull(purchaseOrders.poApproved)),
+            buildCount(sql`${purchaseOrders.poApproved} IS NULL AND ${purchaseOrders.tlStatus} <> 1`),
+            buildCount(sql`${purchaseOrders.poApproved} IS NULL AND ${purchaseOrders.tlStatus} = 1`),
             buildCount(sql`${purchaseOrders.poApproved} = true AND ${purchaseOrders.closedAt} IS NULL`),
             buildCount(sql`${purchaseOrders.poApproved} IS NOT FALSE`),
             buildCount(eq(purchaseOrders.poApproved, false)),
@@ -265,7 +271,16 @@ export class PurchaseOrderService {
             ),
         ]);
 
-        return { pending, approved, rejected, new: newCount, closed: closedCount, invoicePending: invoicePendingCount };
+        return {
+            pending,
+            tlPending,
+            accountsPending,
+            approved,
+            rejected,
+            new: newCount,
+            closed: closedCount,
+            invoicePending: invoicePendingCount,
+        };
     }
 
     private sanitizeProjectName(name: string): string {
