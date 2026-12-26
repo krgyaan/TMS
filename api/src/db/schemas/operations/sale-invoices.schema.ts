@@ -1,4 +1,4 @@
-import { bigint, bigserial, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { purchaseOrderProducts } from "./purchase-order-products.schema";
 import { woBillingAddresses, woShippingAddresses } from "./work-order.schema";
 import { transporters } from "../master/transporters.schema";
@@ -66,35 +66,6 @@ export const saleInvoices = pgTable("sale_invoices", {
     invoiceTotal: numeric("invoice_total", { precision: 20, scale: 2 }),
     invoiceDocPaths: jsonb("invoice_doc_paths").$type<string[]>().default([]),
 
-    cnTaxable: numeric("cn_taxable", { precision: 20, scale: 2 }),
-    cnIgst: numeric("cn_igst", { precision: 14, scale: 2 }),
-    cnCgst: numeric("cn_cgst", { precision: 14, scale: 2 }),
-    cnSgst: numeric("cn_sgst", { precision: 14, scale: 2 }),
-    cnTotal: numeric("cn_total", { precision: 20, scale: 2 }),
-    creditNoteDocPaths: jsonb("credit_note_doc_paths").$type<string[]>().default([]),
-
-    paymentAdviceDocPaths: jsonb("payment_advice_doc_paths").$type<string[]>().default([]),
-    paymentAdviceRequestedAt: timestamp("payment_advice_requested_at", { withTimezone: true }),
-    paymentAdviceReceivedAt: timestamp("payment_advice_received_at", { withTimezone: true }),
-    buybackInvoiceDocPaths: jsonb("buyback_invoice_doc_paths").$type<string[]>().default([]),
-    gstTds: numeric("gst_tds", { precision: 14, scale: 2 }),
-    itTds: numeric("it_tds", { precision: 14, scale: 2 }),
-    ldDeduction: numeric("ld_deduction", { precision: 14, scale: 2 }),
-    otherDeduction: numeric("other_deduction", { precision: 14, scale: 2 }),
-    netReceived: numeric("net_received", { precision: 20, scale: 2 }),
-
-    holdGstIgst: numeric("hold_gst_igst", { precision: 14, scale: 2 }),
-    holdGstCgst: numeric("hold_gst_cgst", { precision: 14, scale: 2 }),
-    holdGstSgst: numeric("hold_gst_sgst", { precision: 14, scale: 2 }),
-    holdItc: numeric("hold_itc", { precision: 14, scale: 2 }),
-    holdRetention: numeric("hold_retention", { precision: 14, scale: 2 }),
-    holdBuyback: numeric("hold_buyback", { precision: 14, scale: 2 }),
-    holdOther: numeric("hold_other", { precision: 14, scale: 2 }),
-    totalHoldAmount: numeric("total_hold_amount", { precision: 20, scale: 2 }),
-
-    holdReleasedAmount: numeric("hold_released_amount", { precision: 20, scale: 2 }),
-    holdReleasedAt: timestamp("hold_released_at", { withTimezone: true }),
-
     // Status flow: tl_pending -> accounts_pending -> draft -> e_invoiced
     // (plus changes_requested, rejected, cancelled, credit_note, payment_received, completed).
     status: varchar("status", { length: 50 }).default("tl_pending"),
@@ -143,6 +114,7 @@ export const saleInvoiceItems = pgTable("sale_invoice_items", {
     unit: varchar("unit", { length: 20 }),
     inventoryUnit: varchar("inventory_unit", { length: 20 }),
     conversionFactor: numeric("conversion_factor", { precision: 20, scale: 6 }).notNull().default("1"),
+    isBillable: boolean("is_billable").notNull().default(true),
     hsnSac: varchar("hsn_sac", { length: 100 }),
 
     srNo: integer("sr_no"),

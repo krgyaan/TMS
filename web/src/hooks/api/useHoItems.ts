@@ -2,8 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleQueryError } from "@/lib/react-query";
 import { hoItemsService } from "@/services/api/ho-items.service";
-import { fetchAllProjectsMaster, type ProjectMaster } from "@/services/api/master-projects.service";
-import { projectsMasterKeys } from "@/hooks/api/useProjects";
+import { useAllProjectMasters } from "@/hooks/api/useProjectMaster";
 import type { PaginatedResult } from "@/types/api.types";
 import type {
     CreateHoInBatchPayload,
@@ -142,14 +141,9 @@ export const useHoItemDropdownOptions = (enabled: boolean) => {
 };
 
 /**
- * Reuses the shared `projects-master` cache key, gated by `enabled` so projects
- * are only fetched when the modal needs the Project dropdown.
+ * Uses the shared `useAllProjectMasters` query so projects are only fetched
+ * when the modal needs the Project dropdown.
  */
 export const useHoProjectOptions = (enabled: boolean) => {
-    return useQuery<ProjectMaster[]>({
-        queryKey: projectsMasterKeys.lists(),
-        queryFn: fetchAllProjectsMaster,
-        enabled,
-        staleTime: 5 * 60 * 1000,
-    });
+    return useAllProjectMasters(enabled);
 };

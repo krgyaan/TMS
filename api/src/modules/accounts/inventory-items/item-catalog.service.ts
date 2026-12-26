@@ -268,11 +268,10 @@ export class ItemCatalogService {
     }
 
     async deactivateTemplate(id: number): Promise<void> {
-        const [updated] = await this.db
-            .update(itemTemplates)
-            .set({ isActive: false, updatedAt: new Date() })
+        const [deleted] = await this.db
+            .delete(itemTemplates)
             .where(eq(itemTemplates.id, id))
             .returning({ id: itemTemplates.id });
-        if (!updated) throw new NotFoundException(`Item template with ID ${id} not found`);
+        if (!deleted) throw new NotFoundException(`Item template with ID ${id} not found`);
     }
 }

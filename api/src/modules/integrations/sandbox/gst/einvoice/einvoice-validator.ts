@@ -1,9 +1,11 @@
 import type { SandboxConfig } from "@/config/sandbox.config";
 import { SandboxNotConfiguredError, SandboxValidationError } from "../../errors/sandbox.errors";
 import { round2 } from "./einvoice-payload.builder";
+import { isValidGstin } from "@/utils/gst.util";
 import type { EInvoiceInput } from "./einvoice.types";
 
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
+export { isValidGstin };
+
 const HSN_PATTERN = /^(?:[0-9]{4}|[0-9]{6}|[0-9]{8})$/;
 const PIN_PATTERN = /^[1-9][0-9]{5}$/;
 const DOC_NO_PATTERN = /^VE\/T\/\d{2}-\d{2}\/\d{4,}$/;
@@ -19,8 +21,6 @@ const checkLength = (label: string, value: string, min: number, max: number, pro
         problems.push(`${label} must be ${min} to ${max} characters`);
     }
 };
-
-export const isValidGstin = (gstin: string | null | undefined): boolean => GSTIN_PATTERN.test((gstin ?? "").trim().toUpperCase());
 
 export const assertEInvoiceConfigured = (config: SandboxConfig): void => {
     if (!config.enabled) {

@@ -31,7 +31,7 @@ import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
-import { getGstStateNameFromGstin } from "@/utils/gst-state.util";
+import { getGstStateNameFromGstin } from "@/utils/gst.util";
 import { computeVendorWorkOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
 
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
@@ -578,6 +578,10 @@ export class VendorWorkOrderService {
 
         if (status === "pending") {
             conditions.push(isNull(vendorWorkOrders.woApproved));
+        } else if (status === "tl-pending") {
+            conditions.push(sql`${vendorWorkOrders.woApproved} IS NULL AND ${vendorWorkOrders.tlStatus} <> 1`);
+        } else if (status === "accounts-pending") {
+            conditions.push(sql`${vendorWorkOrders.woApproved} IS NULL AND ${vendorWorkOrders.tlStatus} = 1`);
         } else if (status === "approved") {
             // approved but not yet closed: payment progress no longer separates
             // these two tabs, `closed_at` does (see closeVendorWorkOrder).
@@ -660,8 +664,10 @@ export class VendorWorkOrderService {
         const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE vendor_work_order_id = ${vendorWorkOrders.id})`;
 
-        const [pending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
+        const [pending, tlPending, accountsPending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
             buildCount(isNull(vendorWorkOrders.woApproved)),
+            buildCount(sql`${vendorWorkOrders.woApproved} IS NULL AND ${vendorWorkOrders.tlStatus} <> 1`),
+            buildCount(sql`${vendorWorkOrders.woApproved} IS NULL AND ${vendorWorkOrders.tlStatus} = 1`),
             buildCount(sql`${vendorWorkOrders.woApproved} = true AND ${vendorWorkOrders.closedAt} IS NULL`),
             buildCount(sql`${vendorWorkOrders.woApproved} IS NOT FALSE`),
             buildCount(eq(vendorWorkOrders.woApproved, false)),
@@ -671,7 +677,16 @@ export class VendorWorkOrderService {
             ),
         ]);
 
-        return { pending, approved, rejected, new: newCount, closed: closedCount, invoicePending: invoicePendingCount };
+        return {
+            pending,
+            tlPending,
+            accountsPending,
+            approved,
+            rejected,
+            new: newCount,
+            closed: closedCount,
+            invoicePending: invoicePendingCount,
+        };
     }
 
     async getByProject(projectId: number) {

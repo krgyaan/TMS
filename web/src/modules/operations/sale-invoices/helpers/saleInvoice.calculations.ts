@@ -67,6 +67,10 @@ export function calculateSaleInvoice(items: SaleInvoiceCalcItem[], boqRows: WoBo
             const rows: SaleInvoiceRowCalc[] = [];
 
             group.forEach(({ item, index }) => {
+                if ((item as any).isBillable === false) {
+                    rowCalcs.set(index, { qty: 0, gross: 0, discount: 0, taxable: 0, gst: 0, total: 0 });
+                    return;
+                }
                 const qty = Number(item.qty || 0);
                 const gross = round2(qty * boqRate);
                 const discount = round2((gross * discountPercent) / 100);

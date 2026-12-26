@@ -1102,7 +1102,7 @@ export class VendorMasterService {
             movedRefs["vendor_files.org_id"] = movedFiles.map(r => r.id);
 
             const movedProjects = await tx.update(projects).set({ organisationId: keepId }).where(eq(projects.organisationId, dropId)).returning({ id: projects.id });
-            movedRefs["projects.org_id"] = movedProjects.map(r => r.id);
+            movedRefs["projects.organisation_id"] = movedProjects.map(r => r.id);
 
             const movedPos = await tx
                 .update(purchaseOrders)
@@ -1270,7 +1270,7 @@ export class VendorMasterService {
                     + (SELECT count(*) FROM vendor_gsts                     WHERE org_id = ${dropId})
                     + (SELECT count(*) FROM vendor_accs                     WHERE org_id = ${dropId})
                     + (SELECT count(*) FROM vendor_files                    WHERE org_id = ${dropId})
-                    + (SELECT count(*) FROM projects                        WHERE org_id = ${dropId})
+                    + (SELECT count(*) FROM projects                        WHERE organisation_id = ${dropId})
                     + (SELECT count(*) FROM purchase_orders                 WHERE seller_organization_id = ${dropId})
                     + (SELECT count(*) FROM vendor_work_orders              WHERE seller_organization_id = ${dropId})
                     + (SELECT count(*) FROM rfq_responses                  WHERE organization_id = ${dropId})

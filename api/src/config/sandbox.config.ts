@@ -1,5 +1,6 @@
 import { registerAs } from "@nestjs/config";
 import { z } from "zod";
+import { isValidGstin } from "@/utils/gst.util";
 
 const boolFromEnv = (fallback = false) =>
     z
@@ -136,7 +137,6 @@ const readString = (env: Record<string, unknown>, key: string): string => (typeo
 
 const formatIssues = (error: z.ZodError): string => error.issues.map(issue => `${issue.path.length ? issue.path.join(".") : "env"}: ${issue.message}`).join("; ");
 
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
 const PIN_PATTERN = /^[1-9][0-9]{5}$/;
 
 /**
@@ -224,7 +224,7 @@ export function parseSandboxEnv(env: Record<string, unknown>): SandboxConfig {
 
     const gstin = data.SANDBOX_EINVOICE_GSTIN!.toUpperCase();
 
-    if (!GSTIN_PATTERN.test(gstin)) {
+    if (!isValidGstin(gstin)) {
         throw new Error("SANDBOX_EINVOICE_GSTIN must be a valid 15-character GSTIN");
     }
 

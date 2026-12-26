@@ -22,6 +22,7 @@ import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useCreateWoContact, useWoContactsByBasicDetail } from "@/hooks/api/useWoContacts";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { cn } from "@/lib/utils";
+import { getGstStateNameFromGstin, getPanFromGstin } from "@/utils/gst";
 import type { User } from "@/types/api.types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Plus, Trash2, Truck } from "lucide-react";
@@ -34,7 +35,7 @@ import { TransporterDialog, type TransporterPayload } from "./components/Transpo
 import { WoAddressDialog, type WoAddressPayload } from "./components/WoAddressDialog";
 import { WoContactDialog, type WoContactFormPayload } from "./components/WoContactDialog";
 import { calculateSaleInvoice } from "./helpers/saleInvoice.calculations";
-import { formatCurrency, formatDateForInput, getGstStateName, getPanFromGstin, mapSaleInvoiceFormToCreateDTO } from "./helpers/saleInvoice.mapper";
+import { formatCurrency, formatDateForInput, mapSaleInvoiceFormToCreateDTO } from "./helpers/saleInvoice.mapper";
 import { saleInvoiceFormSchema, stepOneFields, stepTwoFields, type SaleInvoiceFormValues } from "./helpers/saleInvoice.schema";
 import type { ProjectInventoryItem } from "./helpers/saleInvoice.types";
 
@@ -304,6 +305,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
             itemCode: item.itemCode || stock?.itemCode || boq?.itemCode || "",
             qty: Number(item.quantity ?? 0),
             conversionFactor: Number(item.conversionFactor ?? 1),
+            isBillable: item.isBillable !== false,
             inventoryQuantity: item.inventoryQuantity != null ? Number(item.inventoryQuantity) : undefined,
             inventoryUnit: item.inventoryUnit || undefined,
             rate: Number(item.rate ?? 0),
@@ -461,7 +463,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
     const selectedTransporter = transporterRows?.find((t) => String(t.id) === transporterId);
 
     const prefillGstState = useCallback((side: "billing" | "shipping", gstin: string, force = false) => {
-        const stateName = getGstStateName(gstin);
+        const stateName = getGstStateNameFromGstin(gstin);
         if (!stateName) return;
         const stateField = side === "billing" ? "billingStateName" : "shippingStateName";
         const placeField = side === "billing" ? "billingPlaceOfSupply" : "shippingPlaceOfSupply";
@@ -527,20 +529,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         window.scrollTo({ top: 0 });
     }, [step]);
 
-    const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && !itemCodeReadiness.ready);
-    const readinessPoLinks = itemCodeReadiness
-        ? Array.from(
-              new Map(
-                  itemCodeReadiness.missingPoItems.map((item) => [
-                      item.poId,
-                      { poId: item.poId, poNumber: item.poNumber, count: 0 },
-                  ]),
-              ).values(),
-          ).map((entry) => ({
-              ...entry,
-              count: itemCodeReadiness.missingPoItems.filter((item) => item.poId === entry.poId).length,
-          }))
-        : [];
+    const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && itemCodeReadiness.missingBoqItems.length > 0);
+    const hasPoReadinessWarnings = Boolean(itemCodeReadiness && itemCodeReadiness.missingPoItems.length > 0);
+    const showReadinessBanner = !isEdit && Boolean(itemCodeReadiness && (readinessBlocked || hasPoReadinessWarnings));
     const formErrors = form.formState.errors as any;
     const selectedLinesError = formErrors?.selectedLineSrNos?.message as string | undefined;
     const itemsRootError = formErrors?.items?.message as string | undefined;
@@ -572,22 +563,28 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         if (usedProductIds.has(item.id)) return;
         const boq = hasBoq ? boqRows.find((b) => b.srNo === srNo) : undefined;
         const itemCode = (item.itemCode || boq?.itemCode || "").trim();
-        if (!itemCode) {
-            toast.error("Selected inventory item has no item code. Map the item code before adding it to the invoice.");
-            return;
-        }
         const hsnSac = (item.hsnSac || boq?.hsnSac || "").trim();
-        const existingDiscount = (form.getValues("items") as any[]).find(
+        const existingRows = form.getValues("items") as any[];
+        const existingDiscount = existingRows.find(
             (it) => Number(it?.lineItemSrNo) === srNo,
         )?.discountPercent;
-        const defaultInvoiceQty = boq
-            ? Math.min(Number(boq.quantity || 0), item.remainingQty)
-            : item.remainingQty;
+        const primaryRow = boq
+            ? existingRows.find(
+                  (it) => Number(it?.lineItemSrNo) === srNo && it?.isBillable !== false,
+              )
+            : undefined;
+        const isComponent = Boolean(boq && primaryRow);
+        const defaultInvoiceQty = isComponent
+            ? Number(primaryRow?.qty ?? boq?.quantity ?? 0)
+            : boq
+              ? Math.min(Number(boq.quantity || 0), item.remainingQty)
+              : item.remainingQty;
         append({
             lineItemSrNo: srNo,
             itemDescription: boq?.itemDescription ?? item.description,
             itemCode,
             qty: defaultInvoiceQty,
+            isBillable: !isComponent,
             conversionFactor: 1,
             inventoryUnit: item.unit || "NOS",
             rate: boq ? Number(boq.rate || 0) : item.rate,
@@ -817,17 +814,21 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                 </div>
             </CardHeader>
             <CardContent className="space-y-8">
-                {readinessBlocked && itemCodeReadiness && (
+                {showReadinessBanner && itemCodeReadiness && (
                     <div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-200">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="space-y-2">
-                                <p className="font-semibold">Sale invoice cannot be created yet</p>
+                                <p className="font-semibold">
+                                    {readinessBlocked
+                                        ? "Sale invoice cannot be created yet"
+                                        : "Warning: approved PO items are missing item code or HSN/SAC"}
+                                </p>
                                 {itemCodeReadiness.missingBoqItems.length > 0 && (
                                     <div className="space-y-1">
                                         <p>
                                             • {itemCodeReadiness.missingBoqItems.length} WO Billing BOQ item
-                                            {itemCodeReadiness.missingBoqItems.length > 1 ? "s" : ""} missing item code,
-                                            HSN/SAC or unit.
+                                            {itemCodeReadiness.missingBoqItems.length > 1 ? "s" : ""} missing Item Master link,
+                                            item code, HSN/SAC or unit.
                                         </p>
                                         {itemCodeReadiness.woDetailId != null && (
                                             <Button type="button" size="sm" variant="outline" asChild>
@@ -842,29 +843,16 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                         )}
                                     </div>
                                 )}
-                                {readinessPoLinks.length > 0 && (
-                                    <div className="space-y-1">
-                                        <p>
-                                            • {itemCodeReadiness.missingPoItems.length} approved PO item
-                                            {itemCodeReadiness.missingPoItems.length > 1 ? "s" : ""} missing item code or HSN/SAC:
-                                        </p>
-                                        <div className="flex flex-wrap gap-2">
-                                            {readinessPoLinks.map((po) => (
-                                                <Button key={po.poId} type="button" size="sm" variant="outline" asChild>
-                                                    <Link
-                                                        to={`/operations/project-dashboard/${projectId}/purchase-order/${po.poId}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                    >
-                                                        Open PO {po.poNumber} ({po.count})
-                                                    </Link>
-                                                </Button>
-                                            ))}
-                                        </div>
-                                    </div>
+                                {itemCodeReadiness.missingPoItems.length > 0 && (
+                                    <p>
+                                        Warning: Some approved PO items are missing item code or HSN/SAC.
+                                        {!readinessBlocked && " You can still create the invoice."}
+                                    </p>
                                 )}
                                 <p className="text-xs">
-                                    Fix the missing details on the linked page, then refresh readiness here before creating the invoice.
+                                    {readinessBlocked
+                                        ? "Fix the missing WO BOQ details on the linked page, then refresh readiness here before creating the invoice."
+                                        : "You can still create the invoice. Update the PO details from the links above when convenient."}
                                 </p>
                             </div>
                             <Button
@@ -1035,9 +1023,11 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                             const conversionFactor = Number(item?.conversionFactor ?? 1);
                                                             const invoiceUnit = item.unit || g.boq?.unit || "";
                                                             const stockUnit = item.inventoryUnit || linkedItem?.unit || item.unit || "";
+                                                            const isComponentRow = Boolean(g.boq && item.isBillable === false);
                                                             const unitsDiffer =
                                                                 invoiceUnit.trim().toUpperCase() !==
                                                                 stockUnit.trim().toUpperCase();
+                                                            const showConversion = unitsDiffer || isComponentRow;
                                                             const maxByBoq = g.boq ? Number(g.boq.quantity || 0) : Infinity;
                                                             const maxByStock =
                                                                 linkedItem && conversionFactor > 0
@@ -1093,70 +1083,91 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                     </TableCell>
                                                                     {/* {hasBoq && <TableCell />} */}
                                                                     <TableCell className="p-1 align-top pt-2">
-                                                                        <FieldWrapper
-                                                                            control={form.control}
-                                                                            name={`items.${index}.qty` as any}
-                                                                            label=""
-                                                                        >
-                                                                            {(fieldProps) => (
-                                                                                <div className="space-y-1">
-                                                                                    <NumberInput
-                                                                                        key={`qty-${fields[index]?.id ?? index}-${qtyInputVersion[index] ?? 0}`}
-                                                                                        value={fieldProps.value}
-                                                                                        onChange={(v) => {
-                                                                                            const next = Number(v ?? 0);
-                                                                                            const issueQty = next * conversionFactor;
-                                                                                            const overBoq = g.boq && next > Number(g.boq.quantity || 0);
-                                                                                            const overStock = linkedItem && issueQty > linkedItem.remainingQty;
+                                                                        {isComponentRow ? (
+                                                                            <div className="pt-2 text-right text-xs text-muted-foreground">
+                                                                                Component
+                                                                                <p className="text-[10px]">
+                                                                                    uses parent BOQ qty
+                                                                                </p>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <FieldWrapper
+                                                                                control={form.control}
+                                                                                name={`items.${index}.qty` as any}
+                                                                                label=""
+                                                                            >
+                                                                                {(fieldProps) => (
+                                                                                    <div className="space-y-1">
+                                                                                        <NumberInput
+                                                                                            key={`qty-${fields[index]?.id ?? index}-${qtyInputVersion[index] ?? 0}`}
+                                                                                            value={fieldProps.value}
+                                                                                            onChange={(v) => {
+                                                                                                const next = Number(v ?? 0);
+                                                                                                const issueQty = next * conversionFactor;
+                                                                                                const overBoq = g.boq && next > Number(g.boq.quantity || 0);
+                                                                                                const overStock = linkedItem && issueQty > linkedItem.remainingQty;
 
-                                                                                            if (overBoq || overStock) {
-                                                                                                const maxLabel =
-                                                                                                    maxInvoiceQtyLabel != null
-                                                                                                        ? ` (max ${maxInvoiceQtyLabel}${invoiceUnit ? ` ${invoiceUnit}` : ""})`
-                                                                                                        : "";
-                                                                                                const message = overBoq
-                                                                                                    ? `Invoice quantity cannot exceed BOQ quantity${maxLabel}`
-                                                                                                    : `Issue quantity cannot exceed available inventory (${linkedItem!.remainingQty} ${stockUnit})${maxLabel}`;
-                                                                                                setQtyErrors((prev) => ({ ...prev, [index]: message }));
-                                                                                                setQtyInputVersion((prev) => ({
-                                                                                                    ...prev,
-                                                                                                    [index]: (prev[index] ?? 0) + 1,
-                                                                                                }));
-                                                                                                toast.error(message);
-                                                                                                return;
-                                                                                            }
+                                                                                                if (overBoq || overStock) {
+                                                                                                    const maxLabel =
+                                                                                                        maxInvoiceQtyLabel != null
+                                                                                                            ? ` (max ${maxInvoiceQtyLabel}${invoiceUnit ? ` ${invoiceUnit}` : ""})`
+                                                                                                            : "";
+                                                                                                    const message = overBoq
+                                                                                                        ? `Invoice quantity cannot exceed BOQ quantity${maxLabel}`
+                                                                                                        : `Issue quantity cannot exceed available inventory (${linkedItem!.remainingQty} ${stockUnit})${maxLabel}`;
+                                                                                                    setQtyErrors((prev) => ({ ...prev, [index]: message }));
+                                                                                                    setQtyInputVersion((prev) => ({
+                                                                                                        ...prev,
+                                                                                                        [index]: (prev[index] ?? 0) + 1,
+                                                                                                    }));
+                                                                                                    toast.error(message);
+                                                                                                    return;
+                                                                                                }
 
-                                                                                            setQtyErrors((prev) => {
-                                                                                                if (!(index in prev)) return prev;
-                                                                                                const nextErrors = { ...prev };
-                                                                                                delete nextErrors[index];
-                                                                                                return nextErrors;
-                                                                                            });
-                                                                                            fieldProps.onChange(next > 0 ? next : null);
-                                                                                        }}
-                                                                                        min={0}
-                                                                                        step={0.01}
-                                                                                        placeholder="0"
-                                                                                        className="h-9 text-right"
-                                                                                    />
-                                                                                    {maxInvoiceQtyLabel != null && (
-                                                                                        <p className="text-[10px] text-right text-muted-foreground">
-                                                                                            Max: {maxInvoiceQtyLabel}{" "}
-                                                                                            {invoiceUnit}
-                                                                                        </p>
-                                                                                    )}
-                                                                                    {qtyErrors[index] && (
-                                                                                        <p className="text-[10px] text-right text-destructive">
-                                                                                            {qtyErrors[index]}
-                                                                                        </p>
-                                                                                    )}
-                                                                                </div>
-                                                                            )}
-                                                                        </FieldWrapper>
+                                                                                                setQtyErrors((prev) => {
+                                                                                                    if (!(index in prev)) return prev;
+                                                                                                    const nextErrors = { ...prev };
+                                                                                                    delete nextErrors[index];
+                                                                                                    return nextErrors;
+                                                                                                });
+                                                                                                fieldProps.onChange(next > 0 ? next : null);
+                                                                                                for (const otherIndex of g.indexes) {
+                                                                                                    if (
+                                                                                                        otherIndex !== index &&
+                                                                                                        (items[otherIndex] as any)?.isBillable === false
+                                                                                                    ) {
+                                                                                                        form.setValue(
+                                                                                                            `items.${otherIndex}.qty` as any,
+                                                                                                            next,
+                                                                                                            { shouldDirty: true, shouldValidate: true },
+                                                                                                        );
+                                                                                                    }
+                                                                                                }
+                                                                                            }}
+                                                                                            min={0}
+                                                                                            step={0.01}
+                                                                                            placeholder="0"
+                                                                                            className="h-9 text-right"
+                                                                                        />
+                                                                                        {maxInvoiceQtyLabel != null && (
+                                                                                            <p className="text-[10px] text-right text-muted-foreground">
+                                                                                                Max: {maxInvoiceQtyLabel}{" "}
+                                                                                                {invoiceUnit}
+                                                                                            </p>
+                                                                                        )}
+                                                                                        {qtyErrors[index] && (
+                                                                                            <p className="text-[10px] text-right text-destructive">
+                                                                                                {qtyErrors[index]}
+                                                                                            </p>
+                                                                                        )}
+                                                                                    </div>
+                                                                                )}
+                                                                            </FieldWrapper>
+                                                                        )}
                                                                     </TableCell>
                                                                     {hasBoq && (
                                                                         <TableCell className="p-1 align-top pt-2">
-                                                                            {unitsDiffer ? (
+                                                                            {showConversion ? (
                                                                                 <div className="space-y-1">
                                                                                     <FieldWrapper
                                                                                         control={form.control}
@@ -1185,7 +1196,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                                         )}
                                                                                     </FieldWrapper>
                                                                                     <p className="text-[10px] text-right text-muted-foreground">
-                                                                                        1 {invoiceUnit || "BOQ"} = {conversionFactor} {stockUnit}
+                                                                                        {isComponentRow
+                                                                                            ? `${conversionFactor} ${stockUnit} per 1 ${invoiceUnit || "BOQ"}`
+                                                                                            : `1 ${invoiceUnit || "BOQ"} = ${conversionFactor} ${stockUnit}`}
                                                                                     </p>
                                                                                 </div>
                                                                             ) : (
@@ -1839,7 +1852,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                 </TableCell>
                                                                 {hasBoq && <TableCell />}
                                                                 <TableCell className="text-right">
-                                                                    {qty} {item.unit || g.boq?.unit || ""}
+                                                                    {hasBoq && item.isBillable === false
+                                                                        ? "Component"
+                                                                        : `${qty} ${item.unit || g.boq?.unit || ""}`}
                                                                 </TableCell>
                                                                 {hasBoq && (
                                                                     <TableCell className="text-right">

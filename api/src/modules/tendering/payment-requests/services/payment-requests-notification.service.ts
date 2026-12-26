@@ -454,7 +454,7 @@ export class PaymentRequestsNotificationService {
             return { paths: uploaded, label: 'Request Letter from Beneficiary' };
         }
 
-        // 2) Project dashboard: the PO document stored on projects.po_upload.
+        // 2) Project dashboard: the PO document stored on projects.po_documents.
         if (paymentReq.projectId) {
             const [project] = await this.db
                 .select({ poUpload: projects.poUpload, woBasicDetailId: projects.woBasicDetailId })

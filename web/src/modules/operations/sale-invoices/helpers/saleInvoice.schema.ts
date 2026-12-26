@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { isValidGstin } from "@/utils/gst";
 
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
 const REQUIRED_GSTIN = z
     .string()
     .trim()
     .min(1, "GST number is required")
-    .regex(GSTIN_REGEX, "Enter a valid 15-character GSTIN");
+    .transform((value) => value.toUpperCase())
+    .refine(isValidGstin, "Enter a valid 15-character GSTIN");
 const REQUIRED_PIN = z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit PIN code");
 const REQUIRED_ADDRESS = z
     .string()
@@ -24,8 +25,9 @@ const saleInvoiceItemSchema = z.object({
     inventoryQuantity: z.number().positive().optional(),
     inventoryUnit: z.string().optional(),
     conversionFactor: z.number().positive().optional(),
+    isBillable: z.boolean().optional().default(true),
     itemDescription: z.string().min(1, "Description is required"),
-    itemCode: z.string().trim().min(1, "Item code is required"),
+    itemCode: z.string().trim().optional().default(""),
     qty: z.number().nullable().refine((v) => v !== null && v > 0, "Qty must be greater than 0"),
     rate: z.number().nullable().refine((v) => v !== null && v >= 0, "Rate is required"),
     gstRate: z.coerce.number().default(18),
