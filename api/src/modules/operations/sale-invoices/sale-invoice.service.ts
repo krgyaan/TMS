@@ -231,6 +231,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
         }
 
         const quantity = Number(item.quantity ?? 0);
+        const billableQuantity = (item as any).isBillable === false ? 0 : quantity;
         const rate = Number(boq.rate ?? item.rate ?? 0);
         const gstRate = Number(boq.gstRate ?? item.gstRate ?? 0);
         const grossAmount = Number(item.amount ?? quantity * rate);
@@ -240,7 +241,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
 
         const existing = grouped.get(srNo);
         if (existing) {
-            existing.quantity = Number(existing.quantity) + quantity;
+            existing.quantity = Number(existing.quantity) + billableQuantity;
             existing.amount = Number(existing.amount) + grossAmount;
             existing.discountAmount = Number(existing.discountAmount) + discountAmount;
             existing.gstAmount = Number(existing.gstAmount) + gstAmount;
@@ -253,7 +254,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
                 purchaseOrderProductId: null,
                 itemDescription: boq.itemDescription ?? item.itemDescription,
                 itemCode: boq.itemCode || poItemCode || item.itemCode || null,
-                quantity,
+                quantity: billableQuantity,
                 rate,
                 gstRate,
                 amount: grossAmount,
@@ -284,6 +285,7 @@ export interface SaleInvoiceItemInput {
     inventoryQuantity?: number | null;
     inventoryUnit?: string | null;
     conversionFactor?: number;
+    isBillable?: boolean;
     purchaseRate?: number;
     qty: number;
     rate: number;
@@ -415,6 +417,35 @@ export const resolveSaleInvoiceItems = (
         const discountPercent = Number(group[0]?.discountPercent ?? 0);
 
         group.forEach((item) => {
+            if (item.isBillable === false) {
+                const prod = item.purchaseOrderProductId != null ? poProductMap.get(Number(item.purchaseOrderProductId)) : undefined;
+                const purchaseRate = Number(item.purchaseRate ?? prod?.rate ?? 0);
+                const inventoryQuantity = Number(item.inventoryQuantity ?? item.qty);
+                const conversionFactor = Number(item.conversionFactor ?? 1);
+                resolved.push({
+                    ...item,
+                    rate: 0,
+                    gstRate: 0,
+                    discountPercent: 0,
+                    inventoryId: item.inventoryId ?? null,
+                    inventoryQuantity,
+                    inventoryUnit: item.inventoryUnit || item.unit || prod?.unit || null,
+                    conversionFactor,
+                    isBillable: false,
+                    grossAmount: 0,
+                    discountAmount: 0,
+                    taxableAmount: 0,
+                    gstAmount: 0,
+                    totalAmount: 0,
+                    purchaseRate,
+                    purchaseAmount: roundCurrency(inventoryQuantity * purchaseRate),
+                    itemDescription: item.itemDescription,
+                    unit: item.unit || prod?.unit || null,
+                    hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac, boq?.hsnSac),
+                    srNo: item.srNo || item.lineItemSrNo || null,
+                });
+                return;
+            }
             const grossAmount = roundCurrency(item.qty * boqRate);
             const discountAmount = roundCurrency((grossAmount * discountPercent) / 100);
             const taxableAmount = roundCurrency(grossAmount - discountAmount);
@@ -1285,6 +1316,7 @@ export class SaleInvoiceService {
                     unit: item.unit || null,
                     inventoryUnit: item.inventoryUnit,
                     conversionFactor: item.conversionFactor.toString(),
+                    isBillable: item.isBillable !== false,
                     hsnSac: item.hsnSac || null,
                     srNo: item.srNo,
                     itemDescription: item.itemDescription,
@@ -2427,57 +2459,6 @@ export class SaleInvoiceService {
             ).toFixed(2);
         }
 
-        if (body.cnTaxable !== undefined) updateData.cnTaxable = body.cnTaxable.toString();
-        if (body.cnIgst !== undefined) updateData.cnIgst = body.cnIgst.toString();
-        if (body.cnCgst !== undefined) updateData.cnCgst = body.cnCgst.toString();
-        if (body.cnSgst !== undefined) updateData.cnSgst = body.cnSgst.toString();
-        if (body.creditNoteDocPaths !== undefined) updateData.creditNoteDocPaths = body.creditNoteDocPaths;
-
-        if (body.cnTaxable !== undefined || body.cnIgst !== undefined || body.cnCgst !== undefined || body.cnSgst !== undefined) {
-            updateData.cnTotal = (
-                Number(body.cnTaxable ?? existing.cnTaxable ?? 0) +
-                Number(body.cnIgst ?? existing.cnIgst ?? 0) +
-                Number(body.cnCgst ?? existing.cnCgst ?? 0) +
-                Number(body.cnSgst ?? existing.cnSgst ?? 0)
-            ).toFixed(2);
-        }
-
-        if (body.paymentAdviceDocPaths !== undefined) updateData.paymentAdviceDocPaths = body.paymentAdviceDocPaths;
-        if (body.buybackInvoiceDocPaths !== undefined) updateData.buybackInvoiceDocPaths = body.buybackInvoiceDocPaths;
-        if (body.gstTds !== undefined) updateData.gstTds = body.gstTds.toString();
-        if (body.itTds !== undefined) updateData.itTds = body.itTds.toString();
-        if (body.ldDeduction !== undefined) updateData.ldDeduction = body.ldDeduction.toString();
-        if (body.otherDeduction !== undefined) updateData.otherDeduction = body.otherDeduction.toString();
-
-        if (body.holdGstIgst !== undefined) updateData.holdGstIgst = body.holdGstIgst.toString();
-        if (body.holdGstCgst !== undefined) updateData.holdGstCgst = body.holdGstCgst.toString();
-        if (body.holdGstSgst !== undefined) updateData.holdGstSgst = body.holdGstSgst.toString();
-        if (body.holdItc !== undefined) updateData.holdItc = body.holdItc.toString();
-        if (body.holdRetention !== undefined) updateData.holdRetention = body.holdRetention.toString();
-        if (body.holdBuyback !== undefined) updateData.holdBuyback = body.holdBuyback.toString();
-        if (body.holdOther !== undefined) updateData.holdOther = body.holdOther.toString();
-
-        if (body.holdGstIgst !== undefined || body.holdGstCgst !== undefined || body.holdGstSgst !== undefined ||
-            body.holdItc !== undefined || body.holdRetention !== undefined || body.holdBuyback !== undefined || body.holdOther !== undefined) {
-            updateData.totalHoldAmount = (
-                Number(body.holdGstIgst ?? existing.holdGstIgst ?? 0) +
-                Number(body.holdGstCgst ?? existing.holdGstCgst ?? 0) +
-                Number(body.holdGstSgst ?? existing.holdGstSgst ?? 0) +
-                Number(body.holdItc ?? existing.holdItc ?? 0) +
-                Number(body.holdRetention ?? existing.holdRetention ?? 0) +
-                Number(body.holdBuyback ?? existing.holdBuyback ?? 0) +
-                Number(body.holdOther ?? existing.holdOther ?? 0)
-            ).toFixed(2);
-        }
-
-        if (body.holdReleasedAmount !== undefined) {
-            const existingReleased = Number(existing.holdReleasedAmount ?? 0);
-            updateData.holdReleasedAmount = (existingReleased + Number(body.holdReleasedAmount)).toFixed(2);
-        }
-        if (body.holdReleasedAt !== undefined) {
-            updateData.holdReleasedAt = body.holdReleasedAt;
-        }
-
         const actionLog = existing.actionLogs ?? [];
         const actionEntry = {
             action: newStatus !== currentStatus ? `status_changed_to_${newStatus}` : `${Object.keys(body).filter(k => k !== 'status').join('_')}_updated`,
@@ -2600,6 +2581,7 @@ export class SaleInvoiceService {
                 inventoryQuantity,
                 inventoryUnit: old.inventoryUnit,
                 conversionFactor,
+                isBillable: old.isBillable !== false,
                 purchaseRate,
                 qty,
                 rate: Number(old.rate ?? 0),
@@ -2706,6 +2688,7 @@ export class SaleInvoiceService {
                     unit: item.unit || null,
                     inventoryUnit: item.inventoryUnit,
                     conversionFactor: item.conversionFactor.toString(),
+                    isBillable: item.isBillable !== false,
                     hsnSac: item.hsnSac || null,
                     srNo: item.srNo,
                     itemDescription: item.itemDescription,
@@ -2966,31 +2949,6 @@ export class SaleInvoiceService {
                 invoiceSgst: saleInvoices.invoiceSgst,
                 invoiceTotal: saleInvoices.invoiceTotal,
                 invoiceDocPaths: saleInvoices.invoiceDocPaths,
-                cnTaxable: saleInvoices.cnTaxable,
-                cnIgst: saleInvoices.cnIgst,
-                cnCgst: saleInvoices.cnCgst,
-                cnSgst: saleInvoices.cnSgst,
-                cnTotal: saleInvoices.cnTotal,
-                creditNoteDocPaths: saleInvoices.creditNoteDocPaths,
-                paymentAdviceDocPaths: saleInvoices.paymentAdviceDocPaths,
-                paymentAdviceRequestedAt: saleInvoices.paymentAdviceRequestedAt,
-                paymentAdviceReceivedAt: saleInvoices.paymentAdviceReceivedAt,
-                buybackInvoiceDocPaths: saleInvoices.buybackInvoiceDocPaths,
-                gstTds: saleInvoices.gstTds,
-                itTds: saleInvoices.itTds,
-                ldDeduction: saleInvoices.ldDeduction,
-                otherDeduction: saleInvoices.otherDeduction,
-                netReceived: saleInvoices.netReceived,
-                holdGstIgst: saleInvoices.holdGstIgst,
-                holdGstCgst: saleInvoices.holdGstCgst,
-                holdGstSgst: saleInvoices.holdGstSgst,
-                holdItc: saleInvoices.holdItc,
-                holdRetention: saleInvoices.holdRetention,
-                holdBuyback: saleInvoices.holdBuyback,
-                holdOther: saleInvoices.holdOther,
-                totalHoldAmount: saleInvoices.totalHoldAmount,
-                holdReleasedAmount: saleInvoices.holdReleasedAmount,
-                holdReleasedAt: saleInvoices.holdReleasedAt,
                 status: saleInvoices.status,
                 tlStatus: saleInvoices.tlStatus,
                 tlComment: saleInvoices.tlComment,

@@ -22,8 +22,8 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
-import { AlertCircle, ArrowLeft, Banknote, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, Pencil, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, ArrowLeft, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Package, Pencil, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
@@ -172,21 +172,7 @@ const ViewSaleInvoicePage = () => {
         }
     };
 
-    const values = useMemo(() => {
-        if (!si) return { netReceived: 0, holdRemaining: 0, holdReleased: 0, cnTotal: 0, grandTotal: 0 };
-        const grandTotal = Number(si.grandTotal || 0);
-        const totalHoldAmount = Number(si.totalHoldAmount || 0);
-        const holdReleasedAmount = Number(si.holdReleasedAmount || 0);
-        const cnTotal = Number(si.cnTotal || 0);
-        const netReceived = grandTotal
-            - Number(si.gstTds || 0)
-            - Number(si.itTds || 0)
-            - Number(si.ldDeduction || 0)
-            - Number(si.otherDeduction || 0)
-            - totalHoldAmount;
-        const holdRemaining = Math.max(0, totalHoldAmount - holdReleasedAmount);
-        return { netReceived, holdRemaining, holdReleased: holdReleasedAmount, cnTotal, grandTotal };
-    }, [si]);
+    const grandTotal = Number(si?.grandTotal || 0);
 
     if (isLoading) {
         return (
@@ -219,9 +205,6 @@ const ViewSaleInvoicePage = () => {
     const statusCfg = STATUS_CONFIG[si.status] || { label: si.status, variant: "outline" as const };
     const items: Array<any> = si.items ?? [];
     const invoiceDocs: string[] = Array.isArray(si.invoiceDocPaths) ? si.invoiceDocPaths : [];
-    const creditNoteDocs: string[] = Array.isArray(si.creditNoteDocPaths) ? si.creditNoteDocPaths : [];
-    const paymentAdviceDocs: string[] = Array.isArray(si.paymentAdviceDocPaths) ? si.paymentAdviceDocPaths : [];
-    const buybackDocs: string[] = Array.isArray(si.buybackInvoiceDocPaths) ? si.buybackInvoiceDocPaths : [];
     const actionLogs: Array<any> = Array.isArray(si.actionLogs) ? si.actionLogs : [];
     const projectDetails = si.projectDetails ?? null;
     const workOrderDetails = si.workOrderDetails ?? null;
@@ -620,127 +603,6 @@ const ViewSaleInvoicePage = () => {
                         </CardContent>
                     </Card>
                 )}
-                {/* Credit Note */}
-                {Number(si.cnTaxable) > 0 && (
-                    <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5" />Credit Note</CardTitle></CardHeader>
-                        <CardContent>
-                            <Table>
-                                <TableBody>
-                                    <SectionHeader title="Credit Note" />
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground w-1/4">CN Taxable</TableCell>
-                                        <TableCell className="text-sm w-1/4">{formatINR(Number(si.cnTaxable || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground w-1/4">CN IGST</TableCell>
-                                        <TableCell className="text-sm w-1/4">{formatINR(Number(si.cnIgst || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">CN CGST</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.cnCgst || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">CN SGST</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.cnSgst || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">CN Total</TableCell>
-                                        <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(Number(si.cnTotal || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Documents</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}><DocLinks paths={creditNoteDocs} /></TableCell>
-                                    </TableRow>
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                )}
-                {/* Payment Received */}
-                {si.status === "payment_received" || si.status === "completed" || Number(si.gstTds) > 0 ? (
-                    <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Banknote className="h-5 w-5" />Payment Details</CardTitle></CardHeader>
-                        <CardContent>
-                            <Table>
-                                <TableBody>
-                                    <SectionHeader title="Payment Details" />
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground w-1/4">GST TDS</TableCell>
-                                        <TableCell className="text-sm w-1/4">{formatINR(Number(si.gstTds || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground w-1/4">IT TDS</TableCell>
-                                        <TableCell className="text-sm w-1/4">{formatINR(Number(si.itTds || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">LD Deduction</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.ldDeduction || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Other Deduction</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.otherDeduction || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Payment Advice Requested</TableCell>
-                                        <TableCell className="text-sm">{si.paymentAdviceRequestedAt ? formatDate(si.paymentAdviceRequestedAt) : '—'}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Payment Advice Received</TableCell>
-                                        <TableCell className="text-sm">{si.paymentAdviceReceivedAt ? formatDate(si.paymentAdviceReceivedAt) : '—'}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Payment Advice Docs</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}><DocLinks paths={paymentAdviceDocs} /></TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Buyback Docs</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}><DocLinks paths={buybackDocs} /></TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Net Received</TableCell>
-                                        <TableCell className="text-sm font-semibold text-green-600" colSpan={3}>{formatINR(values.netReceived)}</TableCell>
-                                    </TableRow>
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                ) : null}
-                {/* Hold Amounts */}
-                {(Number(si.totalHoldAmount) > 0 || Number(si.holdGstIgst) > 0) && (
-                    <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Lock className="h-5 w-5" />Hold Amounts</CardTitle></CardHeader>
-                        <CardContent>
-                            <Table>
-                                <TableBody>
-                                    <SectionHeader title="Hold Amounts" />
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground w-1/4">GST IGST</TableCell>
-                                        <TableCell className="text-sm w-1/4">{formatINR(Number(si.holdGstIgst || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground w-1/4">GST CGST</TableCell>
-                                        <TableCell className="text-sm w-1/4">{formatINR(Number(si.holdGstCgst || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">GST SGST</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.holdGstSgst || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">ITC</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.holdItc || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Retention</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.holdRetention || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Buyback</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.holdBuyback || 0))}</TableCell>
-                                    </TableRow>
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Other Hold</TableCell>
-                                        <TableCell className="text-sm">{formatINR(Number(si.holdOther || 0))}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Total Hold</TableCell>
-                                        <TableCell className="text-sm font-semibold">{formatINR(Number(si.totalHoldAmount || 0))}</TableCell>
-                                    </TableRow>
-                                    {Number(si.holdReleasedAmount) > 0 && (
-                                        <TableRow className="hover:bg-muted/30 transition-colors">
-                                            <TableCell className="text-sm font-medium text-muted-foreground">Released Amount</TableCell>
-                                            <TableCell className="text-sm">{formatINR(Number(si.holdReleasedAmount || 0))}</TableCell>
-                                            <TableCell className="text-sm font-medium text-muted-foreground">Released At</TableCell>
-                                            <TableCell className="text-sm">{si.holdReleasedAt ? formatDate(si.holdReleasedAt) : '—'}</TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                )}
                 {/* Items Table */}
                 <Card>
                     <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Package className="h-5 w-5" />Invoice Items</CardTitle></CardHeader>
@@ -946,27 +808,8 @@ const ViewSaleInvoicePage = () => {
                                     <TableCell className="text-sm w-1/4">{formatINR(Number(si.totalGst || 0))}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Payment Received (Net)</TableCell>
-                                    <TableCell className="text-sm font-semibold text-green-600">{formatINR(values.netReceived)}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Amount Hold (Remaining)</TableCell>
-                                    <TableCell className="text-sm">{formatINR(values.holdRemaining)}</TableCell>
-                                </TableRow>
-                                {values.cnTotal > 0 ? (
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Amount Released</TableCell>
-                                        <TableCell className="text-sm">{formatINR(values.holdReleased)}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Less: Credit Note</TableCell>
-                                        <TableCell className="text-sm text-destructive">- {formatINR(values.cnTotal)}</TableCell>
-                                    </TableRow>
-                                ) : (
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Amount Released</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{formatINR(values.holdReleased)}</TableCell>
-                                    </TableRow>
-                                )}
-                                <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Grand Total</TableCell>
-                                    <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(values.grandTotal)}</TableCell>
+                                    <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(grandTotal)}</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>

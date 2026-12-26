@@ -24,6 +24,7 @@ const saleInvoiceItemSchema = z.object({
     inventoryQuantity: z.number().positive().optional(),
     inventoryUnit: z.string().optional(),
     conversionFactor: z.number().positive().optional(),
+    isBillable: z.boolean().optional().default(true),
     itemDescription: z.string().min(1, "Description is required"),
     itemCode: z.string().trim().optional().default(""),
     qty: z.number().nullable().refine((v) => v !== null && v > 0, "Qty must be greater than 0"),

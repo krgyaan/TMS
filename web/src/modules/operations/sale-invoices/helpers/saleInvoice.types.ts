@@ -48,6 +48,7 @@ export interface SaleInvoiceItemDTO {
     inventoryQuantity?: number | null;
     inventoryUnit?: string | null;
     conversionFactor?: number;
+    isBillable?: boolean;
     srNo?: number;
     itemDescription: string;
     qty: number;
