@@ -22,8 +22,8 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
-import { AlertCircle, ArrowLeft, Banknote, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Lock, Package, Pencil, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, ArrowLeft, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Package, Pencil, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
@@ -205,9 +205,6 @@ const ViewSaleInvoicePage = () => {
     const statusCfg = STATUS_CONFIG[si.status] || { label: si.status, variant: "outline" as const };
     const items: Array<any> = si.items ?? [];
     const invoiceDocs: string[] = Array.isArray(si.invoiceDocPaths) ? si.invoiceDocPaths : [];
-    const creditNoteDocs: string[] = Array.isArray(si.creditNoteDocPaths) ? si.creditNoteDocPaths : [];
-    const paymentAdviceDocs: string[] = Array.isArray(si.paymentAdviceDocPaths) ? si.paymentAdviceDocPaths : [];
-    const buybackDocs: string[] = Array.isArray(si.buybackInvoiceDocPaths) ? si.buybackInvoiceDocPaths : [];
     const actionLogs: Array<any> = Array.isArray(si.actionLogs) ? si.actionLogs : [];
     const projectDetails = si.projectDetails ?? null;
     const workOrderDetails = si.workOrderDetails ?? null;
@@ -811,27 +808,8 @@ const ViewSaleInvoicePage = () => {
                                     <TableCell className="text-sm w-1/4">{formatINR(Number(si.totalGst || 0))}</TableCell>
                                 </TableRow>
                                 <TableRow className="hover:bg-muted/30 transition-colors">
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Payment Received (Net)</TableCell>
-                                    <TableCell className="text-sm font-semibold text-green-600">{formatINR(values.netReceived)}</TableCell>
-                                    <TableCell className="text-sm font-medium text-muted-foreground">Amount Hold (Remaining)</TableCell>
-                                    <TableCell className="text-sm">{formatINR(values.holdRemaining)}</TableCell>
-                                </TableRow>
-                                {values.cnTotal > 0 ? (
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Amount Released</TableCell>
-                                        <TableCell className="text-sm">{formatINR(values.holdReleased)}</TableCell>
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Less: Credit Note</TableCell>
-                                        <TableCell className="text-sm text-destructive">- {formatINR(values.cnTotal)}</TableCell>
-                                    </TableRow>
-                                ) : (
-                                    <TableRow className="hover:bg-muted/30 transition-colors">
-                                        <TableCell className="text-sm font-medium text-muted-foreground">Amount Released</TableCell>
-                                        <TableCell className="text-sm" colSpan={3}>{formatINR(values.holdReleased)}</TableCell>
-                                    </TableRow>
-                                )}
-                                <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">Grand Total</TableCell>
-                                    <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(values.grandTotal)}</TableCell>
+                                    <TableCell className="text-sm font-semibold" colSpan={3}>{formatINR(grandTotal)}</TableCell>
                                 </TableRow>
                             </TableBody>
                         </Table>
