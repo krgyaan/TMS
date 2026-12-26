@@ -92,6 +92,13 @@
       "when": 1798117649027,
       "tag": "0175_rename_projects_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1798267272892,
+      "tag": "0176_low_squadron_supreme",
+      "breakpoints": true
     }
   ]
 }
