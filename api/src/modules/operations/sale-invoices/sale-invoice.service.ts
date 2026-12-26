@@ -2459,57 +2459,6 @@ export class SaleInvoiceService {
             ).toFixed(2);
         }
 
-        if (body.cnTaxable !== undefined) updateData.cnTaxable = body.cnTaxable.toString();
-        if (body.cnIgst !== undefined) updateData.cnIgst = body.cnIgst.toString();
-        if (body.cnCgst !== undefined) updateData.cnCgst = body.cnCgst.toString();
-        if (body.cnSgst !== undefined) updateData.cnSgst = body.cnSgst.toString();
-        if (body.creditNoteDocPaths !== undefined) updateData.creditNoteDocPaths = body.creditNoteDocPaths;
-
-        if (body.cnTaxable !== undefined || body.cnIgst !== undefined || body.cnCgst !== undefined || body.cnSgst !== undefined) {
-            updateData.cnTotal = (
-                Number(body.cnTaxable ?? existing.cnTaxable ?? 0) +
-                Number(body.cnIgst ?? existing.cnIgst ?? 0) +
-                Number(body.cnCgst ?? existing.cnCgst ?? 0) +
-                Number(body.cnSgst ?? existing.cnSgst ?? 0)
-            ).toFixed(2);
-        }
-
-        if (body.paymentAdviceDocPaths !== undefined) updateData.paymentAdviceDocPaths = body.paymentAdviceDocPaths;
-        if (body.buybackInvoiceDocPaths !== undefined) updateData.buybackInvoiceDocPaths = body.buybackInvoiceDocPaths;
-        if (body.gstTds !== undefined) updateData.gstTds = body.gstTds.toString();
-        if (body.itTds !== undefined) updateData.itTds = body.itTds.toString();
-        if (body.ldDeduction !== undefined) updateData.ldDeduction = body.ldDeduction.toString();
-        if (body.otherDeduction !== undefined) updateData.otherDeduction = body.otherDeduction.toString();
-
-        if (body.holdGstIgst !== undefined) updateData.holdGstIgst = body.holdGstIgst.toString();
-        if (body.holdGstCgst !== undefined) updateData.holdGstCgst = body.holdGstCgst.toString();
-        if (body.holdGstSgst !== undefined) updateData.holdGstSgst = body.holdGstSgst.toString();
-        if (body.holdItc !== undefined) updateData.holdItc = body.holdItc.toString();
-        if (body.holdRetention !== undefined) updateData.holdRetention = body.holdRetention.toString();
-        if (body.holdBuyback !== undefined) updateData.holdBuyback = body.holdBuyback.toString();
-        if (body.holdOther !== undefined) updateData.holdOther = body.holdOther.toString();
-
-        if (body.holdGstIgst !== undefined || body.holdGstCgst !== undefined || body.holdGstSgst !== undefined ||
-            body.holdItc !== undefined || body.holdRetention !== undefined || body.holdBuyback !== undefined || body.holdOther !== undefined) {
-            updateData.totalHoldAmount = (
-                Number(body.holdGstIgst ?? existing.holdGstIgst ?? 0) +
-                Number(body.holdGstCgst ?? existing.holdGstCgst ?? 0) +
-                Number(body.holdGstSgst ?? existing.holdGstSgst ?? 0) +
-                Number(body.holdItc ?? existing.holdItc ?? 0) +
-                Number(body.holdRetention ?? existing.holdRetention ?? 0) +
-                Number(body.holdBuyback ?? existing.holdBuyback ?? 0) +
-                Number(body.holdOther ?? existing.holdOther ?? 0)
-            ).toFixed(2);
-        }
-
-        if (body.holdReleasedAmount !== undefined) {
-            const existingReleased = Number(existing.holdReleasedAmount ?? 0);
-            updateData.holdReleasedAmount = (existingReleased + Number(body.holdReleasedAmount)).toFixed(2);
-        }
-        if (body.holdReleasedAt !== undefined) {
-            updateData.holdReleasedAt = body.holdReleasedAt;
-        }
-
         const actionLog = existing.actionLogs ?? [];
         const actionEntry = {
             action: newStatus !== currentStatus ? `status_changed_to_${newStatus}` : `${Object.keys(body).filter(k => k !== 'status').join('_')}_updated`,
@@ -3000,31 +2949,6 @@ export class SaleInvoiceService {
                 invoiceSgst: saleInvoices.invoiceSgst,
                 invoiceTotal: saleInvoices.invoiceTotal,
                 invoiceDocPaths: saleInvoices.invoiceDocPaths,
-                cnTaxable: saleInvoices.cnTaxable,
-                cnIgst: saleInvoices.cnIgst,
-                cnCgst: saleInvoices.cnCgst,
-                cnSgst: saleInvoices.cnSgst,
-                cnTotal: saleInvoices.cnTotal,
-                creditNoteDocPaths: saleInvoices.creditNoteDocPaths,
-                paymentAdviceDocPaths: saleInvoices.paymentAdviceDocPaths,
-                paymentAdviceRequestedAt: saleInvoices.paymentAdviceRequestedAt,
-                paymentAdviceReceivedAt: saleInvoices.paymentAdviceReceivedAt,
-                buybackInvoiceDocPaths: saleInvoices.buybackInvoiceDocPaths,
-                gstTds: saleInvoices.gstTds,
-                itTds: saleInvoices.itTds,
-                ldDeduction: saleInvoices.ldDeduction,
-                otherDeduction: saleInvoices.otherDeduction,
-                netReceived: saleInvoices.netReceived,
-                holdGstIgst: saleInvoices.holdGstIgst,
-                holdGstCgst: saleInvoices.holdGstCgst,
-                holdGstSgst: saleInvoices.holdGstSgst,
-                holdItc: saleInvoices.holdItc,
-                holdRetention: saleInvoices.holdRetention,
-                holdBuyback: saleInvoices.holdBuyback,
-                holdOther: saleInvoices.holdOther,
-                totalHoldAmount: saleInvoices.totalHoldAmount,
-                holdReleasedAmount: saleInvoices.holdReleasedAmount,
-                holdReleasedAt: saleInvoices.holdReleasedAt,
                 status: saleInvoices.status,
                 tlStatus: saleInvoices.tlStatus,
                 tlComment: saleInvoices.tlComment,
