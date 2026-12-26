@@ -509,17 +509,23 @@ export class SaleInvoiceService {
 
     async getWoBillingData(projectId: number) {
         const [project] = await this.db
-            .select({ tenderId: projects.tenderId })
+            .select({ tenderId: projects.tenderId, woBasicDetailId: projects.woBasicDetailId })
             .from(projects)
             .where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
-        const [basicDetail] = project.tenderId
+        const [basicDetail] = project.woBasicDetailId
             ? await this.db
                 .select({ id: woBasicDetails.id })
                 .from(woBasicDetails)
-                .where(eq(woBasicDetails.tenderId, project.tenderId))
-            : [];
+                .where(eq(woBasicDetails.id, project.woBasicDetailId))
+                .limit(1)
+            : project.tenderId
+                ? await this.db
+                    .select({ id: woBasicDetails.id })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.tenderId, project.tenderId))
+                : [];
 
         if (!basicDetail) {
             return { billingBoq: [], buybackBoq: [], billingAddresses: [], shippingAddresses: [] };
@@ -554,18 +560,27 @@ export class SaleInvoiceService {
 
     private async getProjectWoDetailId(projectId: number): Promise<number | null> {
         const [project] = await this.db
-            .select({ tenderId: projects.tenderId })
+            .select({ tenderId: projects.tenderId, woBasicDetailId: projects.woBasicDetailId })
             .from(projects)
             .where(eq(projects.id, projectId))
             .limit(1);
         if (!project) throw new NotFoundException("Project not found");
-        if (!project.tenderId) return null;
 
-        const [basicDetail] = await this.db
-            .select({ id: woBasicDetails.id })
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.tenderId, project.tenderId))
-            .limit(1);
+        let basicDetail: { id: number } | undefined;
+        if (project.woBasicDetailId) {
+            [basicDetail] = await this.db
+                .select({ id: woBasicDetails.id })
+                .from(woBasicDetails)
+                .where(eq(woBasicDetails.id, project.woBasicDetailId))
+                .limit(1);
+        }
+        if (!basicDetail && project.tenderId) {
+            [basicDetail] = await this.db
+                .select({ id: woBasicDetails.id })
+                .from(woBasicDetails)
+                .where(eq(woBasicDetails.tenderId, project.tenderId))
+                .limit(1);
+        }
         if (!basicDetail) return null;
 
         const [woDetail] = await this.db
@@ -680,7 +695,7 @@ export class SaleInvoiceService {
             .filter((row) => row.remainingQty > 0);
 
         const missingBoqItems = boqRows.filter(
-            (row) => !row.itemCode?.trim() || !row.hsnSac?.trim() || !row.unit?.trim(),
+            (row) => row.inventoryItemId == null || !row.itemCode?.trim() || !row.hsnSac?.trim() || !row.unit?.trim(),
         );
         const missingPoItems = poItems.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
 
@@ -952,7 +967,7 @@ export class SaleInvoiceService {
         const invoiceNumber = await this.generatePendingInvoiceNumber(body.invoiceDate);
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
-        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null; unit: string | null }>();
+        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null; unit: string | null; inventoryItemId: number | null }>();
         if (body.woDetailId) {
             const boqRows = await this.db
                 .select({
@@ -961,6 +976,7 @@ export class SaleInvoiceService {
                     itemCode: woBillingBoq.itemCode,
                     hsnSac: woBillingBoq.hsnSac,
                     unit: woBillingBoq.unit,
+                    inventoryItemId: woBillingBoq.inventoryItemId,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -1120,6 +1136,11 @@ export class SaleInvoiceService {
                 const boqRow = boqBySrNo.get(item.lineItemSrNo);
                 if (!boqRow) continue;
                 const label = boqRow.itemDescription || item.itemDescription || "unknown";
+                if (boqRow.inventoryItemId == null) {
+                    throw new BadRequestException(
+                        `WO BOQ item "${label}" is not linked to an Item Master item`,
+                    );
+                }
                 if (!boqRow.itemCode?.trim()) {
                     throw new BadRequestException(
                         `WO BOQ item "${label}" does not have an item code selected`,

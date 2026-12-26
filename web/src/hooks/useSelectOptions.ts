@@ -8,7 +8,7 @@ import { useStatuses } from './api/useStatuses';
 import { useGetTeamMembers } from './api/useUsers';
 import { usePqrsAll } from './api/usePqrs';
 import { useFinanceDocumentsAll } from './api/useFinanceDocuments';
-import { useProjectsMaster } from './api/useProjects';
+import { useAllProjectMasters } from './api/useProjectMaster';
 import { useLoanParties } from './api/useLoanParties';
 import { useSellerOptions, useShipToOptions } from './api/usePurchaseOrders';
 import { useDebouncedSearch } from './useDebouncedSearch';
@@ -134,21 +134,18 @@ export function useFinanceDocumentOptions() {
 }
 
 export function useProjectOptions() {
-    const { data: projects = [] } = useProjectsMaster();
+    const { data: projects = [] } = useAllProjectMasters();
 
     return useMemo(
         () => {
             const seen = new Set<string>();
-            return projects
-                .filter((p) => {
-                    if (seen.has(p.projectName)) return false;
-                    seen.add(p.projectName);
-                    return true;
-                })
-                .map((p) => ({
-                    id: p.projectName,
-                    name: p.projectName,
-                }));
+            return projects.reduce<{ id: string; name: string }[]>((options, p) => {
+                const projectName = p.projectName;
+                if (!projectName || seen.has(projectName)) return options;
+                seen.add(projectName);
+                options.push({ id: projectName, name: projectName });
+                return options;
+            }, []);
         },
         [projects]
     );

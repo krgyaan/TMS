@@ -530,19 +530,6 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
     const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && itemCodeReadiness.missingBoqItems.length > 0);
     const hasPoReadinessWarnings = Boolean(itemCodeReadiness && itemCodeReadiness.missingPoItems.length > 0);
     const showReadinessBanner = !isEdit && Boolean(itemCodeReadiness && (readinessBlocked || hasPoReadinessWarnings));
-    const readinessPoLinks = itemCodeReadiness
-        ? Array.from(
-              new Map(
-                  itemCodeReadiness.missingPoItems.map((item) => [
-                      item.poId,
-                      { poId: item.poId, poNumber: item.poNumber, count: 0 },
-                  ]),
-              ).values(),
-          ).map((entry) => ({
-              ...entry,
-              count: itemCodeReadiness.missingPoItems.filter((item) => item.poId === entry.poId).length,
-          }))
-        : [];
     const formErrors = form.formState.errors as any;
     const selectedLinesError = formErrors?.selectedLineSrNos?.message as string | undefined;
     const itemsRootError = formErrors?.items?.message as string | undefined;
@@ -828,8 +815,8 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                     <div className="space-y-1">
                                         <p>
                                             • {itemCodeReadiness.missingBoqItems.length} WO Billing BOQ item
-                                            {itemCodeReadiness.missingBoqItems.length > 1 ? "s" : ""} missing item code,
-                                            HSN/SAC or unit.
+                                            {itemCodeReadiness.missingBoqItems.length > 1 ? "s" : ""} missing Item Master link,
+                                            item code, HSN/SAC or unit.
                                         </p>
                                         {itemCodeReadiness.woDetailId != null && (
                                             <Button type="button" size="sm" variant="outline" asChild>
@@ -844,26 +831,11 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                         )}
                                     </div>
                                 )}
-                                {readinessPoLinks.length > 0 && (
-                                    <div className="space-y-1">
-                                        <p>
-                                            • {itemCodeReadiness.missingPoItems.length} approved PO item
-                                            {itemCodeReadiness.missingPoItems.length > 1 ? "s" : ""} missing item code or HSN/SAC:
-                                        </p>
-                                        <div className="flex flex-wrap gap-2">
-                                            {readinessPoLinks.map((po) => (
-                                                <Button key={po.poId} type="button" size="sm" variant="outline" asChild>
-                                                    <Link
-                                                        to={`/operations/project-dashboard/${projectId}/purchase-order/${po.poId}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                    >
-                                                        Open PO {po.poNumber} ({po.count})
-                                                    </Link>
-                                                </Button>
-                                            ))}
-                                        </div>
-                                    </div>
+                                {itemCodeReadiness.missingPoItems.length > 0 && (
+                                    <p>
+                                        Warning: Some approved PO items are missing item code or HSN/SAC.
+                                        {!readinessBlocked && " You can still create the invoice."}
+                                    </p>
                                 )}
                                 <p className="text-xs">
                                     {readinessBlocked

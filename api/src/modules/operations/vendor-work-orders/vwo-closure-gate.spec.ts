@@ -48,7 +48,7 @@ describeDb("VWO closure equality gate", () => {
             : "";
 
         await cleanFixture(vwoId, projectId);
-        await command(`INSERT INTO projects (id, team_name, item_id, insurance_required) VALUES (${projectId}, 'VWO Closure Gate Test', 1, false)`);
+        await command(`INSERT INTO projects (id, team, item_id, insurance_required) VALUES (${projectId}, 'VWO Closure Gate Test', 1, false)`);
         await command(`
       INSERT INTO vendor_work_orders (id, tender_id, project_id, project_name, seller_name, wo_date, wo_approved)
       VALUES (${vwoId}, 1, ${projectId}, 'Closure Gate VWO', 'Vendor', NOW(), true)`);

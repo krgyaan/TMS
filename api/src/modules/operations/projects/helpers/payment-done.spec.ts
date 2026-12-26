@@ -40,7 +40,7 @@ describeDb("payment done aggregation (database)", () => {
 
     const seed = async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required)
+            `INSERT INTO projects (id, team, item_id, insurance_required)
              VALUES ($1, 'Payment Test A', 1, false),
                     ($2, 'Payment Test B', 1, false)`,
             [PROJECT_ID, OTHER_PROJECT_ID]

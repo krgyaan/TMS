@@ -17,7 +17,7 @@ import {
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField, Combobox } from "@/components/form/SelectField";
 import { paths } from "@/app/routes/paths";
-import { useProjectsMaster } from "@/hooks/api/useProjects";
+import { useAllProjectMasters } from "@/hooks/api/useProjectMaster";
 import { useItems } from "@/hooks/api/useItems";
 import { useUsers } from "@/hooks/api/useUsers";
 import { useAmc, useCreateAmc, useUpdateAmc } from "@/hooks/api/useAmc";
@@ -442,7 +442,7 @@ export function AmcCreateForm({ amcId }: { amcId?: number }) {
     const createAmc = useCreateAmc();
     const updateAmc = useUpdateAmc();
     const { data: amc } = useAmc(amcId ?? 0);
-    const { data: projects = [] } = useProjectsMaster();
+    const { data: projects = [] } = useAllProjectMasters();
     const { data: allUsers = [], isLoading: teLoading } = useUsers();
 
     const teOptions = allUsers.map(u => ({
