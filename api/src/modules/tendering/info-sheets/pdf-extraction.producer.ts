@@ -339,9 +339,17 @@ export class PdfExtractionProducer {
                 }
             }
 
-            this.logger.info(
+            this.logger.warn(
                 `[PdfExtractionProducer] Job ${jobId} previously finished with state '${state}'. Removing old job for fresh run.`,
-                { tenderId: data.tenderId, jobId, state },
+                {
+                    tenderId: data.tenderId,
+                    jobId,
+                    state,
+                    previousFailedReason: existingJob.failedReason || null,
+                    previousAttemptsMade: existingJob.attemptsMade ?? 0,
+                    previousFinishedOn: existingJob.finishedOn || null,
+                    previousTimestamp: existingJob.timestamp || null,
+                },
             );
             await existingJob.remove();
         }
@@ -426,6 +434,9 @@ export class PdfExtractionProducer {
                                 processing_time_ms: saved.processingTimeMs || 0,
                                 llm_status: metadata?.llm_status || 'ok',
                                 failed_categories: metadata?.failed_categories || [],
+                                ...(metadata?.extraction_outcome ? { extraction_outcome: metadata.extraction_outcome } : {}),
+                                ...(metadata?.extraction_outcome_reason ? { extraction_outcome_reason: metadata.extraction_outcome_reason } : {}),
+                                ...(metadata?.request_id ? { request_id: metadata.request_id } : {}),
                             },
                         };
                     }

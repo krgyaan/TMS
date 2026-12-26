@@ -63,6 +63,9 @@ def build_request_summary(
     flags: Optional[Dict[str, Any]] = None,
     circuit_state: Optional[str] = None,
     cache_hit: bool = False,
+    extraction_outcome: Optional[str] = None,
+    fields_count: Optional[int] = None,
+    failed_categories_count: Optional[int] = None,
 ) -> Dict[str, Any]:
     usage = llm_usage if isinstance(llm_usage, dict) else {}
     tokens_in = int(usage.get("total_input_tokens", usage.get("input_tokens", 0)) or 0)
@@ -78,7 +81,7 @@ def build_request_summary(
     clean_errors = [redact_secrets(str(c)) for c in (error_codes or []) if c]
     eff_circuit = circuit_state or get_default_gateway().circuit_breaker.state
 
-    return {
+    payload: Dict[str, Any] = {
         "request_id": redact_secrets(str(request_id or "none")),
         "roles": _extract_roles_from_usage(usage, roles),
         "tokens_in": tokens_in,
@@ -92,6 +95,13 @@ def build_request_summary(
         "circuit_state": str(eff_circuit),
         "cache_hit": bool(cache_hit),
     }
+    if extraction_outcome is not None:
+        payload["extraction_outcome"] = str(extraction_outcome)
+    if fields_count is not None:
+        payload["fields_count"] = max(0, int(fields_count))
+    if failed_categories_count is not None:
+        payload["failed_categories_count"] = max(0, int(failed_categories_count))
+    return payload
 
 
 def emit_request_summary_log(
@@ -104,6 +114,9 @@ def emit_request_summary_log(
     flags: Optional[Dict[str, Any]] = None,
     circuit_state: Optional[str] = None,
     cache_hit: bool = False,
+    extraction_outcome: Optional[str] = None,
+    fields_count: Optional[int] = None,
+    failed_categories_count: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Emit one Grafana/Loki-friendly JSON summary log line and return the payload."""
     payload = build_request_summary(
@@ -115,9 +128,17 @@ def emit_request_summary_log(
         flags=flags,
         circuit_state=circuit_state,
         cache_hit=cache_hit,
+        extraction_outcome=extraction_outcome,
+        fields_count=fields_count,
+        failed_categories_count=failed_categories_count,
     )
     serialized = json.dumps(payload, sort_keys=True, ensure_ascii=True)
-    logger.info(
+    log_fn = (
+        logger.warning
+        if extraction_outcome in ("PARTIAL_SUCCESS", "DETERMINISTIC_FALLBACK", "FAILED")
+        else logger.info
+    )
+    log_fn(
         "[REQUEST_SUMMARY] %s",
         serialized,
         extra={"custom_fields": payload},

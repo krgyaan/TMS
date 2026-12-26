@@ -82,7 +82,7 @@ export const paymentRequests = pgTable('payment_requests', {
 export const paymentInstruments = pgTable('payment_instruments', {
     id: serial('id').primaryKey(),
     requestId: integer('request_id').notNull(), // Links to payment_requests.id
-    makerRequestId: bigint('maker_request_id', { mode: 'number' }), // Links to operations project_payment_requests.id (auto-created maker request)
+    makerRequestId: varchar('maker_request_id', { length: 255 }), // Links to operations project_payment_requests.id; single id ("42") or comma-separated list ("9,56,16")
 
     instrumentType: instrumentTypeEnum('instrument_type').notNull(),
     purpose: varchar('purpose', { length: 255 }),

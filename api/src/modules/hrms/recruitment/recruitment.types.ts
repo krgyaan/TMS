@@ -57,6 +57,14 @@ export interface RecruitmentCandidateDto {
     education: string | null;
     companyTurnover: string | null;
     cvFileName: string | null;
+    currentCtc?: string | null;
+    expectedCtc?: string | null;
+    noticePeriod?: string | null;
+    skills?: string[];
+    summary?: string | null;
+    resumeRawText?: string | null;
+    resumeFilePath?: string | null;
+    resumeExtractionMeta?: ResumeExtractionMetaDto | null;
     initialNote?: string | null;
     currentStatus: string;
     stageBucket: string;
@@ -130,6 +138,47 @@ export interface RecruitmentSnapshotDto {
     customFunctions: string[];
     targetCompanies: RecruitmentTargetCompanyDto[];
     searchLogs: RecruitmentSearchLogDto[];
+}
+
+export interface ResumeExtractionMetaDto {
+    status: "success" | "partial" | "failed";
+    extractionMethod: "native_pdf" | "docx" | "plain_text" | "ocr" | "none";
+    ocrUsed: boolean;
+    llmUsed: boolean;
+    pageCount?: number;
+    fieldConfidence: Record<string, "high" | "medium" | "low" | "missing">;
+    missingFields: string[];
+    warnings: string[];
+}
+
+export interface ResumeExtractResultDto {
+    status: "success" | "partial" | "failed";
+    filename: string;
+    storedFileName: string | null;
+    fileUrl: string | null;
+    extractionMethod: "native_pdf" | "docx" | "plain_text" | "ocr" | "none";
+    ocrUsed: boolean;
+    llmUsed: boolean;
+    pageCount: number;
+    rawText: string;
+    fields: {
+        full_name: string | null;
+        email: string | null;
+        phone: string | null;
+        current_location: string | null;
+        total_experience_years: number | null;
+        current_company: string | null;
+        current_role: string | null;
+        current_ctc: string | null;
+        expected_ctc: string | null;
+        notice_period: string | null;
+        skills: string[];
+        education: string[];
+        summary: string | null;
+    };
+    fieldConfidence: Record<string, "high" | "medium" | "low" | "missing">;
+    missingFields: string[];
+    warnings: string[];
 }
 
 export interface OnboardingHandoffPayload {

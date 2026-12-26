@@ -32,7 +32,9 @@ type ConversionDraft = {
     conditionField: string;
     conditionValue: string;
 };
-type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[] };
+const compactControlClass = "h-8 rounded-md border border-slate-400 bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600";
+
+type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[]; showCondition?: boolean };
 type TemplateFormState = Omit<ItemTemplatePayload, "fields"> & {
     fields: FieldDraft[];
     conversionDrafts: ConversionDraft[];
@@ -199,6 +201,15 @@ const serializeDraftsToOptions = (drafts: OptionDraft[]): string | null => {
         .join("; ");
 };
 
+const parseSimpleShowWhen = (raw?: string | null): { mode: "always" | "simple" | "advanced"; field: string; value: string } => {
+    const trimmed = raw?.trim() || "";
+    if (!trimmed) return { mode: "always", field: "", value: "" };
+    if (trimmed.includes(";")) return { mode: "advanced", field: "", value: "" };
+    const match = trimmed.match(/^showWhen:\s*([A-Za-z][A-Za-z0-9_]*)=(.*)$/);
+    if (!match) return { mode: "advanced", field: "", value: "" };
+    return { mode: "simple", field: match[1], value: match[2].trim() };
+};
+
 const emptyField = (): FieldDraft => ({
     fieldKey: "",
     label: "",
@@ -213,10 +224,11 @@ const emptyField = (): FieldDraft => ({
     suffix: "",
     listColumn: null,
     visibilityRules: "",
+    showCondition: false,
 });
 
 const emptyForm = (): TemplateFormState => ({
-    itemGroup: "DC",
+    itemGroup: "Common",
     category: "",
     itemName: "",
     codeTemplate: "",
@@ -241,7 +253,6 @@ export default function ItemCatalogManagePage() {
     const deactivateTemplate = useDeactivateItemTemplate();
 
     const [search, setSearch] = useState("");
-    const [groupFilter, setGroupFilter] = useState<string>("");
     const [categoryFilter, setCategoryFilter] = useState<string>("");
     const [editingId, setEditingId] = useState<number | "new" | null>(null);
     const [form, setForm] = useState<TemplateFormState>(emptyForm());
@@ -257,7 +268,6 @@ export default function ItemCatalogManagePage() {
     const filteredTemplates = useMemo(() => {
         const q = search.trim().toLowerCase();
         return templates.filter(t => {
-            if (groupFilter && t.itemGroup !== groupFilter) return false;
             if (categoryFilter && t.category !== categoryFilter) return false;
             if (!q) return true;
             return (
@@ -267,21 +277,48 @@ export default function ItemCatalogManagePage() {
                 || (t.defaultHsn || "").toLowerCase().includes(q)
             );
         });
-    }, [templates, groupFilter, categoryFilter, search]);
+    }, [templates, categoryFilter, search]);
 
     const codePreviewSample = useMemo(() => {
         const tpl = (form.codeTemplate || "").trim();
         if (!tpl) return "ITM-0001 (auto sequence)";
-        return tpl.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
-            const field = form.fields.find(f => f.fieldKey === key);
-            if (!field) return `{${key}}`;
+        const sampleValues: Record<string, string> = {};
+        for (const field of form.fields) {
+            if (!field.fieldKey) continue;
             if (field.kind === "select") {
                 const firstOpt = field.optionDrafts.find(o => o.value.trim()) || field.optionDrafts[0];
-                return firstOpt?.codeToken?.trim() || firstOpt?.value?.trim() || `{${key}}`;
+                sampleValues[field.fieldKey] = firstOpt?.value?.trim() || "";
+            } else if (field.kind === "number") {
+                sampleValues[field.fieldKey] = "100";
+            } else {
+                sampleValues[field.fieldKey] = "ABC";
             }
-            if (field.kind === "number") return "100";
-            return "ABC";
+        }
+        const fieldVisibleInSample = (field: FieldDraft) => {
+            const rule = parseSimpleShowWhen(field.visibilityRules);
+            if (rule.mode === "simple" && rule.field && rule.value) {
+                return sampleValues[rule.field] === rule.value;
+            }
+            return true;
+        };
+        const segments = tpl.split("/").flatMap(segment => {
+            const keys = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
+            if (keys.length && keys.every(key => {
+                const field = form.fields.find(f => f.fieldKey === key);
+                return field && !fieldVisibleInSample(field);
+            })) return [];
+            return [segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
+                const field = form.fields.find(f => f.fieldKey === key);
+                if (!field) return `{${key}}`;
+                if (field.kind === "select") {
+                    const firstOpt = field.optionDrafts.find(o => o.value.trim()) || field.optionDrafts[0];
+                    return firstOpt?.codeToken?.trim() || firstOpt?.value?.trim() || `{${key}}`;
+                }
+                if (field.kind === "number") return "100";
+                return "ABC";
+            })];
         });
+        return segments.join("/");
     }, [form.codeTemplate, form.fields]);
 
     if (!isAdmin && !isSuperUser) {
@@ -341,6 +378,7 @@ export default function ItemCatalogManagePage() {
                 suffix: f.suffix || "",
                 listColumn: f.listColumn ?? null,
                 visibilityRules: f.visibilityRules || "",
+                showCondition: Boolean(f.visibilityRules?.trim()),
             })),
         });
         setFormError(null);
@@ -389,6 +427,11 @@ export default function ItemCatalogManagePage() {
             }
             if (f.kind === "select" && !f.optionDrafts.some(o => o.value.trim())) {
                 setFormError(`Dropdown field "${f.label}" needs at least one option.`);
+                return;
+            }
+            const visRule = parseSimpleShowWhen(f.visibilityRules);
+            if (visRule.mode === "simple" && (!visRule.field || !visRule.value)) {
+                setFormError(`Field "${f.label}" has an incomplete "Show only when" condition. Choose a value or set it to Always show.`);
                 return;
             }
         }
@@ -469,15 +512,7 @@ export default function ItemCatalogManagePage() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         {formError && <Alert variant="destructive"><AlertDescription>{formError}</AlertDescription></Alert>}
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <div className="space-y-1">
-                                <Label className="text-xs">Team (Group) *</Label>
-                                <select className={controlClass} value={form.itemGroup} onChange={e => setForm(f => ({ ...f, itemGroup: e.target.value as "AC" | "DC" | "Common" }))}>
-                                    <option value="DC">DC</option>
-                                    <option value="AC">AC</option>
-                                    <option value="Common">Common</option>
-                                </select>
-                            </div>
+                        <div className="grid gap-3 sm:grid-cols-3">
                             <div className="space-y-1">
                                 <Label className="text-xs">Category *</Label>
                                 <select
@@ -555,7 +590,7 @@ export default function ItemCatalogManagePage() {
                             {form.fields.map((field, index) => (
                                 <div key={index} className="space-y-2 rounded-md border bg-muted/20 p-3">
                                     <div className="grid gap-2 sm:grid-cols-12">
-                                        <div className="sm:col-span-4">
+                                        <div className="sm:col-span-3">
                                             <Label className="text-[11px] text-muted-foreground">Field Label *</Label>
                                             <Input className={controlClass} placeholder="e.g. Type, Manufacturing, Wattage (Wp)" value={field.label} onChange={e => updateField(index, { label: e.target.value })} />
                                         </div>
@@ -571,7 +606,7 @@ export default function ItemCatalogManagePage() {
                                                 }}
                                             />
                                         </div>
-                                        <div className="sm:col-span-3">
+                                        <div className="sm:col-span-2">
                                             <Label className="text-[11px] text-muted-foreground">Input Type</Label>
                                             <select className={controlClass} value={field.kind} onChange={e => updateField(index, { kind: e.target.value as "select" | "number" | "text" })}>
                                                 <option value="select">Dropdown (select)</option>
@@ -579,11 +614,26 @@ export default function ItemCatalogManagePage() {
                                                 <option value="text">Text</option>
                                             </select>
                                         </div>
-                                        <div className="flex items-end justify-between gap-2 pb-1 sm:col-span-2">
-                                            <label className="flex items-center gap-1.5 text-xs">
-                                                <input type="checkbox" checked={field.isRequired} onChange={e => updateField(index, { isRequired: e.target.checked })} />Required
-                                            </label>
-                                            <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-destructive" onClick={() => setForm(f => ({ ...f, fields: f.fields.filter((_, i) => i !== index) }))}>
+                                        <div className="flex items-end justify-between gap-2 pb-1 sm:col-span-4">
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+                                                    <input type="checkbox" checked={field.isRequired} onChange={e => updateField(index, { isRequired: e.target.checked })} />Required
+                                                </label>
+                                                <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(field.showCondition || field.visibilityRules?.trim())}
+                                                        onChange={e => {
+                                                            if (e.target.checked) {
+                                                                updateField(index, { showCondition: true });
+                                                            } else {
+                                                                updateField(index, { showCondition: false, visibilityRules: "" });
+                                                            }
+                                                        }}
+                                                    />Conditional
+                                                </label>
+                                            </div>
+                                            <Button type="button" variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-destructive" onClick={() => setForm(f => ({ ...f, fields: f.fields.filter((_, i) => i !== index) }))}>
                                                 <Trash2 className="h-3.5 w-3.5" />
                                             </Button>
                                         </div>
@@ -646,6 +696,107 @@ export default function ItemCatalogManagePage() {
                                             <Input className={controlClass} placeholder="Unit suffix (e.g. Wp, Ah, mm)" value={field.suffix || ""} onChange={e => updateField(index, { suffix: e.target.value })} />
                                         </div>
                                     )}
+
+                                    {(() => {
+                                        const isExpanded = Boolean(field.showCondition || field.visibilityRules?.trim());
+                                        const vis = parseSimpleShowWhen(field.visibilityRules);
+                                        const candidateFields = form.fields.filter((other, otherIdx) => otherIdx !== index && other.fieldKey.trim());
+                                        const targetField = vis.mode === "simple"
+                                            ? candidateFields.find(other => other.fieldKey.trim() === vis.field)
+                                            : undefined;
+                                        const targetOptions = targetField?.kind === "select"
+                                            ? targetField.optionDrafts.map(o => o.value.trim()).filter(Boolean)
+                                            : [];
+                                        const hasMissingSavedOption = Boolean(vis.value && targetOptions.length && !targetOptions.includes(vis.value));
+
+                                        return (
+                                            <div
+                                                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"}`}
+                                            >
+                                                <div className="overflow-hidden">
+                                                    {vis.mode === "advanced" ? (
+                                                        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                                                            <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Visibility rule (advanced):</span>
+                                                            <Input
+                                                                className={`${compactControlClass} min-w-[220px] flex-1 font-mono`}
+                                                                value={field.visibilityRules || ""}
+                                                                onChange={e => updateField(index, { visibilityRules: e.target.value })}
+                                                            />
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+                                                                onClick={() => updateField(index, { showCondition: false, visibilityRules: "" })}
+                                                            >
+                                                                Always show
+                                                            </Button>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                                                            <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Show only when:</span>
+                                                            <select
+                                                                className={`${compactControlClass} min-w-[11rem]`}
+                                                                value={vis.mode === "simple" ? vis.field : ""}
+                                                                onChange={e => {
+                                                                    const nextKey = e.target.value;
+                                                                    if (!nextKey) {
+                                                                        updateField(index, { visibilityRules: "" });
+                                                                        return;
+                                                                    }
+                                                                    const nextTarget = candidateFields.find(other => other.fieldKey.trim() === nextKey);
+                                                                    const defaultVal = nextTarget?.kind === "select"
+                                                                        ? nextTarget.optionDrafts.find(o => o.value.trim())?.value.trim() || ""
+                                                                        : "";
+                                                                    updateField(index, { showCondition: true, visibilityRules: `showWhen: ${nextKey}=${defaultVal}` });
+                                                                }}
+                                                            >
+                                                                <option value="">Select field…</option>
+                                                                {vis.mode === "simple" && vis.field && !targetField && (
+                                                                    <option value={vis.field}>{vis.field}</option>
+                                                                )}
+                                                                {candidateFields.map(other => (
+                                                                    <option key={other.fieldKey} value={other.fieldKey.trim()}>
+                                                                        {other.label.trim() || other.fieldKey.trim()} ({other.fieldKey.trim()})
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                            {vis.mode === "simple" && vis.field && (
+                                                                <>
+                                                                    <span className="text-xs text-muted-foreground">=</span>
+                                                                    {targetOptions.length ? (
+                                                                        <select
+                                                                            className={`${compactControlClass} min-w-[10rem]`}
+                                                                            value={vis.value}
+                                                                            onChange={e => updateField(index, { showCondition: true, visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
+                                                                        >
+                                                                            <option value="">Select value…</option>
+                                                                            {hasMissingSavedOption && (
+                                                                                <option value={vis.value}>{vis.value}</option>
+                                                                            )}
+                                                                            {targetOptions.map(optVal => (
+                                                                                <option key={optVal} value={optVal}>{optVal}</option>
+                                                                            ))}
+                                                                        </select>
+                                                                    ) : (
+                                                                        <Input
+                                                                            className={`${compactControlClass} w-44`}
+                                                                            placeholder="Matching value"
+                                                                            value={vis.value}
+                                                                            onChange={e => updateField(index, { showCondition: true, visibilityRules: `showWhen: ${vis.field}=${e.target.value}` })}
+                                                                        />
+                                                                    )}
+                                                                    <span className="font-mono text-[10px] text-muted-foreground">
+                                                                        {field.visibilityRules}
+                                                                    </span>
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             ))}
                         </div>
@@ -853,12 +1004,6 @@ export default function ItemCatalogManagePage() {
                                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input className="h-9 w-52 pl-8 text-sm" placeholder="Search templates..." value={search} onChange={e => setSearch(e.target.value)} />
                             </div>
-                            <select className="h-9 rounded-md border border-input bg-background px-2.5 text-sm" value={groupFilter} onChange={e => setGroupFilter(e.target.value)}>
-                                <option value="">All Teams</option>
-                                <option value="DC">DC</option>
-                                <option value="AC">AC</option>
-                                <option value="Common">Common</option>
-                            </select>
                             <select className="h-9 rounded-md border border-input bg-background px-2.5 text-sm" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
                                 <option value="">All Categories</option>
                                 {categories.map(c => <option key={c} value={c}>{c}</option>)}
@@ -876,10 +1021,9 @@ export default function ItemCatalogManagePage() {
                             <table className="w-full table-fixed text-left text-sm">
                                 <thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground">
                                     <tr>
-                                        <th className="w-[6%] px-2 py-2">Team</th>
-                                        <th className="w-[14%] px-2 py-2">Category</th>
-                                        <th className="w-[16%] px-2 py-2">Item Name</th>
-                                        <th className="w-[24%] px-2 py-2">Code Template</th>
+                                        <th className="w-[16%] px-2 py-2">Category</th>
+                                        <th className="w-[18%] px-2 py-2">Item Name</th>
+                                        <th className="w-[26%] px-2 py-2">Code Template</th>
                                         <th className="w-[9%] px-2 py-2">HSN</th>
                                         <th className="w-[8%] px-2 py-2">Unit</th>
                                         <th className="w-[6%] px-2 py-2 text-center">Fields</th>
@@ -890,7 +1034,6 @@ export default function ItemCatalogManagePage() {
                                 <tbody className="divide-y">
                                     {filteredTemplates.map(t => (
                                         <tr key={t.id} className={t.isActive ? "" : "opacity-60"}>
-                                            <td className="px-2 py-2 font-medium whitespace-nowrap">{t.itemGroup}</td>
                                             <td className="px-2 py-2 break-words">{t.category}</td>
                                             <td className="px-2 py-2 font-medium break-words">{t.itemName}</td>
                                             <td className="px-2 py-2 font-mono text-xs truncate" title={t.codeTemplate || "ITM sequence"}>{t.codeTemplate || "ITM sequence"}</td>
@@ -912,8 +1055,8 @@ export default function ItemCatalogManagePage() {
                                                             <Pencil className="h-3.5 w-3.5" />
                                                         </Button>
                                                     )}
-                                                    {canDelete("master.item-master") && t.isActive && (
-                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive" title="Deactivate template" onClick={() => { if (window.confirm(`Deactivate template "${t.itemName}"?`)) void deactivateTemplate.mutateAsync(t.id); }}>
+                                                    {canDelete("master.item-master") && (
+                                                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive" title="Delete template" onClick={() => { if (window.confirm(`Delete template "${t.itemName}" permanently?`)) void deactivateTemplate.mutateAsync(t.id); }}>
                                                             <Trash2 className="h-3.5 w-3.5" />
                                                         </Button>
                                                     )}

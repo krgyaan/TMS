@@ -110,6 +110,7 @@ export function OfficeInventoryModals({
     const [eqUnit, setEqUnit] = useState("Piece");
     const [eqLocation, setEqLocation] = useState("");
     const [eqOpening, setEqOpening] = useState("0");
+    const [eqCurrentQty, setEqCurrentQty] = useState("0");
     const [eqUnitCost, setEqUnitCost] = useState("0");
     const [eqCondition, setEqCondition] = useState<EquipmentCondition>("Good");
     const [eqRemarks, setEqRemarks] = useState("");
@@ -216,6 +217,7 @@ export function OfficeInventoryModals({
                 setEqUnit(e.unit);
                 setEqLocation(e.location || "");
                 setEqOpening(String(e.openingQty));
+                setEqCurrentQty(String(e.currentQty));
                 setEqUnitCost(String(e.unitCost));
                 setEqCondition(e.condition);
                 setEqRemarks(e.remarks || "");
@@ -226,6 +228,7 @@ export function OfficeInventoryModals({
                 setEqUnit("Piece");
                 setEqLocation("");
                 setEqOpening("0");
+                setEqCurrentQty("0");
                 setEqUnitCost("0");
                 setEqCondition("Good");
                 setEqRemarks("");
@@ -317,6 +320,22 @@ export function OfficeInventoryModals({
     };
 
     const selectedConsumeItem = items.find(i => String(i.id) === cItemId);
+    const selectedLogEquipment = equipment.find(eq => String(eq.id) === elEqId);
+    const isElAddType = elType === "New Purchase" || elType === "Quantity Adjustment (+)";
+    const parsedElQty = Number(elQty) || 0;
+    const editingElCurrentQty =
+        modal.type === "equipment-log" && modal.editing && selectedLogEquipment
+            ? selectedLogEquipment.currentQty +
+              (modal.editing.equipmentId === selectedLogEquipment.id
+                  ? modal.editing.movementType === "New Purchase" ||
+                    modal.editing.movementType === "Quantity Adjustment (+)"
+                      ? -modal.editing.qty
+                      : modal.editing.qty
+                  : 0)
+            : selectedLogEquipment?.currentQty ?? 0;
+    const elPreviewQtyLeft = isElAddType
+        ? editingElCurrentQty + parsedElQty
+        : editingElCurrentQty - parsedElQty;
     const purchaseAmountPreview = (Number(pQty) || 0) * (Number(pRate) || 0);
 
     return (
@@ -786,6 +805,7 @@ export function OfficeInventoryModals({
                         className="space-y-4"
                         onSubmit={async e => {
                             e.preventDefault();
+                            const isEditingEquipment = modal.type === "equipment" && !!modal.editing;
                             const payload = {
                                 category: eqCategory,
                                 equipmentCode: eqCode.trim() || undefined,
@@ -793,6 +813,9 @@ export function OfficeInventoryModals({
                                 unit: eqUnit.trim(),
                                 location: eqLocation.trim() || null,
                                 openingQty: Number(eqOpening) || 0,
+                                ...(isEditingEquipment
+                                    ? { currentQty: Number(eqCurrentQty) || 0 }
+                                    : {}),
                                 unitCost: Number(eqUnitCost) || 0,
                                 condition: eqCondition,
                                 remarks: eqRemarks.trim() || null,
@@ -887,28 +910,71 @@ export function OfficeInventoryModals({
                                 </Select>
                             </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1">
-                                <Label>Opening Qty</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={eqOpening}
-                                    onChange={e => setEqOpening(e.target.value)}
-                                />
+                        {modal.type === "equipment" && modal.editing ? (
+                            <>
+                                <div className="grid grid-cols-3 gap-3">
+                                    <div className="space-y-1">
+                                        <Label>Quantity Left</Label>
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={eqCurrentQty}
+                                            onChange={e => setEqCurrentQty(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label>Opening Qty</Label>
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={eqOpening}
+                                            onChange={e => setEqOpening(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label>Unit Cost (₹)</Label>
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={eqUnitCost}
+                                            onChange={e => setEqUnitCost(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                                    Opening: <span className="font-medium text-foreground">{formatQty(modal.editing.openingQty)}</span>
+                                    {" · "}Added: <span className="font-medium text-foreground">+{formatQty(modal.editing.qtyAdded)}</span>
+                                    {" · "}Discarded/Adj: <span className="font-medium text-foreground">-{formatQty(modal.editing.qtyDiscarded)}</span>
+                                    {" · "}Current Qty Left: <span className="font-semibold text-foreground">{formatQty(modal.editing.currentQty)} {modal.editing.unit}</span>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-1">
+                                    <Label>Opening Qty</Label>
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={eqOpening}
+                                        onChange={e => setEqOpening(e.target.value)}
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label>Unit Cost (₹)</Label>
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={eqUnitCost}
+                                        onChange={e => setEqUnitCost(e.target.value)}
+                                    />
+                                </div>
                             </div>
-                            <div className="space-y-1">
-                                <Label>Unit Cost (₹)</Label>
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={eqUnitCost}
-                                    onChange={e => setEqUnitCost(e.target.value)}
-                                />
-                            </div>
-                        </div>
+                        )}
                         <div className="space-y-1">
                             <Label>Remarks</Label>
                             <Textarea
@@ -1029,6 +1095,23 @@ export function OfficeInventoryModals({
                                 />
                             </div>
                         </div>
+                        {selectedLogEquipment && (
+                            <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                                Current Qty Left:{" "}
+                                <span className="font-semibold text-foreground">
+                                    {formatQty(selectedLogEquipment.currentQty)}{" "}
+                                    {selectedLogEquipment.unit}
+                                </span>
+                                {parsedElQty > 0 && (
+                                    <>
+                                        {" → "}After this entry:{" "}
+                                        <span className="font-semibold text-foreground">
+                                            {formatQty(elPreviewQtyLeft)} {selectedLogEquipment.unit}
+                                        </span>
+                                    </>
+                                )}
+                            </div>
+                        )}
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label>Cost (₹)</Label>
