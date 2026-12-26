@@ -1,4 +1,4 @@
-import { bigint, bigserial, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { purchaseOrderProducts } from "./purchase-order-products.schema";
 import { woBillingAddresses, woShippingAddresses } from "./work-order.schema";
 import { transporters } from "../master/transporters.schema";
@@ -143,6 +143,7 @@ export const saleInvoiceItems = pgTable("sale_invoice_items", {
     unit: varchar("unit", { length: 20 }),
     inventoryUnit: varchar("inventory_unit", { length: 20 }),
     conversionFactor: numeric("conversion_factor", { precision: 20, scale: 6 }).notNull().default("1"),
+    isBillable: boolean("is_billable").notNull().default(true),
     hsnSac: varchar("hsn_sac", { length: 100 }),
 
     srNo: integer("sr_no"),
