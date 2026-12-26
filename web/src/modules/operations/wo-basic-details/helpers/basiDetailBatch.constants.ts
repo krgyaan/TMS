@@ -11,7 +11,7 @@ export const TMS_DOCS = [
     "RFQ and Quotation",
     "Document Checklist",
     "Costing Sheet",
-    "TQ",
+    "TQ (Technical Queries) and Replies",
     "RA and Result details",
     "Corrigendum",
 ];
@@ -23,8 +23,8 @@ export const NATURE_OPTIONS = [
 ];
 
 export const PO_RECEIVED_OPTIONS = [
-    { value: "received", label: "Received" },
-    { value: "not_received", label: "Not Received" },
+    { value: "received", label: "Applicable & Received" },
+    { value: "not_received", label: "Applicable but not Received" },
     { value: "not_applicable", label: "Not Applicable" },
 ];
 

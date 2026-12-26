@@ -135,8 +135,8 @@ export function BasicDetailView({
         data.orderNature === "service" ? "Service" :
         data.orderNature === "sitc" ? "SITC" : "—";
     const poReceivedLabel =
-        data.poReceivedStatus === "received" ? "Received" :
-        data.poReceivedStatus === "not_received" ? "Not Received" :
+        data.poReceivedStatus === "received" ? "Applicable & Received" :
+        data.poReceivedStatus === "not_received" ? "Applicable but not Received" :
         data.poReceivedStatus === "not_applicable" ? "Not Applicable" : "—";
     const orderTypeLabel =
         data.orderType === "repeat" ? "Repeat" :
@@ -819,7 +819,7 @@ export function BasicDetailView({
                                                 {filePath.split('/').pop() || filePath}
                                             </span>
                                             <span className="text-xs text-muted-foreground truncate">
-                                                LOA / GEM PO / LOI / Draft WO
+                                                LOA / GEM PO / LOI / WO Document
                                             </span>
                                         </div>
                                     </div>

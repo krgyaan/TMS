@@ -602,22 +602,27 @@ export function BasicDetailBatchForm() {
                                                         </div>
                                                     </TableCell>
                                                     {row.poReceivedStatus === "received" && (
-                                                        <TableCell className="align-top min-w-[220px]">
-                                                            <FileUploader
-                                                                context="sap-po"
-                                                                value={row.sapPoUpload}
-                                                                onChange={files => updateRow(index, { sapPoUpload: files })}
-                                                            />
-                                                            {errors[`${index}.sapPoUpload`] && <p className="text-xs text-destructive">{errors[`${index}.sapPoUpload`]}</p>}
+                                                        <TableCell className="w-[180px] min-w-[180px] align-top">
+                                                            <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">SAP PO</p>
+                                                            <div className="w-[180px] max-w-full">
+                                                                <FileUploader
+                                                                    context="sap-po"
+                                                                    value={row.sapPoUpload}
+                                                                    onChange={files => updateRow(index, { sapPoUpload: files })}
+                                                                />
+                                                            </div>
+                                                            {errors[`${index}.sapPoUpload`] && <p className="mt-1 text-xs text-destructive">{errors[`${index}.sapPoUpload`]}</p>}
                                                         </TableCell>
                                                     )}
-                                                    <TableCell className="align-top min-w-[220px]">
-                                                        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Draft WO</p>
-                                                        <FileUploader
-                                                            context="wo-draft"
-                                                            value={row.woDraft}
-                                                            onChange={files => updateRow(index, { woDraft: files })}
-                                                        />
+                                                    <TableCell className="w-[180px] min-w-[180px] align-top">
+                                                        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">WO Document</p>
+                                                        <div className="w-[180px] max-w-full">
+                                                            <FileUploader
+                                                                context="wo-draft"
+                                                                value={row.woDraft}
+                                                                onChange={files => updateRow(index, { woDraft: files })}
+                                                            />
+                                                        </div>
                                                         {errors[`${index}.woDraft`] && <p className="mt-1 text-xs text-destructive">{errors[`${index}.woDraft`]}</p>}
                                                     </TableCell>
                                                 </TableRow>
