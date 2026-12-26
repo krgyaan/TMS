@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Download, MoreHorizontal, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -104,9 +104,6 @@ import {
 } from "./components/TodaysCallsTab";
 import { VacanciesTab } from "./components/VacanciesTab";
 import {
-    ProgressiveCandidateDrawer,
-} from "./components/ProgressiveCandidateDrawer";
-import {
     VacancyDrawerForms,
     type VacancyDrawerState,
 } from "./components/VacancyDrawerForms";
@@ -141,6 +138,8 @@ export default function RecruitmentPage() {
         defaultTab: "vacancies",
     });
 
+    const navigate = useNavigate();
+    const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const activeTab: RecruitmentTab = VALID_TAB_KEYS.has(persistedTab)
         ? persistedTab
@@ -487,22 +486,24 @@ export default function RecruitmentPage() {
         [activeRole, handleOpenInterviewRoundDrawer]
     );
 
+    const currentBackTo = `${location.pathname}${location.search}`;
+
     const handleNavigateToVacancyDetail = useCallback(
         (vacancyId: string) => {
-            setSelectedCandidateId(null);
-            setPersistedTab("vacancies");
-            setSelectedVacancyId(vacancyId);
+            navigate(`/hrms/recruitment/vacancies/${encodeURIComponent(vacancyId)}`, {
+                state: { backTo: currentBackTo },
+            });
         },
-        [setSelectedCandidateId, setPersistedTab, setSelectedVacancyId]
+        [navigate, currentBackTo]
     );
 
     const handleNavigateToCandidateDetail = useCallback(
         (candidateId: string) => {
-            setSelectedVacancyId(null);
-            setPersistedTab("candidates");
-            setSelectedCandidateId(candidateId);
+            navigate(`/hrms/recruitment/candidates/${encodeURIComponent(candidateId)}`, {
+                state: { backTo: currentBackTo },
+            });
         },
-        [setSelectedVacancyId, setPersistedTab, setSelectedCandidateId]
+        [navigate, currentBackTo]
     );
 
     const handleClearSelectedVacancy = useCallback(
@@ -1273,7 +1274,7 @@ export default function RecruitmentPage() {
                                     canManage={perms.canManageVacancies}
                                     search={search}
                                     onSearchChange={setSearch}
-                                    onSelectVacancy={setSelectedVacancyId}
+                                    onSelectVacancy={handleNavigateToVacancyDetail}
                                     onOpenDrawer={setVacancyDrawer}
                                     onAddCandidateForVacancy={
                                         handleAddCandidateForVacancy
@@ -1310,7 +1311,7 @@ export default function RecruitmentPage() {
                                 onClearExternalFilters={
                                     handleClearExternalCandidateFilters
                                 }
-                                onSelectCandidate={setSelectedCandidateId}
+                                onSelectCandidate={handleNavigateToCandidateDetail}
                                 onOpenStepper={setCandidateStepperDrawer}
                                 onSendWhatsApp={handleSendCandidateWhatsApp}
                                 onDeleteCandidate={c =>
@@ -1350,7 +1351,7 @@ export default function RecruitmentPage() {
                                         canManage={perms.canManageCandidates}
                                         search={search}
                                         onSearchChange={setSearch}
-                                        onSelectCandidate={setSelectedCandidateId}
+                                        onSelectCandidate={handleNavigateToCandidateDetail}
                                         onLogCall={handleLogCallFromQueue}
                                         onSendWhatsApp={handleSendCandidateWhatsApp}
                                         onRescheduleCall={handleRescheduleCallFromQueue}
@@ -1363,7 +1364,7 @@ export default function RecruitmentPage() {
                                         activeRole={activeRole}
                                         search={search}
                                         onSearchChange={setSearch}
-                                        onSelectCandidate={setSelectedCandidateId}
+                                        onSelectCandidate={handleNavigateToCandidateDetail}
                                         onOpenInterviewDrawer={
                                             handleOpenInterviewRoundDrawer
                                         }
@@ -1465,17 +1466,6 @@ export default function RecruitmentPage() {
                     </TabsContent>
                 </Tabs>
 
-                <ProgressiveCandidateDrawer
-                    candidate={selectedCandidate}
-                    vacancy={selectedCandidateVacancy}
-                    referral={selectedCandidateReferral}
-                    templatesByStatus={templatesByTargetStatus}
-                    authorName={currentUserName}
-                    mutations={mutations}
-                    onClose={handleClearSelectedCandidate}
-                    onOpenFullWhatsApp={handleSendCandidateWhatsApp}
-                />
-
                 {/* Secondary Slide-Over Drawer for Target Companies, WA Templates & Referrals */}
                 <Sheet
                     open={Boolean(secondarySheet)}
@@ -1524,7 +1514,7 @@ export default function RecruitmentPage() {
                                     onSearchChange={setSearch}
                                     onSelectCandidate={id => {
                                         setSecondarySheet(null);
-                                        setSelectedCandidateId(id);
+                                        handleNavigateToCandidateDetail(id);
                                     }}
                                     onUpdatePayout={handleUpdateReferralPayout}
                                     onFilteredRowsChange={handleFilteredReferralsChange}

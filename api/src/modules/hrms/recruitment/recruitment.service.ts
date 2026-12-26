@@ -217,6 +217,75 @@ export class RecruitmentService {
         return rows.map(mapVacancyRow);
     }
 
+    /**
+     * Single-call Vacancy detail + its candidates (2 parallel queries, zero N+1).
+     */
+    async getVacancyById(id: string): Promise<{
+        vacancy: RecruitmentVacancyDto;
+        candidates: RecruitmentCandidateDto[];
+    }> {
+        const [vacancyRows, candidateRows] = await Promise.all([
+            this.db.select().from(recruitmentVacancies).where(eq(recruitmentVacancies.id, id)).limit(1),
+            this.db
+                .select()
+                .from(recruitmentCandidates)
+                .where(eq(recruitmentCandidates.vacancyId, id))
+                .orderBy(desc(recruitmentCandidates.createdAt)),
+        ]);
+
+        if (vacancyRows.length === 0) {
+            throw new NotFoundException(`Vacancy ${id} not found`);
+        }
+
+        return {
+            vacancy: mapVacancyRow(vacancyRows[0]),
+            candidates: candidateRows.map(mapCandidateRow),
+        };
+    }
+
+    /**
+     * Single-call Candidate detail + linked vacancy, referral, and WA templates (constant query count, zero N+1).
+     */
+    async getCandidateById(id: string): Promise<{
+        candidate: RecruitmentCandidateDto;
+        vacancy: RecruitmentVacancyDto | null;
+        referral: RecruitmentReferralDto | null;
+        whatsappTemplates: RecruitmentWhatsappTemplateDto[];
+    }> {
+        const [candRow] = await this.db
+            .select()
+            .from(recruitmentCandidates)
+            .where(eq(recruitmentCandidates.id, id))
+            .limit(1);
+
+        if (!candRow) {
+            throw new NotFoundException(`Candidate ${id} not found`);
+        }
+
+        const [vacancyRows, referralRows, templateRows] = await Promise.all([
+            candRow.vacancyId
+                ? this.db
+                      .select()
+                      .from(recruitmentVacancies)
+                      .where(eq(recruitmentVacancies.id, candRow.vacancyId))
+                      .limit(1)
+                : Promise.resolve([]),
+            this.db
+                .select()
+                .from(recruitmentReferrals)
+                .where(eq(recruitmentReferrals.candidateId, candRow.id))
+                .limit(1),
+            this.db.select().from(recruitmentWhatsappTemplates),
+        ]);
+
+        return {
+            candidate: mapCandidateRow(candRow),
+            vacancy: vacancyRows.length > 0 ? mapVacancyRow(vacancyRows[0]) : null,
+            referral: referralRows.length > 0 ? mapReferralRow(referralRows[0]) : null,
+            whatsappTemplates: templateRows.map(mapTemplateRow),
+        };
+    }
+
     async upsertVacancy(dto: RecruitmentVacancyDto): Promise<RecruitmentVacancyDto> {
         const now = new Date();
         const values = {

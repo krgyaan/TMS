@@ -551,6 +551,8 @@ export const paths = {
 
         officeInventory: "/hrms/office-inventory",
         recruitment: "/hrms/recruitment",
+        recruitmentCandidate: (id: string) => `/hrms/recruitment/candidates/${encodeURIComponent(id)}`,
+        recruitmentVacancy: (id: string) => `/hrms/recruitment/vacancies/${encodeURIComponent(id)}`,
         
         //================ onboarding  ==============================//
         onboardingDashboard: "/hrms/onboarding/dashboard",
