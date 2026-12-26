@@ -602,27 +602,23 @@ export function BasicDetailBatchForm() {
                                                         </div>
                                                     </TableCell>
                                                     {row.poReceivedStatus === "received" && (
-                                                        <TableCell className="w-[180px] min-w-[180px] align-top">
-                                                            <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">SAP PO</p>
-                                                            <div className="w-[180px] max-w-full">
-                                                                <FileUploader
-                                                                    context="sap-po"
-                                                                    value={row.sapPoUpload}
-                                                                    onChange={files => updateRow(index, { sapPoUpload: files })}
-                                                                />
-                                                            </div>
+                                                        <TableCell colSpan={2} className="align-top">
+                                                            <FileUploader
+                                                                context="sap-po"
+                                                                value={row.sapPoUpload}
+                                                                onChange={files => updateRow(index, { sapPoUpload: files })}
+                                                                label="SAP PO"
+                                                            />
                                                             {errors[`${index}.sapPoUpload`] && <p className="mt-1 text-xs text-destructive">{errors[`${index}.sapPoUpload`]}</p>}
                                                         </TableCell>
                                                     )}
-                                                    <TableCell className="w-[180px] min-w-[180px] align-top">
-                                                        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">WO Document</p>
-                                                        <div className="w-[180px] max-w-full">
-                                                            <FileUploader
-                                                                context="wo-draft"
-                                                                value={row.woDraft}
-                                                                onChange={files => updateRow(index, { woDraft: files })}
-                                                            />
-                                                        </div>
+                                                    <TableCell colSpan={2} className="align-top">
+                                                        <FileUploader
+                                                            context="wo-draft"
+                                                            value={row.woDraft}
+                                                            onChange={files => updateRow(index, { woDraft: files })}
+                                                            label="WO Document"
+                                                        />
                                                         {errors[`${index}.woDraft`] && <p className="mt-1 text-xs text-destructive">{errors[`${index}.woDraft`]}</p>}
                                                     </TableCell>
                                                 </TableRow>
@@ -651,8 +647,10 @@ export function BasicDetailBatchForm() {
                         {activeRow && (
                             <div className="space-y-5 p-4">
                                 <div>
-                                    <h3 className="text-lg font-semibold">Costs & Budget — {projectLabel(orderType, startSequence + activeOrder)}</h3>
-                                    <p className="text-sm text-muted-foreground">{activeIdentifiers.name || "Project name pending"}</p>
+                                    <h3 className="text-lg font-semibold">Costs & Budget - {projectLabel(orderType, startSequence + activeOrder)} {activeIdentifiers.name || ""}</h3>
+                                    <p className="mb-4 text-sm text-muted-foreground">
+                                        Prefilled from the costing sheet when available. Adjust only if needed.
+                                    </p>
                                 </div>
                                 <div className="grid gap-4 md:grid-cols-5">
                                     <LabeledNumber label="Budget (Pre-GST)" value={activeRow.budgetPreGst} onChange={value => updateRow(activeOrder, { budgetPreGst: value })} />
