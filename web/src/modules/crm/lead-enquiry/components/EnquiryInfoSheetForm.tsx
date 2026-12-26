@@ -739,16 +739,14 @@ export function EnquiryInfoSheetForm({
                                             <h5 className="font-medium text-sm">
                                                 Client {index + 1}
                                             </h5>
-                                            {clientFields.length > 1 && (
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => removeClient(index)}
-                                                >
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                            )}
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => removeClient(index)}
+                                            >
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

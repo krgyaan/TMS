@@ -301,15 +301,22 @@ export const mapResponseToForm = (
         customerInContact: (data.customerInContact?.trim().toUpperCase() as 'YES' | 'NO') ?? undefined,
         courierDetailsPresent: (data.courierDetailsPresent?.trim().toUpperCase() as 'YES' | 'NO') ?? undefined,
 
-        // Map existing clients as-is. Legacy records with no clients stay empty
-        // so they can be saved unchanged; new records get a default row from
-        // buildDefaultValues().
-        clients: (data.clients ?? []).map(client => ({
-            clientName: client.clientName ?? '',
-            clientDesignation: client.clientDesignation ?? '',
-            clientMobile: client.clientMobile ?? '',
-            clientEmail: client.clientEmail ?? '',
-        })),
+        // Map existing clients, otherwise use one default empty client
+        clients: data.clients && data.clients.length > 0
+            ? data.clients.map(client => ({
+                clientName: client.clientName ?? '',
+                clientDesignation: client.clientDesignation ?? '',
+                clientMobile: client.clientMobile ?? '',
+                clientEmail: client.clientEmail ?? '',
+            }))
+            : [
+                {
+                    clientName: '',
+                    clientDesignation: '',
+                    clientMobile: '',
+                    clientEmail: '',
+                },
+            ],
 
         teRemark: data.teFinalRemark ?? '',
         teRejectionProof: toStringArray(data.teRejectionProof)

@@ -2091,9 +2091,6 @@ export function TenderInformationForm({
                                                     </Button>
                                                 </div>
                                             </div>
-                                            <p className="text-xs text-muted-foreground">
-                                                At least one client contact is required.
-                                            </p>
                                         </div>
 
                                         {clientFields.map((field, index) => (
@@ -2105,7 +2102,7 @@ export function TenderInformationForm({
                                                     <h5 className="font-medium text-sm">
                                                         Client {index + 1}
                                                     </h5>
-                                                    {clientFields.length > 1 && (
+                                                    {clientFields.length > 0 && (
                                                         <Button
                                                             type="button"
                                                             variant="ghost"

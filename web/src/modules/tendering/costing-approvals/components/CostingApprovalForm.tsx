@@ -10,7 +10,6 @@ import { Badge } from '@/components/ui/badge';
 import { useApproveAllCosting, useApproveCosting, useRejectCosting, useUpdateApprovedCosting } from '@/hooks/api/useCostingApprovals';
 import { costingApprovalsKey } from '@/hooks/api/useCostingApprovals';
 import { useVendorOrganizations } from '@/hooks/api/useVendorOrganizations';
-import { useTenderContacts } from '@/hooks/api/useInfoSheets';
 import { formatDateTime } from '@/hooks/useFormatedDate';
 import { formatINR } from '@/hooks/useINRFormatter';
 import { MultiDetailFormSchema } from '@/modules/tendering/costing-approvals/helpers/costingApproval.schema';
@@ -52,7 +51,6 @@ export default function CostingApprovalForm({
     const rejectMutation = useRejectCosting();
     const updateDetailMutation = useUpdateApprovedCosting();
     const { data: vendors } = useVendorOrganizations(true);
-    const { data: tenderContacts, isLoading: contactsLoading } = useTenderContacts(costingSheet.tenderId);
 
     const vendorOptions = vendors?.map((v: VendorOrganization) => ({
         value: v.id.toString(),
@@ -127,8 +125,6 @@ export default function CostingApprovalForm({
         form.getValues('oemVendorIds').map(Number);
 
     const submitIndividualApprove = async (index: number) => {
-        const vendorValid = await form.trigger('oemVendorIds');
-        if (!vendorValid) return;
         const detail = form.getValues(`details.${index}`);
         try {
             await approveDetailMutation.mutateAsync({
@@ -276,49 +272,6 @@ export default function CostingApprovalForm({
                                 </div>
                             </div>
 
-                            {/* Client Details (read-only, from info sheet) */}
-                            <div className="space-y-4">
-                                <h4 className="font-semibold text-base text-primary border-b pb-2">
-                                    Client Details
-                                    {tenderContacts?.organisationName && (
-                                        <span className="ml-2 text-sm font-normal text-muted-foreground">
-                                            ({tenderContacts.organisationName})
-                                        </span>
-                                    )}
-                                </h4>
-                                {contactsLoading ? (
-                                    <p className="text-sm text-muted-foreground">Loading client details...</p>
-                                ) : tenderContacts?.contacts?.length ? (
-                                    <div className="space-y-3">
-                                        {tenderContacts.contacts.map((contact, index) => (
-                                            <div
-                                                key={index}
-                                                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-lg bg-muted/30 border"
-                                            >
-                                                <div>
-                                                    <p className="text-xs font-medium text-muted-foreground">Name</p>
-                                                    <p className="text-sm font-semibold">{contact.name || '—'}</p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-xs font-medium text-muted-foreground">Designation</p>
-                                                    <p className="text-sm font-semibold">{contact.designation || '—'}</p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-xs font-medium text-muted-foreground">Email</p>
-                                                    <p className="text-sm font-semibold">{contact.email || '—'}</p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-xs font-medium text-muted-foreground">Phone</p>
-                                                    <p className="text-sm font-semibold">{contact.phone || '—'}</p>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">No client details available.</p>
-                                )}
-                            </div>
-
                             {/* RFQ & Responses Details */}
                             <SentRfqsResponsesHistory tenderId={costingSheet.tenderId} rfqRequired={tenderDetails.rfqRequired} />
 
@@ -330,18 +283,10 @@ export default function CostingApprovalForm({
                                 <MultiSelectField
                                     control={form.control}
                                     name="oemVendorIds"
-                                    label={
-                                        <>
-                                            OEM/Vendor Organizations{' '}
-                                            <span className="text-destructive">*</span>
-                                        </>
-                                    }
+                                    label="OEM/Vendor Organizations"
                                     options={vendorOptions}
-                                    placeholder="Select one or more vendors"
+                                    placeholder="Select vendors"
                                 />
-                                <p className="text-xs text-muted-foreground">
-                                    Select one or more OEM/Vendor organizations.
-                                </p>
                             </div>
 
                             {/* Bulk Actions Header */}
