@@ -10,7 +10,7 @@ class InfoSheetsService extends BaseApiService {
         return this.get<TenderInfoSheetResponse>(`/${tenderId}`)
     }
 
-    async getTenderContacts(tenderId: number): Promise<{ organisationName: string; contacts: Array<{ name: string; designation: string | null; phone: string | null; email: string | null }> }> {
+    async getTenderContacts(tenderId: number): Promise<{ organisationName: string; contacts: Array<{ name: string; phone: string | null; email: string | null }> }> {
         return this.get(`/${tenderId}/contacts`)
     }
 

@@ -224,7 +224,6 @@ export class TenderInfoSheetsService {
             organisationName: tender?.organisationName || "",
             contacts: clients.map(c => ({
                 name: c.clientName || "",
-                designation: c.clientDesignation || null,
                 phone: c.clientMobile || null,
                 email: c.clientEmail || null,
             })),
