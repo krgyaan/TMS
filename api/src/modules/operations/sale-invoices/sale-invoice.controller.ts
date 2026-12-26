@@ -9,23 +9,16 @@ import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
 import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { createSaleInvoiceSchema, type CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import {
+    saleInvoiceListQuerySchema,
+    saleInvoiceTabCountsQuerySchema,
+} from "./dto/sale-invoice-query.dto";
 import { PdfRetryGuard } from "@/modules/pdf/pdf-retry.guard";
-import { isValidGstin, SaleInvoiceService } from "./sale-invoice.service";
+import { SaleInvoiceService } from "./sale-invoice.service";
+import { isValidGstin } from "@/utils/gst.util";
 import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
 
 const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
-
-const itemCodeMappingItemSchema = z.object({
-    id: z.number().int().positive(),
-    inventoryItemId: z.number().int().positive(),
-});
-
-const itemCodeMappingSchema = z
-    .object({
-        boqItems: z.array(itemCodeMappingItemSchema).optional().default([]),
-        poItems: z.array(itemCodeMappingItemSchema).optional().default([]),
-    })
-    .strict();
 
 const billingCorrectionSchema = z.object({
     billingCustomerName: z.string().trim().min(1),
@@ -76,18 +69,25 @@ export class SaleInvoiceController {
         return this.service.getItemCodeReadiness(projectId);
     }
 
-    @Post("project/:projectId/item-codes")
-    @HttpCode(HttpStatus.OK)
-    saveItemCodes(
-        @Param("projectId", ParseIntPipe) projectId: number,
-        @Body() body: unknown,
+    @Get()
+    getAll(
+        @CurrentUser() user: ValidatedUser,
+        @Query("section") section?: string,
+        @Query("tab") tab?: string,
     ) {
-        return this.service.saveItemCodes(projectId, itemCodeMappingSchema.parse(body));
+        const query = saleInvoiceListQuerySchema.parse({
+            section: section || undefined,
+            tab: tab || undefined,
+        });
+        return this.service.getAll(user, query.section, query.tab);
     }
 
-    @Get()
-    getAll(@CurrentUser() user: ValidatedUser, @Query("section") section?: string) {
-        return this.service.getAll(user, section);
+    @Get("tab-counts")
+    getTabCounts(@CurrentUser() user: ValidatedUser, @Query("section") section?: string) {
+        const query = saleInvoiceTabCountsQuerySchema.parse({
+            section: section || undefined,
+        });
+        return this.service.getTabCounts(user, query.section);
     }
 
     @Patch(":id/tl-approval")
@@ -147,6 +147,15 @@ export class SaleInvoiceController {
         @CurrentUser() user: ValidatedUser,
     ) {
         return this.service.update(id, body, user.id);
+    }
+
+    @Put(":id")
+    updateFull(
+        @Param("id", ParseIntPipe) id: number,
+        @Body() body: unknown,
+        @CurrentUser() user: ValidatedUser,
+    ) {
+        return this.service.updateFull(id, createSaleInvoiceSchema.parse(body), user.id);
     }
 
     @Get(":id/pdf/versions")

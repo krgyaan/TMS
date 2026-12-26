@@ -1,5 +1,11 @@
 import { BaseApiService } from './base.service';
-import type { CreateSaleInvoiceDTO, ItemCodeReadiness, WoBillingData } from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
+import type {
+    CreateSaleInvoiceDTO,
+    ItemCodeReadiness,
+    SaleInvoiceTab,
+    SaleInvoiceTabCounts,
+    WoBillingData,
+} from '@/modules/operations/sale-invoices/helpers/saleInvoice.types';
 import axiosInstance from '@/lib/axios';
 
 class SaleInvoiceApiService extends BaseApiService {
@@ -30,21 +36,19 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.get(`/project/${projectId}/item-code-readiness`);
     }
 
-    async saveItemCodes(
-        projectId: number,
-        data: {
-            boqItems?: Array<{ id: number; inventoryItemId: number }>;
-            poItems?: Array<{ id: number; inventoryItemId: number }>;
-        },
-    ): Promise<ItemCodeReadiness> {
-        return this.post(`/project/${projectId}/item-codes`, data);
+    async getAllSaleInvoices(section?: string, tab?: SaleInvoiceTab): Promise<{ saleInvoices: any[] }> {
+        const searchParams = new URLSearchParams();
+        if (section) searchParams.set("section", section);
+        if (tab) searchParams.set("tab", tab);
+        const qs = searchParams.toString();
+        return this.get(`/${qs ? `?${qs}` : ""}`);
     }
 
-    async getAllSaleInvoices(section?: string): Promise<{ saleInvoices: any[] }> {
+    async getTabCounts(section?: string): Promise<SaleInvoiceTabCounts> {
         const searchParams = new URLSearchParams();
         if (section) searchParams.set("section", section);
         const qs = searchParams.toString();
-        return this.get(`/${qs ? `?${qs}` : ""}`);
+        return this.get(`/tab-counts${qs ? `?${qs}` : ""}`);
     }
 
     async getSaleInvoiceById(id: number): Promise<any> {
@@ -68,6 +72,10 @@ class SaleInvoiceApiService extends BaseApiService {
 
     async updateSaleInvoice(id: number, data: Record<string, any>): Promise<any> {
         return this.patch(`/${id}`, data);
+    }
+
+    async updateSaleInvoiceFull(id: number, data: Record<string, any>): Promise<any> {
+        return this.put(`/${id}`, data);
     }
 
     async submitTlApproval(

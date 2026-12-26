@@ -1,4 +1,8 @@
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
+import type {
+    SaleInvoiceTab,
+    SaleInvoiceTabCounts,
+} from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import { purchaseOrderKeys } from "./usePurchaseOrders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -6,7 +10,9 @@ const saleInvoiceKeys = {
     all: ["sale-invoices"] as const,
     woBillingData: (projectId: number) => [...saleInvoiceKeys.all, "wo-billing-data", projectId] as const,
     projectSaleInvoices: (projectId: number) => [...saleInvoiceKeys.all, "project", projectId] as const,
-    allSaleInvoices: () => [...saleInvoiceKeys.all, "all"] as const,
+    allSaleInvoices: (section?: string, tab?: SaleInvoiceTab) =>
+        [...saleInvoiceKeys.all, "all", section ?? "all", tab ?? "all"] as const,
+    tabCounts: (section?: string) => [...saleInvoiceKeys.all, "tab-counts", section ?? "all"] as const,
     saleInvoice: (id: number) => [...saleInvoiceKeys.all, id] as const,
     pdfVersions: (id: number) => [...saleInvoiceKeys.all, "pdf-versions", id] as const,
 };
@@ -85,10 +91,17 @@ export const useProjectSaleInvoices = (projectId: number | null) => {
     });
 };
 
-export const useAllSaleInvoices = (section?: string) => {
+export const useAllSaleInvoices = (section?: string, tab?: SaleInvoiceTab) => {
     return useQuery({
-        queryKey: [...saleInvoiceKeys.all, "all", section] as const,
-        queryFn: () => saleInvoiceApi.getAllSaleInvoices(section),
+        queryKey: saleInvoiceKeys.allSaleInvoices(section, tab),
+        queryFn: () => saleInvoiceApi.getAllSaleInvoices(section, tab),
+    });
+};
+
+export const useSaleInvoiceTabCounts = (section?: string) => {
+    return useQuery<SaleInvoiceTabCounts>({
+        queryKey: saleInvoiceKeys.tabCounts(section),
+        queryFn: () => saleInvoiceApi.getTabCounts(section),
     });
 };
 
@@ -119,6 +132,19 @@ export const useUpdateSaleInvoice = () => {
     return useMutation({
         mutationFn: ({ id, ...data }: { id: number } & Record<string, any>) =>
             saleInvoiceApi.updateSaleInvoice(id, data),
+        onSuccess: data => {
+            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
+            invalidateSaleInvoiceInventory(queryClient, data);
+        },
+    });
+};
+
+export const useUpdateSaleInvoiceFull = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ id, ...data }: { id: number } & Record<string, any>) =>
+            saleInvoiceApi.updateSaleInvoiceFull(id, data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
             invalidateSaleInvoiceInventory(queryClient, data);
@@ -225,33 +251,6 @@ export const useItemCodeReadiness = (projectId: number | null) => {
     });
 };
 
-export const useSaveItemCodes = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: ({
-            projectId,
-            ...data
-        }: {
-            projectId: number;
-            boqItems?: Array<{ id: number; inventoryItemId: number }>;
-            poItems?: Array<{ id: number; inventoryItemId: number }>;
-        }) => saleInvoiceApi.saveItemCodes(projectId, data),
-        onSuccess: (data, variables) => {
-            queryClient.setQueryData(
-                [...saleInvoiceKeys.all, "item-code-readiness", variables.projectId] as const,
-                data,
-            );
-            queryClient.invalidateQueries({
-                queryKey: saleInvoiceKeys.woBillingData(variables.projectId),
-            });
-            queryClient.invalidateQueries({
-                queryKey: purchaseOrderKeys.projectInventory(variables.projectId),
-            });
-            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-        },
-    });
-};
 
 export const useSaleInvoicePdfVersions = (id: number | null) => {
     return useQuery({

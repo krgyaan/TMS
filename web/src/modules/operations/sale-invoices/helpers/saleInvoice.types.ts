@@ -41,8 +41,14 @@ export interface CreateSaleInvoiceDTO {
 }
 
 export interface SaleInvoiceItemDTO {
+    id?: number;
     lineItemSrNo: number;
-    purchaseOrderProductId: number;
+    purchaseOrderProductId?: number | null;
+    inventoryId?: number | null;
+    inventoryQuantity?: number | null;
+    inventoryUnit?: string | null;
+    conversionFactor?: number;
+    isBillable?: boolean;
     srNo?: number;
     itemDescription: string;
     qty: number;
@@ -55,8 +61,12 @@ export interface SaleInvoiceItemDTO {
 
 export interface ProjectInventoryItem {
     id: number;
+    inventoryId?: number;
+    purchaseOrderProductId?: number | null;
     poId: number;
     poNumber: string;
+    warehouseName?: string | null;
+    warehouseType?: string | null;
     description: string;
     itemCode: string | null;
     hsnSac: string | null;
@@ -64,8 +74,9 @@ export interface ProjectInventoryItem {
     qty: number;
     rate: number;
     gstRate: number;
-    invoicedQty: number;
+    invoicedQty?: number;
     remainingQty: number;
+    availableQty?: number;
 }
 
 export type SaleInvoiceStatus =
@@ -79,6 +90,23 @@ export type SaleInvoiceStatus =
     | "payment_received"
     | "completed"
     | "rejected";
+
+export type SaleInvoiceTab =
+    | "tlPending"
+    | "accountsPending"
+    | "draft"
+    | "e_invoiced"
+    | "rejected"
+    | "cancelled";
+
+export interface SaleInvoiceTabCounts {
+    tlPending: number;
+    accountsPending: number;
+    draft: number;
+    e_invoiced: number;
+    rejected: number;
+    cancelled: number;
+}
 
 export interface SaleInvoiceApprovalView {
     id: number;
@@ -202,6 +230,7 @@ export interface WoBoqItem {
     itemDescription: string;
     itemCode?: string | null;
     hsnSac?: string | null;
+    unit?: string | null;
     quantity: string;
     rate: string;
     amount: string | null;
@@ -225,6 +254,7 @@ export interface ItemCodeReadinessBoqItem {
     itemDescription: string;
     itemCode: string | null;
     hsnSac: string | null;
+    unit?: string | null;
     quantity: string;
     rate: string;
     inventoryItemId: number | null;
@@ -250,6 +280,9 @@ export interface ItemCodeReadiness {
     poItems: ItemCodeReadinessPoItem[];
     missingBoqItems: ItemCodeReadinessBoqItem[];
     missingPoItems: ItemCodeReadinessPoItem[];
+    woDraft: string[];
+    woDetailId: number | null;
+    woBasicDetailId: number | null;
 }
 
 export interface Transporter {

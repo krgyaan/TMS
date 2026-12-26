@@ -32,6 +32,18 @@ describe("payment request list query schema", () => {
         });
     });
 
+    it("accepts the PO approval pending tab status", () => {
+        expect(
+            paymentRequestListQuerySchema.parse({
+                status: "po_approval_pending",
+                section: "accounts",
+            })
+        ).toMatchObject({
+            status: "po_approval_pending",
+            section: "accounts",
+        });
+    });
+
     it("rejects unknown statuses and sections", () => {
         expect(() => paymentRequestListQuerySchema.parse({ status: "all" })).toThrow();
         expect(() => paymentRequestListQuerySchema.parse({ section: "unknown" })).toThrow();

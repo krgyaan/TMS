@@ -15,7 +15,12 @@ export interface ChequeDetails {
     chequeCourierPincode?: string;
 }
 
-export type PaymentRequestTab = "pending" | "maker_done" | "payment_done" | "rejected";
+export type PaymentRequestTab =
+    | "po_approval_pending"
+    | "pending"
+    | "maker_done"
+    | "payment_done"
+    | "rejected";
 
 export type PaymentRequestListSortField =
     | "requestNo"
@@ -40,6 +45,7 @@ export interface PaymentRequestListParams {
 }
 
 export interface PaymentRequestTabCounts {
+    po_approval_pending: number;
     pending: number;
     maker_done: number;
     payment_done: number;
@@ -56,6 +62,7 @@ export interface PaymentRequestRow {
     bankName?: string;
     ifsc: string;
     amount: number;
+    fromAccount?: string | null;
     paymentAgainst: string;
     purchaseInvoiceId?: number;
     purchaseOrderId?: number;
@@ -127,6 +134,7 @@ export interface CreatePaymentRequestDTO {
     bankName?: string;
     ifsc?: string;
     amount: number;
+    fromAccount?: string | null;
     paymentAgainst: string;
     purchaseInvoiceId?: number;
     purchaseOrderId?: number;
@@ -147,6 +155,7 @@ export interface UpdatePaymentRequestDTO {
     bankName?: string;
     ifsc?: string;
     amount: number;
+    fromAccount?: string | null;
     paymentAgainst: string;
     purchaseInvoiceId?: number;
     purchaseOrderId?: number;

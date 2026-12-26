@@ -43,6 +43,7 @@ import { toast } from "sonner";
 import { PAYMENT_AGAINST_LABELS, STATUS_CONFIG } from "./constants";
 
 const PAYMENT_REQUEST_TABS: { key: PaymentRequestTab; label: string }[] = [
+    { key: "po_approval_pending", label: "PO Approval Pending" },
     { key: "pending", label: "Pending" },
     { key: "maker_done", label: "Maker Done" },
     { key: "payment_done", label: "Payment Done" },
@@ -293,34 +294,39 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         }
     }, [revertRow, revertStatus, revertRemark, revertMutation]);
 
-    const actions: ActionItem<PaymentRequestRow>[] = useMemo(() => [
-        { label: "View Details", icon: <Eye className="h-4 w-4" />, onClick: handleView },
-        { label: "Maker Done", icon: <CheckCircle2 className="h-4 w-4" />, onClick: handleMakerDone, visible: (row) => row.status === "pending" },
-        { label: "Payment Done", icon: <Banknote className="h-4 w-4" />, onClick: handlePaymentDone, visible: (row) => row.status === "maker_done" },
-        {
-            label: "Send Payment Details",
-            icon: <Send className="h-4 w-4" />,
-            onClick: (row) => {
-                setPaymentDetailsFallback(null);
-                setPaymentDetailsId(row.id);
+    const actions: ActionItem<PaymentRequestRow>[] = useMemo(() => {
+        // Requests waiting on PO/VWO approval are read-only everywhere.
+        const canAct = (row: PaymentRequestRow) => row.status !== "po_approval_pending";
+
+        return [
+            { label: "View Details", icon: <Eye className="h-4 w-4" />, onClick: handleView },
+            { label: "Maker Done", icon: <CheckCircle2 className="h-4 w-4" />, onClick: handleMakerDone, visible: (row) => canAct(row) && row.status === "pending" },
+            { label: "Payment Done", icon: <Banknote className="h-4 w-4" />, onClick: handlePaymentDone, visible: (row) => canAct(row) && row.status === "maker_done" },
+            {
+                label: "Send Payment Details",
+                icon: <Send className="h-4 w-4" />,
+                onClick: (row) => {
+                    setPaymentDetailsFallback(null);
+                    setPaymentDetailsId(row.id);
+                },
+                visible: (row) => canAct(row) && row.status === "payment_done" && (row.purchaseOrderId != null || row.vendorWorkOrderId != null),
             },
-            visible: (row) => row.status === "payment_done" && (row.purchaseOrderId != null || row.vendorWorkOrderId != null),
-        },
-        {
-            label: "Upload Invoice",
-            icon: <Upload className="h-4 w-4" />,
-            onClick: handleUploadInvoice,
-            visible: (row) => row.status !== "rejected" && row.status !== "po_approval_pending" && (row.fixedExpenseId != null || CATEGORIES_NEED_INVOICE_AFTER_PAYMENT.has(row.paymentAgainst)),
-        },
-        { label: "Reject", icon: <Ban className="h-4 w-4" />, onClick: handleReject, className: "text-red-600", visible: (row) => row.status === "pending" || row.status === "maker_done" },
-        { label: "Reopen", icon: <Undo2 className="h-4 w-4" />, onClick: handleReopen, visible: (row) => row.status === "rejected" },
-        {
-            label: "Revert",
-            icon: <RotateCcw className="h-4 w-4" />,
-            onClick: handleRevert,
-            visible: (row) => !isOperationsSection && ["rejected", "payment_done", "maker_done"].includes(row.status),
-        },
-    ], [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleReopen, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]);
+            {
+                label: "Upload Invoice",
+                icon: <Upload className="h-4 w-4" />,
+                onClick: handleUploadInvoice,
+                visible: (row) => canAct(row) && row.status !== "rejected" && (row.fixedExpenseId != null || CATEGORIES_NEED_INVOICE_AFTER_PAYMENT.has(row.paymentAgainst)),
+            },
+            { label: "Reject", icon: <Ban className="h-4 w-4" />, onClick: handleReject, className: "text-red-600", visible: (row) => canAct(row) && (row.status === "pending" || row.status === "maker_done") },
+            { label: "Reopen", icon: <Undo2 className="h-4 w-4" />, onClick: handleReopen, visible: (row) => canAct(row) && row.status === "rejected" },
+            {
+                label: "Revert",
+                icon: <RotateCcw className="h-4 w-4" />,
+                onClick: handleRevert,
+                visible: (row) => canAct(row) && !isOperationsSection && ["rejected", "payment_done", "maker_done"].includes(row.status),
+            },
+        ];
+    }, [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleReopen, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]);
 
     const columns = useMemo<ColDef<PaymentRequestRow>[]>(() => [
         {
@@ -380,6 +386,16 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                 );
             },
 
+        },
+        {
+            field: "fromAccount",
+            headerName: "From Account",
+            sortable: true,
+            filter: true,
+            width: 150,
+            cellRenderer: ({ value }: CustomCellRendererProps<PaymentRequestRow>) => (
+                <span className="font-mono">{value || "—"}</span>
+            ),
         },
         {
             field: "netPayable" as keyof PaymentRequestRow,

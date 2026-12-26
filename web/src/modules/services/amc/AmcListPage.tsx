@@ -27,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import DataTable from "@/components/ui/data-table";
 import { paths } from "@/app/routes/paths";
 import { useAmcs } from "@/hooks/api/useAmc";
-import { useProjectsMaster } from "@/hooks/api/useProjects";
+import { useAllProjectMasters } from "@/hooks/api/useProjectMaster";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
@@ -130,7 +130,7 @@ function NextServiceDueCell({
 export default function AmcListPage() {
     const navigate = useNavigate();
     const { data: amcs = [], isLoading } = useAmcs();
-    const { data: projects = [] } = useProjectsMaster();
+    const { data: projects = [] } = useAllProjectMasters();
 
     const [searchParams, setSearchParams] = useSearchParams();
 

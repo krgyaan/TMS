@@ -53,7 +53,7 @@ describeDb("expenses done ownership (database)", () => {
 
     const seed = async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required, tender_id, wo_basic_detail_id)
+            `INSERT INTO projects (id, team, item_id, insurance_required, tender_id, wo_basic_detail_id)
              VALUES
                 (9501, 'FIN Test', 1, false, NULL, NULL),
                 (9502, 'FIN Test', 1, false, NULL, NULL),
@@ -114,7 +114,7 @@ describeDb("expenses done ownership (database)", () => {
 
     it("returns zero for a project without imprests", async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required, tender_id, wo_basic_detail_id)
+            `INSERT INTO projects (id, team, item_id, insurance_required, tender_id, wo_basic_detail_id)
              VALUES (9510, 'FIN Test', 1, false, NULL, NULL)`
         );
         try {

@@ -1,5 +1,5 @@
 import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
-import { and, eq, desc, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, isNull, ne, or, sql, getTableColumns } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { access, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -10,6 +10,8 @@ import { transporters } from "@/db/schemas/master/transporters.schema";
 import { users } from "@/db/schemas/auth/users.schema";
 import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddresses, woShippingAddresses } from "@/db/schemas/operations/work-order.schema";
 import { saleInvoices, saleInvoiceItems } from "@/db/schemas/operations/sale-invoices.schema";
+import { inventory } from "@/db/schemas/operations/inventory.schema";
+import { inventoryMovements } from "@/db/schemas/operations/inventory-movements.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
@@ -20,12 +22,14 @@ import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import { SALE_INVOICE_TABS, type SaleInvoiceTab } from "./dto/sale-invoice-query.dto";
 import {
     formatPendingSaleInvoiceNumber,
     formatSaleInvoiceNumber,
     getSaleInvoiceFinancialYear,
     isFinalSaleInvoiceNumber,
     SALE_INVOICE_NUMBER_PREFIX,
+    SALE_INVOICE_PENDING_PREFIX,
 } from "./sale-invoice-number.util";
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 import {
@@ -43,6 +47,7 @@ import {
     readRecipientStore,
 } from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
+import { GST_STATE_NAMES, getGstStateCode, isValidGstin } from "@/utils/gst.util";
 
 const parseStoredFileList = (value: unknown): string[] => {
     if (Array.isArray(value)) {
@@ -63,67 +68,6 @@ const parseStoredFileList = (value: unknown): string[] => {
     }
     return trimmed.split(",").map((entry) => entry.trim()).filter(Boolean);
 };
-
-export const GST_STATE_NAMES: Record<string, string> = {
-    "01": "Jammu and Kashmir",
-    "02": "Himachal Pradesh",
-    "03": "Punjab",
-    "04": "Chandigarh",
-    "05": "Uttarakhand",
-    "06": "Haryana",
-    "07": "Delhi",
-    "08": "Rajasthan",
-    "09": "Uttar Pradesh",
-    "10": "Bihar",
-    "11": "Sikkim",
-    "12": "Arunachal Pradesh",
-    "13": "Nagaland",
-    "14": "Manipur",
-    "15": "Mizoram",
-    "16": "Tripura",
-    "17": "Meghalaya",
-    "18": "Assam",
-    "19": "West Bengal",
-    "20": "Jharkhand",
-    "21": "Odisha",
-    "22": "Chhattisgarh",
-    "23": "Madhya Pradesh",
-    "24": "Gujarat",
-    "25": "Daman and Diu",
-    "26": "Dadra and Nagar Haveli and Daman and Diu",
-    "27": "Maharashtra",
-    "28": "Andhra Pradesh",
-    "29": "Karnataka",
-    "30": "Goa",
-    "31": "Lakshadweep",
-    "32": "Kerala",
-    "33": "Tamil Nadu",
-    "34": "Puducherry",
-    "35": "Andaman and Nicobar Islands",
-    "36": "Telangana",
-    "37": "Andhra Pradesh",
-    "38": "Ladakh",
-    "97": "Other Territory",
-};
-
-export const getGstStateCode = (gstin: string | null | undefined): string | null => {
-    const normalized = gstin?.trim().toUpperCase() ?? "";
-    const match = /^(0[1-9]|[12][0-9]|3[0-8]|97)[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/.exec(normalized);
-    if (!match) return null;
-
-    const characters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    let factor = 2;
-    let sum = 0;
-    for (let index = normalized.length - 2; index >= 0; index--) {
-        const product = factor * characters.indexOf(normalized[index]);
-        sum += Math.floor(product / 36) + product % 36;
-        factor = factor === 2 ? 1 : 2;
-    }
-    const checksum = characters[(36 - (sum % 36)) % 36];
-    return checksum === normalized.at(-1) ? match[1] : null;
-};
-
-export const isValidGstin = (gstin: string): boolean => getGstStateCode(gstin) !== null;
 
 export interface SaleInvoicePdfSourceItem {
     srNo: number | null;
@@ -228,6 +172,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
         }
 
         const quantity = Number(item.quantity ?? 0);
+        const billableQuantity = (item as any).isBillable === false ? 0 : quantity;
         const rate = Number(boq.rate ?? item.rate ?? 0);
         const gstRate = Number(boq.gstRate ?? item.gstRate ?? 0);
         const grossAmount = Number(item.amount ?? quantity * rate);
@@ -237,7 +182,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
 
         const existing = grouped.get(srNo);
         if (existing) {
-            existing.quantity = Number(existing.quantity) + quantity;
+            existing.quantity = Number(existing.quantity) + billableQuantity;
             existing.amount = Number(existing.amount) + grossAmount;
             existing.discountAmount = Number(existing.discountAmount) + discountAmount;
             existing.gstAmount = Number(existing.gstAmount) + gstAmount;
@@ -250,7 +195,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
                 purchaseOrderProductId: null,
                 itemDescription: boq.itemDescription ?? item.itemDescription,
                 itemCode: boq.itemCode || poItemCode || item.itemCode || null,
-                quantity,
+                quantity: billableQuantity,
                 rate,
                 gstRate,
                 amount: grossAmount,
@@ -276,7 +221,13 @@ export const aggregateSaleInvoiceItemsByBoq = (
 
 export interface SaleInvoiceItemInput {
     lineItemSrNo: number;
-    purchaseOrderProductId: number;
+    purchaseOrderProductId?: number | null;
+    inventoryId?: number | null;
+    inventoryQuantity?: number | null;
+    inventoryUnit?: string | null;
+    conversionFactor?: number;
+    isBillable?: boolean;
+    purchaseRate?: number;
     qty: number;
     rate: number;
     gstRate: number;
@@ -291,6 +242,10 @@ export interface ResolvedSaleInvoiceItem extends SaleInvoiceItemInput {
     rate: number;
     gstRate: number;
     discountPercent: number;
+    inventoryId: number | null;
+    inventoryQuantity: number | null;
+    inventoryUnit: string | null;
+    conversionFactor: number;
     grossAmount: number;
     discountAmount: number;
     taxableAmount: number;
@@ -362,27 +317,33 @@ export const resolveSaleInvoiceItems = (
 
         if (!boq) {
             for (const item of group) {
-                const prod = poProductMap.get(item.purchaseOrderProductId);
+                const prod = item.purchaseOrderProductId != null ? poProductMap.get(Number(item.purchaseOrderProductId)) : undefined;
                 const discountPercent = Number(item.discountPercent ?? 0);
                 const grossAmount = roundCurrency(item.qty * item.rate);
                 const discountAmount = roundCurrency((grossAmount * discountPercent) / 100);
                 const taxableAmount = roundCurrency(grossAmount - discountAmount);
                 const gstAmount = roundCurrency((taxableAmount * item.gstRate) / 100);
                 const totalAmount = roundCurrency(taxableAmount + gstAmount);
-                const purchaseRate = Number(prod?.rate ?? 0);
+                const purchaseRate = Number(item.purchaseRate ?? prod?.rate ?? 0);
+                const inventoryQuantity = Number(item.inventoryQuantity ?? item.qty);
+                const conversionFactor = Number(item.conversionFactor ?? (item.qty > 0 ? inventoryQuantity / item.qty : 1));
 
                 resolved.push({
                     ...item,
                     rate: item.rate,
                     gstRate: item.gstRate,
                     discountPercent,
+                    inventoryId: item.inventoryId ?? null,
+                    inventoryQuantity,
+                    inventoryUnit: item.inventoryUnit || item.unit || prod?.unit || null,
+                    conversionFactor,
                     grossAmount,
                     discountAmount,
                     taxableAmount,
                     gstAmount,
                     totalAmount,
                     purchaseRate,
-                    purchaseAmount: roundCurrency(item.qty * purchaseRate),
+                    purchaseAmount: roundCurrency(inventoryQuantity * purchaseRate),
                     itemDescription: item.itemDescription,
                     unit: item.unit || prod?.unit || null,
                     hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac),
@@ -397,27 +358,62 @@ export const resolveSaleInvoiceItems = (
         const discountPercent = Number(group[0]?.discountPercent ?? 0);
 
         group.forEach((item) => {
+            if (item.isBillable === false) {
+                const prod = item.purchaseOrderProductId != null ? poProductMap.get(Number(item.purchaseOrderProductId)) : undefined;
+                const purchaseRate = Number(item.purchaseRate ?? prod?.rate ?? 0);
+                const inventoryQuantity = Number(item.inventoryQuantity ?? item.qty);
+                const conversionFactor = Number(item.conversionFactor ?? 1);
+                resolved.push({
+                    ...item,
+                    rate: 0,
+                    gstRate: 0,
+                    discountPercent: 0,
+                    inventoryId: item.inventoryId ?? null,
+                    inventoryQuantity,
+                    inventoryUnit: item.inventoryUnit || item.unit || prod?.unit || null,
+                    conversionFactor,
+                    isBillable: false,
+                    grossAmount: 0,
+                    discountAmount: 0,
+                    taxableAmount: 0,
+                    gstAmount: 0,
+                    totalAmount: 0,
+                    purchaseRate,
+                    purchaseAmount: roundCurrency(inventoryQuantity * purchaseRate),
+                    itemDescription: item.itemDescription,
+                    unit: item.unit || prod?.unit || null,
+                    hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac, boq?.hsnSac),
+                    srNo: item.srNo || item.lineItemSrNo || null,
+                });
+                return;
+            }
             const grossAmount = roundCurrency(item.qty * boqRate);
             const discountAmount = roundCurrency((grossAmount * discountPercent) / 100);
             const taxableAmount = roundCurrency(grossAmount - discountAmount);
             const gstAmount = roundCurrency((taxableAmount * boqGstRate) / 100);
             const totalAmount = roundCurrency(taxableAmount + gstAmount);
 
-            const prod = poProductMap.get(item.purchaseOrderProductId);
-            const purchaseRate = Number(prod?.rate ?? 0);
+            const prod = item.purchaseOrderProductId != null ? poProductMap.get(Number(item.purchaseOrderProductId)) : undefined;
+            const purchaseRate = Number(item.purchaseRate ?? prod?.rate ?? 0);
+            const inventoryQuantity = Number(item.inventoryQuantity ?? item.qty);
+            const conversionFactor = Number(item.conversionFactor ?? (item.qty > 0 ? inventoryQuantity / item.qty : 1));
 
             resolved.push({
                 ...item,
                 rate: boqRate,
                 gstRate: boqGstRate,
                 discountPercent,
+                inventoryId: item.inventoryId ?? null,
+                inventoryQuantity,
+                inventoryUnit: item.inventoryUnit || item.unit || prod?.unit || null,
+                conversionFactor,
                 grossAmount,
                 discountAmount,
                 taxableAmount,
                 gstAmount,
                 totalAmount,
                 purchaseRate,
-                purchaseAmount: roundCurrency(item.qty * purchaseRate),
+                purchaseAmount: roundCurrency(inventoryQuantity * purchaseRate),
                 itemDescription: boq.itemDescription || item.itemDescription,
                 unit: item.unit || prod?.unit || null,
                 hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac, boq?.hsnSac),
@@ -485,17 +481,23 @@ export class SaleInvoiceService {
 
     async getWoBillingData(projectId: number) {
         const [project] = await this.db
-            .select({ tenderId: projects.tenderId })
+            .select({ tenderId: projects.tenderId, woBasicDetailId: projects.woBasicDetailId })
             .from(projects)
             .where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
-        const [basicDetail] = project.tenderId
+        const [basicDetail] = project.woBasicDetailId
             ? await this.db
                 .select({ id: woBasicDetails.id })
                 .from(woBasicDetails)
-                .where(eq(woBasicDetails.tenderId, project.tenderId))
-            : [];
+                .where(eq(woBasicDetails.id, project.woBasicDetailId))
+                .limit(1)
+            : project.tenderId
+                ? await this.db
+                    .select({ id: woBasicDetails.id })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.tenderId, project.tenderId))
+                : [];
 
         if (!basicDetail) {
             return { billingBoq: [], buybackBoq: [], billingAddresses: [], shippingAddresses: [] };
@@ -530,18 +532,27 @@ export class SaleInvoiceService {
 
     private async getProjectWoDetailId(projectId: number): Promise<number | null> {
         const [project] = await this.db
-            .select({ tenderId: projects.tenderId })
+            .select({ tenderId: projects.tenderId, woBasicDetailId: projects.woBasicDetailId })
             .from(projects)
             .where(eq(projects.id, projectId))
             .limit(1);
         if (!project) throw new NotFoundException("Project not found");
-        if (!project.tenderId) return null;
 
-        const [basicDetail] = await this.db
-            .select({ id: woBasicDetails.id })
-            .from(woBasicDetails)
-            .where(eq(woBasicDetails.tenderId, project.tenderId))
-            .limit(1);
+        let basicDetail: { id: number } | undefined;
+        if (project.woBasicDetailId) {
+            [basicDetail] = await this.db
+                .select({ id: woBasicDetails.id })
+                .from(woBasicDetails)
+                .where(eq(woBasicDetails.id, project.woBasicDetailId))
+                .limit(1);
+        }
+        if (!basicDetail && project.tenderId) {
+            [basicDetail] = await this.db
+                .select({ id: woBasicDetails.id })
+                .from(woBasicDetails)
+                .where(eq(woBasicDetails.tenderId, project.tenderId))
+                .limit(1);
+        }
         if (!basicDetail) return null;
 
         const [woDetail] = await this.db
@@ -554,6 +565,36 @@ export class SaleInvoiceService {
 
     async getItemCodeReadiness(projectId: number) {
         const woDetailId = await this.getProjectWoDetailId(projectId);
+        let woBasicDetailId: number | null = null;
+        let woDraft: string[] = [];
+
+        if (woDetailId) {
+            const [woDetail] = await this.db
+                .select({ woBasicDetailId: woDetails.woBasicDetailId })
+                .from(woDetails)
+                .where(eq(woDetails.id, woDetailId))
+                .limit(1);
+            if (woDetail) {
+                woBasicDetailId = woDetail.woBasicDetailId;
+                const [basicDetail] = await this.db
+                    .select({ woDraft: woBasicDetails.woDraft })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.id, woDetail.woBasicDetailId))
+                    .limit(1);
+                if (basicDetail?.woDraft) {
+                    try {
+                        const parsed = JSON.parse(basicDetail.woDraft);
+                        if (Array.isArray(parsed)) {
+                            woDraft = parsed.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
+                        } else if (typeof parsed === "string" && parsed.trim()) {
+                            woDraft = [parsed];
+                        }
+                    } catch {
+                        woDraft = basicDetail.woDraft.trim() ? [basicDetail.woDraft.trim()] : [];
+                    }
+                }
+            }
+        }
 
         const boqRows = woDetailId
             ? await this.db
@@ -563,6 +604,7 @@ export class SaleInvoiceService {
                       itemDescription: woBillingBoq.itemDescription,
                       itemCode: sql<string | null>`COALESCE(NULLIF(${inventoryItems.itemCode}, ''), ${woBillingBoq.itemCode})`,
                       hsnSac: sql<string | null>`COALESCE(NULLIF(${inventoryItems.hsnCode}, ''), ${woBillingBoq.hsnSac})`,
+                      unit: woBillingBoq.unit,
                       quantity: woBillingBoq.quantity,
                       rate: woBillingBoq.rate,
                       inventoryItemId: woBillingBoq.inventoryItemId,
@@ -624,22 +666,27 @@ export class SaleInvoiceService {
             })
             .filter((row) => row.remainingQty > 0);
 
-        const missingBoqItems = boqRows.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
+        const missingBoqItems = boqRows.filter(
+            (row) => row.inventoryItemId == null || !row.itemCode?.trim() || !row.hsnSac?.trim() || !row.unit?.trim(),
+        );
         const missingPoItems = poItems.filter((row) => !row.itemCode?.trim() || !row.hsnSac?.trim());
 
         return {
-            ready: missingBoqItems.length === 0 && missingPoItems.length === 0,
+            ready: missingBoqItems.length === 0,
             boqItems: boqRows,
             poItems,
             missingBoqItems,
             missingPoItems,
+            woDraft,
+            woDetailId,
+            woBasicDetailId,
         };
     }
 
     async saveItemCodes(
         projectId: number,
         body: {
-            boqItems?: Array<{ id: number; inventoryItemId: number }>;
+            boqItems?: Array<{ id: number; inventoryItemId?: number; unit?: string }>;
             poItems?: Array<{ id: number; inventoryItemId: number }>;
         },
     ) {
@@ -663,11 +710,18 @@ export class SaleInvoiceService {
             }
         }
 
-        const inventoryItemIds = [...new Set([...boqMappings, ...poMappings].map((row) => Number(row.inventoryItemId)))];
-        const inventoryRows = await this.db
-            .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, hsnCode: inventoryItems.hsnCode })
-            .from(inventoryItems)
-            .where(and(inArray(inventoryItems.id, inventoryItemIds), eq(inventoryItems.isActive, true)));
+        const inventoryItemIds = [
+            ...new Set(
+                [...boqMappings.map((row) => row.inventoryItemId), ...poMappings.map((row) => Number(row.inventoryItemId))]
+                    .filter((id): id is number => typeof id === "number" && Number.isFinite(id)),
+            ),
+        ];
+        const inventoryRows = inventoryItemIds.length > 0
+            ? await this.db
+                .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, hsnCode: inventoryItems.hsnCode, unit: inventoryItems.unit })
+                .from(inventoryItems)
+                .where(and(inArray(inventoryItems.id, inventoryItemIds), eq(inventoryItems.isActive, true)))
+            : [];
         const inventoryById = new Map(inventoryRows.map((row) => [row.id, row]));
 
         for (const id of inventoryItemIds) {
@@ -677,6 +731,17 @@ export class SaleInvoiceService {
             }
             if (!item.itemCode?.trim() || !item.hsnCode?.trim()) {
                 throw new BadRequestException(`Selected item "${item.itemCode || id}" must have both item code and HSN/SAC`);
+            }
+        }
+
+        for (const row of boqMappings) {
+            const item = row.inventoryItemId ? inventoryById.get(Number(row.inventoryItemId)) : undefined;
+            const unit = row.unit?.trim() || item?.unit?.trim();
+            if (!unit) {
+                throw new BadRequestException("Unit is required for every WO Billing BOQ item");
+            }
+            if (unit.length > 20) {
+                throw new BadRequestException("BOQ unit must be at most 20 characters");
             }
         }
 
@@ -716,15 +781,20 @@ export class SaleInvoiceService {
         await this.db.transaction(async (tx) => {
             const now = new Date();
             for (const row of boqMappings) {
-                const item = inventoryById.get(Number(row.inventoryItemId))!;
+                const item = row.inventoryItemId ? inventoryById.get(Number(row.inventoryItemId)) : undefined;
+                const unit = row.unit?.trim() || item?.unit?.trim() || null;
+                const updateValues: any = {
+                    unit,
+                    updatedAt: now,
+                };
+                if (item) {
+                    updateValues.inventoryItemId = item.id;
+                    updateValues.itemCode = item.itemCode.trim();
+                    updateValues.hsnSac = item.hsnCode?.trim() || null;
+                }
                 await tx
                     .update(woBillingBoq)
-                    .set({
-                        inventoryItemId: item.id,
-                        itemCode: item.itemCode.trim(),
-                        hsnSac: item.hsnCode?.trim() || null,
-                        updatedAt: now,
-                    })
+                    .set(updateValues)
                     .where(eq(woBillingBoq.id, row.id));
             }
             for (const row of poMappings) {
@@ -769,8 +839,22 @@ export class SaleInvoiceService {
         return formatSaleInvoiceNumber(fyString, seq);
     }
 
-    private generatePendingInvoiceNumber(invoiceDate?: string | null): string {
-        return formatPendingSaleInvoiceNumber(getSaleInvoiceFinancialYear(invoiceDate || new Date()));
+    private async generatePendingInvoiceNumber(invoiceDate?: string | null): Promise<string> {
+        const fyString = getSaleInvoiceFinancialYear(invoiceDate || new Date());
+        const prefix = `${SALE_INVOICE_PENDING_PREFIX}/${fyString}/`;
+        const [last] = await this.db
+            .select({ num: saleInvoices.invoiceNumber })
+            .from(saleInvoices)
+            .where(sql`${saleInvoices.invoiceNumber} LIKE ${`${prefix}%`}`)
+            .orderBy(desc(saleInvoices.id))
+            .limit(1);
+
+        let seq = 1;
+        if (last?.num) {
+            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
+            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+        }
+        return formatPendingSaleInvoiceNumber(fyString, seq);
     }
 
     /**
@@ -852,10 +936,10 @@ export class SaleInvoiceService {
             teamId = woBasic?.team ?? null;
         }
 
-        const invoiceNumber = this.generatePendingInvoiceNumber(body.invoiceDate);
+        const invoiceNumber = await this.generatePendingInvoiceNumber(body.invoiceDate);
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
-        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null }>();
+        const boqBySrNo = new Map<number, { itemDescription: string | null; itemCode: string | null; quantity: string | null; rate: string | null; gstRate: string | null; hsnSac: string | null; unit: string | null; inventoryItemId: number | null }>();
         if (body.woDetailId) {
             const boqRows = await this.db
                 .select({
@@ -863,6 +947,8 @@ export class SaleInvoiceService {
                     itemDescription: woBillingBoq.itemDescription,
                     itemCode: woBillingBoq.itemCode,
                     hsnSac: woBillingBoq.hsnSac,
+                    unit: woBillingBoq.unit,
+                    inventoryItemId: woBillingBoq.inventoryItemId,
                     quantity: woBillingBoq.quantity,
                     rate: woBillingBoq.rate,
                     gstRate: woBillingBoq.gstRate,
@@ -883,16 +969,79 @@ export class SaleInvoiceService {
             }
         }
 
-        const linkedIds = body.items.map((i) => Number(i.purchaseOrderProductId));
-        const seenProductIds = new Set<number>();
-        for (const id of linkedIds) {
-            if (seenProductIds.has(id)) {
+        const inventoryIds = body.items
+            .map((i) => (i.inventoryId != null ? Number(i.inventoryId) : null))
+            .filter((id): id is number => id != null);
+        const inventoryById = new Map<number, any>();
+        if (inventoryIds.length > 0) {
+            const stockRows = await this.db
+                .select()
+                .from(inventory)
+                .where(inArray(inventory.id, [...new Set(inventoryIds)]));
+            for (const row of stockRows) inventoryById.set(row.id, row);
+        }
+
+        const seenSourceKeys = new Set<string>();
+        for (const item of body.items) {
+            const sourceKey = item.inventoryId != null
+                ? `inventory:${Number(item.inventoryId)}`
+                : `po:${Number(item.purchaseOrderProductId)}`;
+            if (seenSourceKeys.has(sourceKey)) {
                 throw new BadRequestException(
-                    "The same PO item is mapped more than once - combine quantities into a single row",
+                    "The same inventory or PO item is mapped more than once - combine quantities into a single row",
                 );
             }
-            seenProductIds.add(id);
+            seenSourceKeys.add(sourceKey);
         }
+
+        const enrichedItems = body.items.map((item) => {
+            if (item.inventoryId == null) {
+                return {
+                    ...item,
+                    inventoryId: null,
+                    inventoryQuantity: Number(item.inventoryQuantity ?? item.qty),
+                    inventoryUnit: item.inventoryUnit || item.unit || null,
+                    conversionFactor: Number(item.conversionFactor ?? 1),
+                    purchaseRate: undefined,
+                };
+            }
+            const stock = inventoryById.get(Number(item.inventoryId));
+            if (!stock || stock.projectId !== projectId) {
+                throw new BadRequestException(
+                    `Inventory item "${item.itemDescription || item.inventoryId}" does not belong to this project`,
+                );
+            }
+            const conversionFactor = Number(item.conversionFactor ?? 1);
+            if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
+                throw new BadRequestException("Conversion factor must be greater than zero");
+            }
+            const inventoryQuantity = Number(item.inventoryQuantity ?? Number(item.qty) * conversionFactor);
+            if (!Number.isFinite(inventoryQuantity) || inventoryQuantity <= 0) {
+                throw new BadRequestException("Inventory issue quantity must be greater than zero");
+            }
+            const available = Number(stock.remainingQty) - Number(stock.reservedQty);
+            if (inventoryQuantity > available + 0.0001) {
+                throw new BadRequestException(
+                    `Insufficient stock for "${stock.itemName}" — available ${available} ${stock.unit || ""}, requested ${inventoryQuantity}`,
+                );
+            }
+            return {
+                ...item,
+                purchaseOrderProductId: item.purchaseOrderProductId ?? stock.sourcePoProductId ?? null,
+                inventoryId: stock.id,
+                inventoryQuantity,
+                inventoryUnit: item.inventoryUnit || stock.unit || null,
+                conversionFactor,
+                purchaseRate: Number(stock.price),
+                unit: item.unit || stock.unit || null,
+                hsnSac: pickHsnSac(item.hsnSac, stock.hsn),
+                itemDescription: item.itemDescription || stock.itemName,
+            };
+        });
+
+        const linkedIds = enrichedItems
+            .filter((i) => i.purchaseOrderProductId != null)
+            .map((i) => Number(i.purchaseOrderProductId));
 
         const poProductMap = new Map<number, any>();
         if (linkedIds.length > 0) {
@@ -925,34 +1074,58 @@ export class SaleInvoiceService {
 
             poProducts.forEach((p) => poProductMap.set(p.id, p));
 
-            for (const item of body.items) {
+            // Inventory-backed items only carry the PO product id as metadata
+            // (from inventory.source_po_product_id or the client). That source
+            // is not FK-protected, so drop dangling references instead of
+            // failing the sale_invoice_items FK insert.
+            for (const item of enrichedItems) {
+                if (item.inventoryId != null && item.purchaseOrderProductId != null) {
+                    if (!poProductMap.has(Number(item.purchaseOrderProductId))) {
+                        item.purchaseOrderProductId = null;
+                    }
+                }
+            }
+
+            for (const item of enrichedItems) {
+                if (item.inventoryId != null) continue;
                 const prod = poProductMap.get(Number(item.purchaseOrderProductId));
                 if (!prod || prod.projectId !== projectId || prod.poApproved !== true) {
                     throw new BadRequestException(
                         `Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`,
                     );
                 }
+            }
+        }
+
+        // Item code, HSN/SAC and unit are validated only against the WO Billing
+        // BOQ. Missing PO item details are surfaced as non-blocking warnings in
+        // getItemCodeReadiness(), not as create-time errors.
+        if (boqBySrNo.size > 0) {
+            const checkedSrNos = new Set<number>();
+            for (const item of enrichedItems) {
+                if (checkedSrNos.has(item.lineItemSrNo)) continue;
+                checkedSrNos.add(item.lineItemSrNo);
                 const boqRow = boqBySrNo.get(item.lineItemSrNo);
-                const boqItemCode = boqRow?.itemCode;
-                const hasItemCode = Boolean(
-                    prod.poItemCode?.trim() ||
-                    prod.masterItemCode?.trim() ||
-                    boqItemCode?.trim(),
-                );
-                if (!hasItemCode) {
+                if (!boqRow) continue;
+                const label = boqRow.itemDescription || item.itemDescription || "unknown";
+                if (boqRow.inventoryItemId == null) {
                     throw new BadRequestException(
-                        `Item "${item.itemDescription || "unknown"}" does not have an item code selected`,
+                        `WO BOQ item "${label}" is not linked to an Item Master item`,
                     );
                 }
-                const hasHsnSac = Boolean(
-                    prod.hsnSac?.trim() ||
-                    prod.masterHsnSac?.trim() ||
-                    boqRow?.hsnSac?.trim() ||
-                    item.hsnSac?.trim(),
-                );
-                if (!hasHsnSac) {
+                if (!boqRow.itemCode?.trim()) {
                     throw new BadRequestException(
-                        `Item "${item.itemDescription || "unknown"}" does not have an HSN/SAC selected`,
+                        `WO BOQ item "${label}" does not have an item code selected`,
+                    );
+                }
+                if (!boqRow.hsnSac?.trim()) {
+                    throw new BadRequestException(
+                        `WO BOQ item "${label}" does not have an HSN/SAC selected`,
+                    );
+                }
+                if (!boqRow.unit?.trim()) {
+                    throw new BadRequestException(
+                        `WO BOQ item "${label}" does not have a unit selected`,
                     );
                 }
             }
@@ -979,7 +1152,7 @@ export class SaleInvoiceService {
         // BOQ rows are priced from the mapped quantity at the BOQ rate/GST, so a
         // partially mapped line bills only that quantity.
         const resolvedItems = resolveSaleInvoiceItems(
-            body.items.map((item) => ({
+            enrichedItems.map((item) => ({
                 ...item,
                 qty: Number(item.qty),
                 rate: Number(item.rate),
@@ -1001,8 +1174,8 @@ export class SaleInvoiceService {
         const roundOff = Number(body.roundOff || 0);
         const grandTotal = totalPreGst + totalGst + freight + otherCharges + roundOff;
 
-        const si = (
-            await this.db
+        const si = await this.db.transaction(async (tx) => {
+            const [createdSi] = await tx
                 .insert(saleInvoices)
                 .values({
                     projectId,
@@ -1050,20 +1223,46 @@ export class SaleInvoiceService {
                     team: teamId,
                     remarks: body.remarks || null,
                 })
-                .returning()
-        )[0];
+                .returning();
 
-        if (resolvedItems.length > 0) {
             for (const item of resolvedItems) {
-                await this.db.insert(saleInvoiceItems).values({
-                    saleInvoiceId: si.id,
-                    purchaseOrderProductId: Number(item.purchaseOrderProductId),
+                if (item.inventoryId != null && item.inventoryQuantity != null) {
+                    const reservedQty = Number(item.inventoryQuantity);
+                    const reserved = await tx
+                        .update(inventory)
+                        .set({
+                            reservedQty: sql`${inventory.reservedQty} + ${reservedQty}`,
+                            updatedAt: new Date(),
+                        })
+                        .where(
+                            and(
+                                eq(inventory.id, item.inventoryId),
+                                eq(inventory.projectId, projectId),
+                                sql`${inventory.remainingQty} - ${inventory.reservedQty} >= ${reservedQty}`,
+                            ),
+                        )
+                        .returning({ id: inventory.id });
+                    if (reserved.length === 0) {
+                        throw new BadRequestException(
+                            `Insufficient available stock for "${item.itemDescription}"`,
+                        );
+                    }
+                }
+
+                await tx.insert(saleInvoiceItems).values({
+                    saleInvoiceId: createdSi.id,
+                    purchaseOrderProductId: item.purchaseOrderProductId != null ? Number(item.purchaseOrderProductId) : null,
+                    inventoryId: item.inventoryId,
                     lineItemSrNo: item.lineItemSrNo,
                     unit: item.unit || null,
+                    inventoryUnit: item.inventoryUnit,
+                    conversionFactor: item.conversionFactor.toString(),
+                    isBillable: item.isBillable !== false,
                     hsnSac: item.hsnSac || null,
                     srNo: item.srNo,
                     itemDescription: item.itemDescription,
                     quantity: item.qty.toString(),
+                    inventoryQuantity: item.inventoryQuantity != null ? item.inventoryQuantity.toString() : null,
                     rate: item.rate.toString(),
                     amount: item.grossAmount.toString(),
                     discountPercent: item.discountPercent.toString(),
@@ -1075,7 +1274,8 @@ export class SaleInvoiceService {
                     totalAmount: item.totalAmount.toString(),
                 });
             }
-        }
+            return createdSi;
+        });
 
         await this.db
             .update(saleInvoices)
@@ -1126,7 +1326,7 @@ export class SaleInvoiceService {
         if (!woDetailId) throw new BadRequestException("woDetailId is required");
         if (!customerName) throw new BadRequestException("Customer name is required");
         if (!address) throw new BadRequestException("Address is required");
-        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/.test(gst)) {
+        if (!isValidGstin(gst)) {
             throw new BadRequestException("Enter a valid 15-character GSTIN");
         }
 
@@ -1285,6 +1485,10 @@ export class SaleInvoiceService {
             .where(eq(saleInvoices.id, id))
             .returning();
 
+        if (tlStatus === 2) {
+            await this.releaseSaleInvoiceReservations(id);
+        }
+
         const [notifyProject] = si.projectId
             ? await this.db.select({ projectName: projects.projectName }).from(projects).where(eq(projects.id, si.projectId)).limit(1)
             : [];
@@ -1368,6 +1572,7 @@ export class SaleInvoiceService {
                 })
                 .catch(err => this.logger.warn(`SI Accounts rejection notification failed: ${err}`));
 
+            await this.releaseSaleInvoiceReservations(id);
             this.logger.info(`Sale Invoice #${id} rejected by Accounts user #${user.id}`);
             return updated;
         }
@@ -1414,6 +1619,7 @@ export class SaleInvoiceService {
             })
             .catch(err => this.logger.warn(`SI Accounts approval notification failed: ${err}`));
 
+        await this.issueSaleInvoiceInventory(id, user.id);
         this.logger.info(`Sale Invoice #${id} approved by Accounts user #${user.id}`);
         return updated;
     }
@@ -1422,7 +1628,15 @@ export class SaleInvoiceService {
         const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
 
         const qtyByProduct = new Map<number, { qty: number; label: string }>();
+        const qtyByInventory = new Map<number, { qty: number; label: string }>();
         for (const item of items) {
+            if (item.inventoryId != null && item.inventoryQuantity != null) {
+                const key = Number(item.inventoryId);
+                const existing = qtyByInventory.get(key);
+                if (existing) existing.qty += Number(item.inventoryQuantity);
+                else qtyByInventory.set(key, { qty: Number(item.inventoryQuantity), label: item.itemDescription || "" });
+                continue;
+            }
             if (item.purchaseOrderProductId == null) continue;
             const key = Number(item.purchaseOrderProductId);
             const existing = qtyByProduct.get(key);
@@ -1430,6 +1644,17 @@ export class SaleInvoiceService {
                 existing.qty += Number(item.quantity);
             } else {
                 qtyByProduct.set(key, { qty: Number(item.quantity), label: item.itemDescription || "" });
+            }
+        }
+
+        for (const [inventoryId, { qty: requestedQty, label }] of qtyByInventory) {
+            const [stock] = await this.db.select().from(inventory).where(eq(inventory.id, inventoryId));
+            if (!stock) continue;
+            const remaining = Number(stock.remainingQty);
+            if (requestedQty > remaining + 0.0001) {
+                throw new BadRequestException(
+                    `Cannot approve invoice: "${label}" quantity ${requestedQty} exceeds remaining inventory ${Math.max(0, remaining)}`,
+                );
             }
         }
 
@@ -1448,6 +1673,178 @@ export class SaleInvoiceService {
                 );
             }
         }
+    }
+
+    private async issueSaleInvoiceInventory(id: number, userId: number): Promise<void> {
+        const items = await this.db
+            .select()
+            .from(saleInvoiceItems)
+            .where(eq(saleInvoiceItems.saleInvoiceId, id));
+        const inventoryItemsToIssue = items.filter(
+            (item) => item.inventoryId != null && Number(item.inventoryQuantity ?? 0) > 0,
+        );
+        if (inventoryItemsToIssue.length === 0) return;
+
+        await this.db.transaction(async (tx) => {
+            for (const item of inventoryItemsToIssue) {
+                const alreadyIssued = await tx
+                    .select({ id: inventoryMovements.id })
+                    .from(inventoryMovements)
+                    .where(
+                        and(
+                            eq(inventoryMovements.referenceType, "sale_invoice"),
+                            eq(inventoryMovements.referenceId, id),
+                            eq(inventoryMovements.referenceLineId, item.id),
+                            eq(inventoryMovements.movementType, "sale_issue"),
+                        ),
+                    )
+                    .limit(1);
+                if (alreadyIssued.length > 0) continue;
+
+                const issueQty = Number(item.inventoryQuantity);
+                const [stock] = await tx
+                    .update(inventory)
+                    .set({
+                        remainingQty: sql`${inventory.remainingQty} - ${issueQty}`,
+                        reservedQty: sql`GREATEST(${inventory.reservedQty} - ${issueQty}, 0)`,
+                        updatedAt: new Date(),
+                    })
+                    .where(
+                        and(
+                            eq(inventory.id, Number(item.inventoryId)),
+                            sql`${inventory.remainingQty} >= ${issueQty}`,
+                        ),
+                    )
+                    .returning();
+                if (!stock) {
+                    throw new BadRequestException(
+                        `Cannot issue "${item.itemDescription || ""}" — inventory quantity is no longer available`,
+                    );
+                }
+
+                await tx.insert(inventoryMovements).values({
+                    inventoryId: stock.id,
+                    projectId: stock.projectId,
+                    warehouseId: stock.warehouseId,
+                    movementType: "sale_issue",
+                    direction: "out",
+                    referenceType: "sale_invoice",
+                    referenceId: id,
+                    referenceLineId: item.id,
+                    idempotencyKey: `sale_issue:${id}:${item.id}`,
+                    qty: issueQty.toString(),
+                    balanceAfter: stock.remainingQty,
+                    price: (item.purchaseRate ?? stock.price).toString(),
+                    itemCode: stock.itemCode,
+                    itemName: stock.itemName,
+                    hsn: stock.hsn,
+                    unit: stock.unit,
+                    remarks: `Issued against sale invoice #${id}`,
+                    createdBy: userId,
+                });
+            }
+        });
+    }
+
+    private async releaseSaleInvoiceReservations(id: number): Promise<void> {
+        const items = await this.db
+            .select()
+            .from(saleInvoiceItems)
+            .where(eq(saleInvoiceItems.saleInvoiceId, id));
+        const reservedItems = items.filter(
+            (item) => item.inventoryId != null && Number(item.inventoryQuantity ?? 0) > 0,
+        );
+        if (reservedItems.length === 0) return;
+
+        const issued = await this.db
+            .select({ id: inventoryMovements.id })
+            .from(inventoryMovements)
+            .where(
+                and(
+                    eq(inventoryMovements.referenceType, "sale_invoice"),
+                    eq(inventoryMovements.referenceId, id),
+                    eq(inventoryMovements.movementType, "sale_issue"),
+                ),
+            )
+            .limit(1);
+        if (issued.length > 0) return;
+
+        await this.db.transaction(async (tx) => {
+            for (const item of reservedItems) {
+                const releaseQty = Number(item.inventoryQuantity);
+                await tx
+                    .update(inventory)
+                    .set({
+                        reservedQty: sql`GREATEST(${inventory.reservedQty} - ${releaseQty}, 0)`,
+                        updatedAt: new Date(),
+                    })
+                    .where(eq(inventory.id, Number(item.inventoryId)));
+            }
+        });
+    }
+
+    private async returnSaleInvoiceInventory(id: number, userId: number): Promise<void> {
+        const issued = await this.db
+            .select()
+            .from(inventoryMovements)
+            .where(
+                and(
+                    eq(inventoryMovements.referenceType, "sale_invoice"),
+                    eq(inventoryMovements.referenceId, id),
+                    eq(inventoryMovements.movementType, "sale_issue"),
+                ),
+            );
+        if (issued.length === 0) return;
+
+        await this.db.transaction(async (tx) => {
+            for (const movement of issued) {
+                if (movement.inventoryId == null) continue;
+                const alreadyReturned = await tx
+                    .select({ id: inventoryMovements.id })
+                    .from(inventoryMovements)
+                    .where(
+                        and(
+                            eq(inventoryMovements.referenceType, "sale_invoice_return"),
+                            eq(inventoryMovements.referenceId, id),
+                            eq(inventoryMovements.referenceLineId, movement.id),
+                        ),
+                    )
+                    .limit(1);
+                if (alreadyReturned.length > 0) continue;
+
+                const returnQty = Number(movement.qty);
+                const [stock] = await tx
+                    .update(inventory)
+                    .set({
+                        remainingQty: sql`${inventory.remainingQty} + ${returnQty}`,
+                        updatedAt: new Date(),
+                    })
+                    .where(eq(inventory.id, movement.inventoryId))
+                    .returning();
+                if (!stock) continue;
+
+                await tx.insert(inventoryMovements).values({
+                    inventoryId: stock.id,
+                    projectId: stock.projectId,
+                    warehouseId: stock.warehouseId,
+                    movementType: "sale_return",
+                    direction: "in",
+                    referenceType: "sale_invoice_return",
+                    referenceId: id,
+                    referenceLineId: movement.id,
+                    idempotencyKey: `sale_return:${id}:${movement.id}`,
+                    qty: returnQty.toString(),
+                    balanceAfter: stock.remainingQty,
+                    price: movement.price,
+                    itemCode: stock.itemCode,
+                    itemName: stock.itemName,
+                    hsn: stock.hsn,
+                    unit: stock.unit,
+                    remarks: `Returned on cancellation of sale invoice #${id}`,
+                    createdBy: userId,
+                });
+            }
+        });
     }
 
     private async getInvoicedQtyForProduct(productId: number, excludeInvoiceId?: number): Promise<number> {
@@ -1814,12 +2211,33 @@ export class SaleInvoiceService {
         });
     }
 
-    async getAll(actor?: ValidatedUser, section?: string) {
+    private readonly saleInvoiceTabStatuses: Record<SaleInvoiceTab, string[]> = {
+        tlPending: ["tl_pending", "changes_requested"],
+        accountsPending: ["accounts_pending"],
+        draft: ["draft"],
+        e_invoiced: ["e_invoiced"],
+        rejected: ["rejected"],
+        cancelled: ["cancelled"],
+    };
+
+    private buildSaleInvoiceScopeConditions(actor?: ValidatedUser, section?: string) {
         const conditions: any[] = [];
         if (section === "operations" && actor && actor.dataScope !== "all" && actor.teamId) {
             conditions.push(eq(saleInvoices.team, actor.teamId));
         }
+        return conditions;
+    }
 
+    private buildSaleInvoiceListConditions(actor?: ValidatedUser, section?: string, tab?: SaleInvoiceTab) {
+        const conditions = this.buildSaleInvoiceScopeConditions(actor, section);
+        if (tab) {
+            conditions.push(inArray(saleInvoices.status, this.saleInvoiceTabStatuses[tab]));
+        }
+        return conditions;
+    }
+
+    async getAll(actor?: ValidatedUser, section?: string, tab?: SaleInvoiceTab) {
+        const conditions = this.buildSaleInvoiceListConditions(actor, section, tab);
         const rows = await this.db
             .select({
                 id: saleInvoices.id,
@@ -1882,6 +2300,35 @@ export class SaleInvoiceService {
         };
     }
 
+    async getTabCounts(actor?: ValidatedUser, section?: string) {
+        const scopeConditions = this.buildSaleInvoiceScopeConditions(actor, section);
+        const countFor = async (tab: SaleInvoiceTab): Promise<number> => {
+            const [row] = await this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(saleInvoices)
+                .where(
+                    and(
+                        ...scopeConditions,
+                        inArray(saleInvoices.status, this.saleInvoiceTabStatuses[tab]),
+                    ),
+                );
+            return Number(row?.count ?? 0);
+        };
+
+        const [tlPending, accountsPending, draft, eInvoiced, rejected, cancelled] = await Promise.all(
+            SALE_INVOICE_TABS.map((tab) => countFor(tab)),
+        );
+
+        return {
+            tlPending,
+            accountsPending,
+            draft,
+            e_invoiced: eInvoiced,
+            rejected,
+            cancelled,
+        };
+    }
+
     async updateStatus(id: number, body: { status: string; invoiceDocPaths?: string[] }) {
         const [existing] = await this.db
             .select()
@@ -1920,6 +2367,22 @@ export class SaleInvoiceService {
             .set(updateData)
             .where(eq(saleInvoices.id, id))
             .returning();
+
+        if (body.status === "cancelled") {
+            const issued = await this.db
+                .select({ id: inventoryMovements.id })
+                .from(inventoryMovements)
+                .where(
+                    and(
+                        eq(inventoryMovements.referenceType, "sale_invoice"),
+                        eq(inventoryMovements.referenceId, id),
+                        eq(inventoryMovements.movementType, "sale_issue"),
+                    ),
+                )
+                .limit(1);
+            if (issued.length > 0) await this.returnSaleInvoiceInventory(id, 0);
+            else await this.releaseSaleInvoiceReservations(id);
+        }
 
         this.logger.info(`Sale Invoice #${id} status updated to "${body.status}"`);
         return updated;
@@ -1987,57 +2450,6 @@ export class SaleInvoiceService {
             ).toFixed(2);
         }
 
-        if (body.cnTaxable !== undefined) updateData.cnTaxable = body.cnTaxable.toString();
-        if (body.cnIgst !== undefined) updateData.cnIgst = body.cnIgst.toString();
-        if (body.cnCgst !== undefined) updateData.cnCgst = body.cnCgst.toString();
-        if (body.cnSgst !== undefined) updateData.cnSgst = body.cnSgst.toString();
-        if (body.creditNoteDocPaths !== undefined) updateData.creditNoteDocPaths = body.creditNoteDocPaths;
-
-        if (body.cnTaxable !== undefined || body.cnIgst !== undefined || body.cnCgst !== undefined || body.cnSgst !== undefined) {
-            updateData.cnTotal = (
-                Number(body.cnTaxable ?? existing.cnTaxable ?? 0) +
-                Number(body.cnIgst ?? existing.cnIgst ?? 0) +
-                Number(body.cnCgst ?? existing.cnCgst ?? 0) +
-                Number(body.cnSgst ?? existing.cnSgst ?? 0)
-            ).toFixed(2);
-        }
-
-        if (body.paymentAdviceDocPaths !== undefined) updateData.paymentAdviceDocPaths = body.paymentAdviceDocPaths;
-        if (body.buybackInvoiceDocPaths !== undefined) updateData.buybackInvoiceDocPaths = body.buybackInvoiceDocPaths;
-        if (body.gstTds !== undefined) updateData.gstTds = body.gstTds.toString();
-        if (body.itTds !== undefined) updateData.itTds = body.itTds.toString();
-        if (body.ldDeduction !== undefined) updateData.ldDeduction = body.ldDeduction.toString();
-        if (body.otherDeduction !== undefined) updateData.otherDeduction = body.otherDeduction.toString();
-
-        if (body.holdGstIgst !== undefined) updateData.holdGstIgst = body.holdGstIgst.toString();
-        if (body.holdGstCgst !== undefined) updateData.holdGstCgst = body.holdGstCgst.toString();
-        if (body.holdGstSgst !== undefined) updateData.holdGstSgst = body.holdGstSgst.toString();
-        if (body.holdItc !== undefined) updateData.holdItc = body.holdItc.toString();
-        if (body.holdRetention !== undefined) updateData.holdRetention = body.holdRetention.toString();
-        if (body.holdBuyback !== undefined) updateData.holdBuyback = body.holdBuyback.toString();
-        if (body.holdOther !== undefined) updateData.holdOther = body.holdOther.toString();
-
-        if (body.holdGstIgst !== undefined || body.holdGstCgst !== undefined || body.holdGstSgst !== undefined ||
-            body.holdItc !== undefined || body.holdRetention !== undefined || body.holdBuyback !== undefined || body.holdOther !== undefined) {
-            updateData.totalHoldAmount = (
-                Number(body.holdGstIgst ?? existing.holdGstIgst ?? 0) +
-                Number(body.holdGstCgst ?? existing.holdGstCgst ?? 0) +
-                Number(body.holdGstSgst ?? existing.holdGstSgst ?? 0) +
-                Number(body.holdItc ?? existing.holdItc ?? 0) +
-                Number(body.holdRetention ?? existing.holdRetention ?? 0) +
-                Number(body.holdBuyback ?? existing.holdBuyback ?? 0) +
-                Number(body.holdOther ?? existing.holdOther ?? 0)
-            ).toFixed(2);
-        }
-
-        if (body.holdReleasedAmount !== undefined) {
-            const existingReleased = Number(existing.holdReleasedAmount ?? 0);
-            updateData.holdReleasedAmount = (existingReleased + Number(body.holdReleasedAmount)).toFixed(2);
-        }
-        if (body.holdReleasedAt !== undefined) {
-            updateData.holdReleasedAt = body.holdReleasedAt;
-        }
-
         const actionLog = existing.actionLogs ?? [];
         const actionEntry = {
             action: newStatus !== currentStatus ? `status_changed_to_${newStatus}` : `${Object.keys(body).filter(k => k !== 'status').join('_')}_updated`,
@@ -2074,6 +2486,292 @@ export class SaleInvoiceService {
 
         this.logger.info(`Sale Invoice #${id} updated`);
         return updated;
+    }
+
+    async updateFull(id: number, body: CreateSaleInvoiceDto, userId: number) {
+        const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
+        if (!existing) throw new NotFoundException("Sale invoice not found");
+        const previousStatus = existing.status ?? "tl_pending";
+        if (!["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(previousStatus)) {
+            throw new BadRequestException("Only pending or rejected sale invoices can be edited");
+        }
+        const projectId = Number(existing.projectId);
+        if (Number(body.projectId) !== projectId) {
+            throw new BadRequestException("Project cannot be changed while editing a sale invoice");
+        }
+        const woDetailId = body.woDetailId ?? existing.woDetailId ?? null;
+        const oldItems = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+        if (body.items.length !== oldItems.length) {
+            throw new BadRequestException("Items cannot be added or removed while editing a sale invoice");
+        }
+        const oldById = new Map(oldItems.map((item) => [item.id, item]));
+        for (const submitted of body.items) {
+            if (submitted.id == null || !oldById.has(submitted.id)) {
+                throw new BadRequestException("An invoice item is missing or does not belong to this sale invoice");
+            }
+            const old = oldById.get(submitted.id)!;
+            const sameInventory =
+                (submitted.inventoryId ?? null) === (old.inventoryId ?? null);
+            if (!sameInventory || submitted.lineItemSrNo !== old.lineItemSrNo) {
+                throw new BadRequestException("Only invoice quantity and conversion factor can be changed while editing");
+            }
+        }
+
+        const ownReservedByInventory = new Map<number, number>();
+        for (const item of oldItems) {
+            if (item.inventoryId != null && item.inventoryQuantity != null) {
+                ownReservedByInventory.set(
+                    Number(item.inventoryId),
+                    (ownReservedByInventory.get(Number(item.inventoryId)) ?? 0) + Number(item.inventoryQuantity),
+                );
+            }
+        }
+
+        const inventoryIds = oldItems
+            .map((item) => (item.inventoryId != null ? Number(item.inventoryId) : null))
+            .filter((value): value is number => value != null);
+        const stockRows = inventoryIds.length > 0
+            ? await this.db.select().from(inventory).where(inArray(inventory.id, [...new Set(inventoryIds)]))
+            : [];
+        const inventoryById = new Map(stockRows.map((row) => [row.id, row]));
+
+        const enrichedItems = body.items.map((submitted) => {
+            const old = oldById.get(submitted.id!)!;
+            const conversionFactor = Number(submitted.conversionFactor ?? old.conversionFactor ?? 1);
+            if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
+                throw new BadRequestException("Conversion factor must be greater than zero");
+            }
+            const qty = Number(submitted.qty);
+            const inventoryQuantity = qty * conversionFactor;
+            if (!Number.isFinite(qty) || qty <= 0) {
+                throw new BadRequestException("Invoice quantity must be greater than zero");
+            }
+            if (!Number.isFinite(inventoryQuantity) || inventoryQuantity <= 0) {
+                throw new BadRequestException("Inventory issue quantity must be greater than zero");
+            }
+            let purchaseRate = Number(old.purchaseRate ?? 0);
+            if (old.inventoryId != null) {
+                const stock = inventoryById.get(Number(old.inventoryId));
+                if (!stock || stock.projectId !== projectId) {
+                    throw new BadRequestException(`Inventory item "${old.itemDescription || old.inventoryId}" does not belong to this project`);
+                }
+                const availableForEdit =
+                    Number(stock.remainingQty) - Number(stock.reservedQty) + (ownReservedByInventory.get(stock.id) ?? 0);
+                if (inventoryQuantity > availableForEdit + 0.0001) {
+                    throw new BadRequestException(
+                        `Insufficient stock for "${stock.itemName}" — available ${availableForEdit} ${stock.unit || ""}, requested ${inventoryQuantity}`,
+                    );
+                }
+                purchaseRate = Number(stock.price);
+            }
+            return {
+                id: old.id,
+                lineItemSrNo: old.lineItemSrNo ?? 0,
+                purchaseOrderProductId: old.purchaseOrderProductId,
+                inventoryId: old.inventoryId,
+                inventoryQuantity,
+                inventoryUnit: old.inventoryUnit,
+                conversionFactor,
+                isBillable: old.isBillable !== false,
+                purchaseRate,
+                qty,
+                rate: Number(old.rate ?? 0),
+                gstRate: Number(old.gstRate ?? 0),
+                discountPercent: Number(old.discountPercent ?? 0),
+                itemDescription: old.itemDescription || "",
+                unit: old.unit,
+                hsnSac: old.hsnSac,
+                srNo: old.srNo,
+            };
+        });
+
+        const oldPoProductIds = enrichedItems
+            .filter((item) => item.purchaseOrderProductId != null)
+            .map((item) => Number(item.purchaseOrderProductId));
+        if (oldPoProductIds.length > 0) {
+            const existingPoProducts = await this.db
+                .select({ id: purchaseOrderProducts.id })
+                .from(purchaseOrderProducts)
+                .where(inArray(purchaseOrderProducts.id, [...new Set(oldPoProductIds)]));
+            const existingPoProductIds = new Set(existingPoProducts.map((p) => p.id));
+            for (const item of enrichedItems) {
+                if (item.purchaseOrderProductId != null && !existingPoProductIds.has(Number(item.purchaseOrderProductId))) {
+                    item.purchaseOrderProductId = null;
+                }
+            }
+        }
+
+        const resolvedItems = resolveSaleInvoiceItems(
+            enrichedItems.map((item) => ({
+                ...item,
+                qty: Number(item.qty),
+                rate: Number(item.rate),
+                gstRate: Number(item.gstRate),
+                discountPercent: Number(item.discountPercent ?? 0),
+            })),
+            new Map(),
+            new Map(),
+        );
+
+        let totalPreGst = 0;
+        let totalGst = 0;
+        for (const item of resolvedItems) {
+            totalPreGst += item.taxableAmount;
+            totalGst += item.gstAmount;
+        }
+        const freight = Number(existing.freight ?? 0);
+        const otherCharges = Number(existing.otherCharges ?? 0);
+        const roundOff = Number(existing.roundOff ?? 0);
+        const grandTotal = totalPreGst + totalGst + freight + otherCharges + roundOff;
+
+        let transporterSnapshot: { name?: string; phone?: string; gstNo?: string; address?: string } | null = null;
+        if (body.transporterId) {
+            const [transporter] = await this.db
+                .select()
+                .from(transporters)
+                .where(and(eq(transporters.id, body.transporterId), eq(transporters.status, true)));
+            if (!transporter) throw new BadRequestException("Selected transporter was not found or is inactive");
+            transporterSnapshot = {
+                name: transporter.name ?? undefined,
+                phone: transporter.phone ?? undefined,
+                gstNo: transporter.gstNo ?? undefined,
+                address: transporter.address ?? undefined,
+            };
+        }
+
+        await this.db.transaction(async (tx) => {
+            const now = new Date();
+            for (const item of oldItems) {
+                if (item.inventoryId == null || item.inventoryQuantity == null) continue;
+                const releaseQty = Number(item.inventoryQuantity);
+                await tx
+                    .update(inventory)
+                    .set({
+                        reservedQty: sql`GREATEST(${inventory.reservedQty} - ${releaseQty}, 0)`,
+                        updatedAt: now,
+                    })
+                    .where(eq(inventory.id, Number(item.inventoryId)));
+            }
+
+            await tx.delete(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+            for (const item of resolvedItems) {
+                if (item.inventoryId != null && item.inventoryQuantity != null) {
+                    const reserveQty = Number(item.inventoryQuantity);
+                    const reserved = await tx
+                        .update(inventory)
+                        .set({ reservedQty: sql`${inventory.reservedQty} + ${reserveQty}`, updatedAt: now })
+                        .where(
+                            and(
+                                eq(inventory.id, item.inventoryId),
+                                sql`${inventory.remainingQty} - ${inventory.reservedQty} >= ${reserveQty}`,
+                            ),
+                        )
+                        .returning({ id: inventory.id });
+                    if (reserved.length === 0) {
+                        throw new BadRequestException(`Insufficient available stock for "${item.itemDescription}"`);
+                    }
+                }
+                await tx.insert(saleInvoiceItems).values({
+                    saleInvoiceId: id,
+                    purchaseOrderProductId: item.purchaseOrderProductId != null ? Number(item.purchaseOrderProductId) : null,
+                    inventoryId: item.inventoryId,
+                    lineItemSrNo: item.lineItemSrNo,
+                    unit: item.unit || null,
+                    inventoryUnit: item.inventoryUnit,
+                    conversionFactor: item.conversionFactor.toString(),
+                    isBillable: item.isBillable !== false,
+                    hsnSac: item.hsnSac || null,
+                    srNo: item.srNo,
+                    itemDescription: item.itemDescription,
+                    quantity: item.qty.toString(),
+                    inventoryQuantity: item.inventoryQuantity != null ? item.inventoryQuantity.toString() : null,
+                    rate: item.rate.toString(),
+                    amount: item.grossAmount.toString(),
+                    discountPercent: item.discountPercent.toString(),
+                    discountAmount: item.discountAmount.toString(),
+                    purchaseRate: item.purchaseRate.toString(),
+                    purchaseAmount: item.purchaseAmount.toString(),
+                    gstRate: item.gstRate.toString(),
+                    gstAmount: item.gstAmount.toString(),
+                    totalAmount: item.totalAmount.toString(),
+                });
+            }
+
+            await tx
+                .update(saleInvoices)
+                .set({
+                    woDetailId,
+                    invoiceDate: body.invoiceDate,
+                    projectManagerName: body.projectManagerName || null,
+                    projectManagerPhone: body.projectManagerPhone || null,
+                    projectManagerEmail: body.projectManagerEmail || null,
+                    billingCustomerName: body.billingCustomerName,
+                    billingAddress: body.billingAddress,
+                    billingGst: body.billingGst,
+                    billingPin: body.billingPin || null,
+                    billingStateName: body.billingStateName || null,
+                    billingPlaceOfSupply: body.billingPlaceOfSupply || null,
+                    billingContactPerson: body.billingContactPerson || null,
+                    billingPhone: body.billingPhone || null,
+                    billingEmail: body.billingEmail || null,
+                    billingPanNo: body.billingPanNo || null,
+                    billingAddressId: body.billingAddressId ?? null,
+                    shippingCustomerName: body.shippingCustomerName,
+                    shippingAddress: body.shippingAddress,
+                    shippingGst: body.shippingGst,
+                    shippingPin: body.shippingPin || null,
+                    shippingStateName: body.shippingStateName || null,
+                    shippingPlaceOfSupply: body.shippingPlaceOfSupply || null,
+                    shippingContactPerson: body.shippingContactPerson || null,
+                    shippingPhone: body.shippingPhone || null,
+                    shippingPanNo: body.shippingPanNo || null,
+                    shippingAddressId: body.shippingAddressId ?? null,
+                    transporterId: body.transporterId ?? null,
+                    transporterDetails: transporterSnapshot,
+                    transportVia: body.transportVia || null,
+                    dispatchFromName: body.dispatchFromName || null,
+                    dispatchFromAddress: body.dispatchFromAddress || null,
+                    dispatchFromGst: body.dispatchFromGst || null,
+                    dispatchVehicleNo: body.dispatchVehicleNo || null,
+                    dispatchLrNo: body.dispatchLrNo || null,
+                    freight: freight.toString(),
+                    otherCharges: otherCharges.toString(),
+                    roundOff: roundOff.toString(),
+                    totalPreGst: totalPreGst.toString(),
+                    totalGst: totalGst.toString(),
+                    grandTotal: grandTotal.toString(),
+                    remarks: existing.remarks,
+                    status: "tl_pending",
+                    tlStatus: 0,
+                    tlComment: null,
+                    tlFeedback: null,
+                    accountsApprovalRemark: null,
+                    approvedBy: null,
+                    approvedAt: null,
+                    changesRemark: null,
+                    updatedAt: now,
+                    actionLogs: [
+                        ...(existing.actionLogs ?? []),
+                        {
+                            action: "sale_invoice_edited",
+                            data: { previousStatus },
+                            updatedBy: userId,
+                            updatedAt: now.toISOString(),
+                        },
+                    ],
+                })
+                .where(eq(saleInvoices.id, id));
+        });
+
+        this.logger.info(`Sale Invoice #${id} edited and resubmitted for TL review`);
+        const updated = await this.getById(id);
+        try {
+            const result = await this.generateSiPdf(updated, updated.items ?? []);
+            return { ...updated, pdfGeneration: { status: result.generated ? "generated" : "unchanged", version: result.version } };
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            return { ...updated, pdfGeneration: { status: "failed", message } };
+        }
     }
 
     async updateBillingDetails(
@@ -2178,8 +2876,12 @@ export class SaleInvoiceService {
 
     async getByProject(projectId: number) {
         const rows = await this.db
-            .select()
+            .select({
+                ...getTableColumns(saleInvoices),
+                raisedByName: users.name,
+            })
             .from(saleInvoices)
+            .leftJoin(users, eq(users.id, saleInvoices.raisedBy))
             .where(eq(saleInvoices.projectId, projectId))
             .orderBy(desc(saleInvoices.createdAt));
         return { saleInvoices: rows };
@@ -2238,31 +2940,6 @@ export class SaleInvoiceService {
                 invoiceSgst: saleInvoices.invoiceSgst,
                 invoiceTotal: saleInvoices.invoiceTotal,
                 invoiceDocPaths: saleInvoices.invoiceDocPaths,
-                cnTaxable: saleInvoices.cnTaxable,
-                cnIgst: saleInvoices.cnIgst,
-                cnCgst: saleInvoices.cnCgst,
-                cnSgst: saleInvoices.cnSgst,
-                cnTotal: saleInvoices.cnTotal,
-                creditNoteDocPaths: saleInvoices.creditNoteDocPaths,
-                paymentAdviceDocPaths: saleInvoices.paymentAdviceDocPaths,
-                paymentAdviceRequestedAt: saleInvoices.paymentAdviceRequestedAt,
-                paymentAdviceReceivedAt: saleInvoices.paymentAdviceReceivedAt,
-                buybackInvoiceDocPaths: saleInvoices.buybackInvoiceDocPaths,
-                gstTds: saleInvoices.gstTds,
-                itTds: saleInvoices.itTds,
-                ldDeduction: saleInvoices.ldDeduction,
-                otherDeduction: saleInvoices.otherDeduction,
-                netReceived: saleInvoices.netReceived,
-                holdGstIgst: saleInvoices.holdGstIgst,
-                holdGstCgst: saleInvoices.holdGstCgst,
-                holdGstSgst: saleInvoices.holdGstSgst,
-                holdItc: saleInvoices.holdItc,
-                holdRetention: saleInvoices.holdRetention,
-                holdBuyback: saleInvoices.holdBuyback,
-                holdOther: saleInvoices.holdOther,
-                totalHoldAmount: saleInvoices.totalHoldAmount,
-                holdReleasedAmount: saleInvoices.holdReleasedAmount,
-                holdReleasedAt: saleInvoices.holdReleasedAt,
                 status: saleInvoices.status,
                 tlStatus: saleInvoices.tlStatus,
                 tlComment: saleInvoices.tlComment,
