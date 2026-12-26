@@ -8,13 +8,15 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '@/app/routes/paths';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Eye, Pencil, Archive, FileX2, Search, Plus, Receipt, ShieldAlert, Undo2 } from 'lucide-react';
+import { AlertCircle, Eye, Pencil, Archive, FileX2, Search, Plus, Receipt, ShieldAlert, Undo2, RotateCcw } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { useArchiveFixedExpense, useFixedExpenses, useFixedExpenseTabCounts } from '@/hooks/api/useFixedExpense';
+import { useArchiveFixedExpense, useFixedExpenses, useFixedExpenseTabCounts, useResubmitFixedExpense } from '@/hooks/api/useFixedExpense';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatDate } from '@/hooks/useFormatedDate';
 import { useAuth } from '@/contexts/AuthContext';
 import { currencyCol, dateCol } from '@/components/data-grid'; 
 import { formatINR } from '@/hooks/useINRFormatter';
@@ -80,6 +82,8 @@ const FixedExpenseListContent = () => {
     const navigate = useNavigate();
     const { canCreate, canRead, canUpdate, canDelete } = useAuth();
     const archiveMutation = useArchiveFixedExpense();
+    const resubmitMutation = useResubmitFixedExpense();
+    const [resubmitRow, setResubmitRow] = useState<FixedExpenseListRow | null>(null);
 
     const sort = sortModel[0];
     const sortBy = sort && SORTABLE_FIELDS.includes(sort.colId as FixedExpenseListParams['sortBy'])
@@ -124,6 +128,15 @@ const FixedExpenseListContent = () => {
                 onClick: (row) => navigate(paths.accounts.fixedExpenseEdit(row.id)),
                 icon: <Pencil className="h-4 w-4" />,
                 visible: () => statusTab !== 'archived' && canUpdate('accounts.fixed-expenses'),
+            },
+            {
+                label: 'Resubmit',
+                icon: <RotateCcw className="h-4 w-4" />,
+                visible: (row) =>
+                    statusTab !== 'archived' &&
+                    canUpdate('accounts.fixed-expenses') &&
+                    row.status === 'Maker Rejected',
+                onClick: (row) => setResubmitRow(row),
             },
             {
                 label: 'Archive',
@@ -339,6 +352,19 @@ const FixedExpenseListContent = () => {
         [fixedExpenseActions, statusTab]
     );
 
+    const handleResubmit = () => {
+        if (!resubmitRow) return;
+        resubmitMutation.mutate(resubmitRow.id, {
+            onSuccess: () => setResubmitRow(null),
+        });
+    };
+
+    const resubmitAmount = resubmitRow
+        ? resubmitRow.amountType === 'variable' && Number(resubmitRow.amount ?? 0) === 0
+            ? '—'
+            : formatINR(resubmitRow.amount)
+        : '';
+
     if (!canRead('accounts.fixed-expenses')) {
         return (
             <Card>
@@ -376,6 +402,7 @@ const FixedExpenseListContent = () => {
     }
 
     return (
+        <>
         <Card>
             <CardHeader>
                 <div className="flex items-center justify-between">
@@ -465,6 +492,89 @@ const FixedExpenseListContent = () => {
                 )}
             </CardContent>
         </Card>
+        <Dialog
+            open={!!resubmitRow}
+            onOpenChange={(open) => {
+                if (!open && !resubmitMutation.isPending) setResubmitRow(null);
+            }}
+        >
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Resubmit Maker Request</DialogTitle>
+                    <DialogDescription>
+                        A new maker request will be created for the same due date with these details. The
+                        rejected request{resubmitRow?.makerRequestNo ? ` ${resubmitRow.makerRequestNo}` : ''} will
+                        remain as rejected.
+                    </DialogDescription>
+                </DialogHeader>
+                {resubmitRow && (
+                    <div className="grid gap-2.5 text-sm">
+                        <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Party Name</span>
+                            <span className="font-medium text-right">{resubmitRow.partyName}</span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Type</span>
+                            <span className="font-medium text-right">
+                                {FIXED_EXPENSE_TYPE_LABELS[resubmitRow.type] ?? resubmitRow.type}
+                                {resubmitRow.subCategory ? ` — ${resubmitRow.subCategory}` : ''}
+                            </span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Amount</span>
+                            <span className="font-medium text-right">{resubmitAmount}</span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Payment Mode</span>
+                            <span className="font-medium text-right">
+                                {FIXED_EXPENSE_PAYMENT_MODE_LABELS[resubmitRow.paymentMode] ?? resubmitRow.paymentMode}
+                            </span>
+                        </div>
+                        {resubmitRow.paymentMode === 'bank_transfer' && (
+                            <>
+                                <div className="flex justify-between gap-4">
+                                    <span className="text-muted-foreground">Account Name</span>
+                                    <span className="font-medium text-right">{resubmitRow.accountName ?? '—'}</span>
+                                </div>
+                                <div className="flex justify-between gap-4">
+                                    <span className="text-muted-foreground">Account Number</span>
+                                    <span className="font-medium text-right font-mono">
+                                        {resubmitRow.accountNumber ?? '—'}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between gap-4">
+                                    <span className="text-muted-foreground">IFSC Code</span>
+                                    <span className="font-medium text-right font-mono">{resubmitRow.ifscCode ?? '—'}</span>
+                                </div>
+                            </>
+                        )}
+                        <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Due Date</span>
+                            <span className="font-medium text-right">{formatDate(resubmitRow.dueDate)}</span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                            <span className="text-muted-foreground">Frequency</span>
+                            <span className="font-medium text-right">
+                                {FIXED_EXPENSE_FREQUENCY_LABELS[resubmitRow.paymentFrequency] ?? resubmitRow.paymentFrequency}
+                            </span>
+                        </div>
+                    </div>
+                )}
+                <DialogFooter>
+                    <Button
+                        variant="outline"
+                        onClick={() => setResubmitRow(null)}
+                        disabled={resubmitMutation.isPending}
+                    >
+                        Cancel
+                    </Button>
+                    <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
+                        {resubmitMutation.isPending ? 'Resubmitting...' : 'Resubmit'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        </>
     );
 };
 
