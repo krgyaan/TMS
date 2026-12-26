@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
@@ -691,19 +691,22 @@ export class FixedExpensesService {
 
     /**
      * Daily cron: for every expense whose current workflow row is "Payment
-     * Done", start the next cycle by inserting a new history row with the same
-     * snapshot, the next due date derived from payment_frequency, and status
-     * "Awaited Maker". The maker-request cron then picks the new row up and
-     * creates its request.
+     * Done" or "Maker Rejected", start the next cycle by inserting a new
+     * history row with the same snapshot, the next due date derived from
+     * payment_frequency, and status "Awaited Maker". The maker-request cron
+     * then picks the new row up and creates its request.
+     *
+     * A rejected cycle is skipped entirely (next due date is one frequency
+     * ahead), while the rejected row stays in history as-is for audit.
      *
      * Idempotent: after the insert the latest row is "Awaited Maker", so the
-     * next run no longer sees the paid row as current.
+     * next run no longer sees the completed row as current.
      */
     async rolloverPaidFixedExpenses(): Promise<{
         rolled: number[];
         failed: Array<{ id: number; error: string }>;
     }> {
-        const paidRows = await this.db
+        const completedRows = await this.db
             .select({
                 expenseId: fixedExpensesHistory.expenseId,
                 partyName: fixedExpensesHistory.partyName,
@@ -719,12 +722,12 @@ export class FixedExpensesService {
             })
             .from(fixedExpensesHistory)
             .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
-            .where(and(eq(fixedExpensesHistory.status, "Payment Done"), eq(fixedExpenses.deleteStatus, false), currentHistoryJoin));
+            .where(and(inArray(fixedExpensesHistory.status, ["Payment Done", "Maker Rejected"]), eq(fixedExpenses.deleteStatus, false), currentHistoryJoin));
 
         const rolled: number[] = [];
         const failed: Array<{ id: number; error: string }> = [];
 
-        for (const row of paidRows) {
+        for (const row of completedRows) {
             try {
                 const dueDate = this.nextDueDate(row.dueDate, row.paymentFrequency);
                 const now = new Date();
