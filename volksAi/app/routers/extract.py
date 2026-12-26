@@ -11,11 +11,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel
 
 from app.services.gem_field_aliases import MAIN_FIELD_ALIASES
 from app.services.pdf_parent_ingest import build_document_identity_check, ingest_parent_tender_pdf
 from app.services.tms_field_mapper import map_to_tms_dto
 from app.services.evidence_verifier import verify_quote_and_value
+from app.services.claim_resolution import ConfidenceAssessment, FieldPolicyEngine, JsonPolicyProvider, resolve_field_candidates
+from app.services.decision_timeline import attach_replay_result, replay_resolution_history, resolution_id_for
 from app.services.tender_mapper import (
     FIELD_STATUS_MISSING,
     FIELD_STATUS_NOT_APPLICABLE,
@@ -25,8 +28,13 @@ from app.services.tender_mapper import (
 
 router = APIRouter(tags=["Extract"])
 logger = logging.getLogger(__name__)
-EXTRACTION_VERSION = "1.3.0"
-EXTRACTION_SCHEMA_VERSION = "2"
+EXTRACTION_VERSION = "1.4.0"
+EXTRACTION_SCHEMA_VERSION = "3"
+
+
+class ResolutionReplayRequest(BaseModel):
+    resolution_history: Dict[str, Any]
+    policy_snapshot: Optional[Dict[str, Any]] = None
 
 
 # Map internal source identifiers to canonical API sources
@@ -988,6 +996,7 @@ def _format_field_object(
         evidence_obj["candidate_value"] = candidate
         evidence_obj["value"] = None
         clean_value, confidence = None, "missing"
+        source = "rule" if tms_key in RULE_DERIVED_FIELDS else None
         if not any(f.get("code") == "EVIDENCE_REJECTED" for f in flags_list):
             flags_list.append({"code": "EVIDENCE_REJECTED", "severity": "warning", "message": f"Candidate rejected: {gate.get('status')} ({gate.get('reason', 'evidence_not_verified')})"})
     elif candidate is not None:
@@ -1413,6 +1422,20 @@ def classify_extraction_outcome(
     return "DETERMINISTIC_FALLBACK", "no_llm_calls_needed"
 
 
+@router.post("/extract/replay", summary="Replay field decisions using verified claims only")
+async def replay_extraction_decisions(payload: ResolutionReplayRequest) -> Dict[str, Any]:
+    """Replay stored claim decisions without opening PDFs or invoking extraction."""
+    try:
+        provider = JsonPolicyProvider(config=payload.policy_snapshot) if payload.policy_snapshot else JsonPolicyProvider()
+        replay = replay_resolution_history(payload.resolution_history, provider)
+    except (TypeError, ValueError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid resolution history or policy snapshot: {exc}") from exc
+    return {
+        "replay": replay,
+        "resolution_history": attach_replay_result(payload.resolution_history, replay),
+    }
+
+
 def _build_extract_response_from_infosheet(
     infosheet_data: Dict[str, Any],
     has_atc_default: bool,
@@ -1438,6 +1461,11 @@ def _build_extract_response_from_infosheet(
     source_page_texts: Dict[Any, str] = infosheet_data.get("_source_page_texts", {})
     source_hashes: Dict[str, str] = infosheet_data.get("_source_hashes", {})
     source_documents: List[Dict[str, Any]] = infosheet_data.get("_source_documents", [])
+    policy_engine = FieldPolicyEngine()
+    policy_resolution: Dict[str, Any] = {}
+    from app.core.logging import request_id_ctx_var
+    resolved_request_id = request_id or request_id_ctx_var.get() or None
+    extraction_instance_id = resolved_request_id or str(uuid.uuid4())
 
     for tms_key, dto_val in tms_dto.items():
         source_key = TMS_TO_SOURCE_KEY_MAP.get(tms_key)
@@ -1461,6 +1489,74 @@ def _build_extract_response_from_infosheet(
             source_documents=source_documents,
             ambiguous=bool(ambiguous_field_conflicts.get(tms_key)),
         )
+
+        if field_obj.get("value") is not None:
+            decision, claims, relationships = resolve_field_candidates(
+                source_key or tms_key,
+                field_obj.get("sources") or {},
+                llm_evidence_map.get(source_key),
+                source_documents,
+                source_page_texts,
+                engine=policy_engine,
+            )
+            policy_resolution[tms_key] = {
+                **decision.to_dict(),
+                "resolution_id": resolution_id_for(extraction_instance_id, tms_key),
+                "claims": [vars(claim) for claim in claims],
+                "relationships": [vars(relationship) for relationship in relationships],
+            }
+            if decision.outcome == "auto_accept" and decision.accepted_claim_id:
+                accepted_claim = next((claim for claim in claims if claim.claim_id == decision.accepted_claim_id), None)
+                if accepted_claim is not None:
+                    field_obj["value"] = accepted_claim.normalized_value
+                    evidence_obj = field_obj.setdefault("evidence", {})
+                    evidence_obj.update({
+                        "value": accepted_claim.normalized_value,
+                        "quote": accepted_claim.evidence_quote,
+                        "page": accepted_claim.page_number,
+                        "page_number": accepted_claim.page_number,
+                        "document": accepted_claim.document_role,
+                        "document_id": accepted_claim.document_id,
+                        "document_hash": accepted_claim.document_hash,
+                        "document_role": accepted_claim.document_role,
+                        "source_filename": accepted_claim.source_filename,
+                        "verified": True,
+                        "status": "verified",
+                    })
+            else:
+                rejected_value = field_obj.get("value")
+                field_obj["value"] = None
+                field_obj["confidence"] = "missing"
+                field_obj["source"] = None
+                # Keep the candidate quote/page for review, but make the public
+                # evidence status agree with the accepted field value.
+                evidence_obj = field_obj.setdefault("evidence", {})
+                evidence_obj["rejected_value"] = rejected_value
+                evidence_obj["value"] = None
+                evidence_obj["verified"] = False
+                evidence_obj["status"] = "unverified"
+                evidence_obj["reason"] = decision.reason
+                evidence_obj["candidates"] = [
+                    {
+                        "claim_id": claim.claim_id,
+                        "value": claim.extracted_value,
+                        "normalized_value": claim.normalized_value,
+                        "document_id": claim.document_id,
+                        "document_hash": claim.document_hash,
+                        "document_role": claim.document_role,
+                        "source_filename": claim.source_filename,
+                        "page_number": claim.page_number,
+                        "quote": claim.evidence_quote,
+                    }
+                    for claim in claims
+                ]
+                if decision.outcome in ("conflict", "ambiguous"):
+                    field_obj.setdefault("sources", {})["has_conflict"] = True
+                field_obj.setdefault("flags", []).append({
+                    "code": "POLICY_REVIEW_REQUIRED",
+                    "message": f"Field policy decision: {decision.outcome} ({decision.reason})",
+                    "rawValue": None if rejected_value is None else str(rejected_value),
+                })
         fields[tms_key] = field_obj
 
         if (
@@ -1512,8 +1608,41 @@ def _build_extract_response_from_infosheet(
         last_error=last_err_obj,
     )
 
-    from app.core.logging import request_id_ctx_var
-    resolved_request_id = request_id or request_id_ctx_var.get() or None
+    # Every DTO field receives a policy/history record, including fields with
+    # no candidate and fields explicitly marked not applicable.
+    for tms_key, field_obj in fields.items():
+        if tms_key in policy_resolution:
+            continue
+        source_key = TMS_TO_SOURCE_KEY_MAP.get(tms_key) or tms_key
+        effective_policy = policy_engine.provider.resolve(source_key)
+        if field_obj.get("confidence") == "not_applicable":
+            policy_resolution[tms_key] = {
+                "outcome": "not_applicable", "reason": "field_not_applicable",
+                "resolution_id": resolution_id_for(extraction_instance_id, tms_key),
+                "policy_version": effective_policy.policy_version, "policy_hash": effective_policy.policy_hash,
+                "claim_ids": [], "relationship_ids": [],
+                "rule_tree": {
+                    "rule_id": "field_policy_evaluation", "result": "pass",
+                    "code": "field_not_applicable", "detail": "Field is explicitly marked not applicable", "children": [],
+                },
+            }
+        else:
+            empty_decision = policy_engine.evaluate(
+                source_key, [], [], ConfidenceAssessment(0.0, reason="no_candidate"),
+            )
+            policy_resolution[tms_key] = {
+                **empty_decision.to_dict(),
+                "resolution_id": resolution_id_for(extraction_instance_id, tms_key),
+            }
+
+    from app.services.decision_timeline import build_resolution_history
+    provider_snapshot = policy_engine.provider.snapshot() if hasattr(policy_engine.provider, "snapshot") else None
+    resolution_history = build_resolution_history(
+        extraction_instance_id,
+        fields,
+        policy_resolution,
+        provider_snapshot,
+    )
 
     processing_time_ms = int((time.time() - start_time) * 1000)
     response: Dict[str, Any] = {
@@ -1533,6 +1662,14 @@ def _build_extract_response_from_infosheet(
         "has_atc": has_atc,
         "ambiguous_field_conflicts": ambiguous_field_conflicts,
         "documentIdentityCheck": document_identity_check,
+        "policy_resolution": policy_resolution,
+        "resolution_history": resolution_history,
+        "replay": {
+            "available": True,
+            "mode": "verified_claims_only",
+            "extraction_id": extraction_instance_id,
+            "policy_version": provider_snapshot.get("policy_version") if provider_snapshot else None,
+        },
     }
     if infosheet_data.get("per_schedule_emd"):
         response["per_schedule_emd"] = infosheet_data.get("per_schedule_emd")

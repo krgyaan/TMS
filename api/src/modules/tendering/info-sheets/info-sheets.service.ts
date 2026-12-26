@@ -1925,6 +1925,81 @@ export class TenderInfoSheetsService {
         }
     }
 
+    /** Replay persisted verified claims under a selected policy without re-extracting PDFs. */
+    async replaySavedExtraction(
+        tenderId: number,
+        userId: number,
+        options: { policyVersion?: string; policySnapshot?: Record<string, unknown> } = {},
+    ) {
+        const [row] = await this.db
+            .select({ fields: tenderExtractions.fields })
+            .from(tenderExtractions)
+            .where(eq(tenderExtractions.tenderId, tenderId))
+            .limit(1);
+        if (!row || !row.fields || typeof row.fields !== 'object') {
+            throw new NotFoundException(`No saved extraction is available for tender ${tenderId}`);
+        }
+        const fields = row.fields as Record<string, any>;
+        const metadata = fields.metadata || {};
+        const storedHistory = metadata.resolution_history;
+        const extractions = Array.isArray(storedHistory?.extractions)
+            ? storedHistory.extractions
+            : storedHistory && typeof storedHistory === 'object'
+            ? [storedHistory]
+            : [];
+        const latestId = storedHistory?.latest_extraction_id;
+        const history = extractions.find((entry: any) => entry?.extraction_id === latestId) || extractions[extractions.length - 1];
+        if (!history || !history.fields) {
+            throw new BadRequestException('Saved extraction has no replayable verified-claim history');
+        }
+
+        let policySnapshot = options.policySnapshot;
+        if (!policySnapshot && options.policyVersion) {
+            const version = (metadata.policy_history || []).find((entry: any) => entry?.policy_version === options.policyVersion);
+            policySnapshot = version?.policy_snapshot;
+            if (!policySnapshot) {
+                throw new BadRequestException(`Policy snapshot ${options.policyVersion} is not available for replay`);
+            }
+        }
+
+        const serviceUrl = this.configService.get<string>('volksAi.serviceUrl') || 'http://localhost:8001';
+        let replayResponse: Response;
+        try {
+            replayResponse = await fetch(`${serviceUrl.replace(/\/+$/, '')}/extract/replay`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Request-ID': `replay-${tenderId}-${Date.now()}` },
+                body: JSON.stringify({ resolution_history: history, policy_snapshot: policySnapshot }),
+                signal: AbortSignal.timeout(this.configService.get<number>('volksAi.timeoutMs') || 120000),
+            });
+        } catch (error: any) {
+            throw new InternalServerErrorException(`Policy replay service is unavailable: ${error?.message || error}`);
+        }
+        if (!replayResponse.ok) {
+            throw new BadRequestException(`Policy replay failed with HTTP ${replayResponse.status}: ${await replayResponse.text()}`);
+        }
+        const replayResult = await replayResponse.json() as { replay: Record<string, any>; resolution_history: Record<string, any> };
+        const updatedHistory = replayResult.resolution_history;
+        const updatedExtractions = extractions.map((entry: any) =>
+            entry?.extraction_id === updatedHistory.extraction_id ? updatedHistory : entry,
+        );
+        const nextHistory = {
+            schema_version: storedHistory?.schema_version ?? updatedHistory.schema_version ?? 1,
+            latest_extraction_id: storedHistory?.latest_extraction_id ?? updatedHistory.extraction_id,
+            extractions: updatedExtractions,
+        };
+        await this.db
+            .update(tenderExtractions)
+            .set({ fields: { ...fields, metadata: { ...metadata, resolution_history: nextHistory } } })
+            .where(eq(tenderExtractions.tenderId, tenderId));
+
+        this.logger.info(`Replayed tender ${tenderId} extraction under policy ${replayResult.replay?.policy_version}`, {
+            action: 'extraction_policy_replayed', tenderId, userId,
+            replayId: replayResult.replay?.replay_id,
+            policyVersion: replayResult.replay?.policy_version,
+        });
+        return replayResult;
+    }
+
     /**
      * Explicitly saves or updates the extracted data for a tender in PostgreSQL,
      * emitting full structured telemetry for the save lifecycle.

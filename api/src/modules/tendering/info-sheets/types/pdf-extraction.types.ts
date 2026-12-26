@@ -111,6 +111,14 @@ export interface PdfExtractionJobResult {
     has_atc?: boolean;
     ambiguous_field_conflicts?: Record<string, any>;
     documentIdentityCheck?: DocumentIdentityCheck;
+    policy_resolution?: Record<string, unknown>;
+    resolution_history?: Record<string, any>;
+    replay?: {
+        available?: boolean;
+        mode?: string;
+        extraction_id?: string;
+        policy_version?: string | null;
+    };
 }
 
 /**

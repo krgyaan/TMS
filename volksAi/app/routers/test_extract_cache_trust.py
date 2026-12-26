@@ -27,16 +27,16 @@ def _cached(value=150000, quote="EMD: Rs. 1,50,000", *, with_evidence=True):
         "status": "verified",
     } if with_evidence else None)
     field = {"value": value, "confidence": "high", "evidence": evidence}
-    return {"extraction_version": "1.1.0", "fields": {"emdAmount": field}, "missing_fields": []}
+    return {"extraction_version": EXTRACTION_VERSION, "fields": {"emdAmount": field}, "missing_fields": []}
 
 
 def test_old_cache_version_gets_a_distinct_key():
-    common = dict(content=b"main-pdf", schema_version="1", active_flags={}, role_models={})
-    old = compute_extraction_cache_key(**common, extraction_version="1.1.0")
-    current = compute_extraction_cache_key(**common, extraction_version=EXTRACTION_VERSION)
+    common = dict(content=b"main-pdf", active_flags={}, role_models={})
+    old = compute_extraction_cache_key(**common, schema_version="1", extraction_version="1.1.0")
+    current = compute_extraction_cache_key(**common, schema_version=EXTRACTION_SCHEMA_VERSION, extraction_version=EXTRACTION_VERSION)
     assert old != current
-    assert EXTRACTION_VERSION == "1.3.0"
-    assert EXTRACTION_SCHEMA_VERSION == "2"
+    assert EXTRACTION_VERSION == "1.4.0"
+    assert EXTRACTION_SCHEMA_VERSION == "3"
 
 
 def test_current_version_cache_hit_with_valid_evidence_stays_accepted():

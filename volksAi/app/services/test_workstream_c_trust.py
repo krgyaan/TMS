@@ -572,16 +572,20 @@ def test_extract_response_includes_additive_evidence_and_llm_diagnostics():
     diag = body["llm_diagnostics"]
     assert diag["status"] == "ok"
     assert "pbgPercentage" in diag["unverified_fields"]
+    assert "emdAmount" in diag["unverified_fields"]
     assert diag["repaired_fields"] == []
     assert diag["verification_summary"]["verified"] == 0
 
-    # Verified deterministic field carries evidence
+    # Deterministic candidates without document identity/page text cannot pass
+    # the current policy gate; candidate provenance remains available for review.
     emd_field = body["fields"]["emdAmount"]
-    assert emd_field["value"] == 100000.0
-    assert emd_field["evidence"]["value"] == 100000.0
+    assert emd_field["value"] is None
+    assert emd_field["evidence"]["value"] is None
     assert emd_field["evidence"]["quote"] == "EMD: Rs. 1,00,000/-"
     assert emd_field["evidence"]["page"] == 3
-    assert emd_field["evidence"]["verified"] is True
+    assert emd_field["evidence"]["verified"] is False
+    assert emd_field["evidence"]["status"] == "unverified"
+    assert emd_field["evidence"]["rejected_value"] == 100000.0
 
     # Unverified LLM field is safely nulled on BOTH field.value and evidence.value
     pbg_field = body["fields"]["pbgPercentage"]

@@ -38,7 +38,8 @@ def _document_provenance(path: Path, role: str, pages: List[Dict[str, Any]], *, 
                      "extraction_method": page.get("source", "unknown"),
                      "page_quality": page.get("quality_status") or ("ok" if str(page.get("text") or "").strip() else "empty")})
     return {"document_id": doc_id, "document_hash": digest, "document_role": role,
-            "source_filename": name, "page_count": len(pages), "classification_status": "classified"}
+            "source_filename": name, "page_count": len(pages), "classification": role,
+            "classification_status": "classified"}
 
 
 def _uploaded_child_role(path: Path) -> str:
@@ -48,7 +49,14 @@ def _uploaded_child_role(path: Path) -> str:
         return "corrigendum"
     if "addendum" in name or "addenda" in name or "amendment" in name:
         return "addendum"
+    if "clarification" in name or "clarifications" in name:
+        return "clarification"
     return "atc"
+
+
+def _tag_document_pages(path: Path, role: str, pages: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Compatibility wrapper for tests and callers around the canonical provenance helper."""
+    return _document_provenance(path, role, pages)
 
 
 # BUG 3 FIX: Field precedence constants defining field ownership rules
@@ -326,6 +334,7 @@ def _collect_field_snapshots(sections_list: List[Dict[str, Any]]) -> Dict[str, D
                 "snippet": snip,
                 "confidence": conf,
                 "status": st,
+                "field_name": fn or lbl or fid,
             }
             if lbl:
                 snapshot[lbl] = entry
@@ -337,6 +346,32 @@ def _collect_field_snapshots(sections_list: List[Dict[str, Any]]) -> Dict[str, D
                 snapshot[fid] = entry
                 snapshot[fid.lower()] = entry
     return snapshot
+
+
+def _bind_snapshot_provenance(snapshot: Dict[str, Dict[str, Any]], pages: List[Dict[str, Any]]) -> None:
+    """Attach an exact document/page identity when a snapshot citation is unique."""
+    for entry in snapshot.values():
+        page_number = entry.get("page")
+        quote = str(entry.get("snippet") or "").strip()
+        if not isinstance(page_number, int) or not quote:
+            continue
+        matches = []
+        for page in pages:
+            physical_page = page.get("page_number", page.get("page"))
+            page_text = str(page.get("text") or "")
+            if physical_page == page_number and quote.casefold() in page_text.casefold() and page.get("document_id"):
+                matches.append(page)
+        unique = {(str(page.get("document_id")), str(page.get("document_hash"))) for page in matches}
+        if len(unique) == 1:
+            document_id, document_hash = next(iter(unique))
+            matching_page = next(page for page in matches if str(page.get("document_id")) == document_id)
+            entry.update({
+                "document_id": document_id,
+                "document_hash": document_hash,
+                "document_role": matching_page.get("document_role"),
+                "source_filename": matching_page.get("source_filename"),
+                "page_number": page_number,
+            })
 
 
 def _resolve_top_level_fields(sections: List[Dict[str, Any]]) -> Dict[str, str]:
@@ -452,6 +487,7 @@ def ingest_parent_tender_pdf(
     atc_page_texts: List[Dict[str, Any]] = []
     boq_page_texts: List[Dict[str, Any]] = []
     supporting_page_texts: List[Dict[str, Any]] = []
+    document_manifest[0]["classification"] = "main_tender"
     all_pages = list(page_texts)
     # Read before anything is appended to page_texts (self-classified ATC aliases it).
     main_identity = extract_document_identity(page_texts)
@@ -481,6 +517,7 @@ def ingest_parent_tender_pdf(
     with stage_timer("field_extractor:main_tender", request_id=job_id):
         sections = extract_tender_fields(page_texts, title_raw, document_type=doc_type)
     main_tender_snapshot = _collect_field_snapshots(sections)
+    _bind_snapshot_provenance(main_tender_snapshot, page_texts)
 
     # 3a. Bridge resolved ATC link URL to sections atc_document_link_present field
     matched_atc_link = None
@@ -586,6 +623,17 @@ def ingest_parent_tender_pdf(
         logger.info(f"[ATC_RESOLVER] Selected primary PDF itself as ATC document: '{atc_path}'")
 
     is_self_classified_atc = bool(not explicit_atc_paths and is_direct_atc and str(atc_path) == str(pdf_path))
+    if is_self_classified_atc:
+        # The uploaded primary PDF is the ATC in this case. Keep the same content
+        # identity while correcting its role before the source manifest is emitted.
+        digest = document_manifest[0]["document_hash"]
+        document_id = f"atc:{digest}"
+        document_manifest[0].update({"document_id": document_id, "document_role": "atc", "classification": "atc"})
+        for page_record in page_texts:
+            page_record.update({"document_id": document_id, "document_role": "atc"})
+        for entry in main_tender_snapshot.values():
+            if entry.get("document_hash") == digest:
+                entry.update({"document_id": document_id, "document_role": "atc"})
 
     # --- ATC PRECONDITION GUARD ---
     # If the main tender PDF contained an ATC hyperlink but the downloaded file is
@@ -777,6 +825,7 @@ def ingest_parent_tender_pdf(
                     })
 
             atc_snapshot = _collect_field_snapshots(atc_sections)
+            _bind_snapshot_provenance(atc_snapshot, atc_page_texts)
             
             # BUG 4 FIX: Build label -> (section_index, field_index) map to preserve section layout
             label_to_loc = {}

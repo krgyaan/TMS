@@ -104,7 +104,11 @@ def test_llm_overwrite_after_snapshot_yields_unlocated_citation_not_stale_one():
         "_has_atc": True,
     })
     field = data["fields"]["orderValue1"]
-    assert field["source"] == "llm"
+    # The LLM overwrite has no current document/page evidence, so it must not
+    # inherit the stale deterministic snapshot or remain accepted.
+    assert field["source"] is None
+    assert field["value"] is None
+    assert data["policy_resolution"]["orderValue1"]["reason"] == "insufficient_evidence"
     sources = field["sources"]
     assert sources["main_tender"] is None, "stale page-5 snapshot must not be cited for the LLM value"
     assert sources["atc"] is None
@@ -116,6 +120,8 @@ def test_llm_overwrite_after_snapshot_yields_unlocated_citation_not_stale_one():
     assert unloc["document"] is None  # LLM value: no document attribution
     assert field["value"] is None
     assert field["evidence"].get("candidate_value") == 6100000.0
+    assert unloc["value"] == 6100000.0
+    assert unloc["value"] != field["value"]
 
 
 def test_regex_overwrite_with_different_number_yields_unlocated_citation():
