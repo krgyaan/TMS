@@ -91,6 +91,23 @@ export type SaleInvoiceStatus =
     | "completed"
     | "rejected";
 
+export type SaleInvoiceTab =
+    | "tlPending"
+    | "accountsPending"
+    | "draft"
+    | "e_invoiced"
+    | "rejected"
+    | "cancelled";
+
+export interface SaleInvoiceTabCounts {
+    tlPending: number;
+    accountsPending: number;
+    draft: number;
+    e_invoiced: number;
+    rejected: number;
+    cancelled: number;
+}
+
 export interface SaleInvoiceApprovalView {
     id: number;
     projectId?: number | null;

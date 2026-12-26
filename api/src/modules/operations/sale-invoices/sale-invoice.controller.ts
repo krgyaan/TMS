@@ -9,8 +9,13 @@ import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
 import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { createSaleInvoiceSchema, type CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import {
+    saleInvoiceListQuerySchema,
+    saleInvoiceTabCountsQuerySchema,
+} from "./dto/sale-invoice-query.dto";
 import { PdfRetryGuard } from "@/modules/pdf/pdf-retry.guard";
-import { isValidGstin, SaleInvoiceService } from "./sale-invoice.service";
+import { SaleInvoiceService } from "./sale-invoice.service";
+import { isValidGstin } from "@/utils/gst.util";
 import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
 
 const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
@@ -65,8 +70,24 @@ export class SaleInvoiceController {
     }
 
     @Get()
-    getAll(@CurrentUser() user: ValidatedUser, @Query("section") section?: string) {
-        return this.service.getAll(user, section);
+    getAll(
+        @CurrentUser() user: ValidatedUser,
+        @Query("section") section?: string,
+        @Query("tab") tab?: string,
+    ) {
+        const query = saleInvoiceListQuerySchema.parse({
+            section: section || undefined,
+            tab: tab || undefined,
+        });
+        return this.service.getAll(user, query.section, query.tab);
+    }
+
+    @Get("tab-counts")
+    getTabCounts(@CurrentUser() user: ValidatedUser, @Query("section") section?: string) {
+        const query = saleInvoiceTabCountsQuerySchema.parse({
+            section: section || undefined,
+        });
+        return this.service.getTabCounts(user, query.section);
     }
 
     @Patch(":id/tl-approval")

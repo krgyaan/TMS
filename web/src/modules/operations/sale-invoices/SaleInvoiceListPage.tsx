@@ -7,43 +7,44 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
-import { useAllSaleInvoices } from "@/hooks/api/useSaleInvoices";
+import { useAllSaleInvoices, useSaleInvoiceTabCounts } from "@/hooks/api/useSaleInvoices";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
-import type { SaleInvoiceListRow } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
+import type {
+    SaleInvoiceListRow,
+    SaleInvoiceTab,
+} from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import { buildSaleInvoiceColumns } from "./helpers/saleInvoiceColumns";
 import type { GridApi, GridReadyEvent } from "ag-grid-community";
 import { Eye, Pencil, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-const SUBTABS = [
-    {
-        key: "pending",
-        label: "Pending",
-        statuses: ["tl_pending", "accounts_pending", "changes_requested"],
-    },
-    { key: "draft", label: "Draft", statuses: ["draft"] },
-    { key: "e_invoiced", label: "E-Invoiced", statuses: ["e_invoiced"] },
-    { key: "rejected", label: "Rejected", statuses: ["rejected"] },
-    { key: "cancelled", label: "Cancelled", statuses: ["cancelled"] },
-] as const;
+const SUBTABS: { key: SaleInvoiceTab; label: string }[] = [
+    { key: "tlPending", label: "TL Pending" },
+    { key: "accountsPending", label: "A/c Pending" },
+    { key: "draft", label: "Draft" },
+    { key: "e_invoiced", label: "E-Invoiced" },
+    { key: "rejected", label: "Rejected" },
+    { key: "cancelled", label: "Cancelled" },
+];
 
 type SubTabKey = (typeof SUBTABS)[number]["key"];
 
-const LEGACY_PENDING_TABS = new Set(["tl_pending", "accounts_pending", "changes_requested"]);
+const LEGACY_TL_PENDING_TABS = new Set(["pending", "tl_pending", "changes_requested"]);
 
 function normalizeSubTab(key: string): SubTabKey {
     if (SUBTABS.some((tab) => tab.key === key)) return key as SubTabKey;
-    if (LEGACY_PENDING_TABS.has(key)) return "pending";
-    return "pending";
+    if (key === "accounts_pending") return "accountsPending";
+    if (LEGACY_TL_PENDING_TABS.has(key)) return "tlPending";
+    return "tlPending";
 }
 
 const SaleInvoiceListPage: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const isAccountsSection = location.pathname.includes("/accounts/");
-    const { data, isLoading } = useAllSaleInvoices(isAccountsSection ? "accounts" : "operations");
+    const section = isAccountsSection ? "accounts" : "operations";
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
@@ -52,28 +53,17 @@ const SaleInvoiceListPage: React.FC = () => {
     const canViewApproval =
         canApprove("ops.sale-invoices") || canApprove("accounts.sale-invoices");
 
-    const saleInvoices = useMemo(() => (data?.saleInvoices ?? []) as SaleInvoiceListRow[], [data]);
-
     const { activeTab: activeSubTab, setActiveTab: setActiveSubTab } = usePersistentTableState<SubTabKey>({
         storageKey: "sale-invoices-subtab",
-        defaultTab: "pending",
+        defaultTab: "tlPending",
         tabParam: "subtab",
     });
     const resolvedSubTab = normalizeSubTab(activeSubTab);
 
-    const filteredInvoices = useMemo(() => {
-        const tab = SUBTABS.find((entry) => entry.key === resolvedSubTab);
-        if (!tab) return [];
-        return saleInvoices.filter((r) => (tab.statuses as readonly string[]).includes(r.status));
-    }, [saleInvoices, resolvedSubTab]);
+    const { data, isLoading } = useAllSaleInvoices(section, resolvedSubTab);
+    const { data: subtabCounts } = useSaleInvoiceTabCounts(section);
 
-    const subtabCounts = useMemo(() => {
-        const counts: Record<string, number> = {};
-        for (const tab of SUBTABS) {
-            counts[tab.key] = saleInvoices.filter((r) => (tab.statuses as readonly string[]).includes(r.status)).length;
-        }
-        return counts;
-    }, [saleInvoices]);
+    const saleInvoices = useMemo(() => (data?.saleInvoices ?? []) as SaleInvoiceListRow[], [data]);
 
     const onGridReady = useCallback((event: GridReadyEvent<SaleInvoiceListRow>) => {
         setGridApi(event.api);
@@ -133,14 +123,14 @@ const SaleInvoiceListPage: React.FC = () => {
                     <CardTitle className="text-base font-semibold">Sale Invoices</CardTitle>
                 </div>
                 <CardDescription>
-                    {filteredInvoices.length} invoice{filteredInvoices.length !== 1 ? "s" : ""} found
+                    {saleInvoices.length} invoice{saleInvoices.length !== 1 ? "s" : ""} found
                 </CardDescription>
                 <Tabs value={resolvedSubTab} onValueChange={(v) => setActiveSubTab(v as SubTabKey)}>
                     <TabsList className="m-auto mb-0">
                         {SUBTABS.map((tab) => (
                             <TabsTrigger key={tab.key} value={tab.key} className="data-[state=active]:shadow-md flex items-center gap-1">
                                 {tab.label}
-                                <Badge variant="secondary" className="text-xs">{subtabCounts[tab.key]}</Badge>
+                                <Badge variant="secondary" className="text-xs">{subtabCounts?.[tab.key] ?? 0}</Badge>
                             </TabsTrigger>
                         ))}
                     </TabsList>
@@ -163,7 +153,7 @@ const SaleInvoiceListPage: React.FC = () => {
                     <Skeleton className="h-64 w-full rounded-lg" />
                 ) : (
                     <DataTable
-                        data={filteredInvoices}
+                        data={saleInvoices}
                         columnDefs={siColumns}
                         onGridReady={onGridReady}
                         gridOptions={{

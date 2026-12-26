@@ -22,6 +22,7 @@ import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useCreateWoContact, useWoContactsByBasicDetail } from "@/hooks/api/useWoContacts";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { cn } from "@/lib/utils";
+import { getGstStateNameFromGstin, getPanFromGstin } from "@/utils/gst";
 import type { User } from "@/types/api.types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Plus, Trash2, Truck } from "lucide-react";
@@ -34,7 +35,7 @@ import { TransporterDialog, type TransporterPayload } from "./components/Transpo
 import { WoAddressDialog, type WoAddressPayload } from "./components/WoAddressDialog";
 import { WoContactDialog, type WoContactFormPayload } from "./components/WoContactDialog";
 import { calculateSaleInvoice } from "./helpers/saleInvoice.calculations";
-import { formatCurrency, formatDateForInput, getGstStateName, getPanFromGstin, mapSaleInvoiceFormToCreateDTO } from "./helpers/saleInvoice.mapper";
+import { formatCurrency, formatDateForInput, mapSaleInvoiceFormToCreateDTO } from "./helpers/saleInvoice.mapper";
 import { saleInvoiceFormSchema, stepOneFields, stepTwoFields, type SaleInvoiceFormValues } from "./helpers/saleInvoice.schema";
 import type { ProjectInventoryItem } from "./helpers/saleInvoice.types";
 
@@ -462,7 +463,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
     const selectedTransporter = transporterRows?.find((t) => String(t.id) === transporterId);
 
     const prefillGstState = useCallback((side: "billing" | "shipping", gstin: string, force = false) => {
-        const stateName = getGstStateName(gstin);
+        const stateName = getGstStateNameFromGstin(gstin);
         if (!stateName) return;
         const stateField = side === "billing" ? "billingStateName" : "shippingStateName";
         const placeField = side === "billing" ? "billingPlaceOfSupply" : "shippingPlaceOfSupply";

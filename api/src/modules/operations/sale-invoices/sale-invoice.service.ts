@@ -22,6 +22,7 @@ import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import type { CreateSaleInvoiceDto } from "./dto/create-sale-invoice.dto";
+import { SALE_INVOICE_TABS, type SaleInvoiceTab } from "./dto/sale-invoice-query.dto";
 import {
     formatPendingSaleInvoiceNumber,
     formatSaleInvoiceNumber,
@@ -46,6 +47,7 @@ import {
     readRecipientStore,
 } from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
+import { GST_STATE_NAMES, getGstStateCode, isValidGstin } from "@/utils/gst.util";
 
 const parseStoredFileList = (value: unknown): string[] => {
     if (Array.isArray(value)) {
@@ -66,67 +68,6 @@ const parseStoredFileList = (value: unknown): string[] => {
     }
     return trimmed.split(",").map((entry) => entry.trim()).filter(Boolean);
 };
-
-export const GST_STATE_NAMES: Record<string, string> = {
-    "01": "Jammu and Kashmir",
-    "02": "Himachal Pradesh",
-    "03": "Punjab",
-    "04": "Chandigarh",
-    "05": "Uttarakhand",
-    "06": "Haryana",
-    "07": "Delhi",
-    "08": "Rajasthan",
-    "09": "Uttar Pradesh",
-    "10": "Bihar",
-    "11": "Sikkim",
-    "12": "Arunachal Pradesh",
-    "13": "Nagaland",
-    "14": "Manipur",
-    "15": "Mizoram",
-    "16": "Tripura",
-    "17": "Meghalaya",
-    "18": "Assam",
-    "19": "West Bengal",
-    "20": "Jharkhand",
-    "21": "Odisha",
-    "22": "Chhattisgarh",
-    "23": "Madhya Pradesh",
-    "24": "Gujarat",
-    "25": "Daman and Diu",
-    "26": "Dadra and Nagar Haveli and Daman and Diu",
-    "27": "Maharashtra",
-    "28": "Andhra Pradesh",
-    "29": "Karnataka",
-    "30": "Goa",
-    "31": "Lakshadweep",
-    "32": "Kerala",
-    "33": "Tamil Nadu",
-    "34": "Puducherry",
-    "35": "Andaman and Nicobar Islands",
-    "36": "Telangana",
-    "37": "Andhra Pradesh",
-    "38": "Ladakh",
-    "97": "Other Territory",
-};
-
-export const getGstStateCode = (gstin: string | null | undefined): string | null => {
-    const normalized = gstin?.trim().toUpperCase() ?? "";
-    const match = /^(0[1-9]|[12][0-9]|3[0-8]|97)[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/.exec(normalized);
-    if (!match) return null;
-
-    const characters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    let factor = 2;
-    let sum = 0;
-    for (let index = normalized.length - 2; index >= 0; index--) {
-        const product = factor * characters.indexOf(normalized[index]);
-        sum += Math.floor(product / 36) + product % 36;
-        factor = factor === 2 ? 1 : 2;
-    }
-    const checksum = characters[(36 - (sum % 36)) % 36];
-    return checksum === normalized.at(-1) ? match[1] : null;
-};
-
-export const isValidGstin = (gstin: string): boolean => getGstStateCode(gstin) !== null;
 
 export interface SaleInvoicePdfSourceItem {
     srNo: number | null;
@@ -1385,7 +1326,7 @@ export class SaleInvoiceService {
         if (!woDetailId) throw new BadRequestException("woDetailId is required");
         if (!customerName) throw new BadRequestException("Customer name is required");
         if (!address) throw new BadRequestException("Address is required");
-        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/.test(gst)) {
+        if (!isValidGstin(gst)) {
             throw new BadRequestException("Enter a valid 15-character GSTIN");
         }
 
@@ -2270,12 +2211,33 @@ export class SaleInvoiceService {
         });
     }
 
-    async getAll(actor?: ValidatedUser, section?: string) {
+    private readonly saleInvoiceTabStatuses: Record<SaleInvoiceTab, string[]> = {
+        tlPending: ["tl_pending", "changes_requested"],
+        accountsPending: ["accounts_pending"],
+        draft: ["draft"],
+        e_invoiced: ["e_invoiced"],
+        rejected: ["rejected"],
+        cancelled: ["cancelled"],
+    };
+
+    private buildSaleInvoiceScopeConditions(actor?: ValidatedUser, section?: string) {
         const conditions: any[] = [];
         if (section === "operations" && actor && actor.dataScope !== "all" && actor.teamId) {
             conditions.push(eq(saleInvoices.team, actor.teamId));
         }
+        return conditions;
+    }
 
+    private buildSaleInvoiceListConditions(actor?: ValidatedUser, section?: string, tab?: SaleInvoiceTab) {
+        const conditions = this.buildSaleInvoiceScopeConditions(actor, section);
+        if (tab) {
+            conditions.push(inArray(saleInvoices.status, this.saleInvoiceTabStatuses[tab]));
+        }
+        return conditions;
+    }
+
+    async getAll(actor?: ValidatedUser, section?: string, tab?: SaleInvoiceTab) {
+        const conditions = this.buildSaleInvoiceListConditions(actor, section, tab);
         const rows = await this.db
             .select({
                 id: saleInvoices.id,
@@ -2335,6 +2297,35 @@ export class SaleInvoiceService {
                     ).allowed,
                 };
             }),
+        };
+    }
+
+    async getTabCounts(actor?: ValidatedUser, section?: string) {
+        const scopeConditions = this.buildSaleInvoiceScopeConditions(actor, section);
+        const countFor = async (tab: SaleInvoiceTab): Promise<number> => {
+            const [row] = await this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(saleInvoices)
+                .where(
+                    and(
+                        ...scopeConditions,
+                        inArray(saleInvoices.status, this.saleInvoiceTabStatuses[tab]),
+                    ),
+                );
+            return Number(row?.count ?? 0);
+        };
+
+        const [tlPending, accountsPending, draft, eInvoiced, rejected, cancelled] = await Promise.all(
+            SALE_INVOICE_TABS.map((tab) => countFor(tab)),
+        );
+
+        return {
+            tlPending,
+            accountsPending,
+            draft,
+            e_invoiced: eInvoiced,
+            rejected,
+            cancelled,
         };
     }
 
