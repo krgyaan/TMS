@@ -19,6 +19,47 @@ from app.routers.extract import (
     UNLOCATED_VALUE_CHANGED,
     _format_field_object,
 )
+
+
+def test_universal_gate_accepts_valid_deterministic_and_claude_candidates():
+    common = dict(tms_key="emdAmount", dto_value=150000, source_field_name="emd_amount_display",
+                  field_statuses={"emd_amount_display": "OK"}, field_sources={"emd_amount_display": "regex"},
+                  source_page_texts={("main:abc", 2): "EMD amount: Rs. 1,50,000"}, source_hashes={"main:abc": "abc"},
+                  source_documents=[{"document_id": "main:abc", "document_hash": "abc", "document_role": "main", "source_filename": "main.pdf"}])
+    det = _format_field_object(**common, raw_display_value="Rs. 1,50,000",
+        dual_sources={"emd_amount": {"main_tender": {"value": "Rs. 1,50,000", "page": 2, "snippet": "EMD amount: Rs. 1,50,000"}}})
+    llm = _format_field_object(**{**common, "field_sources": {"emd_amount_display": "llm"}},
+        raw_display_value="Rs. 1,50,000", llm_evidence={"value": 150000, "quote": "EMD amount: Rs. 1,50,000", "page": 2, "document": "main", "status": "verified"})
+    assert det["value"] == 150000 and det["evidence"]["status"] == "verified"
+    assert llm["value"] == 150000 and llm["evidence"]["status"] == "verified"
+
+
+def test_universal_gate_rejects_deterministic_bad_quote_and_keeps_candidate():
+    field = _format_field_object(tms_key="emdAmount", dto_value=150000, source_field_name="emd_amount_display",
+        field_statuses={}, field_sources={}, raw_display_value="Rs. 1,50,000",
+        dual_sources={"emd_amount": {"main_tender": {"value": "Rs. 1,50,000", "page": 2, "snippet": "EMD amount: Rs. 1,50,000"}}},
+        source_page_texts={("main", 2): "EMD amount: Rs. 1,60,000"})
+    assert field["value"] is None
+    assert field["evidence"]["candidate_value"] == 150000
+    assert field["evidence"]["status"] == "unverified"
+
+
+def test_universal_gate_marks_conflicting_sources():
+    field = _format_field_object(tms_key="emdAmount", dto_value=150000, source_field_name="emd_amount_display",
+        field_statuses={}, field_sources={}, raw_display_value="Rs. 1,50,000",
+        dual_sources={"emd_amount_display": {"has_conflict": True, "main_tender": {"value": "Rs. 1,50,000", "page": 2, "snippet": "EMD amount: Rs. 1,50,000"}}},
+        source_page_texts={("main", 2): "EMD amount: Rs. 1,50,000"})
+    assert field["value"] is None and field["evidence"]["status"] == "conflict"
+
+
+def test_universal_gate_rejects_normalized_value_mismatch():
+    field = _format_field_object(tms_key="emdAmount", dto_value=160000, source_field_name="emd_amount_display",
+        field_statuses={}, field_sources={}, raw_display_value="Rs. 1,50,000",
+        dual_sources={"emd_amount_display": {"main_tender": {"value": "Rs. 1,50,000", "page": 2, "snippet": "EMD amount: Rs. 1,50,000"}}},
+        source_page_texts={("main", 2): "EMD amount: Rs. 1,50,000"})
+    assert field["value"] is None
+    assert field["evidence"]["status"] == "unverified"
+    assert field["evidence"]["candidate_value"] == 160000
 from app.services.field_extractor import _verified_source_page
 from app.services.pdf_parent_ingest import _collect_field_snapshots, _find_atc_anchor_citation
 
@@ -63,7 +104,11 @@ def test_llm_overwrite_after_snapshot_yields_unlocated_citation_not_stale_one():
         "_has_atc": True,
     })
     field = data["fields"]["orderValue1"]
-    assert field["source"] == "llm"
+    # The LLM overwrite has no current document/page evidence, so it must not
+    # inherit the stale deterministic snapshot or remain accepted.
+    assert field["source"] is None
+    assert field["value"] is None
+    assert data["policy_resolution"]["orderValue1"]["reason"] == "insufficient_evidence"
     sources = field["sources"]
     assert sources["main_tender"] is None, "stale page-5 snapshot must not be cited for the LLM value"
     assert sources["atc"] is None
@@ -73,7 +118,10 @@ def test_llm_overwrite_after_snapshot_yields_unlocated_citation_not_stale_one():
     assert unloc["page"] is None and unloc["snippet"] is None
     assert unloc["unlocated_reason"] == UNLOCATED_VALUE_CHANGED
     assert unloc["document"] is None  # LLM value: no document attribution
-    assert unloc["value"] == field["value"]
+    assert field["value"] is None
+    assert field["evidence"].get("candidate_value") == 6100000.0
+    assert unloc["value"] == 6100000.0
+    assert unloc["value"] != field["value"]
 
 
 def test_regex_overwrite_with_different_number_yields_unlocated_citation():
@@ -620,6 +668,8 @@ def test_rule_derived_fields_citations_never_invented():
             dual_sources=fake_snapshots,
         )
         assert field_obj["source"] == "rule", f"{key} source should be 'rule', got {field_obj['source']}"
+        assert field_obj["value"] is None
+        assert field_obj["evidence"]["status"] == "ocr_failed"
         assert field_obj["sources"]["located"] is False
         assert field_obj["sources"]["page"] is None
         assert field_obj["sources"]["snippet"] is None
@@ -662,10 +712,10 @@ def test_per_schedule_emd_flag_and_null_raw_value():
         }],
     )
 
-    assert field_obj["value"] == 200000.0
-    assert field_obj["confidence"] == "high"
-    assert len(field_obj["flags"]) == 1
-    flag = field_obj["flags"][0]
+    assert field_obj["value"] is None
+    assert field_obj["evidence"]["status"] == "ocr_failed"
+    assert field_obj["confidence"] == "missing"
+    flag = next(f for f in field_obj["flags"] if f["code"] == "PER_SCHEDULE_EMD")
     assert flag["code"] == "PER_SCHEDULE_EMD"
     assert flag["rawValue"] == "Part A: EMD Amount 100000, Part B: EMD Amount 100000"
     assert "₹ 2,00,000" in flag["message"]
