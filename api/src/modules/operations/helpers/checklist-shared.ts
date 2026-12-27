@@ -6,7 +6,46 @@ export interface ChecklistListFilters {
     search?: string;
     year?: number;
     month?: number;
+    fromDate?: string;
+    toDate?: string;
     tdsSection?: string;
+}
+
+/**
+ * Builds inclusive [start, endExclusive) bounds for an explicit YYYY-MM-DD
+ * date range. Returns null unless both dates are valid and fromDate <= toDate.
+ */
+export function buildExplicitDateRange(
+    fromDate?: string,
+    toDate?: string
+): { start: string; endExclusive: string } | null {
+    if (!fromDate || !toDate) return null;
+
+    const parseDateOnly = (value: string): Date | null => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+        const [year, month, day] = value.split("-").map(Number);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        if (
+            date.getUTCFullYear() !== year ||
+            date.getUTCMonth() !== month - 1 ||
+            date.getUTCDate() !== day
+        ) {
+            return null;
+        }
+        return date;
+    };
+
+    const start = parseDateOnly(fromDate);
+    const end = parseDateOnly(toDate);
+    if (!start || !end || start.getTime() > end.getTime()) return null;
+
+    const endExclusive = new Date(end.getTime());
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+
+    return {
+        start: fromDate,
+        endExclusive: endExclusive.toISOString().slice(0, 10),
+    };
 }
 
 /**

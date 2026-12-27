@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
@@ -12,7 +12,7 @@ import { fixedExpensesHistory } from "@/db/schemas/accounts/fixed-expense-histor
 import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
-import { buildDateRange } from "@/modules/operations/helpers/checklist-shared";
+import { buildDateRange, buildExplicitDateRange } from "@/modules/operations/helpers/checklist-shared";
 import type { ChecklistListFilters } from "@/modules/operations/helpers/checklist-shared";
 
 export interface GstChecklistRow {
@@ -72,9 +72,21 @@ export class GstChecklistService {
             `);
         }
 
-        const dateRange = buildDateRange(filters.year, filters.month);
-        if (dateRange) {
-            conditions.push(sql`${gst2bReco.invoiceDate} >= ${dateRange.start} AND ${gst2bReco.invoiceDate} < ${dateRange.end}`);
+        if (filters.fromDate !== undefined || filters.toDate !== undefined) {
+            const explicitRange = buildExplicitDateRange(filters.fromDate, filters.toDate);
+            if (!explicitRange) {
+                throw new BadRequestException(
+                    "Invalid date range. Provide valid fromDate and toDate in YYYY-MM-DD format with fromDate <= toDate."
+                );
+            }
+            conditions.push(
+                sql`${gst2bReco.invoiceDate} >= ${explicitRange.start} AND ${gst2bReco.invoiceDate} < ${explicitRange.endExclusive}`
+            );
+        } else {
+            const dateRange = buildDateRange(filters.year, filters.month);
+            if (dateRange) {
+                conditions.push(sql`${gst2bReco.invoiceDate} >= ${dateRange.start} AND ${gst2bReco.invoiceDate} < ${dateRange.end}`);
+            }
         }
 
         const whereClause = conditions.length ? and(...conditions) : undefined;

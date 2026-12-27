@@ -21,6 +21,8 @@ export class TdsReturnController {
         @Query("year") year?: string,
         @Query("month") month?: string,
         @Query("tdsSection") tdsSection?: string,
+        @Query("fromDate") fromDate?: string,
+        @Query("toDate") toDate?: string,
     ): Promise<TdsReturnListResponse> {
         const filters = {
             page: page ? parseInt(page, 10) : undefined,
@@ -31,6 +33,8 @@ export class TdsReturnController {
             year: year ? parseInt(year, 10) : undefined,
             month: month ? parseInt(month, 10) : undefined,
             tdsSection,
+            fromDate,
+            toDate,
         };
         return this.tdsReturnService.findAll(filters);
     }

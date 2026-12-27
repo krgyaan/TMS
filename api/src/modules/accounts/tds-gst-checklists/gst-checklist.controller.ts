@@ -14,7 +14,9 @@ export class GstChecklistController {
         @Query("sortBy") sortBy?: string,
         @Query("sortOrder") sortOrder?: "asc" | "desc",
         @Query("year") year?: string,
-        @Query("month") month?: string
+        @Query("month") month?: string,
+        @Query("fromDate") fromDate?: string,
+        @Query("toDate") toDate?: string
     ) {
         const filters: ChecklistListFilters = {
             page: page ? parseInt(page, 10) : undefined,
@@ -24,6 +26,8 @@ export class GstChecklistController {
             sortOrder,
             year: year ? parseInt(year, 10) : undefined,
             month: month ? parseInt(month, 10) : undefined,
+            fromDate,
+            toDate,
         };
         return this.gstChecklistService.findAll(filters);
     }
