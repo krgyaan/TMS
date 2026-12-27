@@ -660,7 +660,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
 
             {/* Maker Done Dialog */}
             <Dialog open={makerDoneRow !== null} onOpenChange={(open) => { if (!open) resetMakerDone(); }}>
-                <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Confirm Maker Done</DialogTitle>
                         <DialogDescription>Mark this request as "Maker Done"?</DialogDescription>

@@ -18,8 +18,8 @@ const HISTORY_ROLLOVER_CRON_LOCK = "fixed-expense-history-rollover-cron";
  * request. A rejected cycle stays resubmittable until its due date passes; once
  * rolled over it is skipped and the rejected row stays in history for audit.
  *
- * Runs daily at 05:00 server time, before the 06:00 maker-request cron, so a
- * rolled-over expense gets its new request on the same day. A Postgres advisory
+ * Runs every 2 minutes so a rolled-over expense gets its new request on the
+ * next maker-request tick. A Postgres advisory
  * lock serialises overlapping runs (ScheduleModule is registered from several
  * modules, so the same @Cron can be mounted more than once).
  */
@@ -31,7 +31,7 @@ export class FixedExpenseHistoryRolloverScheduler {
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
     ) {}
 
-    @Cron("0 5 * * *")
+    @Cron("*/2 * * * *")
     async handlePaidFixedExpenses() {
         this.logger.info("Cron tick at fixedExpenseHistoryRollover", { timestamp: new Date() });
 
