@@ -59,7 +59,13 @@ export interface FixedExpenseHistoryRow {
     makerRequestNo: string | null;
     makerRequestStatus: string | null;
     makerRequestAmount: string | null;
+    makerRequestTdsPercentage: string | null;
+    makerRequestTdsAmount: string | null;
+    makerRequestInvoiceFiles: string[];
     utrNumber: string | null;
+    basicAmount: string | null;
+    gstPercentage: string | null;
+    gstAmount: string | null;
     updatedAt: string;
     approvedBy: number | null;
     approvedByName: string | null;

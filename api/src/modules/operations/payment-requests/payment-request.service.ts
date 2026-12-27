@@ -951,6 +951,9 @@ export class PaymentRequestService {
                 fixedExpenseId: fixedExpenses.id,
                 fixedExpenseAmountType: fixedExpenses.amountType,
                 fixedExpenseType: fixedExpenses.type,
+                basicAmount: fixedExpensesHistory.basicAmount,
+                gstPercentage: fixedExpensesHistory.gstPercentage,
+                gstAmount: fixedExpensesHistory.gstAmount,
                 gemChargesPreGstAmount: woBasicDetails.gemChargesPreGstAmount,
                 gemChargesGstAmount: woBasicDetails.gemChargesGstAmount,
                 gemChargesTotalPayable: woBasicDetails.gemChargesTotalPayable,
@@ -965,6 +968,7 @@ export class PaymentRequestService {
             .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
             .leftJoin(purchaseInvoices, eq(paymentRequests.purchaseInvoiceId, purchaseInvoices.id))
             .leftJoin(fixedExpenses, eq(fixedExpenses.makerId, paymentRequests.id))
+            .leftJoin(fixedExpensesHistory, eq(fixedExpensesHistory.makerId, paymentRequests.id))
             .where(eq(paymentRequests.id, id));
 
         const pr = rows[0];

@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ArrowLeft, History, Receipt } from 'lucide-react';
 import { formatDate, formatDateTime } from '@/hooks/useFormatedDate';
 import { formatINR } from '@/hooks/useINRFormatter';
+import { fileUploadService } from '@/services/api/file-upload.service';
 import type { FixedExpenseHistoryRow, FixedExpenseResponse } from '../helpers/fixedExpense.types';
 import {
     FIXED_EXPENSE_TYPE_LABELS,
@@ -221,13 +222,42 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                             {history.map((row) => {
                                 const cycleStatus = getFixedExpenseDisplayStatus({ status: row.status });
                                 const isZeroVariable = row.amountType === 'variable' && Number(row.amount) === 0;
+                                const hasBreakdown =
+                                    row.basicAmount != null || row.gstPercentage != null || row.gstAmount != null;
+                                const invoiceFiles = row.makerRequestInvoiceFiles ?? [];
 
                                 return (
                                     <TableRow key={row.id}>
                                         <TableCell className="text-sm font-medium">{row.cycle}</TableCell>
                                         <TableCell className="text-sm whitespace-nowrap">{formatDate(row.dueDate)}</TableCell>
                                         <TableCell className="text-sm whitespace-nowrap">
-                                            {isZeroVariable ? '—' : formatINR(row.amount)}
+                                            <div>{isZeroVariable ? '—' : formatINR(row.amount)}</div>
+                                            {hasBreakdown && (
+                                                <div className="text-xs text-muted-foreground whitespace-normal">
+                                                    Basic {formatINR(row.basicAmount ?? 0)}
+                                                    {row.gstPercentage != null
+                                                        ? ` · GST ${Number(row.gstPercentage)}% (${formatINR(row.gstAmount ?? 0)})`
+                                                        : ''}
+                                                    {row.makerRequestTdsPercentage != null || row.makerRequestTdsAmount != null
+                                                        ? ` · TDS ${Number(row.makerRequestTdsPercentage ?? 0)}% (${formatINR(row.makerRequestTdsAmount ?? 0)})`
+                                                        : ''}
+                                                </div>
+                                            )}
+                                            {invoiceFiles.length > 0 && (
+                                                <div className="flex flex-wrap gap-2 text-xs">
+                                                    {invoiceFiles.map((file, index) => (
+                                                        <a
+                                                            key={`${file}-${index}`}
+                                                            href={fileUploadService.getFileUrl(file)}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="text-blue-600 underline"
+                                                        >
+                                                            Invoice{invoiceFiles.length > 1 ? ` ${index + 1}` : ''}
+                                                        </a>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <Badge variant="outline" className={`h-5 px-2 ${cycleStatus.className}`}>
