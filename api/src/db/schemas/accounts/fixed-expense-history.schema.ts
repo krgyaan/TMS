@@ -40,6 +40,13 @@ export const fixedExpensesHistory = pgTable(
         paymentFrequency: varchar("payment_frequency", { length: 20 }).notNull().default("monthly"),
         makerId: bigint("maker_id", { mode: "number" }),
 
+        // Maker Done breakdown (Communication / Loan / Professional / Rent).
+        // Total is stored in `amount`; TDS % and TDS amount live on the linked
+        // maker request (tds_percentage / actual_tds_deducted).
+        basicAmount: numeric("basic_amount", { precision: 15, scale: 2 }),
+        gstPercentage: numeric("gst_percentage", { precision: 5, scale: 2 }),
+        gstAmount: numeric("gst_amount", { precision: 15, scale: 2 }),
+
         // Workflow
         status: varchar("status", { length: 30 }).notNull().default("Awaited Maker"),
         updatedBy: bigint("updated_by", { mode: "number" }).references(() => users.id),
