@@ -20,7 +20,7 @@ function selectChain(rows: any[]) {
 }
 
 describe("PaymentRequestService status rules", () => {
-    function setup(options: { status: string; paymentAgainst?: string }) {
+    function setup(options: { status: string; paymentAgainst?: string; purchaseOrderId?: number | null }) {
         const dbSetPayloads: any[] = [];
         const txSetPayloads: any[] = [];
         const deletedTables: any[] = [];
@@ -35,7 +35,7 @@ describe("PaymentRequestService status rules", () => {
             portalLink: null,
             requestedBy: 1,
             paymentAgainst: options.paymentAgainst ?? "po",
-            purchaseOrderId: null,
+            purchaseOrderId: options.purchaseOrderId ?? null,
             vendorWorkOrderId: null,
             beneficiaryId: 5,
         };
@@ -143,8 +143,8 @@ describe("PaymentRequestService status rules", () => {
             await expect(service.revertStatus(42, { status: "payment_done", remark: "x" }, 1)).rejects.toThrow(/Allowed: pending/);
         });
 
-        it("reverting a paid request clears the payment data and its TDS entry", async () => {
-            const { service, txSetPayloads, deletedTables } = setup({ status: "payment_done" });
+        it("reverting a paid PO request clears the payment data and its TDS entry", async () => {
+            const { service, txSetPayloads, deletedTables } = setup({ status: "payment_done", purchaseOrderId: 1 });
 
             await service.revertStatus(42, { status: "pending", remark: "wrong amount" }, 1);
 

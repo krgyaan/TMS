@@ -7,6 +7,7 @@ import { fixedExpenses } from "@/db/schemas/accounts/fixed-expense.schema";
 import { fixedExpensesHistory, MR_STATUS_TO_HISTORY_STATUS } from "@/db/schemas/accounts/fixed-expense-history.schema";
 import { paymentRequests, type PaymentRequest as OperationPaymentRequest } from "@/db/schemas/operations/payment-requests.schema";
 import { tdsReturns } from "@/db/schemas/operations/tds-returns.schema";
+import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { employeeImprestTransactions } from "@/db/schemas/shared/employee-imprest-transaction.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
@@ -611,6 +612,85 @@ export class PaymentRequestService {
                     });
             }
 
+            // Fixed-expense breakdown requests have no project/PO/VWO, so their
+            // GST reco and TDS return rows are created here at Payment Done.
+            if (
+                body.status === "payment_done" &&
+                existing.projectId == null &&
+                existing.purchaseOrderId == null &&
+                existing.vendorWorkOrderId == null &&
+                linkedExpense != null &&
+                isMakerDoneBreakdownType(linkedExpense.type)
+            ) {
+                const [linkedHistory] = await tx
+                    .select({
+                        id: fixedExpensesHistory.id,
+                        expenseId: fixedExpensesHistory.expenseId,
+                        gstAmount: fixedExpensesHistory.gstAmount,
+                    })
+                    .from(fixedExpensesHistory)
+                    .where(eq(fixedExpensesHistory.makerId, id))
+                    .limit(1);
+
+                if (linkedHistory) {
+                    const paymentDate = getIstDateKey();
+                    const now = new Date();
+
+                    if (linkedHistory.gstAmount != null && Number(linkedHistory.gstAmount) > 0) {
+                        await tx
+                            .insert(gst2bReco)
+                            .values({
+                                projectId: null,
+                                poId: null,
+                                vwoId: null,
+                                fixedExpenseHistoryId: linkedHistory.id,
+                                invoiceId: null,
+                                invoiceDate: paymentDate,
+                                invoiceUploadedAt: now,
+                                gstAmount: linkedHistory.gstAmount,
+                            })
+                            .onConflictDoUpdate({
+                                target: gst2bReco.fixedExpenseHistoryId,
+                                set: {
+                                    invoiceDate: paymentDate,
+                                    invoiceUploadedAt: now,
+                                    gstAmount: linkedHistory.gstAmount,
+                                },
+                            });
+                    }
+
+                    const tdsAmount = updated.actualTdsDeducted;
+                    if (tdsAmount != null && Number(tdsAmount) > 0) {
+                        await tx
+                            .insert(tdsReturns)
+                            .values({
+                                projectId: null,
+                                poId: null,
+                                vwoId: null,
+                                fixedExpenseId: linkedHistory.expenseId,
+                                prId: id,
+                                tdsAmount,
+                                tdsReturnDate: paymentDate,
+                                invoiceDate: paymentDate,
+                                invoiceUploadedAt: now,
+                            })
+                            .onConflictDoUpdate({
+                                target: tdsReturns.prId,
+                                set: {
+                                    projectId: null,
+                                    poId: null,
+                                    vwoId: null,
+                                    fixedExpenseId: linkedHistory.expenseId,
+                                    tdsAmount,
+                                    tdsReturnDate: paymentDate,
+                                    invoiceDate: paymentDate,
+                                    invoiceUploadedAt: now,
+                                },
+                            });
+                    }
+                }
+            }
+
             if (existing.paymentAgainst != null && body.status === "payment_done" && ["imprest", "others"].includes(existing.paymentAgainst)) {
                 await this.creditImprestForPaymentRequest(tx, existing);
             }
@@ -803,6 +883,13 @@ export class PaymentRequestService {
                 // The payment is being undone, so its TDS entry must not survive.
                 // It is re-created (upserted) when the request is marked paid again.
                 await tx.delete(tdsReturns).where(eq(tdsReturns.prId, id));
+
+                // Fixed-expense GST reco rows are keyed by the cycle history row;
+                // PO/VWO rows have no fixed_expense_history_id and stay untouched.
+                const [linkedHistory] = await tx.select({ id: fixedExpensesHistory.id }).from(fixedExpensesHistory).where(eq(fixedExpensesHistory.makerId, id)).limit(1);
+                if (linkedHistory) {
+                    await tx.delete(gst2bReco).where(eq(gst2bReco.fixedExpenseHistoryId, linkedHistory.id));
+                }
             }
 
             await this.syncFixedExpenseHistory(tx, id, body.status, updatedBy);
