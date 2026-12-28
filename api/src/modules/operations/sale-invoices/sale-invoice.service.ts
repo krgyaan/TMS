@@ -1101,8 +1101,8 @@ export class SaleInvoiceService {
         }
 
         // Item code, HSN/SAC and unit are validated only against the WO Billing
-        // BOQ. Missing PO item details are surfaced as non-blocking warnings in
-        // getItemCodeReadiness(), not as create-time errors.
+        // BOQ for real Sale Invoices. Draft SI intentionally skips all of these
+        // checks because inventory / Item Master mapping may happen later.
         if (!isDraft && boqBySrNo.size > 0) {
             const checkedSrNos = new Set<number>();
             for (const item of enrichedItems) {
@@ -1110,25 +1110,25 @@ export class SaleInvoiceService {
                 checkedSrNos.add(item.lineItemSrNo);
                 const boqRow = boqBySrNo.get(item.lineItemSrNo);
                 if (!boqRow) continue;
-                const label = boqRow.itemDescription || item.itemDescription || "unknown";
+                const label = (boqRow.itemDescription || item.itemDescription || "unknown").trim();
                 if (boqRow.inventoryItemId == null) {
                     throw new BadRequestException(
-                        `WO BOQ item "${label}" is not linked to an Item Master item`,
+                        `WO BOQ item "${label}" is not linked to an Item Master item. Link it in WO Details → Billing BOQ before creating the Sale Invoice.`,
                     );
                 }
                 if (!boqRow.itemCode?.trim()) {
                     throw new BadRequestException(
-                        `WO BOQ item "${label}" does not have an item code selected`,
+                        `WO BOQ item "${label}" does not have an item code selected. Link it in WO Details → Billing BOQ before creating the Sale Invoice.`,
                     );
                 }
                 if (!boqRow.hsnSac?.trim()) {
                     throw new BadRequestException(
-                        `WO BOQ item "${label}" does not have an HSN/SAC selected`,
+                        `WO BOQ item "${label}" does not have an HSN/SAC selected. Link it in WO Details → Billing BOQ before creating the Sale Invoice.`,
                     );
                 }
                 if (!boqRow.unit?.trim()) {
                     throw new BadRequestException(
-                        `WO BOQ item "${label}" does not have a unit selected`,
+                        `WO BOQ item "${label}" does not have a unit selected. Link it in WO Details → Billing BOQ before creating the Sale Invoice.`,
                     );
                 }
             }
@@ -2672,18 +2672,26 @@ export class SaleInvoiceService {
                         checkedSrNos.add(item.lineItemSrNo);
                         const boqRow = boqBySrNo.get(item.lineItemSrNo);
                         if (!boqRow) continue;
-                        const label = boqRow.itemDescription || item.itemDescription || "unknown";
+                        const label = (boqRow.itemDescription || item.itemDescription || "unknown").trim();
                         if (boqRow.inventoryItemId == null) {
-                            throw new BadRequestException(`WO BOQ item "${label}" is not linked to an Item Master item`);
+                            throw new BadRequestException(
+                                `WO BOQ item "${label}" is not linked to an Item Master item. Link it in WO Details → Billing BOQ before submitting the Sale Invoice.`,
+                            );
                         }
                         if (!boqRow.itemCode?.trim()) {
-                            throw new BadRequestException(`WO BOQ item "${label}" does not have an item code selected`);
+                            throw new BadRequestException(
+                                `WO BOQ item "${label}" does not have an item code selected. Link it in WO Details → Billing BOQ before submitting the Sale Invoice.`,
+                            );
                         }
                         if (!boqRow.hsnSac?.trim()) {
-                            throw new BadRequestException(`WO BOQ item "${label}" does not have an HSN/SAC selected`);
+                            throw new BadRequestException(
+                                `WO BOQ item "${label}" does not have an HSN/SAC selected. Link it in WO Details → Billing BOQ before submitting the Sale Invoice.`,
+                            );
                         }
                         if (!boqRow.unit?.trim()) {
-                            throw new BadRequestException(`WO BOQ item "${label}" does not have a unit selected`);
+                            throw new BadRequestException(
+                                `WO BOQ item "${label}" does not have a unit selected. Link it in WO Details → Billing BOQ before submitting the Sale Invoice.`,
+                            );
                         }
                     }
                 }

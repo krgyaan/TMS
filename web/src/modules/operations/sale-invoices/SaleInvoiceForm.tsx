@@ -129,6 +129,14 @@ const STEP_TWO_ERROR_KEYS = new Set([
 
 const extractPin = (address?: string | null): string => /\b([1-9][0-9]{5})\b/.exec(address || "")?.[1] ?? "";
 
+const getApiErrorMessage = (error: any, fallback: string): string => {
+    const data = error?.response?.data;
+    const message = data?.message ?? data?.error;
+    if (Array.isArray(message)) return message.filter(Boolean).join(", ") || fallback;
+    if (typeof message === "string" && message.trim()) return message.trim();
+    return fallback;
+};
+
 const STEP_THREE_ERROR_KEYS = new Set(["freight", "otherCharges", "roundOff", "remarks"]);
 
 interface StepIndicatorProps {
@@ -747,7 +755,12 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
             );
             navigate(isEdit ? paths.operations.viewSaleInvoice(result.id) : paths.operations.saleInvoices);
         } catch (error: any) {
-            toast.error(error?.message || `Failed to ${isEdit ? "update" : "create"} sale invoice. Please try again.`);
+            toast.error(
+                getApiErrorMessage(
+                    error,
+                    `Failed to ${isEdit ? "update" : "create"} sale invoice. Please try again.`,
+                ),
+            );
         }
     };
 
