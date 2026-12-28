@@ -43,42 +43,62 @@ test("falls back to Overview for an invalid explicit primary tab", () => {
 });
 
 test("uses a valid secondary section", () => {
-    assert.deepEqual(resolve("procurement", "vwo"), {
-        tab: "procurement",
+    assert.deepEqual(resolve("po-wo", "vwo"), {
+        tab: "po-wo",
         section: "vwo",
+    });
+    assert.deepEqual(resolve("sales-docs", "delivery-challans"), {
+        tab: "sales-docs",
+        section: "delivery-challans",
     });
 });
 
 test("falls back to the tab default for an invalid secondary section", () => {
     assert.deepEqual(resolve("finance", "not-a-section"), {
         tab: "finance",
-        section: "sale-invoices",
+        section: "purchase-invoices",
     });
-    assert.deepEqual(resolve("procurement", "payments"), {
-        tab: "procurement",
+    assert.deepEqual(resolve("po-wo", "payments"), {
+        tab: "po-wo",
         section: "po",
+    });
+    assert.deepEqual(resolve("sales-docs", "po"), {
+        tab: "sales-docs",
+        section: "sale-invoices",
     });
 });
 
 test("RFQ is unavailable without ops.rfqs read permission", () => {
     assert.deepEqual(resolve("procurement", "rfq", null, false), {
-        tab: "procurement",
+        tab: "po-wo",
         section: "po",
+    });
+    assert.deepEqual(resolve("rfqs", null, null, false), {
+        tab: DEFAULT_WORKSPACE_TAB,
+        section: null,
     });
 });
 
 test("RFQ is available with ops.rfqs read permission", () => {
     assert.deepEqual(resolve("procurement", "rfq", null, true), {
-        tab: "procurement",
-        section: "rfq",
+        tab: "rfqs",
+        section: null,
+    });
+    assert.deepEqual(resolve("rfqs", null, null, true), {
+        tab: "rfqs",
+        section: null,
     });
 });
 
-test("stored RFQ preference is revalidated against permissions", () => {
-    assert.deepEqual(
-        resolve(null, null, { tab: "procurement", section: "rfq" }, false),
-        { tab: "procurement", section: "po" },
-    );
+test("legacy URLs redirect to the new tab structure", () => {
+    assert.deepEqual(resolve("finance", "sale-invoices"), {
+        tab: "sales-docs",
+        section: "sale-invoices",
+    });
+    assert.deepEqual(resolve("procurement", "vwo"), {
+        tab: "po-wo",
+        section: "vwo",
+    });
 });
 
 test("restores a stored tab when no explicit tab is supplied", () => {
@@ -123,8 +143,8 @@ test("malformed stored preference is ignored", () => {
 
 test("explicit URL takes precedence over a stored preference", () => {
     assert.deepEqual(
-        resolve("procurement", "po", { tab: "finance", section: "payments" }),
-        { tab: "procurement", section: "po" },
+        resolve("po-wo", "po", { tab: "finance", section: "payments" }),
+        { tab: "po-wo", section: "po" },
     );
 });
 
@@ -142,6 +162,15 @@ test("stale section parameters are removed for tabs without sections", () => {
     assert.equal(next.get("section"), null);
     assert.equal(next.get("q"), "keep");
     assert.equal(needsWorkspaceNormalization(current, resolution), true);
+});
+
+test("View Details and RFQs have no secondary sections", () => {
+    assert.deepEqual(resolve("view-details", "po"), {
+        tab: "view-details",
+        section: null,
+    });
+    assert.deepEqual(getWorkspaceSections("view-details", true), []);
+    assert.deepEqual(getWorkspaceSections("rfqs", true), []);
 });
 
 test("builds params without dropping unrelated values", () => {
@@ -163,13 +192,13 @@ test("a complete URL needs no normalization", () => {
     assert.equal(needsWorkspaceNormalization(current, resolution), false);
 });
 
-test("section lists respect the RFQ permission", () => {
-    assert.deepEqual(getWorkspaceSections("procurement", false), ["po", "vwo"]);
-    assert.deepEqual(getWorkspaceSections("procurement", true), [
-        "po",
-        "vwo",
-        "rfq",
+test("section lists match the new tab structure", () => {
+    assert.deepEqual(getWorkspaceSections("po-wo", false), ["po", "vwo"]);
+    assert.deepEqual(getWorkspaceSections("sales-docs", false), [
+        "sale-invoices",
+        "delivery-challans",
+        "eway-bills",
     ]);
-    assert.equal(getWorkspaceSections("finance", false).length, 5);
+    assert.equal(getWorkspaceSections("finance", false).length, 4);
     assert.deepEqual(getWorkspaceSections("overview", false), []);
 });
