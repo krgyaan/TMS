@@ -49,7 +49,7 @@ const pdfItem = (
 });
 
 describe("sale invoice PDF data helpers", () => {
-    const templateSource = readFileSync(join(__dirname, "../../pdf/templates/si-portrait.hbs"), "utf8");
+    const templateSource = readFileSync(join(__dirname, "../../pdf/templates/dc-portrait.hbs"), "utf8");
 
     const render = (isInterstate: boolean, boqItemName = "Test BOQ item", hasDiscount = false) => {
         const handlebars = Handlebars.create();

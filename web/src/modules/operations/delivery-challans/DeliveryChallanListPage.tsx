@@ -24,7 +24,7 @@ const SUBTABS: { key: DeliveryChallanTab; label: string }[] = [
     { key: "tlPending", label: "TL Pending" },
     { key: "accountsPending", label: "A/c Pending" },
     { key: "draft", label: "Draft" },
-    { key: "e_invoiced", label: "E-Invoiced" },
+    { key: "created", label: "Created" },
     { key: "rejected", label: "Rejected" },
     { key: "cancelled", label: "Cancelled" },
 ];

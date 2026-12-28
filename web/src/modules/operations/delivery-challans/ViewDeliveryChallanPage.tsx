@@ -34,11 +34,8 @@ const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "def
     changes_requested: { label: "Changes Requested", variant: "default" },
     accounts_pending: { label: "Account Pending", variant: "secondary" },
     draft: { label: "Draft", variant: "secondary" },
-    e_invoiced: { label: "E-Invoiced", variant: "success" },
+    created: { label: "Created", variant: "success" },
     cancelled: { label: "Cancelled", variant: "destructive" },
-    credit_note: { label: "Credit Note", variant: "default" },
-    payment_received: { label: "Payment Received", variant: "success" },
-    completed: { label: "Completed", variant: "success" },
     rejected: { label: "Rejected", variant: "destructive" },
 };
 
@@ -241,7 +238,7 @@ const ViewDeliveryChallanPage = () => {
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
-                {["e_invoiced", "payment_received", "completed", "credit_note"].includes(si.status) && (
+                {["created"].includes(si.status) && (
                     <VendorCopyPanel
                         docType="si"
                         id={si.id}

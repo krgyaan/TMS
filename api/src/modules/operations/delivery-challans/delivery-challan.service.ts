@@ -25,7 +25,6 @@ import {
     formatPendingDeliveryChallanNumber,
     formatDeliveryChallanNumber,
     getDeliveryChallanFinancialYear,
-    isFinalDeliveryChallanNumber,
     DELIVERY_CHALLAN_NUMBER_PREFIX,
     DELIVERY_CHALLAN_PENDING_PREFIX,
 } from "./delivery-challan-number.util";
@@ -818,57 +817,6 @@ export class DeliveryChallanService {
             seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
         }
         return formatPendingDeliveryChallanNumber(fyString, seq);
-    }
-
-    /**
-     * Stores the e-invoice document number/date entered by Accounts before the
-     * billable GST/Sandbox call.
-     */
-    async updateEInvoiceDocument(id: number, body: { invoiceNumber: string; invoiceDate: string }, actorId?: number) {
-        const invoiceNumber = body.invoiceNumber.trim();
-        const invoiceDate = body.invoiceDate.trim();
-
-        if (!isFinalDeliveryChallanNumber(invoiceNumber)) {
-            throw new BadRequestException("Invoice number must match VE/T/YY-YY/xxxx (e.g. VE/T/26-27/0001)");
-        }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate) || Number.isNaN(new Date(`${invoiceDate}T00:00:00Z`).getTime())) {
-            throw new BadRequestException("Invoice date must be a valid YYYY-MM-DD date");
-        }
-
-        const [existing] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id)).limit(1);
-        if (!existing) throw new NotFoundException("Sale invoice not found");
-
-        const [duplicate] = await this.db
-            .select({ id: deliveryChallans.id })
-            .from(deliveryChallans)
-            .where(and(eq(deliveryChallans.invoiceNumber, invoiceNumber), ne(deliveryChallans.id, id)))
-            .limit(1);
-        if (duplicate) {
-            throw new BadRequestException("Another sale invoice already uses this invoice number");
-        }
-
-        const now = new Date();
-        const unchanged = existing.invoiceNumber === invoiceNumber && existing.invoiceDate === invoiceDate;
-        const actionLogs = unchanged
-            ? (existing.actionLogs ?? [])
-            : [
-                  ...(existing.actionLogs ?? []),
-                  {
-                      action: "e_invoice_document_updated",
-                      data: {
-                          previousInvoiceNumber: existing.invoiceNumber,
-                          invoiceNumber,
-                          previousInvoiceDate: existing.invoiceDate,
-                          invoiceDate,
-                      },
-                      updatedBy: actorId ?? 0,
-                      updatedAt: now.toISOString(),
-                  },
-              ];
-
-        const [updated] = await this.db.update(deliveryChallans).set({ invoiceNumber, invoiceDate, updatedAt: now, actionLogs }).where(eq(deliveryChallans.id, id)).returning();
-
-        return updated;
     }
 
     async create(body: CreateDeliveryChallanDto, userId: number) {
@@ -1736,8 +1684,7 @@ export class DeliveryChallanService {
                 qty: sql<string>`
                     COALESCE(SUM(
                         CASE
-                            WHEN ${deliveryChallans.status} IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed', 'cancelled') THEN ${deliveryChallanItems.quantity}::numeric
-                            WHEN ${deliveryChallans.status} = 'credit_note' THEN -${deliveryChallanItems.quantity}::numeric
+                            WHEN ${deliveryChallans.status} IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'created', 'cancelled') THEN ${deliveryChallanItems.quantity}::numeric
                             ELSE 0
                         END
                     ), 0)`,
@@ -1835,19 +1782,10 @@ export class DeliveryChallanService {
         const transporter = (si.transporterDetails ?? {}) as { name?: string; gstNo?: string; phone?: string };
         const dispatchStateCode = getGstStateCode(si.dispatchFromGst);
 
-        const irn = "";
-        const ackNumber = "";
-        const ackDate = "";
-        const qrCodeBase64 = "";
-
         const data = {
             invoice_number: si.invoiceNumber || "",
             invoice_date: si.invoiceDate || "",
             is_cancelled: si.status === "cancelled",
-            irn,
-            ack_number: ackNumber,
-            ack_date: ackDate,
-            qr_code_base64: qrCodeBase64,
             seller_name: "Volks Energie Pvt. Ltd.",
             seller_address_line1: "",
             seller_address_line2: "",
@@ -2075,7 +2013,7 @@ export class DeliveryChallanService {
         tlPending: ["tl_pending", "changes_requested"],
         accountsPending: ["accounts_pending"],
         draft: ["draft"],
-        e_invoiced: ["e_invoiced"],
+        created: ["created"],
         rejected: ["rejected"],
         cancelled: ["cancelled"],
     };
@@ -2167,13 +2105,13 @@ export class DeliveryChallanService {
             return Number(row?.count ?? 0);
         };
 
-        const [tlPending, accountsPending, draft, eInvoiced, rejected, cancelled] = await Promise.all(DELIVERY_CHALLAN_TABS.map(tab => countFor(tab)));
+        const [tlPending, accountsPending, draft, created, rejected, cancelled] = await Promise.all(DELIVERY_CHALLAN_TABS.map(tab => countFor(tab)));
 
         return {
             tlPending,
             accountsPending,
             draft,
-            e_invoiced: eInvoiced,
+            created,
             rejected,
             cancelled,
         };
@@ -2184,11 +2122,9 @@ export class DeliveryChallanService {
         if (!existing) throw new NotFoundException("Sale invoice not found");
 
         const validTransitions: Record<string, string[]> = {
-            draft: ["e_invoiced"],
-            e_invoiced: ["credit_note", "payment_received", "cancelled"],
-            credit_note: ["payment_received"],
-            cancelled: ["e_invoiced"],
-            payment_received: ["completed"],
+            draft: ["created"],
+            created: ["cancelled"],
+            cancelled: ["created"],
         };
 
         const currentStatus = existing.status ?? "tl_pending";
@@ -2237,10 +2173,9 @@ export class DeliveryChallanService {
 
         if (body.status && body.status !== currentStatus) {
             const validTransitions: Record<string, string[]> = {
-                e_invoiced: ["credit_note", "payment_received", "cancelled"],
-                credit_note: ["payment_received"],
-                cancelled: ["e_invoiced"],
-                payment_received: ["completed"],
+                draft: ["created"],
+                created: ["cancelled"],
+                cancelled: ["created"],
             };
             if (!validTransitions[currentStatus]?.includes(body.status)) {
                 throw new BadRequestException(`Cannot transition from "${currentStatus}" to "${body.status}"`);

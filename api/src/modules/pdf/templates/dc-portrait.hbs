@@ -129,33 +129,6 @@
         <div style="position:relative;min-height:30mm;">
             <div style="text-align:center;font-size:12px;font-weight:bold;padding-bottom:5mm;">Delivery Challan</div>
 
-            {{#if qr_code_base64}}
-            <div style="position:absolute;top:0;right:0;width:28mm;height:28mm;">
-                <img alt="Invoice QR code" src="data:image/png;base64,{{qr_code_base64}}"
-                    style="width:100%;height:100%;object-fit:contain;">
-            </div>
-            {{/if}}
-
-            <table class="noborder" style="width:162mm;margin-bottom:3mm;">
-                {{#if irn}}
-                <tr>
-                    <td style="width:16mm;padding:1px 0;">IRN</td>
-                    <td style="font-weight:bold;padding:1px 0;word-break:break-all;">{{irn}}</td>
-                </tr>
-                {{/if}}
-                {{#if ack_number}}
-                <tr>
-                    <td style="padding:1px 0;">Ack No.</td>
-                    <td style="font-weight:bold;padding:1px 0;">{{ack_number}}</td>
-                </tr>
-                {{/if}}
-                {{#if ack_date}}
-                <tr>
-                    <td style="padding:1px 0;">Ack Date</td>
-                    <td style="font-weight:bold;padding:1px 0;">{{formatDate ack_date}}</td>
-                </tr>
-                {{/if}}
-            </table>
         </div>
 
         <table class="items" style="font-size:8px;line-height:1.3;">

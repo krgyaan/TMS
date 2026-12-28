@@ -13,9 +13,9 @@ describe("sale invoice number utils", () => {
         expect(getDeliveryChallanFinancialYear("2026-03-31")).toBe("25-26");
     });
 
-    it("formats the final VE/T sequence", () => {
-        expect(formatDeliveryChallanNumber("26-27", 1)).toBe("VE/T/26-27/0001");
-        expect(formatDeliveryChallanNumber("26-27", 123)).toBe("VE/T/26-27/0123");
+    it("formats the final VE/DC sequence", () => {
+        expect(formatDeliveryChallanNumber("26-27", 1)).toBe("VE/DC/26-27/0001");
+        expect(formatDeliveryChallanNumber("26-27", 123)).toBe("VE/DC/26-27/0123");
     });
 
     it("formats the pending SI/PENDING sequence", () => {
@@ -24,8 +24,8 @@ describe("sale invoice number utils", () => {
     });
 
     it("distinguishes final and pending numbers", () => {
-        expect(isFinalDeliveryChallanNumber("VE/T/26-27/0001")).toBe(true);
-        expect(isFinalDeliveryChallanNumber("VE/T/26-27/xxxx")).toBe(false);
+        expect(isFinalDeliveryChallanNumber("VE/DC/26-27/0001")).toBe(true);
+        expect(isFinalDeliveryChallanNumber("VE/DC/26-27/xxxx")).toBe(false);
         expect(isPendingDeliveryChallanNumber("SI/PENDING/26-27/0001")).toBe(true);
         expect(isPendingDeliveryChallanNumber("VE/T/26-27/xxxx")).toBe(true);
         expect(isPendingDeliveryChallanNumber("VE/T/26-27/0001")).toBe(false);
