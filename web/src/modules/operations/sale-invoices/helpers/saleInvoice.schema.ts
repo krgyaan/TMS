@@ -20,7 +20,7 @@ const REQUIRED_CONTACT = z.string().min(1, "Select a contact person");
 const saleInvoiceItemSchema = z.object({
     id: z.number().int().positive().optional(),
     lineItemSrNo: z.number().int(),
-    purchaseOrderProductId: z.number().int().positive(),
+    purchaseOrderProductId: z.number().int().positive().nullable().optional(),
     inventoryId: z.number().int().positive().optional(),
     inventoryQuantity: z.number().positive().optional(),
     inventoryUnit: z.string().optional(),
@@ -109,14 +109,25 @@ export function buildSaleInvoiceFormSchema(requireItemMapping = true) {
 
         values.items.forEach((item, index) => {
             mappedCounts.set(item.lineItemSrNo, (mappedCounts.get(item.lineItemSrNo) ?? 0) + 1);
-            if (seenProducts.has(item.purchaseOrderProductId)) {
+            const poProductId = item.purchaseOrderProductId ?? null;
+            const hasLinkedSource = (poProductId != null && poProductId > 0) || item.inventoryId != null;
+            if (!hasLinkedSource) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
                     path: ["items", index, "purchaseOrderProductId"],
-                    message: "This PO item is already mapped — remove the duplicate",
+                    message: "Map this item to inventory or a PO item before submitting",
                 });
             }
-            seenProducts.add(item.purchaseOrderProductId);
+            if (poProductId != null && poProductId > 0) {
+                if (seenProducts.has(poProductId)) {
+                    ctx.addIssue({
+                        code: z.ZodIssueCode.custom,
+                        path: ["items", index, "purchaseOrderProductId"],
+                        message: "This PO item is already mapped — remove the duplicate",
+                    });
+                }
+                seenProducts.add(poProductId);
+            }
             if (!selected.has(item.lineItemSrNo)) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,

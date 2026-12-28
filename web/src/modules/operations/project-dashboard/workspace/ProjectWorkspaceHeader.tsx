@@ -137,10 +137,6 @@ export function ProjectWorkspaceHeader({
                     ),
                 },
                 {
-                    label: "Create Draft SI",
-                    path: `${paths.operations.raiseSaleInvoiceForm(resolvedProjectId)}?draft=1`,
-                },
-                {
                     label: "Upload Purchase Invoice",
                     path: paths.operations.raiseProjectPurchaseInvoiceForm(
                         resolvedProjectId,

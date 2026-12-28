@@ -219,20 +219,18 @@ const FormSkeleton = () => (
 export interface SaleInvoiceFormProps {
     mode?: "create" | "edit";
     saleInvoice?: any;
-    draftMode?: boolean;
 }
 
 const EDITABLE_STATUSES = ["draft", "tl_pending", "accounts_pending", "rejected", "changes_requested"];
 
-export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = false }: SaleInvoiceFormProps) {
+export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFormProps) {
     const navigate = useNavigate();
     const { projectId: projectIdParam } = useParams<{ projectId: string }>();
     const existingInvoice = saleInvoice;
     const isEdit = mode === "edit" && Boolean(existingInvoice);
-    const draftCreate = mode === "create" && draftMode;
     const editingDraft = isEdit && existingInvoice?.status === "draft";
     const itemMappingLocked = isEdit && !editingDraft;
-    const requireItemMapping = !draftCreate && !editingDraft;
+    const requireItemMapping = isEdit && !editingDraft;
     const saleInvoiceId = existingInvoice?.id != null ? Number(existingInvoice.id) : undefined;
     const projectId = isEdit ? Number(existingInvoice?.projectId ?? 0) : Number(projectIdParam);
 
@@ -253,8 +251,8 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
     const addWoAddressMutation = useAddWoAddress();
     const createTransporterMutation = useCreateTransporter();
 
-    const [step, setStep] = useState(draftCreate ? 2 : 1);
-    const [completed, setCompleted] = useState<number[]>(draftCreate ? [1] : []);
+    const [step, setStep] = useState(1);
+    const [completed, setCompleted] = useState<number[]>([]);
     const [woAddrDialog, setWoAddrDialog] = useState<"billing" | "shipping" | null>(null);
     const [isTransporterDialogOpen, setIsTransporterDialogOpen] = useState(false);
     const [contactDialogSide, setContactDialogSide] = useState<"billing" | "shipping" | null>(null);
@@ -309,7 +307,12 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
             return {
             id: item.id != null ? Number(item.id) : undefined,
             lineItemSrNo: Number(item.lineItemSrNo ?? 0),
-            purchaseOrderProductId: Number(item.purchaseOrderProductId ?? item.inventoryId ?? 1),
+            purchaseOrderProductId:
+                item.purchaseOrderProductId != null
+                    ? Number(item.purchaseOrderProductId)
+                    : item.inventoryId != null
+                      ? Number(item.inventoryId)
+                      : undefined,
             inventoryId: item.inventoryId != null ? Number(item.inventoryId) : undefined,
             itemDescription: item.itemDescription || boq?.itemDescription || stock?.itemName || "Item",
             itemCode: item.itemCode || stock?.itemCode || boq?.itemCode || "",
@@ -335,7 +338,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
             projectManagerName: si.projectManagerName || "",
             projectManagerPhone: si.projectManagerPhone || "",
             projectManagerEmail: si.projectManagerEmail || "",
-            selectedLineSrNos: selectedSrNos.length > 0 ? selectedSrNos : (editingDraft ? [] : [0]),
+            selectedLineSrNos: selectedSrNos.length > 0 ? selectedSrNos : [0],
             billingCustomerName: si.billingCustomerName || "",
             billingAddress: si.billingAddress || "",
             billingGst: si.billingGst || "",
@@ -539,9 +542,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
         window.scrollTo({ top: 0 });
     }, [step]);
 
-    const readinessBlocked = !isEdit && !draftCreate && Boolean(itemCodeReadiness && itemCodeReadiness.missingBoqItems.length > 0);
+    const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && itemCodeReadiness.missingBoqItems.length > 0);
     const hasPoReadinessWarnings = Boolean(itemCodeReadiness && itemCodeReadiness.missingPoItems.length > 0);
-    const showReadinessBanner = !isEdit && !draftCreate && Boolean(itemCodeReadiness && (readinessBlocked || hasPoReadinessWarnings));
+    const showReadinessBanner = !isEdit && Boolean(itemCodeReadiness && (readinessBlocked || hasPoReadinessWarnings));
     const formErrors = form.formState.errors as any;
     const selectedLinesError = formErrors?.selectedLineSrNos?.message as string | undefined;
     const itemsRootError = formErrors?.items?.message as string | undefined;
@@ -610,6 +613,16 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
 
     const goNext = async () => {
         if (step === 1) {
+            const values = form.getValues();
+            const hasSelection = values.items.length > 0 || (hasBoq && values.selectedLineSrNos.length > 0);
+            if (!hasSelection) {
+                toast.error(
+                    hasBoq
+                        ? "Select at least one BOQ item or map an inventory item before continuing."
+                        : "Map at least one inventory item before continuing.",
+                );
+                return;
+            }
             const ok = await form.trigger([...stepOneFields]);
             if (!ok) {
                 toast.error("Please fix the highlighted fields before continuing.");
@@ -628,11 +641,10 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
         }
     };
 
-    const goBack = () => setStep((s) => (draftCreate ? Math.max(2, s - 1) : Math.max(1, s - 1)));
+    const goBack = () => setStep((s) => Math.max(1, s - 1));
 
     const goToStep = (target: number) => {
         if (target === step) return;
-        if (draftCreate && target < 2) return;
         if (target < step || completed.includes(target - 1)) setStep(target);
     };
 
@@ -696,7 +708,28 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
         try {
             const siData = mapSaleInvoiceFormToCreateDTO(values, projectId, woBillingData?.woDetailId);
             siData.asDraft = saveAsDraft;
-            if (draftCreate) siData.items = [];
+            if (saveAsDraft && hasBoq) {
+                const mappedSrNos = new Set(siData.items.map((item) => Number(item.lineItemSrNo)));
+                for (const srNo of values.selectedLineSrNos) {
+                    if (mappedSrNos.has(Number(srNo))) continue;
+                    const boq = boqRows.find((row) => Number(row.srNo) === Number(srNo));
+                    if (!boq) continue;
+                    siData.items.push({
+                        lineItemSrNo: Number(srNo),
+                        purchaseOrderProductId: null,
+                        inventoryId: undefined,
+                        conversionFactor: 1,
+                        isBillable: true,
+                        itemDescription: boq.itemDescription || "BOQ Item",
+                        qty: Number(boq.quantity || 0),
+                        rate: Number(boq.rate || 0),
+                        gstRate: Number(boq.gstRate || 0),
+                        discountPercent: 0,
+                        unit: boq.unit || undefined,
+                        hsnSac: boq.hsnSac || undefined,
+                    });
+                }
+            }
             const result = isEdit
                 ? await updateSIMutation.mutateAsync({ id: saleInvoiceId!, ...siData })
                 : await createSIMutation.mutateAsync(siData);
@@ -744,20 +777,36 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
     };
 
     const handleFinalSubmit = () => {
-        if (editingDraft) {
+        if (!isEdit || editingDraft) {
             const strict = buildSaleInvoiceFormSchema(true).safeParse(form.getValues());
             if (!strict.success) {
                 applySchemaErrors(strict.error.issues, "Please fix the highlighted fields before submitting.");
                 toast.error("Map at least one PO or inventory item before submitting for review.");
-                setStep(1);
+                const firstKey = strict.error.issues[0]?.path?.[0];
+                if (firstKey === "items" || firstKey === "selectedLineSrNos") setStep(1);
+                else if (typeof firstKey === "string" && STEP_THREE_ERROR_KEYS.has(firstKey)) setStep(3);
+                else setStep(2);
                 return;
             }
         }
-        form.handleSubmit((values) => handleCreate(values, draftCreate), handleCreateError)();
+        form.handleSubmit((values) => handleCreate(values, false), handleCreateError)();
     };
 
     const handleSaveDraftClick = () => {
-        const parsed = buildSaleInvoiceFormSchema(false).safeParse(form.getValues());
+        const values = form.getValues();
+        const hasDraftSelection =
+            values.items.length > 0 ||
+            (hasBoq && values.selectedLineSrNos.length > 0);
+        if (!hasDraftSelection) {
+            toast.error(
+                hasBoq
+                    ? "Select at least one BOQ item or map an inventory item to save a draft."
+                    : "Map at least one inventory item to save a draft.",
+            );
+            setStep(1);
+            return;
+        }
+        const parsed = buildSaleInvoiceFormSchema(false).safeParse(values);
         if (!parsed.success) {
             applySchemaErrors(parsed.error.issues, "Please fill in all required details before saving the draft.");
             toast.error("Please fill in all required details before saving the draft.");
@@ -811,7 +860,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
         return calculations.lines.get(srNo)?.taxable ?? 0;
     };
 
-    const isLoading = isProjectLoading || isWoDataLoading || (!isEdit && !draftCreate && isItemCodeReadinessLoading);
+    const isLoading = isProjectLoading || isWoDataLoading || (!isEdit && isItemCodeReadinessLoading);
 
     if (isLoading) {
         return (
@@ -844,7 +893,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>{draftCreate ? "Create Draft Sale Invoice" : isEdit ? "Edit Sale Invoice" : "Request for Sale Invoice"}</CardTitle>
+                        <CardTitle>{isEdit ? "Edit Sale Invoice" : "Request for Sale Invoice"}</CardTitle>
                         {overview?.project?.projectName && (
                             <p className="text-sm text-muted-foreground mt-1">{overview.project.projectName}</p>
                         )}
@@ -2048,42 +2097,38 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = fals
                                 )}
                             </div>
                             <div className="flex items-center gap-3">
+                                {(!isEdit || editingDraft) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleSaveDraftClick}
+                                        disabled={createSIMutation.isPending || updateSIMutation.isPending}
+                                        className="min-w-[140px]"
+                                    >
+                                        Save Draft
+                                    </Button>
+                                )}
                                 {step < 3 ? (
                                     <Button type="button" onClick={goNext} className="min-w-[160px]">
                                         Continue
                                         <ArrowRight className="ml-2 h-4 w-4" />
                                     </Button>
                                 ) : (
-                                    <>
-                                        {!draftCreate && (!isEdit || editingDraft) && (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={handleSaveDraftClick}
-                                                disabled={createSIMutation.isPending || updateSIMutation.isPending}
-                                                className="min-w-[140px]"
-                                            >
-                                                Save Draft
-                                            </Button>
+                                    <Button
+                                        type="button"
+                                        onClick={handleFinalSubmit}
+                                        disabled={createSIMutation.isPending || updateSIMutation.isPending || readinessBlocked}
+                                        className="min-w-[200px]"
+                                    >
+                                        {(createSIMutation.isPending || updateSIMutation.isPending) && (
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                         )}
-                                        <Button
-                                            type="button"
-                                            onClick={handleFinalSubmit}
-                                            disabled={createSIMutation.isPending || updateSIMutation.isPending || readinessBlocked}
-                                            className="min-w-[200px]"
-                                        >
-                                            {(createSIMutation.isPending || updateSIMutation.isPending) && (
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            )}
-                                            {draftCreate
-                                                ? "Save Draft"
-                                                : editingDraft
-                                                  ? "Submit for Review"
-                                                  : isEdit
-                                                    ? "Update & Resubmit"
-                                                    : "Create Sale Invoice"}
-                                        </Button>
-                                    </>
+                                        {editingDraft
+                                            ? "Submit for Review"
+                                            : isEdit
+                                              ? "Update & Resubmit"
+                                              : "Create Sale Invoice"}
+                                    </Button>
                                 )}
                             </div>
                         </div>

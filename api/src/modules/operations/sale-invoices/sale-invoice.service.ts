@@ -918,6 +918,7 @@ export class SaleInvoiceService {
 
     async create(body: CreateSaleInvoiceDto, userId: number) {
         const projectId = body.projectId;
+        const isDraft = body.asDraft === true;
 
         const [project] = await this.db
             .select({ projectName: projects.projectName, tenderId: projects.tenderId })
@@ -985,7 +986,9 @@ export class SaleInvoiceService {
         for (const item of body.items) {
             const sourceKey = item.inventoryId != null
                 ? `inventory:${Number(item.inventoryId)}`
-                : `po:${Number(item.purchaseOrderProductId)}`;
+                : item.purchaseOrderProductId != null
+                  ? `po:${Number(item.purchaseOrderProductId)}`
+                  : `boq:${Number(item.lineItemSrNo)}`;
             if (seenSourceKeys.has(sourceKey)) {
                 throw new BadRequestException(
                     "The same inventory or PO item is mapped more than once - combine quantities into a single row",
@@ -1020,7 +1023,7 @@ export class SaleInvoiceService {
                 throw new BadRequestException("Inventory issue quantity must be greater than zero");
             }
             const available = Number(stock.remainingQty) - Number(stock.reservedQty);
-            if (inventoryQuantity > available + 0.0001) {
+            if (!isDraft && inventoryQuantity > available + 0.0001) {
                 throw new BadRequestException(
                     `Insufficient stock for "${stock.itemName}" — available ${available} ${stock.unit || ""}, requested ${inventoryQuantity}`,
                 );
@@ -1087,7 +1090,7 @@ export class SaleInvoiceService {
             }
 
             for (const item of enrichedItems) {
-                if (item.inventoryId != null) continue;
+                if (isDraft || item.inventoryId != null) continue;
                 const prod = poProductMap.get(Number(item.purchaseOrderProductId));
                 if (!prod || prod.projectId !== projectId || prod.poApproved !== true) {
                     throw new BadRequestException(
@@ -1100,7 +1103,7 @@ export class SaleInvoiceService {
         // Item code, HSN/SAC and unit are validated only against the WO Billing
         // BOQ. Missing PO item details are surfaced as non-blocking warnings in
         // getItemCodeReadiness(), not as create-time errors.
-        if (boqBySrNo.size > 0) {
+        if (!isDraft && boqBySrNo.size > 0) {
             const checkedSrNos = new Set<number>();
             for (const item of enrichedItems) {
                 if (checkedSrNos.has(item.lineItemSrNo)) continue;
@@ -1174,7 +1177,6 @@ export class SaleInvoiceService {
         const roundOff = Number(body.roundOff || 0);
         const grandTotal = totalPreGst + totalGst + freight + otherCharges + roundOff;
 
-        const isDraft = body.asDraft === true;
         const si = await this.db.transaction(async (tx) => {
             const [createdSi] = await tx
                 .insert(saleInvoices)
@@ -2499,6 +2501,7 @@ export class SaleInvoiceService {
         if (!existing) throw new NotFoundException("Sale invoice not found");
         const previousStatus = existing.status ?? "tl_pending";
         const isDraft = previousStatus === "draft";
+        const keepDraft = isDraft && body.asDraft === true;
         if (!isDraft && !["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(previousStatus)) {
             throw new BadRequestException("Only pending or rejected sale invoices can be edited");
         }
@@ -2553,7 +2556,9 @@ export class SaleInvoiceService {
             for (const item of body.items) {
                 const sourceKey = item.inventoryId != null
                     ? `inventory:${Number(item.inventoryId)}`
-                    : `po:${Number(item.purchaseOrderProductId)}`;
+                    : item.purchaseOrderProductId != null
+                      ? `po:${Number(item.purchaseOrderProductId)}`
+                      : `boq:${Number(item.lineItemSrNo)}`;
                 if (seenSourceKeys.has(sourceKey)) {
                     throw new BadRequestException(
                         "The same inventory or PO item is mapped more than once - combine quantities into a single row",
@@ -2642,12 +2647,44 @@ export class SaleInvoiceService {
                     }
                 }
                 for (const item of enrichedItems) {
-                    if (item.inventoryId != null) continue;
+                    if (keepDraft || item.inventoryId != null) continue;
                     const prod = poProductMap.get(Number(item.purchaseOrderProductId));
                     if (!prod || prod.projectId !== projectId || prod.poApproved !== true) {
                         throw new BadRequestException(
                             `Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`,
                         );
+                    }
+                }
+            }
+
+            if (!keepDraft) {
+                for (const item of enrichedItems) {
+                    if (item.inventoryId == null && item.purchaseOrderProductId == null) {
+                        throw new BadRequestException(
+                            `Item "${item.itemDescription || "unknown"}" must be mapped to inventory or an approved PO item before submitting`,
+                        );
+                    }
+                }
+                if (boqBySrNo.size > 0) {
+                    const checkedSrNos = new Set<number>();
+                    for (const item of enrichedItems) {
+                        if (checkedSrNos.has(item.lineItemSrNo)) continue;
+                        checkedSrNos.add(item.lineItemSrNo);
+                        const boqRow = boqBySrNo.get(item.lineItemSrNo);
+                        if (!boqRow) continue;
+                        const label = boqRow.itemDescription || item.itemDescription || "unknown";
+                        if (boqRow.inventoryItemId == null) {
+                            throw new BadRequestException(`WO BOQ item "${label}" is not linked to an Item Master item`);
+                        }
+                        if (!boqRow.itemCode?.trim()) {
+                            throw new BadRequestException(`WO BOQ item "${label}" does not have an item code selected`);
+                        }
+                        if (!boqRow.hsnSac?.trim()) {
+                            throw new BadRequestException(`WO BOQ item "${label}" does not have an HSN/SAC selected`);
+                        }
+                        if (!boqRow.unit?.trim()) {
+                            throw new BadRequestException(`WO BOQ item "${label}" does not have a unit selected`);
+                        }
                     }
                 }
             }
@@ -2783,7 +2820,6 @@ export class SaleInvoiceService {
             totalPreGst += item.taxableAmount;
             totalGst += item.gstAmount;
         }
-        const keepDraft = isDraft && body.asDraft === true;
         const nextStatus = keepDraft ? "draft" : "tl_pending";
         const shouldReserve = !keepDraft;
         const freight = Number((isDraft ? body.freight : existing.freight) ?? 0);
