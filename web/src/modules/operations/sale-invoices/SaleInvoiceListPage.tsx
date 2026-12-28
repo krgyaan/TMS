@@ -21,9 +21,10 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const SUBTABS: { key: SaleInvoiceTab; label: string }[] = [
+    { key: "draft", label: "Draft" },
     { key: "tlPending", label: "TL Pending" },
     { key: "accountsPending", label: "A/c Pending" },
-    { key: "draft", label: "Draft" },
+    { key: "approved", label: "Approved" },
     { key: "e_invoiced", label: "E-Invoiced" },
     { key: "rejected", label: "Rejected" },
     { key: "cancelled", label: "Cancelled" },
@@ -96,7 +97,7 @@ const SaleInvoiceListPage: React.FC = () => {
                 label: "Edit Invoice",
                 icon: <Pencil className="h-4 w-4" />,
                 onClick: (row) => openEdit(row),
-                visible: (row) => ["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(row.status),
+                visible: (row) => ["draft", "tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(row.status),
             },
         ];
 
@@ -105,6 +106,7 @@ const SaleInvoiceListPage: React.FC = () => {
                 label: "Review & Approve",
                 icon: <ShieldCheck className="h-4 w-4" />,
                 onClick: (row) => openApproval(row),
+                visible: (row) => row.status !== "draft",
             });
         }
 

@@ -44,7 +44,7 @@ export default function EInvoiceCard({ saleInvoiceId, invoiceStatus, canManage }
 
     const status = data?.status ?? "not_generated";
     const meta = STATUS_META[status];
-    const canGenerateInvoice = invoiceStatus === "draft" || invoiceStatus === "e_invoiced" || invoiceStatus === "cancelled";
+    const canGenerateInvoice = invoiceStatus === "approved" || invoiceStatus === "e_invoiced" || invoiceStatus === "cancelled";
     const isCancelled = status === "cancelled";
     const invoiceNumber = (invoice as { invoiceNumber?: string | null } | undefined)?.invoiceNumber || "";
 

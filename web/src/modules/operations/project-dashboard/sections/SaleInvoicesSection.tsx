@@ -67,20 +67,34 @@ export const SaleInvoicesSection: React.FC<SaleInvoicesSectionProps> = ({
                     title="Sale Invoices"
                     description={`${saleInvoices.length} invoice${saleInvoices.length !== 1 ? "s" : ""} found`}
                     actions={
-                        <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() =>
-                                navigate(
-                                    paths.operations.raiseSaleInvoiceForm(
-                                        projectId,
-                                    ),
-                                )
-                            }
-                        >
-                            <Plus className="mr-1.5 h-4 w-4" />
-                            Raise Sale Invoice
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    navigate(
+                                        `${paths.operations.raiseSaleInvoiceForm(projectId)}?draft=1`,
+                                    )
+                                }
+                            >
+                                <Plus className="mr-1.5 h-4 w-4" />
+                                Create Draft SI
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                    navigate(
+                                        paths.operations.raiseSaleInvoiceForm(
+                                            projectId,
+                                        ),
+                                    )
+                                }
+                            >
+                                <Plus className="mr-1.5 h-4 w-4" />
+                                Raise Sale Invoice
+                            </Button>
+                        </div>
                     }
                 />
             </CardHeader>

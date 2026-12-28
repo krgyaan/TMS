@@ -52,9 +52,10 @@ export const useCreateSaleInvoice = () => {
         mutationFn: (data: any) => saleInvoiceApi.createSaleInvoice(data),
         onSuccess: data => {
             queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-            // A new invoice starts in "tl_pending", which already counts toward
-            // the approved-PO invoiced quantity shown on the Summary Sheet.
-            invalidateSaleInvoiceInventory(queryClient, data);
+            // A draft Sale Invoice does not count toward approved-PO invoiced quantity until submitted.
+            if (data?.status !== "draft") {
+                invalidateSaleInvoiceInventory(queryClient, data);
+            }
         },
     });
 };

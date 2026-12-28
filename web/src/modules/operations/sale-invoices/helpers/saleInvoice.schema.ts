@@ -36,7 +36,8 @@ const saleInvoiceItemSchema = z.object({
     hsnSac: z.string().optional(),
 });
 
-export const saleInvoiceFormSchema = z
+export function buildSaleInvoiceFormSchema(requireItemMapping = true) {
+    return z
     .object({
         invoiceDate: z.string().min(1, "Invoice date is required"),
         selectedProjectManagerId: z.string().min(1, "Select a project manager").default(""),
@@ -44,10 +45,9 @@ export const saleInvoiceFormSchema = z
         projectManagerPhone: z.string().default(""),
         projectManagerEmail: z.string().default(""),
 
-        selectedLineSrNos: z
-            .array(z.number().int())
-            .min(1, "Select at least one WO Billing BOQ line item"),
-        items: z.array(saleInvoiceItemSchema).min(1, "Map at least one PO item to a line item"),
+        selectedLineSrNos: z.array(z.number().int()),
+
+        items: z.array(saleInvoiceItemSchema),
 
         selectedBillingAddressId: z.string().default(""),
         billingCustomerName: REQUIRED_NAME,
@@ -88,6 +88,21 @@ export const saleInvoiceFormSchema = z
         remarks: z.string().default(""),
     })
     .superRefine((values, ctx) => {
+        if (!requireItemMapping) return;
+        if (values.selectedLineSrNos.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["selectedLineSrNos"],
+                message: "Select at least one WO Billing BOQ line item",
+            });
+        }
+        if (values.items.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["items"],
+                message: "Map at least one PO item to a line item",
+            });
+        }
         const selected = new Set(values.selectedLineSrNos);
         const mappedCounts = new Map<number, number>();
         const seenProducts = new Set<number>();
@@ -120,6 +135,9 @@ export const saleInvoiceFormSchema = z
             });
         }
     });
+}
+
+export const saleInvoiceFormSchema = buildSaleInvoiceFormSchema(true);
 
 export type SaleInvoiceFormValues = z.infer<typeof saleInvoiceFormSchema>;
 export type SaleInvoiceItemForm = z.infer<typeof saleInvoiceItemSchema>;

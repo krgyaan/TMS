@@ -36,7 +36,7 @@ import { WoAddressDialog, type WoAddressPayload } from "./components/WoAddressDi
 import { WoContactDialog, type WoContactFormPayload } from "./components/WoContactDialog";
 import { calculateSaleInvoice } from "./helpers/saleInvoice.calculations";
 import { formatCurrency, formatDateForInput, mapSaleInvoiceFormToCreateDTO } from "./helpers/saleInvoice.mapper";
-import { saleInvoiceFormSchema, stepOneFields, stepTwoFields, type SaleInvoiceFormValues } from "./helpers/saleInvoice.schema";
+import { buildSaleInvoiceFormSchema, stepOneFields, stepTwoFields, type SaleInvoiceFormValues } from "./helpers/saleInvoice.schema";
 import type { ProjectInventoryItem } from "./helpers/saleInvoice.types";
 
 const STEPS = [
@@ -219,15 +219,20 @@ const FormSkeleton = () => (
 export interface SaleInvoiceFormProps {
     mode?: "create" | "edit";
     saleInvoice?: any;
+    draftMode?: boolean;
 }
 
-const EDITABLE_STATUSES = ["tl_pending", "accounts_pending", "rejected", "changes_requested"];
+const EDITABLE_STATUSES = ["draft", "tl_pending", "accounts_pending", "rejected", "changes_requested"];
 
-export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFormProps) {
+export function SaleInvoiceForm({ mode = "create", saleInvoice, draftMode = false }: SaleInvoiceFormProps) {
     const navigate = useNavigate();
     const { projectId: projectIdParam } = useParams<{ projectId: string }>();
     const existingInvoice = saleInvoice;
     const isEdit = mode === "edit" && Boolean(existingInvoice);
+    const draftCreate = mode === "create" && draftMode;
+    const editingDraft = isEdit && existingInvoice?.status === "draft";
+    const itemMappingLocked = isEdit && !editingDraft;
+    const requireItemMapping = !draftCreate && !editingDraft;
     const saleInvoiceId = existingInvoice?.id != null ? Number(existingInvoice.id) : undefined;
     const projectId = isEdit ? Number(existingInvoice?.projectId ?? 0) : Number(projectIdParam);
 
@@ -248,8 +253,8 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
     const addWoAddressMutation = useAddWoAddress();
     const createTransporterMutation = useCreateTransporter();
 
-    const [step, setStep] = useState(1);
-    const [completed, setCompleted] = useState<number[]>([]);
+    const [step, setStep] = useState(draftCreate ? 2 : 1);
+    const [completed, setCompleted] = useState<number[]>(draftCreate ? [1] : []);
     const [woAddrDialog, setWoAddrDialog] = useState<"billing" | "shipping" | null>(null);
     const [isTransporterDialogOpen, setIsTransporterDialogOpen] = useState(false);
     const [contactDialogSide, setContactDialogSide] = useState<"billing" | "shipping" | null>(null);
@@ -259,8 +264,13 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
     const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
     const [qtyInputVersion, setQtyInputVersion] = useState<Record<number, number>>({});
 
+    const formSchema = useMemo(
+        () => buildSaleInvoiceFormSchema(requireItemMapping),
+        [requireItemMapping],
+    );
+
     const form = useForm<SaleInvoiceFormValues>({
-        resolver: zodResolver(saleInvoiceFormSchema) as any,
+        resolver: zodResolver(formSchema) as any,
         defaultValues: defaultFormValues,
         mode: "onChange",
     });
@@ -325,7 +335,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
             projectManagerName: si.projectManagerName || "",
             projectManagerPhone: si.projectManagerPhone || "",
             projectManagerEmail: si.projectManagerEmail || "",
-            selectedLineSrNos: selectedSrNos.length > 0 ? selectedSrNos : [0],
+            selectedLineSrNos: selectedSrNos.length > 0 ? selectedSrNos : (editingDraft ? [] : [0]),
             billingCustomerName: si.billingCustomerName || "",
             billingAddress: si.billingAddress || "",
             billingGst: si.billingGst || "",
@@ -360,7 +370,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
             remarks: si.remarks || "",
             items: invoiceItems,
         });
-    }, [isEdit, existingInvoice, activeTeamMembers, inventoryData, woBillingData, form]);
+    }, [isEdit, existingInvoice, activeTeamMembers, inventoryData, woBillingData, editingDraft, form]);
 
     const hasBoq = (woBillingData?.billingBoq?.length ?? 0) > 0;
     const boqRows = woBillingData?.billingBoq ?? [];
@@ -529,9 +539,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         window.scrollTo({ top: 0 });
     }, [step]);
 
-    const readinessBlocked = !isEdit && Boolean(itemCodeReadiness && itemCodeReadiness.missingBoqItems.length > 0);
+    const readinessBlocked = !isEdit && !draftCreate && Boolean(itemCodeReadiness && itemCodeReadiness.missingBoqItems.length > 0);
     const hasPoReadinessWarnings = Boolean(itemCodeReadiness && itemCodeReadiness.missingPoItems.length > 0);
-    const showReadinessBanner = !isEdit && Boolean(itemCodeReadiness && (readinessBlocked || hasPoReadinessWarnings));
+    const showReadinessBanner = !isEdit && !draftCreate && Boolean(itemCodeReadiness && (readinessBlocked || hasPoReadinessWarnings));
     const formErrors = form.formState.errors as any;
     const selectedLinesError = formErrors?.selectedLineSrNos?.message as string | undefined;
     const itemsRootError = formErrors?.items?.message as string | undefined;
@@ -618,10 +628,11 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         }
     };
 
-    const goBack = () => setStep((s) => Math.max(1, s - 1));
+    const goBack = () => setStep((s) => (draftCreate ? Math.max(2, s - 1) : Math.max(1, s - 1)));
 
     const goToStep = (target: number) => {
         if (target === step) return;
+        if (draftCreate && target < 2) return;
         if (target < step || completed.includes(target - 1)) setStep(target);
     };
 
@@ -676,9 +687,16 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         }
     };
 
-    const handleCreate = async (values: SaleInvoiceFormValues) => {
+    const handleCreate = async (values: SaleInvoiceFormValues, saveAsDraft: boolean) => {
+        if (!saveAsDraft && editingDraft && values.items.length === 0) {
+            toast.error("Map at least one PO or inventory item before submitting for review.");
+            setStep(1);
+            return;
+        }
         try {
             const siData = mapSaleInvoiceFormToCreateDTO(values, projectId, woBillingData?.woDetailId);
+            siData.asDraft = saveAsDraft;
+            if (draftCreate) siData.items = [];
             const result = isEdit
                 ? await updateSIMutation.mutateAsync({ id: saleInvoiceId!, ...siData })
                 : await createSIMutation.mutateAsync(siData);
@@ -688,9 +706,11 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                 return;
             }
             toast.success(
-                isEdit
-                    ? `Sale Invoice #${result.invoiceNumber} updated and resubmitted for TL review.`
-                    : `Sale Invoice #${result.invoiceNumber} request created with a PDF version.`,
+                saveAsDraft
+                    ? `Sale Invoice #${result.invoiceNumber} saved as Draft.`
+                    : isEdit
+                      ? `Sale Invoice #${result.invoiceNumber} updated and resubmitted for TL review.`
+                      : `Sale Invoice #${result.invoiceNumber} request created with a PDF version.`,
             );
             navigate(isEdit ? paths.operations.viewSaleInvoice(result.id) : paths.operations.saleInvoices);
         } catch (error: any) {
@@ -712,8 +732,38 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         toast.error("Some fields need attention. Taking you back to fix them.");
     };
 
+    const applySchemaErrors = (issues: Array<{ path: (string | number | symbol)[]; message: string }>, fallback: string) => {
+        let applied = false;
+        for (const issue of issues) {
+            const path = issue.path.join(".");
+            if (!path) continue;
+            form.setError(path as any, { type: "manual", message: issue.message });
+            applied = true;
+        }
+        if (!applied) toast.error(fallback);
+    };
+
     const handleFinalSubmit = () => {
-        form.handleSubmit(handleCreate, handleCreateError)();
+        if (editingDraft) {
+            const strict = buildSaleInvoiceFormSchema(true).safeParse(form.getValues());
+            if (!strict.success) {
+                applySchemaErrors(strict.error.issues, "Please fix the highlighted fields before submitting.");
+                toast.error("Map at least one PO or inventory item before submitting for review.");
+                setStep(1);
+                return;
+            }
+        }
+        form.handleSubmit((values) => handleCreate(values, draftCreate), handleCreateError)();
+    };
+
+    const handleSaveDraftClick = () => {
+        const parsed = buildSaleInvoiceFormSchema(false).safeParse(form.getValues());
+        if (!parsed.success) {
+            applySchemaErrors(parsed.error.issues, "Please fill in all required details before saving the draft.");
+            toast.error("Please fill in all required details before saving the draft.");
+            return;
+        }
+        void handleCreate(parsed.data as SaleInvoiceFormValues, true);
     };
 
     const onFormSubmit = (e: FormEvent) => {
@@ -761,7 +811,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         return calculations.lines.get(srNo)?.taxable ?? 0;
     };
 
-    const isLoading = isProjectLoading || isWoDataLoading || (!isEdit && isItemCodeReadinessLoading);
+    const isLoading = isProjectLoading || isWoDataLoading || (!isEdit && !draftCreate && isItemCodeReadinessLoading);
 
     if (isLoading) {
         return (
@@ -794,7 +844,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>{isEdit ? "Edit Sale Invoice" : "Request for Sale Invoice"}</CardTitle>
+                        <CardTitle>{draftCreate ? "Create Draft Sale Invoice" : isEdit ? "Edit Sale Invoice" : "Request for Sale Invoice"}</CardTitle>
                         {overview?.project?.projectName && (
                             <p className="text-sm text-muted-foreground mt-1">{overview.project.projectName}</p>
                         )}
@@ -907,9 +957,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                 <TableCell>
                                                                     <Checkbox
                                                                         checked={checked}
-                                                                        disabled={isEdit}
+                                                                        disabled={itemMappingLocked}
                                                                         onCheckedChange={(v) => {
-                                                                            if (!isEdit) toggleLine(b.srNo, v === true);
+                                                                            if (!itemMappingLocked) toggleLine(b.srNo, v === true);
                                                                         }}
                                                                     />
                                                                 </TableCell>
@@ -961,7 +1011,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                             </h5>
                                             
                                             {/* Inventory Item List for choose to invoice */}
-                                            {!isEdit && (
+                                            {!itemMappingLocked && (
                                                 <div className="space-y-1.5">
                                                     <label className="text-sm font-medium">Add PO inventory item</label>
                                                     <InventoryItemCombobox
@@ -1262,7 +1312,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                               : "-"}
                                                                     </TableCell>
                                                                     <TableCell className="p-1 align-top pt-2">
-                                                                        {!isEdit && (
+                                                                        {!itemMappingLocked && (
                                                                             <Button
                                                                                 type="button"
                                                                                 variant="ghost"
@@ -1903,7 +1953,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                         min={0}
                                                         step={0.01}
                                                         placeholder="0"
-                                                        disabled={isEdit}
+                                                        disabled={itemMappingLocked}
                                                         className="text-right"
                                                     />
                                                 )}
@@ -1916,7 +1966,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                         min={0}
                                                         step={0.01}
                                                         placeholder="0"
-                                                        disabled={isEdit}
+                                                        disabled={itemMappingLocked}
                                                         className="text-right"
                                                     />
                                                 )}
@@ -1928,7 +1978,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                         onChange={field.onChange}
                                                         step={0.01}
                                                         placeholder="0"
-                                                        disabled={isEdit}
+                                                        disabled={itemMappingLocked}
                                                         className="text-right"
                                                     />
                                                 )}
@@ -1936,7 +1986,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                         </div>
                                         <FieldWrapper control={form.control} name="remarks" label="Remarks">
                                             {(field) => (
-                                                <Textarea {...field} placeholder="Any additional notes..." rows={3} disabled={isEdit} />
+                                                <Textarea {...field} placeholder="Any additional notes..." rows={3} disabled={itemMappingLocked} />
                                             )}
                                         </FieldWrapper>
                                     </div>
@@ -2004,17 +2054,36 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                         <ArrowRight className="ml-2 h-4 w-4" />
                                     </Button>
                                 ) : (
-                                    <Button
-                                        type="button"
-                                        onClick={handleFinalSubmit}
-                                        disabled={createSIMutation.isPending || updateSIMutation.isPending || readinessBlocked}
-                                        className="min-w-[200px]"
-                                    >
-                                        {(createSIMutation.isPending || updateSIMutation.isPending) && (
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <>
+                                        {!draftCreate && (!isEdit || editingDraft) && (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={handleSaveDraftClick}
+                                                disabled={createSIMutation.isPending || updateSIMutation.isPending}
+                                                className="min-w-[140px]"
+                                            >
+                                                Save Draft
+                                            </Button>
                                         )}
-                                        {isEdit ? "Update & Resubmit" : "Create Sale Invoice"}
-                                    </Button>
+                                        <Button
+                                            type="button"
+                                            onClick={handleFinalSubmit}
+                                            disabled={createSIMutation.isPending || updateSIMutation.isPending || readinessBlocked}
+                                            className="min-w-[200px]"
+                                        >
+                                            {(createSIMutation.isPending || updateSIMutation.isPending) && (
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            )}
+                                            {draftCreate
+                                                ? "Save Draft"
+                                                : editingDraft
+                                                  ? "Submit for Review"
+                                                  : isEdit
+                                                    ? "Update & Resubmit"
+                                                    : "Create Sale Invoice"}
+                                        </Button>
+                                    </>
                                 )}
                             </div>
                         </div>
