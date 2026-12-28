@@ -189,7 +189,7 @@ const DataTable = <T extends Record<string, any>>({
             <div className="relative w-full">
 
                 {loading && (
-                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 )}

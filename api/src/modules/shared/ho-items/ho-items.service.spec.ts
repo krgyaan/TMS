@@ -590,6 +590,7 @@ describe("HoItemsService & DTOs", () => {
 
             const res = await service.recordInBatch(
                 {
+                    proof: "ho-in-out-proof/batch-invoice.pdf",
                     items: [
                         { inventoryItemId: 77, qty: 10, amount: 1200, make: "Finolex", model: "S25" },
                         { inventoryItemId: 88, qty: 5, amount: 2500 },
@@ -600,6 +601,8 @@ describe("HoItemsService & DTOs", () => {
 
             expect(res).toEqual({ count: 2, hoItemIds: [205, 206] });
             expect(insertedLedgerEntries).toHaveLength(2);
+            expect(insertedLedgerEntries[0]).toMatchObject({ proof: "ho-in-out-proof/batch-invoice.pdf" });
+            expect(insertedLedgerEntries[1]).toMatchObject({ proof: "ho-in-out-proof/batch-invoice.pdf" });
             expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
             expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -713,6 +716,7 @@ describe("HoItemsService & DTOs", () => {
                     itemCodeLabel: "HO-LOCAL-461",
                     itemName: "Split AC",
                     itemDescription: "Split AC",
+                    uom: "Nos",
                     warehouse: "HO",
                     make: "Carrier",
                     model: "CAI24XD5R36WO",
@@ -732,6 +736,7 @@ describe("HoItemsService & DTOs", () => {
                     itemCodeLabel: "HO-LOCAL-461",
                     itemName: "Split AC",
                     itemDescription: "Split AC",
+                    uom: "Nos",
                     warehouse: "HO",
                     make: null,
                     model: null,
@@ -751,6 +756,7 @@ describe("HoItemsService & DTOs", () => {
                     itemCodeLabel: "HO-LOCAL-461",
                     itemName: "Split AC",
                     itemDescription: "Split AC",
+                    uom: "Nos",
                     warehouse: "HO",
                     make: "Carrier",
                     model: "CAI24XD5R36WO",
@@ -762,7 +768,7 @@ describe("HoItemsService & DTOs", () => {
                 },
             ]);
 
-            const res = await service.findTodayMovements({ page: 1, limit: 50, groupBy: "item" });
+            const res = await service.findTodayMovements({ page: 1, limit: 50, date: "2026-12-28", groupBy: "item" });
 
             expect(res.summary).toEqual({
                 totalInQty: 12,
@@ -775,6 +781,7 @@ describe("HoItemsService & DTOs", () => {
             expect(res.groupedData?.[0]).toMatchObject({
                 hoItemId: 57,
                 itemCodeLabel: "HO-LOCAL-461",
+                uom: "Nos",
                 warehouse: "HO",
                 totalInQty: 12,
                 totalOutQty: 42,

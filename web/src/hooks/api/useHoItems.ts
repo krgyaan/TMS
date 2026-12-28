@@ -148,6 +148,7 @@ export const useHoTodayMovements = (
         type?: HoMovementType;
         warehouse?: HoWarehouse;
         search?: string;
+        date?: string;
         groupBy?: HoTodayGroupBy;
     } = { page: 1, limit: 50, groupBy: "item" },
 ) => {
@@ -158,6 +159,7 @@ export const useHoTodayMovements = (
         ...(params.type ? { type: params.type } : {}),
         ...(params.warehouse ? { warehouse: params.warehouse } : {}),
         ...(params.search ? { search: params.search } : {}),
+        ...(params.date ? { date: params.date } : {}),
     };
 
     return useQuery<HoTodayMovementsResult>({
@@ -174,7 +176,8 @@ export const useHoTodayMovements = (
                 prevFilters?.groupBy !== queryParams.groupBy ||
                 prevFilters?.type !== queryParams.type ||
                 prevFilters?.warehouse !== queryParams.warehouse ||
-                prevFilters?.search !== queryParams.search
+                prevFilters?.search !== queryParams.search ||
+                prevFilters?.date !== queryParams.date
             ) {
                 return undefined;
             }

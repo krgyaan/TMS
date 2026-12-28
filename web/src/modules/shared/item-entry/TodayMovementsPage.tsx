@@ -18,11 +18,25 @@ import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { formatDateTime } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useHoTodayMovements } from "@/hooks/api/useHoItems";
-import { HO_WAREHOUSE_LABELS, getHoWarehouseLabel } from "./helpers/itemEntry.schema";
+import { cn } from "@/lib/utils";
+import { HO_WAREHOUSE_LABELS, formatQtyWithUnit, getHoWarehouseLabel } from "./helpers/itemEntry.schema";
 import type { HoMovementType, HoTodayItemGroupRow, HoWarehouse } from "./helpers/itemEntry.types";
 
 type TypeFilterTab = "all" | HoMovementType;
 type WarehouseFilterTab = "all" | HoWarehouse;
+
+const getTodayIstDate = (): string => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(new Date());
+    const year = parts.find(p => p.type === "year")?.value ?? "2026";
+    const month = parts.find(p => p.type === "month")?.value ?? "01";
+    const day = parts.find(p => p.type === "day")?.value ?? "01";
+    return `${year}-${month}-${day}`;
+};
 
 const formatQty = (val: number | null | undefined) => {
     if (val === null || val === undefined) return "0";
@@ -30,12 +44,19 @@ const formatQty = (val: number | null | undefined) => {
 };
 
 const TodayMovementsPage = () => {
+    const todayIst = useMemo(() => getTodayIstDate(), []);
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
+    const [selectedDate, setSelectedDate] = useState(todayIst);
     const [typeTab, setTypeTab] = useState<TypeFilterTab>("all");
     const [warehouseTab, setWarehouseTab] = useState<WarehouseFilterTab>("all");
     const [search, setSearch] = useState("");
     const [detailItem, setDetailItem] = useState<HoTodayItemGroupRow | null>(null);
     const debouncedSearch = useDebouncedSearch(search, 300);
+
+    const handleDateChange = useCallback((nextDate: string) => {
+        setSelectedDate(nextDate || todayIst);
+        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
+    }, [todayIst]);
 
     const handleTypeTabChange = useCallback((val: string) => {
         setTypeTab(val as TypeFilterTab);
@@ -66,6 +87,7 @@ const TodayMovementsPage = () => {
         page: pagination.pageIndex + 1,
         limit: pagination.pageSize,
         groupBy: "item",
+        date: selectedDate,
         type: typeTab === "all" ? undefined : typeTab,
         warehouse: warehouseTab === "all" ? undefined : warehouseTab,
         search: debouncedSearch || undefined,
@@ -147,36 +169,39 @@ const TodayMovementsPage = () => {
                 field: "totalInQty",
                 colId: "totalInQty",
                 headerName: "Total IN",
-                width: 105,
-                minWidth: 90,
+                width: 120,
+                minWidth: 100,
                 sortable: true,
                 filter: false,
                 cellClass: "flex items-center font-semibold text-emerald-600 dark:text-emerald-400",
-                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) => formatQty(params.value),
+                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) =>
+                    formatQtyWithUnit(params.value, params.data?.uom),
             },
             {
                 field: "totalOutQty",
                 colId: "totalOutQty",
                 headerName: "Total OUT",
-                width: 105,
-                minWidth: 90,
+                width: 120,
+                minWidth: 100,
                 sortable: true,
                 filter: false,
                 cellClass: "flex items-center font-semibold text-amber-600 dark:text-amber-400",
-                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) => formatQty(params.value),
+                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) =>
+                    formatQtyWithUnit(params.value, params.data?.uom),
             },
             {
                 field: "netQty",
                 colId: "netQty",
                 headerName: "Net",
-                width: 95,
-                minWidth: 80,
+                width: 115,
+                minWidth: 95,
                 sortable: true,
                 filter: false,
                 cellClass: "flex items-center font-medium",
                 valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) => {
                     const val = params.value ?? 0;
-                    return val > 0 ? `+${formatQty(val)}` : formatQty(val);
+                    const text = formatQtyWithUnit(val, params.data?.uom);
+                    return val > 0 ? `+${text}` : text;
                 },
             },
             {
@@ -252,9 +277,9 @@ const TodayMovementsPage = () => {
             },
             {
                 colId: "details",
-                headerName: "Entries",
-                width: 95,
-                minWidth: 85,
+                headerName: "View",
+                width: 72,
+                minWidth: 68,
                 sortable: false,
                 filter: false,
                 pinned: "right",
@@ -263,16 +288,30 @@ const TodayMovementsPage = () => {
                     const row = params.data;
                     if (!row) return null;
                     return (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={() => setDetailItem(row)}
-                        >
-                            <Eye className="mr-1 h-3.5 w-3.5" />
-                            View
-                        </Button>
+                        <TooltipProvider delayDuration={100}>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <button
+                                        type="button"
+                                        aria-label="View Entries"
+                                        onClick={e => {
+                                            e.stopPropagation();
+                                            setDetailItem(row);
+                                        }}
+                                        className={cn(
+                                            "inline-flex items-center justify-center h-7 w-7 rounded transition-colors",
+                                            "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                                            "text-muted-foreground hover:bg-muted hover:text-foreground",
+                                        )}
+                                    >
+                                        <Eye className="h-4 w-4" />
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="text-xs font-medium">
+                                    View Entries
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
                     );
                 },
             },
@@ -338,7 +377,7 @@ const TodayMovementsPage = () => {
                             </Badge>
                         </CardTitle>
                         <CardDescription>
-                            Item-wise stock IN and OUT summary for today (IST) across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
+                            Item-wise stock IN and OUT summary for {selectedDate === todayIst ? "today" : selectedDate} (IST) across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -396,15 +435,25 @@ const TodayMovementsPage = () => {
                             </Tabs>
                         </div>
 
-                        <div className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-sm">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:flex-1 sm:justify-end">
                             <Input
-                                type="text"
-                                placeholder="Search code, description, remark, user..."
-                                value={search}
-                                onChange={e => handleSearchChange(e.target.value)}
-                                className="pl-8"
+                                type="date"
+                                aria-label="Filter by date"
+                                value={selectedDate}
+                                max={todayIst}
+                                onChange={e => handleDateChange(e.target.value)}
+                                className="w-[155px] shrink-0"
                             />
+                            <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    type="text"
+                                    placeholder="Search code, description, remark, user..."
+                                    value={search}
+                                    onChange={e => handleSearchChange(e.target.value)}
+                                    className="pl-8"
+                                />
+                            </div>
                         </div>
                     </div>
 
@@ -459,13 +508,16 @@ const TodayMovementsPage = () => {
                         </DialogTitle>
                         <DialogDescription className="flex flex-wrap items-center gap-3 pt-1">
                             <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                                Total IN: {formatQty(detailItem?.totalInQty)}
+                                Total IN: {formatQtyWithUnit(detailItem?.totalInQty, detailItem?.uom)}
                             </span>
                             <span className="text-amber-600 dark:text-amber-400 font-medium">
-                                Total OUT: {formatQty(detailItem?.totalOutQty)}
+                                Total OUT: {formatQtyWithUnit(detailItem?.totalOutQty, detailItem?.uom)}
                             </span>
                             <span className="font-medium">
-                                Net: {detailItem && detailItem.netQty > 0 ? `+${formatQty(detailItem.netQty)}` : formatQty(detailItem?.netQty)}
+                                Net:{" "}
+                                {detailItem && detailItem.netQty > 0
+                                    ? `+${formatQtyWithUnit(detailItem.netQty, detailItem.uom)}`
+                                    : formatQtyWithUnit(detailItem?.netQty, detailItem?.uom)}
                             </span>
                         </DialogDescription>
                     </DialogHeader>
@@ -507,7 +559,7 @@ const TodayMovementsPage = () => {
                                     )}
                                 </div>
                                 <div className="text-right shrink-0">
-                                    <div className="text-sm font-semibold">{formatQty(m.qty)}</div>
+                                    <div className="text-sm font-semibold">{formatQtyWithUnit(m.qty, m.uom ?? detailItem?.uom)}</div>
                                     <div className="text-xs text-muted-foreground">{formatINR(Number(m.price ?? 0))}</div>
                                 </div>
                             </div>

@@ -6,6 +6,7 @@ export interface HoItemRow {
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
+    uom: string | null;
     warehouse: HoWarehouse;
     projectId: number | null;
     projectName: string | null;
@@ -50,6 +51,7 @@ export interface CreateHoInPayload {
 }
 
 export interface CreateHoInBatchPayload {
+    proof?: string | null;
     items: CreateHoInPayload[];
 }
 
@@ -81,6 +83,7 @@ export interface HoTodayMovementRow {
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
+    uom: string | null;
     warehouse: HoWarehouse;
     make: string | null;
     model: string | null;
@@ -99,6 +102,7 @@ export interface HoTodayItemGroupRow {
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
+    uom: string | null;
     warehouse: HoWarehouse;
     totalInQty: number;
     totalOutQty: number;
@@ -126,6 +130,7 @@ export interface HoTodayMovementsParams {
     type?: HoMovementType;
     warehouse?: HoWarehouse;
     search?: string;
+    date?: string;
     groupBy?: HoTodayGroupBy;
 }
 

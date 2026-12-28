@@ -62,6 +62,7 @@ class HoItemsApiService extends BaseApiService {
         if (params?.type) searchParams.set("type", params.type);
         if (params?.warehouse) searchParams.set("warehouse", params.warehouse);
         if (params?.search) searchParams.set("search", params.search);
+        if (params?.date) searchParams.set("date", params.date);
         if (params?.groupBy) searchParams.set("groupBy", params.groupBy);
 
         const qs = searchParams.toString();

@@ -10,6 +10,13 @@ export function getHoWarehouseLabel(warehouse: HoWarehouse): string {
     return HO_WAREHOUSE_LABELS[warehouse];
 }
 
+export function formatQtyWithUnit(qty: number | null | undefined, uom?: string | null): string {
+    if (qty === null || qty === undefined) return "—";
+    const formatted = Number(qty).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    const unit = uom?.trim();
+    return unit ? `${formatted} ${unit}` : formatted;
+}
+
 export const HO_WAREHOUSE_OPTIONS = [
     { id: "HO", name: HO_WAREHOUSE_LABELS.HO },
     { id: "Project", name: HO_WAREHOUSE_LABELS.Project },
@@ -90,6 +97,7 @@ export const hoInRowSchema = z
     .object({
         inventoryItemId: z.number().int().positive().nullable(),
         itemLabel: z.string().optional(),
+        uom: z.string().optional(),
         qty: z.number().nullable(),
         amount: z.number().nullable(),
         make: z.string().trim().max(255, "Make must be at most 255 characters").optional(),
@@ -133,6 +141,7 @@ export const hoInRowSchema = z
     });
 
 export const hoInFormSchema = z.object({
+    proof: z.string().trim().max(1000).optional(),
     items: z.array(hoInRowSchema).min(1, "At least one item is required"),
 });
 

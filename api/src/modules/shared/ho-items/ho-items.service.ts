@@ -24,6 +24,7 @@ export interface HoItemRow {
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
+    uom: string | null;
     warehouse: HoWarehouse;
     projectId: number | null;
     projectName: string | null;
@@ -56,6 +57,7 @@ export interface HoTodayMovementRow {
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
+    uom: string | null;
     warehouse: HoWarehouse;
     make: string | null;
     model: string | null;
@@ -72,6 +74,7 @@ export interface HoTodayItemGroupRow {
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
+    uom: string | null;
     warehouse: HoWarehouse;
     totalInQty: number;
     totalOutQty: number;
@@ -109,6 +112,7 @@ type RawJoinedRow = {
     itemCodeLabel: string | null;
     itemName: string | null;
     itemDescription: string;
+    uom?: string | null;
     warehouse: string;
     projectId: number | null;
     projectName: string | null;
@@ -169,6 +173,7 @@ export class HoItemsService {
             itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
             itemName: row.itemName ?? null,
             itemDescription: row.itemDescription,
+            uom: row.uom ?? null,
             warehouse: row.warehouse === "Project" ? "Project" : "HO",
             projectId: row.projectId !== null ? Number(row.projectId) : null,
             projectName: row.projectName ?? null,
@@ -182,12 +187,13 @@ export class HoItemsService {
         };
     }
 
-    private async assertInventoryItemExists(itemId: number): Promise<{ id: number; itemCode: string; itemName: string }> {
+    private async assertInventoryItemExists(itemId: number): Promise<{ id: number; itemCode: string; itemName: string; unit: string }> {
         const [item] = await this.db
             .select({
                 id: inventoryItems.id,
                 itemCode: inventoryItems.itemCode,
                 itemName: inventoryItems.itemName,
+                unit: inventoryItems.unit,
             })
             .from(inventoryItems)
             .where(and(eq(inventoryItems.id, itemId), isNull(inventoryItems.deletedAt)))
@@ -295,6 +301,7 @@ export class HoItemsService {
                     itemCodeLabel: inventoryItems.itemCode,
                     itemName: inventoryItems.itemName,
                     itemDescription: hoItem.itemDescription,
+                    uom: inventoryItems.unit,
                     warehouse: hoItem.warehouse,
                     projectId: hoItem.projectId,
                     projectName: projects.projectName,
@@ -335,10 +342,14 @@ export class HoItemsService {
         const offset = (page - 1) * limit;
         const search = filters.search?.trim();
 
-        const istStartOfToday = sql`date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
-        const istStartOfTomorrow = sql`(date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') + INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata'`;
+        const startOfDay = filters.date
+            ? new Date(`${filters.date}T00:00:00+05:30`)
+            : sql`date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
+        const startOfNextDay = filters.date
+            ? new Date(new Date(`${filters.date}T00:00:00+05:30`).getTime() + 24 * 60 * 60 * 1000)
+            : sql`(date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') + INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata'`;
 
-        const conditions: SQL[] = [gte(hoInOut.createdAt, istStartOfToday), lt(hoInOut.createdAt, istStartOfTomorrow)];
+        const conditions: SQL[] = [gte(hoInOut.createdAt, startOfDay), lt(hoInOut.createdAt, startOfNextDay)];
 
         if (filters.type) {
             conditions.push(eq(hoInOut.movementType, filters.type));
@@ -387,6 +398,7 @@ export class HoItemsService {
                     itemCodeLabel: inventoryItems.itemCode,
                     itemName: inventoryItems.itemName,
                     itemDescription: hoItem.itemDescription,
+                    uom: inventoryItems.unit,
                     warehouse: hoItem.warehouse,
                     make: hoInOut.make,
                     model: hoInOut.model,
@@ -414,6 +426,7 @@ export class HoItemsService {
                     itemCodeLabel: string;
                     itemName: string | null;
                     itemDescription: string;
+                    uom: string | null;
                     warehouse: HoWarehouse;
                     inUnits: number;
                     outUnits: number;
@@ -438,6 +451,7 @@ export class HoItemsService {
                     itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
                     itemName: row.itemName ?? null,
                     itemDescription: row.itemDescription,
+                    uom: row.uom ?? null,
                     warehouse: row.warehouse === "Project" ? "Project" : "HO",
                     make: row.make ?? null,
                     model: row.model ?? null,
@@ -459,6 +473,7 @@ export class HoItemsService {
                         itemCodeLabel: movement.itemCodeLabel,
                         itemName: movement.itemName,
                         itemDescription: movement.itemDescription,
+                        uom: movement.uom,
                         warehouse: movement.warehouse,
                         inUnits: 0,
                         outUnits: 0,
@@ -507,6 +522,7 @@ export class HoItemsService {
                     itemCodeLabel: g.itemCodeLabel,
                     itemName: g.itemName,
                     itemDescription: g.itemDescription,
+                    uom: g.uom,
                     warehouse: g.warehouse,
                     totalInQty: g.inUnits / 100,
                     totalOutQty: g.outUnits / 100,
@@ -565,6 +581,7 @@ export class HoItemsService {
                     itemCodeLabel: inventoryItems.itemCode,
                     itemName: inventoryItems.itemName,
                     itemDescription: hoItem.itemDescription,
+                    uom: inventoryItems.unit,
                     warehouse: hoItem.warehouse,
                     make: hoInOut.make,
                     model: hoInOut.model,
@@ -598,6 +615,7 @@ export class HoItemsService {
                 itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
                 itemName: row.itemName ?? null,
                 itemDescription: row.itemDescription,
+                uom: row.uom ?? null,
                 warehouse: row.warehouse === "Project" ? "Project" : "HO",
                 make: row.make ?? null,
                 model: row.model ?? null,
@@ -630,6 +648,7 @@ export class HoItemsService {
                 itemCodeLabel: inventoryItems.itemCode,
                 itemName: inventoryItems.itemName,
                 itemDescription: hoItem.itemDescription,
+                uom: inventoryItems.unit,
                 warehouse: hoItem.warehouse,
                 projectId: hoItem.projectId,
                 projectName: projects.projectName,
@@ -718,6 +737,7 @@ export class HoItemsService {
             qty: formattedQty,
             itemCodeLabel: itemMeta.itemCode,
             itemName: itemMeta.itemName,
+            uom: itemMeta.unit,
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });
@@ -726,10 +746,11 @@ export class HoItemsService {
     async update(id: number, dto: UpdateHoItemDto, userId: number | null = null): Promise<HoItemRow> {
         const existing = await this.findById(id);
 
-        let itemMeta: { id: number; itemCode: string; itemName: string | null } = {
+        let itemMeta: { id: number; itemCode: string; itemName: string | null; unit: string | null } = {
             id: existing.itemCode,
             itemCode: existing.itemCodeLabel,
             itemName: existing.itemName,
+            unit: existing.uom,
         };
 
         if (dto.itemCode !== undefined && dto.itemCode !== existing.itemCode) {
@@ -820,6 +841,7 @@ export class HoItemsService {
             qty: freshQty,
             itemCodeLabel: itemMeta.itemCode,
             itemName: itemMeta.itemName,
+            uom: itemMeta.unit,
             projectName: projectMeta?.projectName ?? null,
             projectCode: projectMeta?.projectCode ?? null,
         });
@@ -922,6 +944,8 @@ export class HoItemsService {
                 }
             }
 
+            const batchProof = dto.proof?.trim() || null;
+
             const ledgerValues = dto.items.map(item => {
                 const resolvedHoItemId = item.hoItemId ?? hoByInventoryId.get(item.inventoryItemId!)!;
                 touchedHoIds.push(resolvedHoItemId);
@@ -945,7 +969,7 @@ export class HoItemsService {
                     price: item.amount.toFixed(2),
                     make: item.make?.trim() || null,
                     model: item.model?.trim() || null,
-                    proof: item.proof?.trim() || null,
+                    proof: item.proof?.trim() || batchProof,
                     createdBy: userId,
                 };
             });

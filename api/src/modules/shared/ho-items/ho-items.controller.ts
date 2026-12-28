@@ -52,6 +52,7 @@ export class HoItemsController {
         @Query("type") type?: string,
         @Query("warehouse") warehouse?: string,
         @Query("search") search?: string,
+        @Query("date") date?: string,
         @Query("groupBy") groupBy?: string
     ) {
         const normalizedType = type && type.toUpperCase() !== "ALL" ? type.toUpperCase() : undefined;
@@ -62,6 +63,7 @@ export class HoItemsController {
             type: normalizedType,
             warehouse: normalizedWarehouse,
             search: search || undefined,
+            date: date || undefined,
             groupBy: groupBy || undefined,
         });
         return this.hoItemsService.findTodayMovements(query);
