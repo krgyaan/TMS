@@ -141,11 +141,9 @@ describe("sale invoice PDF data helpers", () => {
         expect(getGstStateCode(undefined)).toBeNull();
     });
 
-    it("uses portrait orientation only for delivery-challan PDFs", () => {
-        expect(isLandscape("si")).toBe(false);
-        expect(isLandscape("po")).toBe(false);
-        expect(isLandscape("unknown")).toBe(false);
-        expect(getPdfMargins("si")).toEqual({ top: "8mm", right: "8mm", bottom: "8mm", left: "8mm" });
+    it("uses the delivery-challan PDF orientation and margins", () => {
+        expect(isLandscape("dc")).toBe(false);
+        expect(getPdfMargins("dc")).toEqual({ top: "8mm", right: "8mm", bottom: "8mm", left: "8mm" });
     });
 
     it("allocates interstate tax to IGST", () => {
@@ -168,20 +166,25 @@ describe("sale invoice PDF data helpers", () => {
         expect(item.cgst_amount + item.sgst_amount).toBe(5.01);
     });
 
-    it("groups the HSN summary by HSN/SAC", () => {
+    it("groups the HSN summary by HSN/SAC and GST rate", () => {
         const rows = buildDeliveryChallanPdfItems(
             [
                 pdfItem({ hsnSac: "1234", amount: "200", gstAmount: "36" }),
                 pdfItem({ srNo: 2, hsnSac: "1234", amount: "100", gstAmount: "18" }),
-                pdfItem({ srNo: 3, hsnSac: "5678", amount: "100", gstAmount: "5", gstRate: "5" }),
+                pdfItem({ srNo: 3, hsnSac: "1234", amount: "100", gstAmount: "5", gstRate: "5" }),
+                pdfItem({ srNo: 4, hsnSac: "5678", amount: "100", gstAmount: "5", gstRate: "5" }),
             ],
             true
         );
         const summary = buildDeliveryChallanHsnSummary(rows);
 
-        expect(summary.map(row => row.hsn_sac)).toEqual(["1234", "5678"]);
-        expect(summary.map(row => row.taxable_value)).toEqual([300, 100]);
-        expect(summary.map(row => row.tax_amount)).toEqual([54, 5]);
+        expect(summary.map(row => [row.hsn_sac, row.rate])).toEqual([
+            ["1234", 5],
+            ["1234", 18],
+            ["5678", 5],
+        ]);
+        expect(summary.map(row => row.taxable_value)).toEqual([100, 300, 100]);
+        expect(summary.map(row => row.tax_amount)).toEqual([5, 54, 5]);
     });
 
     it("uses an em dash for items without an HSN and sorts it last", () => {

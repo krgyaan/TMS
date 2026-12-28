@@ -1,7 +1,7 @@
 import { ForbiddenException, Inject, Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from "@nestjs/common";
 import { and, eq, desc, inArray, isNull, ne, or, sql, getTableColumns } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
-import { access, rename, unlink } from "node:fs/promises";
+import { access, mkdir, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
@@ -9,7 +9,7 @@ import { projects } from "@/db/schemas/master/projects.schema";
 import { transporters } from "@/db/schemas/master/transporters.schema";
 import { users } from "@/db/schemas/auth/users.schema";
 import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddresses, woShippingAddresses } from "@/db/schemas/operations/work-order.schema";
-import { deliveryChallans, deliveryChallanItems } from "@/db/schemas/operations/delivery-challans.schema";
+import { deliveryChallans, deliveryChallanItems, deliveryChallanNumberCounters } from "@/db/schemas/operations/delivery-challans.schema";
 import { inventory } from "@/db/schemas/operations/inventory.schema";
 import { inventoryMovements } from "@/db/schemas/operations/inventory-movements.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
@@ -25,8 +25,6 @@ import {
     formatPendingDeliveryChallanNumber,
     formatDeliveryChallanNumber,
     getDeliveryChallanFinancialYear,
-    DELIVERY_CHALLAN_NUMBER_PREFIX,
-    DELIVERY_CHALLAN_PENDING_PREFIX,
 } from "./delivery-challan-number.util";
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
 import { OperationNotificationService, type SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
@@ -42,6 +40,20 @@ import {
 } from "@/modules/operations/vendor-dispatch/vendor-recipients.util";
 import { parseVendorSendInput } from "@/modules/operations/vendor-dispatch/vendor-contacts.util";
 import { GST_STATE_NAMES, getGstStateCode, isValidGstin } from "@/utils/gst.util";
+
+const DC_PRIVATE_PDF_DIR = join(process.cwd(), "private-storage", "delivery-challans");
+
+const resolveDeliveryChallanPdfPath = (storedPath: string): string =>
+    storedPath.startsWith("operations/dc/")
+        ? join(process.cwd(), "uploads", storedPath)
+        : join(DC_PRIVATE_PDF_DIR, storedPath);
+
+const DELIVERY_CHALLAN_STATUS_TRANSITIONS: Record<string, string[]> = {
+    draft: ["created"],
+    created: ["cancelled"],
+    cancelled: [],
+    changes_requested: ["tl_pending"],
+};
 
 const parseStoredFileList = (value: unknown): string[] => {
     if (Array.isArray(value)) {
@@ -429,7 +441,8 @@ export const buildDeliveryChallanHsnSummary = (
     const groups = new Map<string, { hsn_sac: string; rate: number; taxable_value: number; igst_amount: number; cgst_amount: number; sgst_amount: number; tax_amount: number }>();
     for (const item of items) {
         const hsnSac = item.hsn_sac?.trim() || "—";
-        const group = groups.get(hsnSac) ?? {
+        const key = `${hsnSac}\u0000${item.gst_rate}`;
+        const group = groups.get(key) ?? {
             hsn_sac: hsnSac,
             rate: item.gst_rate,
             taxable_value: 0,
@@ -443,7 +456,7 @@ export const buildDeliveryChallanHsnSummary = (
         group.cgst_amount += item.cgst_amount;
         group.sgst_amount += item.sgst_amount;
         group.tax_amount += item.tax_amount;
-        groups.set(hsnSac, group);
+        groups.set(key, group);
     }
     return [...groups.values()]
         .map(row => ({
@@ -476,7 +489,35 @@ export class DeliveryChallanService {
         private readonly notifications?: OperationNotificationService
     ) {}
 
-    async getWoBillingData(projectId: number) {
+    private async assertProjectAccess(projectId: number, actor?: ValidatedUser): Promise<void> {
+        if (!actor || actor.dataScope === "all") return;
+        const [project] = await this.db
+            .select({ tenderId: projects.tenderId, woBasicDetailId: projects.woBasicDetailId })
+            .from(projects)
+            .where(eq(projects.id, projectId))
+            .limit(1);
+        if (!project) throw new NotFoundException("Project not found");
+        const [basic] = project.woBasicDetailId
+            ? await this.db
+                  .select({ team: woBasicDetails.team, createdBy: woBasicDetails.createdBy })
+                  .from(woBasicDetails)
+                  .where(eq(woBasicDetails.id, project.woBasicDetailId))
+                  .limit(1)
+            : project.tenderId
+              ? await this.db
+                    .select({ team: woBasicDetails.team, createdBy: woBasicDetails.createdBy })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.tenderId, project.tenderId))
+                    .limit(1)
+              : [];
+        if (!basic) throw new ForbiddenException("You do not have access to this project");
+        if (actor.dataScope === "team" && actor.teamId != null && basic.team != null && Number(basic.team) === Number(actor.teamId)) return;
+        if (basic.createdBy != null && Number(basic.createdBy) === Number(actor.id)) return;
+        throw new ForbiddenException("You do not have access to this project");
+    }
+
+    async getWoBillingData(projectId: number, actor?: ValidatedUser) {
+        await this.assertProjectAccess(projectId, actor);
         const [project] = await this.db.select({ tenderId: projects.tenderId, woBasicDetailId: projects.woBasicDetailId }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
 
@@ -538,7 +579,8 @@ export class DeliveryChallanService {
         return woDetail?.id ?? null;
     }
 
-    async getItemCodeReadiness(projectId: number) {
+    async getItemCodeReadiness(projectId: number, actor?: ValidatedUser) {
+        await this.assertProjectAccess(projectId, actor);
         const woDetailId = await this.getProjectWoDetailId(projectId);
         let woBasicDetailId: number | null = null;
         let woDraft: string[] = [];
@@ -776,51 +818,44 @@ export class DeliveryChallanService {
         return this.getItemCodeReadiness(projectId);
     }
 
+    private async allocateInvoiceSequence(executor: any, financialYear: string, counterKey = financialYear): Promise<number> {
+        const [row] = await executor
+            .insert(deliveryChallanNumberCounters)
+            .values({ financialYear: counterKey, lastNumber: 1 })
+            .onConflictDoUpdate({
+                target: deliveryChallanNumberCounters.financialYear,
+                set: {
+                    lastNumber: sql`${deliveryChallanNumberCounters.lastNumber} + 1`,
+                    updatedAt: new Date(),
+                },
+            })
+            .returning({ lastNumber: deliveryChallanNumberCounters.lastNumber });
+        if (!row) throw new InternalServerErrorException("Failed to allocate delivery challan number");
+        if (Number(row.lastNumber) > 999999) {
+            throw new BadRequestException(`Delivery challan sequence for FY ${financialYear} exceeds the 6-digit limit`);
+        }
+        return Number(row.lastNumber);
+    }
+
     async generateInvoiceNumber(_projectName?: string): Promise<string> {
-        const now = new Date();
-        const fyString = getDeliveryChallanFinancialYear(now);
-        const prefix = `${DELIVERY_CHALLAN_NUMBER_PREFIX}/${fyString}/`;
-
-        const [last] = await this.db
-            .select({ num: deliveryChallans.invoiceNumber })
-            .from(deliveryChallans)
-            .where(sql`${deliveryChallans.invoiceNumber} LIKE ${`${prefix}%`}`)
-            .orderBy(desc(deliveryChallans.id))
-            .limit(1);
-
-        let seq = 1;
-        if (last?.num) {
-            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
-            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
-        }
-
-        if (seq > 999999) {
-            throw new BadRequestException(`Sale invoice sequence for FY ${fyString} exceeds the 6-digit e-invoice limit`);
-        }
-
-        return formatDeliveryChallanNumber(fyString, seq);
+        const fyString = getDeliveryChallanFinancialYear(new Date());
+        return this.db.transaction(async tx => {
+            const seq = await this.allocateInvoiceSequence(tx, fyString);
+            return formatDeliveryChallanNumber(fyString, seq);
+        });
     }
 
     private async generatePendingInvoiceNumber(invoiceDate?: string | null): Promise<string> {
         const fyString = getDeliveryChallanFinancialYear(invoiceDate || new Date());
-        const prefix = `${DELIVERY_CHALLAN_PENDING_PREFIX}/${fyString}/`;
-        const [last] = await this.db
-            .select({ num: deliveryChallans.invoiceNumber })
-            .from(deliveryChallans)
-            .where(sql`${deliveryChallans.invoiceNumber} LIKE ${`${prefix}%`}`)
-            .orderBy(desc(deliveryChallans.id))
-            .limit(1);
-
-        let seq = 1;
-        if (last?.num) {
-            const lastSeq = Number.parseInt(last.num.split("/").at(-1) || "0", 10);
-            seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
-        }
-        return formatPendingDeliveryChallanNumber(fyString, seq);
+        return this.db.transaction(async tx => {
+            const seq = await this.allocateInvoiceSequence(tx, fyString, `${fyString}:pending`);
+            return formatPendingDeliveryChallanNumber(fyString, seq);
+        });
     }
 
-    async create(body: CreateDeliveryChallanDto, userId: number) {
+    async create(body: CreateDeliveryChallanDto, userId: number, actor?: ValidatedUser) {
         const projectId = body.projectId;
+        await this.assertProjectAccess(projectId, actor);
 
         const [project] = await this.db.select({ projectName: projects.projectName, tenderId: projects.tenderId }).from(projects).where(eq(projects.id, projectId));
         if (!project) throw new NotFoundException("Project not found");
@@ -831,8 +866,6 @@ export class DeliveryChallanService {
             const [woBasic] = await this.db.select({ team: woBasicDetails.team }).from(woBasicDetails).where(eq(woBasicDetails.tenderId, tenderId)).limit(1);
             teamId = woBasic?.team ?? null;
         }
-
-        const invoiceNumber = await this.generateInvoiceNumber();
 
         // Validate BOQ line-item sr nos and snapshot BOQ pricing for this project's WO billing BOQ
         const boqBySrNo = new Map<
@@ -895,35 +928,49 @@ export class DeliveryChallanService {
         }
 
         const enrichedItems = body.items.map(item => {
-            if (item.inventoryId == null) {
-                return {
-                    ...item,
-                    inventoryId: null,
-                    inventoryQuantity: Number(item.inventoryQuantity ?? item.qty),
-                    inventoryUnit: item.inventoryUnit || item.unit || null,
-                    conversionFactor: Number(item.conversionFactor ?? 1),
-                    purchaseRate: undefined,
-                };
-            }
-            const stock = inventoryById.get(Number(item.inventoryId));
-            if (!stock || stock.projectId !== projectId) {
-                throw new BadRequestException(`Inventory item "${item.itemDescription || item.inventoryId}" does not belong to this project`);
-            }
             const conversionFactor = Number(item.conversionFactor ?? 1);
             if (!Number.isFinite(conversionFactor) || conversionFactor <= 0) {
                 throw new BadRequestException("Conversion factor must be greater than zero");
             }
-            const inventoryQuantity = Number(item.inventoryQuantity ?? Number(item.qty) * conversionFactor);
-            if (!Number.isFinite(inventoryQuantity) || inventoryQuantity <= 0) {
+            const computedInventoryQuantity = Number(item.qty) * conversionFactor;
+            if (!Number.isFinite(computedInventoryQuantity) || computedInventoryQuantity <= 0) {
                 throw new BadRequestException("Inventory issue quantity must be greater than zero");
             }
+            if (
+                item.inventoryQuantity != null &&
+                Math.abs(Number(item.inventoryQuantity) - computedInventoryQuantity) > 0.0001
+            ) {
+                throw new BadRequestException("Inventory quantity must equal quantity multiplied by conversion factor");
+            }
+            if (item.inventoryId == null) {
+                return {
+                    ...item,
+                    inventoryId: null,
+                    inventoryQuantity: computedInventoryQuantity,
+                    inventoryUnit: item.inventoryUnit || item.unit || null,
+                    conversionFactor,
+                    purchaseRate: undefined,
+                };
+            }
+            const stock = inventoryById.get(Number(item.inventoryId));
+            if (!stock || Number(stock.projectId) !== Number(projectId)) {
+                throw new BadRequestException(`Inventory item "${item.itemDescription || item.inventoryId}" does not belong to this project`);
+            }
+            if (
+                item.purchaseOrderProductId != null &&
+                stock.sourcePoProductId != null &&
+                Number(item.purchaseOrderProductId) !== Number(stock.sourcePoProductId)
+            ) {
+                throw new BadRequestException("Purchase order reference must match the selected inventory item");
+            }
+            const inventoryQuantity = computedInventoryQuantity;
             const available = Number(stock.remainingQty) - Number(stock.reservedQty);
             if (inventoryQuantity > available + 0.0001) {
                 throw new BadRequestException(`Insufficient stock for "${stock.itemName}" — available ${available} ${stock.unit || ""}, requested ${inventoryQuantity}`);
             }
             return {
                 ...item,
-                purchaseOrderProductId: item.purchaseOrderProductId ?? stock.sourcePoProductId ?? null,
+                purchaseOrderProductId: stock.sourcePoProductId ?? null,
                 inventoryId: stock.id,
                 inventoryQuantity,
                 inventoryUnit: item.inventoryUnit || stock.unit || null,
@@ -968,22 +1015,15 @@ export class DeliveryChallanService {
 
             poProducts.forEach(p => poProductMap.set(p.id, p));
 
-            // Inventory-backed items only carry the PO product id as metadata
-            // (from inventory.source_po_product_id or the client). That source
-            // is not FK-protected, so drop dangling references instead of
-            // failing the delivery_challan_items FK insert.
             for (const item of enrichedItems) {
-                if (item.inventoryId != null && item.purchaseOrderProductId != null) {
-                    if (!poProductMap.has(Number(item.purchaseOrderProductId))) {
-                        item.purchaseOrderProductId = null;
-                    }
-                }
-            }
-
-            for (const item of enrichedItems) {
-                if (item.inventoryId != null) continue;
+                if (item.purchaseOrderProductId == null) continue;
                 const prod = poProductMap.get(Number(item.purchaseOrderProductId));
-                if (!prod || prod.projectId !== projectId || prod.poApproved !== true) {
+                const valid = prod && Number(prod.projectId) === Number(projectId) && prod.poApproved === true;
+                if (item.inventoryId != null) {
+                    if (!valid) item.purchaseOrderProductId = null;
+                    continue;
+                }
+                if (!valid) {
                     throw new BadRequestException(`Item "${item.itemDescription || "unknown"}" is not linked to an approved PO of this project`);
                 }
             }
@@ -1057,8 +1097,10 @@ export class DeliveryChallanService {
         const otherCharges = Number(body.otherCharges || 0);
         const roundOff = Number(body.roundOff || 0);
         const grandTotal = totalPreGst + totalGst + freight + otherCharges + roundOff;
+        const fyString = getDeliveryChallanFinancialYear(new Date());
 
         const si = await this.db.transaction(async tx => {
+            const invoiceNumber = formatDeliveryChallanNumber(fyString, await this.allocateInvoiceSequence(tx, fyString));
             const [createdSi] = await tx
                 .insert(deliveryChallans)
                 .values({
@@ -1102,9 +1144,12 @@ export class DeliveryChallanService {
                     dispatchFromGst: body.dispatchFromGst || null,
                     dispatchVehicleNo: body.dispatchVehicleNo || null,
                     dispatchLrNo: body.dispatchLrNo || null,
+                    totalPreGst: totalPreGst.toString(),
+                    totalGst: totalGst.toString(),
                     freight: freight.toString(),
                     otherCharges: otherCharges.toString(),
                     roundOff: roundOff.toString(),
+                    grandTotal: grandTotal.toString(),
                     status: "tl_pending",
                     raisedBy: userId,
                     team: teamId,
@@ -1158,28 +1203,19 @@ export class DeliveryChallanService {
             return createdSi;
         });
 
-        await this.db
-            .update(deliveryChallans)
-            .set({
-                totalPreGst: totalPreGst.toString(),
-                totalGst: totalGst.toString(),
-                grandTotal: grandTotal.toString(),
-            })
-            .where(eq(deliveryChallans.id, si.id));
-
-        this.logger.info(`Sale Invoice created: ${invoiceNumber}`);
+        this.logger.info(`Delivery challan created: ${si.invoiceNumber}`);
 
         this.notifications
-            ?.notifySiCreated({
-                saleInvoiceId: si.id,
-                invoiceNumber,
+            ?.notifyDcCreated({
+                deliveryChallanId: si.id,
+                challanNumber: si.invoiceNumber ?? "",
                 buyerName: body.billingCustomerName || null,
                 grandTotal: grandTotal.toFixed(2),
                 projectName: project.projectName ?? null,
                 teamId,
                 createdBy: userId,
             })
-            .catch(err => this.logger.warn(`SI created notification failed: ${err}`));
+            .catch(err => this.logger.warn(`Delivery challan created notification failed: ${err}`));
 
         const created = await this.getById(si.id);
         try {
@@ -1324,50 +1360,67 @@ export class DeliveryChallanService {
         // the picker keeps the saved recipients.
         const vendorRecipients = tlStatus === 1 && body?.vendorSend !== undefined ? parseVendorSendInput(body.vendorSend) : null;
 
-        const [updated] = await this.db
-            .update(deliveryChallans)
-            .set({
-                tlStatus,
-                tlComment: comment,
-                tlFeedback,
-                status: nextStatus,
-                ...(tlStatus === 1
-                    ? {
-                          changesRemark: null,
-                          ...(vendorRecipients
-                              ? {
-                                    vendorSendEmails: {
-                                        ...readRecipientStore(si.vendorSendEmails),
-                                        tl: vendorRecipients.emails,
-                                    },
-                                    vendorSendNumbers: {
-                                        ...readRecipientStore(si.vendorSendNumbers),
-                                        tl: vendorRecipients.numbers,
-                                    },
-                                }
-                              : {}),
-                      }
-                    : {
-                          changesRemark: comment,
-                          vendorSendEmails: emptyRecipientStore(),
-                          vendorSendNumbers: emptyRecipientStore(),
-                      }),
-                updatedAt: now,
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(deliveryChallans.id, id))
-            .returning();
+        const updated = await this.db.transaction(async tx => {
+            const [locked] = await tx.select().from(deliveryChallans).where(eq(deliveryChallans.id, id)).for("update");
+            if (!locked) throw new NotFoundException("Delivery challan not found");
+            const lockedEditable =
+                locked.status === "tl_pending" ||
+                locked.status === "changes_requested" ||
+                (locked.status === "rejected" && locked.tlStatus === 2);
+            if (!lockedEditable) {
+                throw new BadRequestException(`Cannot change TL approval for a delivery challan in "${locked.status}" status.`);
+            }
 
-        if (tlStatus === 2) {
-            await this.releaseDeliveryChallanReservations(id);
-        }
+            if (tlStatus === 1) {
+                await this.reacquireDeliveryChallanReservationsInTx(tx, id);
+            }
+
+            const [row] = await tx
+                .update(deliveryChallans)
+                .set({
+                    tlStatus,
+                    tlComment: comment,
+                    tlFeedback,
+                    status: nextStatus,
+                    ...(tlStatus === 1
+                        ? {
+                              changesRemark: null,
+                              ...(vendorRecipients
+                                  ? {
+                                        vendorSendEmails: {
+                                            ...readRecipientStore(locked.vendorSendEmails),
+                                            tl: vendorRecipients.emails,
+                                        },
+                                        vendorSendNumbers: {
+                                            ...readRecipientStore(locked.vendorSendNumbers),
+                                            tl: vendorRecipients.numbers,
+                                        },
+                                    }
+                                  : {}),
+                          }
+                        : {
+                              changesRemark: comment,
+                              vendorSendEmails: emptyRecipientStore(),
+                              vendorSendNumbers: emptyRecipientStore(),
+                          }),
+                    updatedAt: now,
+                    actionLogs: [...(locked.actionLogs ?? []), actionEntry],
+                })
+                .where(eq(deliveryChallans.id, id))
+                .returning();
+
+            if (tlStatus === 2) {
+                await this.releaseDeliveryChallanReservationsInTx(tx, id);
+            }
+            return row;
+        });
 
         const [notifyProject] = si.projectId ? await this.db.select({ projectName: projects.projectName }).from(projects).where(eq(projects.id, si.projectId)).limit(1) : [];
 
         this.notifications
-            ?.notifySiTlDecision({
-                saleInvoiceId: id,
-                invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
+            ?.notifyDcTlDecision({
+                deliveryChallanId: id,
+                challanNumber: si.invoiceNumber ?? `DC #${id}`,
                 buyerName: si.billingCustomerName ?? null,
                 grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
                 projectName: notifyProject?.projectName ?? null,
@@ -1379,118 +1432,125 @@ export class DeliveryChallanService {
                 createdBy: si.raisedBy ?? null,
                 teamId: creatorTeamId,
             })
-            .catch(err => this.logger.warn(`SI TL decision notification failed: ${err}`));
+            .catch(err => this.logger.warn(`Delivery challan TL decision notification failed: ${err}`));
 
-        this.logger.info(`Sale Invoice #${id} TL decision ${tlStatus} by user #${user.id}`);
+        this.logger.info(`Delivery challan #${id} TL decision ${tlStatus} by user #${user.id}`);
         return updated;
     }
 
     async setAccountsApproval(id: number, body: { approve: boolean; remark?: string; vendorAdditions?: VendorRecipientAdditions }, user?: ValidatedUser) {
         if (!user) {
-            throw new ForbiddenException("Authentication is required to approve or reject a Sale Invoice.");
+            throw new ForbiddenException("Authentication is required to approve or reject a Delivery Challan.");
         }
 
-        const [si] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id)).limit(1);
-        if (!si) throw new NotFoundException("Sale invoice not found");
+        const result = await this.db.transaction(async tx => {
+            const [si] = await tx.select().from(deliveryChallans).where(eq(deliveryChallans.id, id)).for("update");
+            if (!si) throw new NotFoundException("Delivery challan not found");
 
-        if (si.tlStatus !== 1) {
-            throw new BadRequestException("Stage 1 TL approval is required before Accounts can approve this sale invoice.");
-        }
-        if (si.status !== "accounts_pending") {
-            throw new BadRequestException(`Sale invoice must be pending Accounts approval (current status: ${si.status}).`);
-        }
+            if (si.tlStatus !== 1) {
+                throw new BadRequestException("Stage 1 TL approval is required before Accounts can approve this delivery challan.");
+            }
+            if (si.status !== "accounts_pending") {
+                throw new BadRequestException(`Delivery challan must be pending Accounts approval (current status: ${si.status}).`);
+            }
 
-        const remark = typeof body?.remark === "string" ? body.remark.trim() : "";
+            const remark = typeof body?.remark === "string" ? body.remark.trim() : "";
 
-        if (body?.approve !== true) {
-            if (!remark) throw new BadRequestException("A rejection remark is required");
+            if (body?.approve !== true) {
+                if (!remark) throw new BadRequestException("A rejection remark is required");
 
+                const actionEntry = {
+                    action: "accounts_rejected",
+                    data: { rejectedBy: user.id, remark },
+                    updatedBy: user.id,
+                    updatedAt: new Date().toISOString(),
+                };
+
+                const [updated] = await tx
+                    .update(deliveryChallans)
+                    .set({
+                        status: "rejected",
+                        accountsApprovalRemark: remark,
+                        changesRemark: remark,
+                        vendorSendEmails: clearAccountAdditions(readRecipientStore(si.vendorSendEmails)),
+                        vendorSendNumbers: clearAccountAdditions(readRecipientStore(si.vendorSendNumbers)),
+                        updatedAt: new Date(),
+                        actionLogs: [...(si.actionLogs ?? []), actionEntry],
+                    })
+                    .where(eq(deliveryChallans.id, id))
+                    .returning();
+
+                await this.releaseDeliveryChallanReservationsInTx(tx, id);
+                return { updated, rejected: true as const };
+            }
+
+            const additions = normalizeVendorAdditions(body?.vendorAdditions);
+            if ((additions.emails.length > 0 || additions.numbers.length > 0) && si.vendorCopySentAt != null) {
+                throw new BadRequestException("Recipients are locked once the Delivery Challan copy has been sent");
+            }
+            const emailStore = mergeAccountEmails(readRecipientStore(si.vendorSendEmails), additions.emails);
+            const numberStore = mergeAccountNumbers(readRecipientStore(si.vendorSendNumbers), additions.numbers);
+
+            await this.assertInvoiceQuantitiesAvailable(id, tx);
+
+            const now = new Date();
             const actionEntry = {
-                action: "accounts_rejected",
-                data: { rejectedBy: user.id, remark },
+                action: "status_changed_to_draft",
+                data: { approvedBy: user.id, remark: remark || null },
                 updatedBy: user.id,
-                updatedAt: new Date().toISOString(),
+                updatedAt: now.toISOString(),
             };
 
-            const [updated] = await this.db
+            const [updated] = await tx
                 .update(deliveryChallans)
                 .set({
-                    status: "rejected",
-                    accountsApprovalRemark: remark,
-                    changesRemark: remark,
-                    vendorSendEmails: clearAccountAdditions(readRecipientStore(si.vendorSendEmails)),
-                    vendorSendNumbers: clearAccountAdditions(readRecipientStore(si.vendorSendNumbers)),
-                    updatedAt: new Date(),
+                    status: "draft",
+                    approvedBy: user.id,
+                    approvedAt: now,
+                    accountsApprovalRemark: remark || null,
+                    vendorSendEmails: emailStore,
+                    vendorSendNumbers: numberStore,
+                    updatedAt: now,
                     actionLogs: [...(si.actionLogs ?? []), actionEntry],
                 })
                 .where(eq(deliveryChallans.id, id))
                 .returning();
 
+            await this.issueDeliveryChallanInventoryInTx(tx, id, user.id);
+            return { updated, rejected: false as const };
+        });
+
+        if (result.rejected) {
             this.notifications
-                ?.notifySiRejected({
-                    saleInvoiceId: id,
-                    invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
-                    buyerName: si.billingCustomerName ?? null,
-                    grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
-                    remark,
+                ?.notifyDcRejected({
+                    deliveryChallanId: id,
+                    challanNumber: result.updated.invoiceNumber ?? `DC #${id}`,
+                    buyerName: result.updated.billingCustomerName ?? null,
+                    grandTotal: Number(result.updated.grandTotal ?? 0).toFixed(2),
+                    remark: result.updated.accountsApprovalRemark ?? "",
                     rejectedBy: user.id,
                 })
-                .catch(err => this.logger.warn(`SI Accounts rejection notification failed: ${err}`));
-
-            await this.releaseDeliveryChallanReservations(id);
-            this.logger.info(`Sale Invoice #${id} rejected by Accounts user #${user.id}`);
-            return updated;
+                .catch(err => this.logger.warn(`Delivery challan Accounts rejection notification failed: ${err}`));
+            this.logger.info(`Delivery challan #${id} rejected by Accounts user #${user.id}`);
+            return result.updated;
         }
-
-        const additions = normalizeVendorAdditions(body?.vendorAdditions);
-        if ((additions.emails.length > 0 || additions.numbers.length > 0) && si.vendorCopySentAt != null) {
-            throw new BadRequestException("Recipients are locked once the Sale Invoice copy has been sent");
-        }
-        const emailStore = mergeAccountEmails(readRecipientStore(si.vendorSendEmails), additions.emails);
-        const numberStore = mergeAccountNumbers(readRecipientStore(si.vendorSendNumbers), additions.numbers);
-
-        await this.assertInvoiceQuantitiesAvailable(id);
-
-        const now = new Date();
-        const actionEntry = {
-            action: "status_changed_to_draft",
-            data: { approvedBy: user.id, remark: remark || null },
-            updatedBy: user.id,
-            updatedAt: now.toISOString(),
-        };
-
-        const [updated] = await this.db
-            .update(deliveryChallans)
-            .set({
-                status: "draft",
-                approvedBy: user.id,
-                approvedAt: now,
-                accountsApprovalRemark: remark || null,
-                vendorSendEmails: emailStore,
-                vendorSendNumbers: numberStore,
-                updatedAt: now,
-                actionLogs: [...(si.actionLogs ?? []), actionEntry],
-            })
-            .where(eq(deliveryChallans.id, id))
-            .returning();
 
         this.notifications
-            ?.notifySiApproved({
-                saleInvoiceId: id,
-                invoiceNumber: si.invoiceNumber ?? `SI #${id}`,
-                buyerName: si.billingCustomerName ?? null,
-                grandTotal: Number(si.grandTotal ?? 0).toFixed(2),
+            ?.notifyDcApproved({
+                deliveryChallanId: id,
+                challanNumber: result.updated.invoiceNumber ?? `DC #${id}`,
+                buyerName: result.updated.billingCustomerName ?? null,
+                grandTotal: Number(result.updated.grandTotal ?? 0).toFixed(2),
                 approvedBy: user.id,
             })
-            .catch(err => this.logger.warn(`SI Accounts approval notification failed: ${err}`));
+            .catch(err => this.logger.warn(`Delivery challan Accounts approval notification failed: ${err}`));
 
-        await this.issueDeliveryChallanInventory(id, user.id);
-        this.logger.info(`Sale Invoice #${id} approved by Accounts user #${user.id}`);
-        return updated;
+        this.logger.info(`Delivery challan #${id} approved by Accounts user #${user.id}`);
+        return result.updated;
     }
 
-    private async assertInvoiceQuantitiesAvailable(id: number): Promise<void> {
-        const items = await this.db.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
+    private async assertInvoiceQuantitiesAvailable(id: number, executor: any = this.db): Promise<void> {
+        const items = await executor.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
 
         const qtyByProduct = new Map<number, { qty: number; label: string }>();
         const qtyByInventory = new Map<number, { qty: number; label: string }>();
@@ -1513,7 +1573,7 @@ export class DeliveryChallanService {
         }
 
         for (const [inventoryId, { qty: requestedQty, label }] of qtyByInventory) {
-            const [stock] = await this.db.select().from(inventory).where(eq(inventory.id, inventoryId));
+            const [stock] = await executor.select().from(inventory).where(eq(inventory.id, inventoryId));
             if (!stock) continue;
             const remaining = Number(stock.remainingQty);
             if (requestedQty > remaining + 0.0001) {
@@ -1522,10 +1582,10 @@ export class DeliveryChallanService {
         }
 
         for (const [productId, { qty: requestedQty, label }] of qtyByProduct) {
-            const [prod] = await this.db.select({ qty: purchaseOrderProducts.qty }).from(purchaseOrderProducts).where(eq(purchaseOrderProducts.id, productId));
+            const [prod] = await executor.select({ qty: purchaseOrderProducts.qty }).from(purchaseOrderProducts).where(eq(purchaseOrderProducts.id, productId));
             if (!prod) continue;
 
-            const invoicedQty = await this.getInvoicedQtyForProduct(productId, id);
+            const invoicedQty = await this.getInvoicedQtyForProduct(productId, id, executor);
             const remaining = Number(prod.qty) - invoicedQty;
             if (requestedQty > remaining) {
                 throw new BadRequestException(`Cannot approve invoice: "${label}" quantity ${requestedQty} exceeds remaining PO quantity ${Math.max(0, remaining)}`);
@@ -1533,153 +1593,222 @@ export class DeliveryChallanService {
         }
     }
 
-    private async issueDeliveryChallanInventory(id: number, userId: number): Promise<void> {
-        const items = await this.db.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
+    private async issueDeliveryChallanInventoryInTx(tx: any, id: number, userId: number): Promise<void> {
+        const items = await tx.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
         const inventoryItemsToIssue = items.filter(item => item.inventoryId != null && Number(item.inventoryQuantity ?? 0) > 0);
         if (inventoryItemsToIssue.length === 0) return;
 
-        await this.db.transaction(async tx => {
-            for (const item of inventoryItemsToIssue) {
-                const alreadyIssued = await tx
-                    .select({ id: inventoryMovements.id })
-                    .from(inventoryMovements)
-                    .where(
-                        and(
-                            eq(inventoryMovements.referenceType, "delivery_challan"),
-                            eq(inventoryMovements.referenceId, id),
-                            eq(inventoryMovements.referenceLineId, item.id),
-                            eq(inventoryMovements.movementType, "dc_dispatch")
-                        )
+        for (const item of inventoryItemsToIssue) {
+            const alreadyIssued = await tx
+                .select({ id: inventoryMovements.id })
+                .from(inventoryMovements)
+                .where(
+                    and(
+                        eq(inventoryMovements.referenceType, "delivery_challan"),
+                        eq(inventoryMovements.referenceId, id),
+                        eq(inventoryMovements.referenceLineId, item.id),
+                        eq(inventoryMovements.movementType, "dc_dispatch")
                     )
-                    .limit(1);
-                if (alreadyIssued.length > 0) continue;
-
-                const issueQty = Number(item.inventoryQuantity);
-                const [stock] = await tx
-                    .update(inventory)
-                    .set({
-                        remainingQty: sql`${inventory.remainingQty} - ${issueQty}`,
-                        reservedQty: sql`GREATEST(${inventory.reservedQty} - ${issueQty}, 0)`,
-                        dispatchedQty: sql`${inventory.dispatchedQty} + ${issueQty}`,
-                        updatedAt: new Date(),
-                    })
-                    .where(and(eq(inventory.id, Number(item.inventoryId)), sql`${inventory.remainingQty} >= ${issueQty}`))
-                    .returning();
-                if (!stock) {
-                    throw new BadRequestException(`Cannot issue "${item.itemDescription || ""}" — inventory quantity is no longer available`);
+                )
+                .limit(1);
+            if (alreadyIssued.length > 0) {
+                if (item.reservationActive) {
+                    await tx.update(deliveryChallanItems).set({ reservationActive: false }).where(eq(deliveryChallanItems.id, item.id));
                 }
-
-                await tx.insert(inventoryMovements).values({
-                    inventoryId: stock.id,
-                    projectId: stock.projectId,
-                    warehouseId: stock.warehouseId,
-                    movementType: "dc_dispatch",
-                    direction: "out",
-                    referenceType: "delivery_challan",
-                    referenceId: id,
-                    referenceLineId: item.id,
-                    idempotencyKey: `dc_dispatch:${id}:${item.id}`,
-                    qty: issueQty.toString(),
-                    balanceAfter: stock.remainingQty,
-                    price: (item.purchaseRate ?? stock.price).toString(),
-                    itemCode: stock.itemCode,
-                    itemName: stock.itemName,
-                    hsn: stock.hsn,
-                    unit: stock.unit,
-                    remarks: `Dispatched via delivery challan #${id} (awaiting sale invoice)`,
-                    createdBy: userId,
-                });
+                continue;
             }
-        });
+
+            const issueQty = Number(item.inventoryQuantity);
+            const hasReservation = item.reservationActive !== false;
+            const [stock] = await tx
+                .update(inventory)
+                .set({
+                    remainingQty: sql`${inventory.remainingQty} - ${issueQty}`,
+                    ...(hasReservation
+                        ? { reservedQty: sql`${inventory.reservedQty} - ${issueQty}` }
+                        : {}),
+                    dispatchedQty: sql`${inventory.dispatchedQty} + ${issueQty}`,
+                    updatedAt: new Date(),
+                })
+                .where(
+                    and(
+                        eq(inventory.id, Number(item.inventoryId)),
+                        sql`${inventory.remainingQty} >= ${issueQty}`,
+                        hasReservation ? sql`${inventory.reservedQty} >= ${issueQty}` : undefined
+                    )
+                )
+                .returning();
+            if (!stock) {
+                throw new BadRequestException(`Cannot issue "${item.itemDescription || ""}" — inventory quantity is no longer available`);
+            }
+
+            await tx.insert(inventoryMovements).values({
+                inventoryId: stock.id,
+                projectId: stock.projectId,
+                warehouseId: stock.warehouseId,
+                movementType: "dc_dispatch",
+                direction: "out",
+                referenceType: "delivery_challan",
+                referenceId: id,
+                referenceLineId: item.id,
+                idempotencyKey: `dc_dispatch:${id}:${item.id}`,
+                qty: issueQty.toString(),
+                balanceAfter: stock.remainingQty,
+                price: (item.purchaseRate ?? stock.price).toString(),
+                itemCode: stock.itemCode,
+                itemName: stock.itemName,
+                hsn: stock.hsn,
+                unit: stock.unit,
+                remarks: `Dispatched via delivery challan #${id} (awaiting sale invoice)`,
+                createdBy: userId,
+            });
+            if (hasReservation) {
+                await tx.update(deliveryChallanItems).set({ reservationActive: false }).where(eq(deliveryChallanItems.id, item.id));
+            }
+        }
     }
 
-    private async releaseDeliveryChallanReservations(id: number): Promise<void> {
-        const items = await this.db.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
-        const reservedItems = items.filter(item => item.inventoryId != null && Number(item.inventoryQuantity ?? 0) > 0);
+    private async releaseDeliveryChallanReservationsInTx(tx: any, id: number): Promise<void> {
+        const items = await tx.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
+        const reservedItems = items.filter(
+            item => item.reservationActive !== false && item.inventoryId != null && Number(item.inventoryQuantity ?? 0) > 0
+        );
         if (reservedItems.length === 0) return;
 
-        const issued = await this.db
+        const issued = await tx
             .select({ id: inventoryMovements.id })
             .from(inventoryMovements)
             .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")))
             .limit(1);
-        if (issued.length > 0) return;
+        if (issued.length > 0) {
+            await tx.update(deliveryChallanItems).set({ reservationActive: false }).where(eq(deliveryChallanItems.deliveryChallanId, id));
+            return;
+        }
 
-        await this.db.transaction(async tx => {
-            for (const item of reservedItems) {
-                const releaseQty = Number(item.inventoryQuantity);
-                await tx
-                    .update(inventory)
-                    .set({
-                        reservedQty: sql`GREATEST(${inventory.reservedQty} - ${releaseQty}, 0)`,
-                        updatedAt: new Date(),
-                    })
-                    .where(eq(inventory.id, Number(item.inventoryId)));
+        for (const item of reservedItems) {
+            const releaseQty = Number(item.inventoryQuantity);
+            const [stock] = await tx
+                .update(inventory)
+                .set({
+                    reservedQty: sql`${inventory.reservedQty} - ${releaseQty}`,
+                    updatedAt: new Date(),
+                })
+                .where(and(eq(inventory.id, Number(item.inventoryId)), sql`${inventory.reservedQty} >= ${releaseQty}`))
+                .returning({ id: inventory.id });
+            if (!stock) {
+                throw new BadRequestException(`Cannot release reservation for "${item.itemDescription || ""}" — reserved stock no longer matches this challan`);
             }
-        });
+            await tx.update(deliveryChallanItems).set({ reservationActive: false }).where(eq(deliveryChallanItems.id, item.id));
+        }
     }
 
-    private async returnDeliveryChallanInventory(id: number, userId: number): Promise<void> {
-        const issued = await this.db
+    private async reacquireDeliveryChallanReservationsInTx(tx: any, id: number): Promise<void> {
+        const items = await tx.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
+        const releasedItems = items.filter(
+            item => item.reservationActive === false && item.inventoryId != null && Number(item.inventoryQuantity ?? 0) > 0
+        );
+        if (releasedItems.length === 0) return;
+
+        const issued = await tx
+            .select({ id: inventoryMovements.id })
+            .from(inventoryMovements)
+            .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")))
+            .limit(1);
+        if (issued.length > 0) {
+            throw new BadRequestException("Cannot reacquire reservations for a dispatched delivery challan");
+        }
+
+        for (const item of releasedItems) {
+            const reserveQty = Number(item.inventoryQuantity);
+            const [stock] = await tx
+                .update(inventory)
+                .set({
+                    reservedQty: sql`${inventory.reservedQty} + ${reserveQty}`,
+                    updatedAt: new Date(),
+                })
+                .where(
+                    and(
+                        eq(inventory.id, Number(item.inventoryId)),
+                        sql`${inventory.remainingQty} - ${inventory.reservedQty} >= ${reserveQty}`
+                    )
+                )
+                .returning({ id: inventory.id });
+            if (!stock) {
+                throw new BadRequestException(`Insufficient available stock to reacquire reservation for "${item.itemDescription || ""}"`);
+            }
+            await tx.update(deliveryChallanItems).set({ reservationActive: true }).where(eq(deliveryChallanItems.id, item.id));
+        }
+    }
+
+    private async returnDeliveryChallanInventoryInTx(tx: any, id: number, userId: number): Promise<void> {
+        const issued = await tx
             .select()
             .from(inventoryMovements)
             .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")));
         if (issued.length === 0) return;
 
-        await this.db.transaction(async tx => {
-            for (const movement of issued) {
-                if (movement.inventoryId == null) continue;
-                const alreadyReturned = await tx
-                    .select({ id: inventoryMovements.id })
-                    .from(inventoryMovements)
-                    .where(
-                        and(
-                            eq(inventoryMovements.referenceType, "delivery_challan_return"),
-                            eq(inventoryMovements.referenceId, id),
-                            eq(inventoryMovements.referenceLineId, movement.id)
-                        )
+        for (const movement of issued) {
+            if (movement.inventoryId == null) continue;
+            const alreadyReturned = await tx
+                .select({ id: inventoryMovements.id })
+                .from(inventoryMovements)
+                .where(
+                    and(
+                        eq(inventoryMovements.referenceType, "delivery_challan_return"),
+                        eq(inventoryMovements.referenceId, id),
+                        eq(inventoryMovements.referenceLineId, movement.id)
                     )
-                    .limit(1);
-                if (alreadyReturned.length > 0) continue;
+                )
+                .limit(1);
+            if (alreadyReturned.length > 0) continue;
 
-                const returnQty = Number(movement.qty);
-                const [stock] = await tx
-                    .update(inventory)
-                    .set({
-                        remainingQty: sql`${inventory.remainingQty} + ${returnQty}`,
-                        dispatchedQty: sql`GREATEST(${inventory.dispatchedQty} - ${returnQty}, 0)`,
-                        updatedAt: new Date(),
-                    })
-                    .where(eq(inventory.id, movement.inventoryId))
-                    .returning();
-                if (!stock) continue;
+            const returnQty = Number(movement.qty);
+            const [stock] = await tx
+                .update(inventory)
+                .set({
+                    remainingQty: sql`${inventory.remainingQty} + ${returnQty}`,
+                    dispatchedQty: sql`GREATEST(${inventory.dispatchedQty} - ${returnQty}, 0)`,
+                    updatedAt: new Date(),
+                })
+                .where(eq(inventory.id, movement.inventoryId))
+                .returning();
+            if (!stock) continue;
 
-                await tx.insert(inventoryMovements).values({
-                    inventoryId: stock.id,
-                    projectId: stock.projectId,
-                    warehouseId: stock.warehouseId,
-                    movementType: "dc_return",
-                    direction: "in",
-                    referenceType: "delivery_challan_return",
-                    referenceId: id,
-                    referenceLineId: movement.id,
-                    idempotencyKey: `dc_return:${id}:${movement.id}`,
-                    qty: returnQty.toString(),
-                    balanceAfter: stock.remainingQty,
-                    price: movement.price,
-                    itemCode: stock.itemCode,
-                    itemName: stock.itemName,
-                    hsn: stock.hsn,
-                    unit: stock.unit,
-                    remarks: `Returned on cancellation of delivery challan #${id}`,
-                    createdBy: userId,
-                });
-            }
-        });
+            await tx.insert(inventoryMovements).values({
+                inventoryId: stock.id,
+                projectId: stock.projectId,
+                warehouseId: stock.warehouseId,
+                movementType: "dc_return",
+                direction: "in",
+                referenceType: "delivery_challan_return",
+                referenceId: id,
+                referenceLineId: movement.id,
+                idempotencyKey: `dc_return:${id}:${movement.id}`,
+                qty: returnQty.toString(),
+                balanceAfter: stock.remainingQty,
+                price: movement.price,
+                itemCode: stock.itemCode,
+                itemName: stock.itemName,
+                hsn: stock.hsn,
+                unit: stock.unit,
+                remarks: `Returned on cancellation of delivery challan #${id}`,
+                createdBy: userId,
+            });
+        }
     }
 
-    private async getInvoicedQtyForProduct(productId: number, excludeInvoiceId?: number): Promise<number> {
-        const [row] = await this.db
+    private async returnOrReleaseDeliveryChallanInventoryInTx(tx: any, id: number, userId: number): Promise<void> {
+        const issued = await tx
+            .select({ id: inventoryMovements.id })
+            .from(inventoryMovements)
+            .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")))
+            .limit(1);
+        if (issued.length > 0) await this.returnDeliveryChallanInventoryInTx(tx, id, userId);
+        else await this.releaseDeliveryChallanReservationsInTx(tx, id);
+    }
+
+    private async getInvoicedQtyForProduct(productId: number, excludeInvoiceId?: number, executor: any = this.db): Promise<number> {
+        const [row] = await executor
             .select({
                 qty: sql<string>`
                     COALESCE(SUM(
@@ -1884,7 +2013,7 @@ export class DeliveryChallanService {
         const existingVersion = Object.entries(versions).find(([, version]) => version.hash === contentHash);
         if (existingVersion) {
             try {
-                await access(join(process.cwd(), "uploads", existingVersion[1].path));
+                await access(resolveDeliveryChallanPdfPath(existingVersion[1].path));
                 this.logger.info(`SI ${si.id}: no changes detected, reusing existing PDF`);
                 return { generated: false };
             } catch (error) {
@@ -1899,9 +2028,9 @@ export class DeliveryChallanService {
         const pdfPaths = await this.pdfGenerator.generatePdfs("dc", data, si.id, "DC");
         const siSequence = si.invoiceNumber?.split("/").pop() || `DC${si.id}`;
         const fileName = `${siSequence}-${randomUUID().slice(0, 8)}.pdf`;
-        const storageDir = "operations/dc";
         const oldPath = join(process.cwd(), "uploads", pdfPaths[0]);
-        const newPath = join(process.cwd(), "uploads", storageDir, fileName);
+        const newPath = join(DC_PRIVATE_PDF_DIR, fileName);
+        await mkdir(DC_PRIVATE_PDF_DIR, { recursive: true });
 
         for (let attempt = 0; attempt < 3; attempt++) {
             try {
@@ -1915,7 +2044,7 @@ export class DeliveryChallanService {
 
         const now = new Date();
         const label = `v-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}-${String(now.getMinutes()).padStart(2, "0")}-${String(now.getSeconds()).padStart(2, "0")}-${String(now.getMilliseconds()).padStart(3, "0")}-${randomUUID().slice(0, 8)}`;
-        const version = { path: `${storageDir}/${fileName}`, hash: contentHash };
+        const version = { path: fileName, hash: contentHash };
 
         let stored: { id: number } | undefined;
         try {
@@ -1948,9 +2077,11 @@ export class DeliveryChallanService {
         return { generated: true, version: label };
     }
 
-    async getDeliveryChallanPdf(id: number, version?: string): Promise<{ path: string; filename: string }> {
+    async getDeliveryChallanPdf(id: number, version?: string, actor?: ValidatedUser): Promise<{ path: string; filename: string; absolutePath: string }> {
+        // The file lives outside the public uploads mount and is streamed only after permission and scope checks.
         const [si] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
+        if (!si) throw new NotFoundException("Delivery challan not found");
+        this.assertDeliveryChallanAccess(si, actor);
 
         const versions = (si.generatedPdfVersions ?? {}) as Record<string, { path: string; hash: string }>;
 
@@ -1959,28 +2090,32 @@ export class DeliveryChallanService {
             if (!entry) throw new NotFoundException(`PDF version "${version}" not found`);
             return {
                 path: entry.path,
+                absolutePath: resolveDeliveryChallanPdfPath(entry.path),
                 filename: `DC_${si.invoiceNumber?.replace(/\//g, "_") || id}_${version}.pdf`,
             };
         }
 
         const sorted = Object.entries(versions).sort(([a], [b]) => b.localeCompare(a));
-        if (sorted.length === 0) throw new NotFoundException("No PDF versions found for this Sale Invoice");
+        if (sorted.length === 0) throw new NotFoundException("No PDF versions found for this delivery challan");
         const [latestLabel, latestEntry] = sorted[0];
         return {
             path: latestEntry.path,
+            absolutePath: resolveDeliveryChallanPdfPath(latestEntry.path),
             filename: `DC_${si.invoiceNumber?.replace(/\//g, "_") || id}_${latestLabel}.pdf`,
         };
     }
 
-    async getDeliveryChallanPdfVersions(id: number): Promise<Record<string, { path: string; hash: string }>> {
+    async getDeliveryChallanPdfVersions(id: number, actor?: ValidatedUser): Promise<Record<string, { path: string; hash: string }>> {
         const [si] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
+        if (!si) throw new NotFoundException("Delivery challan not found");
+        this.assertDeliveryChallanAccess(si, actor);
         return (si.generatedPdfVersions ?? {}) as Record<string, { path: string; hash: string }>;
     }
 
-    async deletePdfVersion(id: number, version: string): Promise<void> {
+    async deletePdfVersion(id: number, version: string, actor?: ValidatedUser): Promise<void> {
         const [si] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
+        if (!si) throw new NotFoundException("Delivery challan not found");
+        this.assertDeliveryChallanAccess(si, actor);
 
         const versions = (si.generatedPdfVersions ?? {}) as Record<string, { path: string; hash: string }>;
         if (!versions[version]) throw new NotFoundException(`PDF version "${version}" not found`);
@@ -1995,7 +2130,7 @@ export class DeliveryChallanService {
                 and(
                     eq(deliveryChallans.id, id),
                     sql`jsonb_exists(COALESCE(${deliveryChallans.generatedPdfVersions}, '{}'::jsonb), ${version})`,
-                    sql`NOT EXISTS (
+                    sql`EXISTS (
                     SELECT 1 FROM jsonb_object_keys(COALESCE(${deliveryChallans.generatedPdfVersions}, '{}'::jsonb)) AS keys(key)
                     WHERE keys.key > ${version}
                 )`
@@ -2004,8 +2139,8 @@ export class DeliveryChallanService {
             .returning({ id: deliveryChallans.id });
         if (!updated) throw new BadRequestException("The latest PDF version cannot be deleted");
 
-        await unlink(join(process.cwd(), "uploads", versions[version].path)).catch(error => {
-            this.logger.warn(`Failed to remove SI ${id} PDF version file: ${error instanceof Error ? error.message : String(error)}`);
+        await unlink(resolveDeliveryChallanPdfPath(versions[version].path)).catch(error => {
+            this.logger.warn(`Failed to remove DC ${id} PDF version file: ${error instanceof Error ? error.message : String(error)}`);
         });
     }
 
@@ -2018,10 +2153,26 @@ export class DeliveryChallanService {
         cancelled: ["cancelled"],
     };
 
-    private buildDeliveryChallanScopeConditions(actor?: ValidatedUser, section?: string) {
+    private assertDeliveryChallanAccess(row: { team?: number | null; raisedBy?: number | null }, actor?: ValidatedUser): void {
+        if (!actor || actor.dataScope === "all") return;
+        if (actor.dataScope === "team" && actor.teamId != null && row.team != null && Number(row.team) === Number(actor.teamId)) return;
+        if (actor.dataScope === "team" || actor.dataScope === "self") {
+            if (row.raisedBy != null && Number(row.raisedBy) === Number(actor.id)) return;
+        }
+        throw new ForbiddenException("You do not have access to this delivery challan");
+    }
+
+    private buildDeliveryChallanScopeConditions(actor?: ValidatedUser, _section?: string) {
         const conditions: any[] = [];
-        if (section === "operations" && actor && actor.dataScope !== "all" && actor.teamId) {
-            conditions.push(eq(deliveryChallans.team, actor.teamId));
+        if (!actor || actor.dataScope === "all") return conditions;
+        if (actor.dataScope === "self") {
+            conditions.push(eq(deliveryChallans.raisedBy, actor.id));
+            return conditions;
+        }
+        if (actor.teamId != null) {
+            conditions.push(or(eq(deliveryChallans.team, actor.teamId), eq(deliveryChallans.raisedBy, actor.id)));
+        } else {
+            conditions.push(eq(deliveryChallans.raisedBy, actor.id));
         }
         return conditions;
     }
@@ -2117,141 +2268,135 @@ export class DeliveryChallanService {
         };
     }
 
-    async updateStatus(id: number, body: { status: string; invoiceDocPaths?: string[] }) {
-        const [existing] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id));
-        if (!existing) throw new NotFoundException("Sale invoice not found");
+    private assertStatusTransition(currentStatus: string, targetStatus: string): void {
+        if (targetStatus === currentStatus) return;
+        if (!DELIVERY_CHALLAN_STATUS_TRANSITIONS[currentStatus]?.includes(targetStatus)) {
+            throw new BadRequestException(`Cannot transition from "${currentStatus}" to "${targetStatus}"`);
+        }
+    }
 
-        const validTransitions: Record<string, string[]> = {
-            draft: ["created"],
-            created: ["cancelled"],
-            cancelled: ["created"],
-        };
-
+    private async persistStatusTransitionInTx(
+        tx: any,
+        existing: any,
+        targetStatus: string,
+        userId: number,
+        updateData: Record<string, any> = {}
+    ): Promise<any> {
         const currentStatus = existing.status ?? "tl_pending";
-        if (body.status !== currentStatus) {
-            if (!validTransitions[currentStatus]?.includes(body.status)) {
-                throw new BadRequestException(`Cannot transition from "${currentStatus}" to "${body.status}"`);
+        this.assertStatusTransition(currentStatus, targetStatus);
+        const [updated] = await tx
+            .update(deliveryChallans)
+            .set({
+                ...updateData,
+                status: targetStatus,
+                updatedAt: new Date(),
+            })
+            .where(eq(deliveryChallans.id, existing.id))
+            .returning();
+        if (!updated) throw new BadRequestException("Delivery challan status changed concurrently; please retry");
+        if (targetStatus === "cancelled" && currentStatus !== "cancelled") {
+            await this.returnOrReleaseDeliveryChallanInventoryInTx(tx, existing.id, userId);
+        }
+        return updated;
+    }
+
+    async updateStatus(id: number, body: { status: string; invoiceDocPaths?: string[] }, userId = 0) {
+        const updated = await this.db.transaction(async tx => {
+            const [existing] = await tx.select().from(deliveryChallans).where(eq(deliveryChallans.id, id)).for("update");
+            if (!existing) throw new NotFoundException("Delivery challan not found");
+            const updateData: Record<string, any> = {};
+            if (body.invoiceDocPaths !== undefined) {
+                updateData.invoiceDocPaths = body.invoiceDocPaths;
             }
-        }
+            return this.persistStatusTransitionInTx(tx, existing, body.status, userId, updateData);
+        });
 
-        const updateData: Record<string, any> = {
-            status: body.status,
-            updatedAt: new Date(),
-        };
-
-        if (body.invoiceDocPaths !== undefined) {
-            updateData.invoiceDocPaths = body.invoiceDocPaths;
-        }
-
-        const [updated] = await this.db.update(deliveryChallans).set(updateData).where(eq(deliveryChallans.id, id)).returning();
-
-        if (body.status === "cancelled") {
-            const issued = await this.db
-                .select({ id: inventoryMovements.id })
-                .from(inventoryMovements)
-                .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")))
-                .limit(1);
-            if (issued.length > 0) await this.returnDeliveryChallanInventory(id, 0);
-            else await this.releaseDeliveryChallanReservations(id);
-        }
-
-        this.logger.info(`Sale Invoice #${id} status updated to "${body.status}"`);
+        this.logger.info(`Delivery challan #${id} status updated to "${body.status}"`);
         return updated;
     }
 
     async update(id: number, body: Record<string, any>, userId: number) {
-        const [existing] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id));
-        if (!existing) throw new NotFoundException("Sale invoice not found");
+        const result = await this.db.transaction(async tx => {
+            const [existing] = await tx.select().from(deliveryChallans).where(eq(deliveryChallans.id, id)).for("update");
+            if (!existing) throw new NotFoundException("Delivery challan not found");
 
-        const currentStatus = existing.status ?? "tl_pending";
-        let newStatus = currentStatus;
+            const currentStatus = existing.status ?? "tl_pending";
+            let newStatus = currentStatus;
 
-        if (currentStatus === "changes_requested" && (!body.status || body.status === "changes_requested")) {
-            // Any save on an edit-requested invoice sends it back to TL review.
-            newStatus = "tl_pending";
-        }
-
-        if (body.status && body.status !== currentStatus) {
-            const validTransitions: Record<string, string[]> = {
-                draft: ["created"],
-                created: ["cancelled"],
-                cancelled: ["created"],
-            };
-            if (!validTransitions[currentStatus]?.includes(body.status)) {
-                throw new BadRequestException(`Cannot transition from "${currentStatus}" to "${body.status}"`);
+            if (currentStatus === "changes_requested" && (!body.status || body.status === "changes_requested")) {
+                newStatus = "tl_pending";
             }
-            newStatus = body.status;
-        }
 
-        const updateData: Record<string, any> = {
-            updatedAt: new Date(),
-        };
+            if (body.status && body.status !== currentStatus) {
+                this.assertStatusTransition(currentStatus, body.status);
+                newStatus = body.status;
+            }
 
-        if (body.status) updateData.status = body.status;
+            const updateData: Record<string, any> = {};
 
-        if (newStatus === "tl_pending" && currentStatus === "changes_requested") {
-            updateData.status = "tl_pending";
-            updateData.tlStatus = 0;
-            updateData.tlComment = null;
-            updateData.tlFeedback = null;
-            updateData.accountsApprovalRemark = null;
-        }
+            if (newStatus === "tl_pending" && currentStatus === "changes_requested") {
+                updateData.tlStatus = 0;
+                updateData.tlComment = null;
+                updateData.tlFeedback = null;
+                updateData.accountsApprovalRemark = null;
+            }
 
-        if (body.billingPin !== undefined) updateData.billingPin = body.billingPin || null;
-        if (body.shippingPin !== undefined) updateData.shippingPin = body.shippingPin || null;
+            if (body.billingPin !== undefined) updateData.billingPin = body.billingPin || null;
+            if (body.shippingPin !== undefined) updateData.shippingPin = body.shippingPin || null;
 
-        if (body.invoiceTaxableAmount !== undefined) updateData.invoiceTaxableAmount = body.invoiceTaxableAmount.toString();
-        if (body.invoiceIgst !== undefined) updateData.invoiceIgst = body.invoiceIgst.toString();
-        if (body.invoiceCgst !== undefined) updateData.invoiceCgst = body.invoiceCgst.toString();
-        if (body.invoiceSgst !== undefined) updateData.invoiceSgst = body.invoiceSgst.toString();
-        if (body.invoiceDocPaths !== undefined) updateData.invoiceDocPaths = body.invoiceDocPaths;
+            if (body.invoiceTaxableAmount !== undefined) updateData.invoiceTaxableAmount = body.invoiceTaxableAmount.toString();
+            if (body.invoiceIgst !== undefined) updateData.invoiceIgst = body.invoiceIgst.toString();
+            if (body.invoiceCgst !== undefined) updateData.invoiceCgst = body.invoiceCgst.toString();
+            if (body.invoiceSgst !== undefined) updateData.invoiceSgst = body.invoiceSgst.toString();
+            if (body.invoiceDocPaths !== undefined) updateData.invoiceDocPaths = body.invoiceDocPaths;
 
-        if (body.invoiceTaxableAmount !== undefined || body.invoiceIgst !== undefined || body.invoiceCgst !== undefined || body.invoiceSgst !== undefined) {
-            updateData.invoiceTotal = (
-                Number(body.invoiceTaxableAmount ?? existing.invoiceTaxableAmount ?? 0) +
-                Number(body.invoiceIgst ?? existing.invoiceIgst ?? 0) +
-                Number(body.invoiceCgst ?? existing.invoiceCgst ?? 0) +
-                Number(body.invoiceSgst ?? existing.invoiceSgst ?? 0)
-            ).toFixed(2);
-        }
+            if (body.invoiceTaxableAmount !== undefined || body.invoiceIgst !== undefined || body.invoiceCgst !== undefined || body.invoiceSgst !== undefined) {
+                updateData.invoiceTotal = (
+                    Number(body.invoiceTaxableAmount ?? existing.invoiceTaxableAmount ?? 0) +
+                    Number(body.invoiceIgst ?? existing.invoiceIgst ?? 0) +
+                    Number(body.invoiceCgst ?? existing.invoiceCgst ?? 0) +
+                    Number(body.invoiceSgst ?? existing.invoiceSgst ?? 0)
+                ).toFixed(2);
+            }
 
-        const actionLog = existing.actionLogs ?? [];
-        const actionEntry = {
-            action:
-                newStatus !== currentStatus
-                    ? `status_changed_to_${newStatus}`
-                    : `${Object.keys(body)
-                          .filter(k => k !== "status")
-                          .join("_")}_updated`,
-            data:
-                newStatus === "tl_pending" && currentStatus === "changes_requested"
-                    ? {
-                          ...body,
-                          previousTlComment: existing.tlComment,
-                          previousTlFeedback: existing.tlFeedback,
-                      }
-                    : body,
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-        updateData.actionLogs = [...actionLog, actionEntry];
+            const actionEntry = {
+                action:
+                    newStatus !== currentStatus
+                        ? `status_changed_to_${newStatus}`
+                        : `${Object.keys(body)
+                              .filter(k => k !== "status")
+                              .join("_")}_updated`,
+                data:
+                    newStatus === "tl_pending" && currentStatus === "changes_requested"
+                        ? {
+                              ...body,
+                              previousTlComment: existing.tlComment,
+                              previousTlFeedback: existing.tlFeedback,
+                          }
+                        : body,
+                updatedBy: userId,
+                updatedAt: new Date().toISOString(),
+            };
+            updateData.actionLogs = [...(existing.actionLogs ?? []), actionEntry];
 
-        const [updated] = await this.db.update(deliveryChallans).set(updateData).where(eq(deliveryChallans.id, id)).returning();
+            const updated = await this.persistStatusTransitionInTx(tx, existing, newStatus, userId, updateData);
+            return { updated, existing, resubmitted: newStatus === "tl_pending" && currentStatus === "changes_requested" };
+        });
 
-        if (newStatus === "tl_pending" && currentStatus === "changes_requested") {
+        if (result.resubmitted) {
             this.notifications
-                ?.notifySiUpdated({
-                    saleInvoiceId: id,
-                    invoiceNumber: existing.invoiceNumber ?? `SI #${id}`,
-                    buyerName: existing.billingCustomerName ?? null,
-                    grandTotal: existing.grandTotal ?? null,
+                ?.notifyDcUpdated({
+                    deliveryChallanId: id,
+                    challanNumber: result.existing.invoiceNumber ?? `DC #${id}`,
+                    buyerName: result.existing.billingCustomerName ?? null,
+                    grandTotal: result.existing.grandTotal ?? null,
                     updatedBy: userId,
                 })
-                .catch(err => this.logger.warn(`SI updated notification failed: ${err}`));
+                .catch(err => this.logger.warn(`Delivery challan updated notification failed: ${err}`));
         }
 
-        this.logger.info(`Sale Invoice #${id} updated`);
-        return updated;
+        this.logger.info(`Delivery challan #${id} updated`);
+        return result.updated;
     }
 
     async updateFull(id: number, body: CreateDeliveryChallanDto, userId: number) {
@@ -2271,11 +2416,19 @@ export class DeliveryChallanService {
             throw new BadRequestException("Items cannot be added or removed while editing a sale invoice");
         }
         const oldById = new Map(oldItems.map(item => [item.id, item]));
+        const submittedIds = body.items.map(item => item.id);
+        if (submittedIds.some(id => id == null)) {
+            throw new BadRequestException("Every delivery challan item must include its ID");
+        }
+        const uniqueSubmittedIds = new Set(submittedIds as number[]);
+        if (uniqueSubmittedIds.size !== submittedIds.length) {
+            throw new BadRequestException("Duplicate delivery challan item IDs are not allowed");
+        }
+        if (uniqueSubmittedIds.size !== oldById.size || [...uniqueSubmittedIds].some(id => !oldById.has(id))) {
+            throw new BadRequestException("Submitted items must match the existing delivery challan items exactly");
+        }
         for (const submitted of body.items) {
-            if (submitted.id == null || !oldById.has(submitted.id)) {
-                throw new BadRequestException("An invoice item is missing or does not belong to this sale invoice");
-            }
-            const old = oldById.get(submitted.id)!;
+            const old = oldById.get(submitted.id!)!;
             const sameInventory = (submitted.inventoryId ?? null) === (old.inventoryId ?? null);
             if (!sameInventory || submitted.lineItemSrNo !== old.lineItemSrNo) {
                 throw new BadRequestException("Only invoice quantity and conversion factor can be changed while editing");
@@ -2284,7 +2437,7 @@ export class DeliveryChallanService {
 
         const ownReservedByInventory = new Map<number, number>();
         for (const item of oldItems) {
-            if (item.inventoryId != null && item.inventoryQuantity != null) {
+            if (item.reservationActive !== false && item.inventoryId != null && item.inventoryQuantity != null) {
                 ownReservedByInventory.set(Number(item.inventoryId), (ownReservedByInventory.get(Number(item.inventoryId)) ?? 0) + Number(item.inventoryQuantity));
             }
         }
@@ -2400,17 +2553,19 @@ export class DeliveryChallanService {
 
         await this.db.transaction(async tx => {
             const now = new Date();
-            for (const item of oldItems) {
-                if (item.inventoryId == null || item.inventoryQuantity == null) continue;
-                const releaseQty = Number(item.inventoryQuantity);
-                await tx
-                    .update(inventory)
-                    .set({
-                        reservedQty: sql`GREATEST(${inventory.reservedQty} - ${releaseQty}, 0)`,
-                        updatedAt: now,
-                    })
-                    .where(eq(inventory.id, Number(item.inventoryId)));
+            const [locked] = await tx.select().from(deliveryChallans).where(eq(deliveryChallans.id, id)).for("update");
+            if (!locked) throw new NotFoundException("Delivery challan not found");
+            const lockedStatus = locked.status ?? "tl_pending";
+            if (!["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(lockedStatus) || lockedStatus !== previousStatus) {
+                throw new BadRequestException("Delivery challan status changed while editing; reload and retry");
             }
+            const currentItems = await tx.select({ id: deliveryChallanItems.id }).from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
+            const currentIds = new Set(currentItems.map(item => item.id));
+            if (currentIds.size !== oldById.size || [...currentIds].some(itemId => !oldById.has(itemId))) {
+                throw new BadRequestException("Delivery challan items changed while editing; reload and retry");
+            }
+
+            await this.releaseDeliveryChallanReservationsInTx(tx, id);
 
             await tx.delete(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
             for (const item of resolvedItems) {
@@ -2581,14 +2736,14 @@ export class DeliveryChallanService {
 
         if (resubmitting) {
             this.notifications
-                ?.notifySiUpdated({
-                    saleInvoiceId: id,
-                    invoiceNumber: existing.invoiceNumber ?? `SI #${id}`,
+                ?.notifyDcUpdated({
+                    deliveryChallanId: id,
+                    challanNumber: existing.invoiceNumber ?? `DC #${id}`,
                     buyerName: body.billingCustomerName ?? null,
                     grandTotal: existing.grandTotal ?? null,
                     updatedBy: userId,
                 })
-                .catch(err => this.logger.warn(`SI updated notification failed: ${err}`));
+                .catch(err => this.logger.warn(`Delivery challan updated notification failed: ${err}`));
         }
 
         const items = await this.db.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
@@ -2611,9 +2766,10 @@ export class DeliveryChallanService {
         return this.generateSiPdf(si, items);
     }
 
-    async retryPdfGeneration(id: number) {
+    async retryPdfGeneration(id: number, actor?: ValidatedUser) {
         const [si] = await this.db.select().from(deliveryChallans).where(eq(deliveryChallans.id, id));
-        if (!si) throw new NotFoundException("Sale invoice not found");
+        if (!si) throw new NotFoundException("Delivery challan not found");
+        this.assertDeliveryChallanAccess(si, actor);
         const items = await this.db.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
 
         try {
@@ -2627,7 +2783,8 @@ export class DeliveryChallanService {
         }
     }
 
-    async getByProject(projectId: number) {
+    async getByProject(projectId: number, actor?: ValidatedUser) {
+        const conditions = [eq(deliveryChallans.projectId, projectId), ...this.buildDeliveryChallanScopeConditions(actor)];
         const rows = await this.db
             .select({
                 ...getTableColumns(deliveryChallans),
@@ -2635,7 +2792,7 @@ export class DeliveryChallanService {
             })
             .from(deliveryChallans)
             .leftJoin(users, eq(users.id, deliveryChallans.raisedBy))
-            .where(eq(deliveryChallans.projectId, projectId))
+            .where(and(...conditions))
             .orderBy(desc(deliveryChallans.createdAt));
         return { deliveryChallans: rows };
     }
@@ -2713,7 +2870,8 @@ export class DeliveryChallanService {
             .from(deliveryChallans)
             .leftJoin(users, eq(deliveryChallans.raisedBy, users.id))
             .where(eq(deliveryChallans.id, id));
-        if (!row) throw new NotFoundException("Sale invoice not found");
+        if (!row) throw new NotFoundException("Delivery challan not found");
+        this.assertDeliveryChallanAccess(row, actor);
 
         const [approvedByNameRow] = row.approvedBy ? await this.db.select({ name: users.name }).from(users).where(eq(users.id, row.approvedBy)) : [];
         const [raiserRow] = row.raisedBy
@@ -2725,6 +2883,11 @@ export class DeliveryChallanService {
                 id: deliveryChallanItems.id,
                 deliveryChallanId: deliveryChallanItems.deliveryChallanId,
                 purchaseOrderProductId: deliveryChallanItems.purchaseOrderProductId,
+                inventoryId: deliveryChallanItems.inventoryId,
+                inventoryQuantity: deliveryChallanItems.inventoryQuantity,
+                inventoryUnit: deliveryChallanItems.inventoryUnit,
+                conversionFactor: deliveryChallanItems.conversionFactor,
+                isBillable: deliveryChallanItems.isBillable,
                 lineItemSrNo: deliveryChallanItems.lineItemSrNo,
                 unit: deliveryChallanItems.unit,
                 hsnSac: deliveryChallanItems.hsnSac,

@@ -80,7 +80,7 @@ export class WoDetailsService {
 
   private mapRowToResponse(
     row: WoDetailRow,
-    swot?: {
+    swot: {
       swotStrengths: string | null;
       swotWeaknesses: string | null;
       swotOpportunities: string | null;
@@ -155,6 +155,20 @@ export class WoDetailsService {
       createdBy: row.createdBy,
       updatedBy: row.updatedBy,
     };
+  }
+
+  private async loadSwot(woBasicDetailId: number) {
+    const [row] = await this.db
+      .select({
+        swotStrengths: woBasicDetails.swotStrengths,
+        swotWeaknesses: woBasicDetails.swotWeaknesses,
+        swotOpportunities: woBasicDetails.swotOpportunities,
+        swotThreats: woBasicDetails.swotThreats,
+      })
+      .from(woBasicDetails)
+      .where(eq(woBasicDetails.id, woBasicDetailId))
+      .limit(1);
+    return row ?? null;
   }
 
   private async logHistory(entry: {
@@ -643,7 +657,7 @@ export class WoDetailsService {
   }
 
   async update(id: number, data: UpdateWoDetailDto, userId?: number) {
-    await this.findById(id);
+    const detail = await this.findById(id);
 
     const updateValues: Record<string, unknown> = {
       updatedAt: new Date(),
@@ -701,13 +715,25 @@ export class WoDetailsService {
       updateValues.currentPage = data.currentPage;
     if (data.status !== undefined) updateValues.status = data.status;
 
+    const swotUpdate: Partial<typeof woBasicDetails.$inferInsert> = {};
+    if (data.swotStrengths !== undefined) swotUpdate.swotStrengths = data.swotStrengths;
+    if (data.swotWeaknesses !== undefined) swotUpdate.swotWeaknesses = data.swotWeaknesses;
+    if (data.swotOpportunities !== undefined) swotUpdate.swotOpportunities = data.swotOpportunities;
+    if (data.swotThreats !== undefined) swotUpdate.swotThreats = data.swotThreats;
+    if (Object.keys(swotUpdate).length > 0) {
+      await this.db
+        .update(woBasicDetails)
+        .set({ ...swotUpdate, updatedAt: new Date() })
+        .where(eq(woBasicDetails.id, detail.woBasicDetailId));
+    }
+
     const [row] = await this.db
       .update(woDetails)
       .set(updateValues as Partial<typeof woDetails.$inferInsert>)
       .where(eq(woDetails.id, id))
       .returning();
 
-    return this.mapRowToResponse(row!);
+    return this.mapRowToResponse(row!, await this.loadSwot(row!.woBasicDetailId));
   }
 
   async delete(id: number): Promise<void> {
@@ -1010,7 +1036,7 @@ export class WoDetailsService {
       userId,
     });
 
-    return this.mapRowToResponse(row!);
+    return this.mapRowToResponse(row!, await this.loadSwot(row!.woBasicDetailId));
   }
 
   async savePage(
@@ -1061,7 +1087,7 @@ export class WoDetailsService {
       userId,
     });
 
-    return this.mapRowToResponse(row!);
+    return this.mapRowToResponse(row!, await this.loadSwot(row!.woBasicDetailId));
   }
 
   async submitPage(
@@ -1135,7 +1161,7 @@ export class WoDetailsService {
     });
 
     return {
-      ...this.mapRowToResponse(row!),
+      ...this.mapRowToResponse(row!, await this.loadSwot(row!.woBasicDetailId)),
       message: `Page ${pageNum} submitted successfully`,
       nextPage: pageNum < TOTAL_PAGES ? pageNum + 1 : null,
     };
@@ -1199,7 +1225,7 @@ export class WoDetailsService {
     });
 
     return {
-      ...this.mapRowToResponse(row!),
+      ...this.mapRowToResponse(row!, await this.loadSwot(row!.woBasicDetailId)),
       message: `Page ${pageNum} skipped`,
       nextPage: pageNum < TOTAL_PAGES ? pageNum + 1 : null,
     };
@@ -1292,7 +1318,7 @@ export class WoDetailsService {
     });
 
     return {
-      ...this.mapRowToResponse(row!),
+      ...this.mapRowToResponse(row!, await this.loadSwot(row!.woBasicDetailId)),
       message: 'WO Details submitted for TL review',
     };
   }
@@ -1367,7 +1393,7 @@ export class WoDetailsService {
       valid: true,
       pageErrors: {},
       message: 'WO Details submitted for TL review',
-      data: this.mapRowToResponse(row!),
+      data: this.mapRowToResponse(row!, await this.loadSwot(row!.woBasicDetailId)),
     };
   }
   async completeUpload(id: number, userId?: number) {

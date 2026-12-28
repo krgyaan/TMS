@@ -6,7 +6,7 @@ import {
     isPendingDeliveryChallanNumber,
 } from "./delivery-challan-number.util";
 
-describe("sale invoice number utils", () => {
+describe("delivery challan number utils", () => {
     it("formats the financial year label", () => {
         expect(getDeliveryChallanFinancialYear("2026-04-01")).toBe("26-27");
         expect(getDeliveryChallanFinancialYear("2027-03-31")).toBe("26-27");
@@ -16,6 +16,7 @@ describe("sale invoice number utils", () => {
     it("formats the final VE/DC sequence", () => {
         expect(formatDeliveryChallanNumber("26-27", 1)).toBe("VE/DC/26-27/0001");
         expect(formatDeliveryChallanNumber("26-27", 123)).toBe("VE/DC/26-27/0123");
+        expect(formatDeliveryChallanNumber("27-27", 1)).toBe("VE/DC/27-27/0001");
     });
 
     it("formats the pending SI/PENDING sequence", () => {
