@@ -29,6 +29,7 @@ const MakerRequestCreatePage = lazy(() => import("@/modules/shared/maker-request
 
 // Item Entry & Management
 const Shared_ItemEntry = lazy(() => import("@/modules/shared/item-entry/ItemEntryPage"));
+const Shared_TodayMovements = lazy(() => import("@/modules/shared/item-entry/TodayMovementsPage"));
 
 export default function SharedRoutes() {
     return (
@@ -95,6 +96,14 @@ export default function SharedRoutes() {
                 element={
                     <RouteWrapper permission={{ module: "shared.item-entry", action: "read" }}>
                         <Shared_ItemEntry />
+                    </RouteWrapper>
+                }
+            />
+            <Route
+                path="item-entry/today"
+                element={
+                    <RouteWrapper permission={{ module: "shared.item-entry", action: "read" }}>
+                        <Shared_TodayMovements />
                     </RouteWrapper>
                 }
             />

@@ -48,20 +48,24 @@ export const buildHoItemFormSchema = (isEdit: boolean) =>
                 });
             }
 
-            if (!isEdit) {
-                if (values.qty === null || !Number.isFinite(values.qty)) {
-                    ctx.addIssue({
-                        code: "custom",
-                        path: ["qty"],
-                        message: "Quantity is required",
-                    });
-                } else if (values.qty <= 0) {
-                    ctx.addIssue({
-                        code: "custom",
-                        path: ["qty"],
-                        message: "Quantity must be greater than 0",
-                    });
-                }
+            if (values.qty === null || !Number.isFinite(values.qty)) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["qty"],
+                    message: "Quantity is required",
+                });
+            } else if (!isEdit && values.qty <= 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["qty"],
+                    message: "Quantity must be greater than 0",
+                });
+            } else if (isEdit && values.qty < 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["qty"],
+                    message: "Quantity cannot be negative",
+                });
             }
 
             if (values.price === null || !Number.isFinite(values.price)) {

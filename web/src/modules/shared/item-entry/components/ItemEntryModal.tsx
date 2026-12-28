@@ -119,7 +119,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
     const mutationError = createMutation.error ?? updateMutation.error;
 
     const handleSubmit = async (values: HoItemFormValues) => {
-        if (values.itemCode === null || values.price === null) {
+        if (values.itemCode === null || values.price === null || values.qty === null) {
             return;
         }
 
@@ -130,13 +130,11 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                     itemDescription: values.itemDescription.trim(),
                     warehouse: values.warehouse,
                     projectId: values.warehouse === "Project" ? (values.projectId ?? null) : null,
+                    qty: values.qty,
                     price: values.price,
                 };
                 await updateMutation.mutateAsync({ id: item.id, data: payload });
             } else {
-                if (values.qty === null) {
-                    return;
-                }
                 const payload: CreateHoItemPayload = {
                     itemCode: values.itemCode,
                     itemDescription: values.itemDescription.trim(),
@@ -308,30 +306,28 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                                 </div>
                             )}
 
-                            <div className={cn("grid grid-cols-1 gap-4", !isEdit && "sm:grid-cols-2")}>
-                                {!isEdit && (
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="qty"
-                                        label={
-                                            <span>
-                                                Quantity (Qty) <span className="text-destructive">*</span>
-                                            </span>
-                                        }
-                                    >
-                                        {field => (
-                                            <NumberInput
-                                                placeholder="0.00"
-                                                min="0.01"
-                                                step="0.01"
-                                                disabled={saving}
-                                                value={field.value}
-                                                onChange={value => field.onChange(value)}
-                                                onBlur={field.onBlur}
-                                            />
-                                        )}
-                                    </FieldWrapper>
-                                )}
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <FieldWrapper
+                                    control={form.control}
+                                    name="qty"
+                                    label={
+                                        <span>
+                                            Quantity (Qty) <span className="text-destructive">*</span>
+                                        </span>
+                                    }
+                                >
+                                    {field => (
+                                        <NumberInput
+                                            placeholder="0.00"
+                                            min={isEdit ? "0" : "0.01"}
+                                            step="0.01"
+                                            disabled={saving}
+                                            value={field.value}
+                                            onChange={value => field.onChange(value)}
+                                            onBlur={field.onBlur}
+                                        />
+                                    )}
+                                </FieldWrapper>
 
                                 <FieldWrapper
                                     control={form.control}

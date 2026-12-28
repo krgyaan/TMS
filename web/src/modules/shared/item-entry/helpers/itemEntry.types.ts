@@ -68,3 +68,75 @@ export interface HoBatchMovementResult {
     count: number;
     hoItemIds: number[];
 }
+
+export type HoMovementType = "IN" | "OUT";
+
+export interface HoTodayMovementRow {
+    id: number;
+    hoItemId: number;
+    type: HoMovementType;
+    qty: number;
+    price: number;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemName: string | null;
+    itemDescription: string;
+    warehouse: HoWarehouse;
+    make: string | null;
+    model: string | null;
+    proof: string | null;
+    remark: string | null;
+    createdBy: number | null;
+    createdByName: string | null;
+    createdAt: string;
+}
+
+export type HoTodayGroupBy = "item" | "movement";
+
+export interface HoTodayItemGroupRow {
+    hoItemId: number;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemName: string | null;
+    itemDescription: string;
+    warehouse: HoWarehouse;
+    totalInQty: number;
+    totalOutQty: number;
+    netQty: number;
+    totalInAmount: number;
+    totalOutAmount: number;
+    movementCount: number;
+    lastMovementAt: string;
+    addedByNames: string[];
+    makeModels: string[];
+    remarks: string[];
+    movements: HoTodayMovementRow[];
+}
+
+export interface HoTodayMovementsSummary {
+    totalInQty: number;
+    totalOutQty: number;
+    totalMovements: number;
+    totalItems?: number;
+}
+
+export interface HoTodayMovementsParams {
+    page?: number;
+    limit?: number;
+    type?: HoMovementType;
+    warehouse?: HoWarehouse;
+    search?: string;
+    groupBy?: HoTodayGroupBy;
+}
+
+export interface HoTodayMovementsResult {
+    data: HoTodayMovementRow[];
+    groupedData?: HoTodayItemGroupRow[];
+    summary: HoTodayMovementsSummary;
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+}
