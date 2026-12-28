@@ -10,6 +10,7 @@ import { paymentRequests } from "@db/schemas/operations/payment-requests.schema"
 import { paymentCategory } from "@db/schemas/master/payment-category.schema";
 import { MakerRequestService } from "@/modules/operations/maker-requests/maker-request.service";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
+import { getIstDateKey } from "@/utils/ist-date";
 import type {
     CreateFixedExpenseDto,
     FixedExpenseAmountType,
@@ -454,6 +455,9 @@ export class FixedExpensesService {
 
     async create(data: CreateFixedExpenseDto, createdBy: number): Promise<FixedExpenseResponse> {
         this.assertBankDetails(data.paymentMode, data.accountName, data.accountNumber, data.ifscCode);
+        if (data.dueDate < getIstDateKey()) {
+            throw new BadRequestException("Due date cannot be in the past");
+        }
 
         const { type, subCategory } = await this.resolveCategory(data.categoryId, data.type);
         const now = new Date();
@@ -515,6 +519,12 @@ export class FixedExpensesService {
 
     async update(id: number, data: UpdateFixedExpenseDto, updatedBy?: number): Promise<FixedExpenseResponse> {
         const existing = await this.findById(id);
+
+        // Allow keeping an already-overdue due date unchanged, but never let a
+        // new past due date be set.
+        if (data.dueDate !== undefined && data.dueDate !== existing.dueDate && data.dueDate < getIstDateKey()) {
+            throw new BadRequestException("Due date cannot be in the past");
+        }
 
         const paymentMode = data.paymentMode ?? existing.paymentMode;
         this.assertBankDetails(

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getIstDateKey } from "@/utils/ist-date";
 
 // ===================== COMMON VALIDATORS =====================
 
@@ -81,7 +82,18 @@ const requireBankDetailsWhenBankTransfer = (
     }
 };
 
-export const createFixedExpenseSchema = fixedExpenseBaseSchema.superRefine(requireBankDetailsWhenBankTransfer).superRefine(requireCategory);
+export const createFixedExpenseSchema = fixedExpenseBaseSchema
+    .superRefine(requireBankDetailsWhenBankTransfer)
+    .superRefine(requireCategory)
+    .superRefine((data, ctx) => {
+        if (data.dueDate < getIstDateKey()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["dueDate"],
+                message: "Due date cannot be in the past",
+            });
+        }
+    });
 
 export const updateFixedExpenseSchema = fixedExpenseBaseSchema.partial();
 
