@@ -120,12 +120,6 @@ export const UpdateWoDetailSchema = z.object({
   detailedPoApplicable: OptionalBooleanSchema,
   detailedPoFollowupId: z.number().int().positive().nullable().optional(),
 
-  // Page 3
-  swotStrengths: z.string().nullable().optional(),
-  swotWeaknesses: z.string().nullable().optional(),
-  swotOpportunities: z.string().nullable().optional(),
-  swotThreats: z.string().nullable().optional(),
-
   // Page 4
   buybackBoqApplicable: z.boolean().optional(),
 

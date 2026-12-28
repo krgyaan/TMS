@@ -78,7 +78,15 @@ export class WoDetailsService {
     this.logger = this.appLogger.withContext(WoDetailsService.name);
   }
 
-  private mapRowToResponse(row: WoDetailRow) {
+  private mapRowToResponse(
+    row: WoDetailRow,
+    swot?: {
+      swotStrengths: string | null;
+      swotWeaknesses: string | null;
+      swotOpportunities: string | null;
+      swotThreats: string | null;
+    } | null,
+  ) {
     return {
       id: row.id,
       woBasicDetailId: row.woBasicDetailId,
@@ -102,11 +110,11 @@ export class WoDetailsService {
       detailedPoApplicable: row.detailedPoApplicable ?? false,
       detailedPoFollowupId: row.detailedPoFollowupId,
 
-      // Page 3
-      swotStrengths: row.swotStrengths,
-      swotWeaknesses: row.swotWeaknesses,
-      swotOpportunities: row.swotOpportunities,
-      swotThreats: row.swotThreats,
+      // Page 3 (content sourced from wo_basic_details)
+      swotStrengths: swot?.swotStrengths ?? null,
+      swotWeaknesses: swot?.swotWeaknesses ?? null,
+      swotOpportunities: swot?.swotOpportunities ?? null,
+      swotThreats: swot?.swotThreats ?? null,
       swotCompletedAt: row.swotCompletedAt?.toISOString() ?? null,
 
       // Page 4
@@ -422,13 +430,25 @@ export class WoDetailsService {
       throw new NotFoundException(`WO Detail with ID ${id} not found`);
     }
 
-    const contacts = await this.db
-      .select()
-      .from(woContacts)
-      .where(eq(woContacts.woBasicDetailId, row.woBasicDetailId));
+    const [contacts, basicDetail] = await Promise.all([
+      this.db
+        .select()
+        .from(woContacts)
+        .where(eq(woContacts.woBasicDetailId, row.woBasicDetailId)),
+      this.db
+        .select({
+          swotStrengths: woBasicDetails.swotStrengths,
+          swotWeaknesses: woBasicDetails.swotWeaknesses,
+          swotOpportunities: woBasicDetails.swotOpportunities,
+          swotThreats: woBasicDetails.swotThreats,
+        })
+        .from(woBasicDetails)
+        .where(eq(woBasicDetails.id, row.woBasicDetailId))
+        .limit(1),
+    ]);
 
     return {
-      ...this.mapRowToResponse(row),
+      ...this.mapRowToResponse(row, basicDetail[0] ?? null),
       contacts,
     };
   }
@@ -512,7 +532,7 @@ export class WoDetailsService {
     this.logger.log(`findByIdWithRelations: woDetail id=${id} loaded — tenderId=${tenderId}`);
 
     return {
-      ...this.mapRowToResponse(row),
+      ...this.mapRowToResponse(row, basicDetail[0] ?? null),
       woBasicDetail: basicDetail[0] ?? null,
       contacts,
       billingBoq: billingBoqItems,
@@ -541,7 +561,17 @@ export class WoDetailsService {
     }
 
     this.logger.log(`findByWoBasicDetailId: woDetail found id=${row.id} for woBasicDetailId=${woBasicDetailId}`);
-    return this.mapRowToResponse(row);
+    const [basicDetail] = await this.db
+      .select({
+        swotStrengths: woBasicDetails.swotStrengths,
+        swotWeaknesses: woBasicDetails.swotWeaknesses,
+        swotOpportunities: woBasicDetails.swotOpportunities,
+        swotThreats: woBasicDetails.swotThreats,
+      })
+      .from(woBasicDetails)
+      .where(eq(woBasicDetails.id, woBasicDetailId))
+      .limit(1);
+    return this.mapRowToResponse(row, basicDetail ?? null);
   }
 
   async create(data: CreateWoDetailDto, userId?: number) {
@@ -558,7 +588,13 @@ export class WoDetailsService {
     }
 
     const [basicDetail] = await this.db
-      .select({ id: woBasicDetails.id })
+      .select({
+        id: woBasicDetails.id,
+        swotStrengths: woBasicDetails.swotStrengths,
+        swotWeaknesses: woBasicDetails.swotWeaknesses,
+        swotOpportunities: woBasicDetails.swotOpportunities,
+        swotThreats: woBasicDetails.swotThreats,
+      })
       .from(woBasicDetails)
       .where(eq(woBasicDetails.id, data.woBasicDetailId))
       .limit(1);
@@ -603,7 +639,7 @@ export class WoDetailsService {
       userId,
     });
 
-    return this.mapRowToResponse(row!);
+    return this.mapRowToResponse(row!, basicDetail);
   }
 
   async update(id: number, data: UpdateWoDetailDto, userId?: number) {
@@ -639,14 +675,6 @@ export class WoDetailsService {
       updateValues.detailedPoFollowupId = data.detailedPoFollowupId;
     if (data.buybackBoqApplicable !== undefined)
       updateValues.buybackBoqApplicable = data.buybackBoqApplicable;
-    if (data.swotStrengths !== undefined)
-      updateValues.swotStrengths = data.swotStrengths;
-    if (data.swotWeaknesses !== undefined)
-      updateValues.swotWeaknesses = data.swotWeaknesses;
-    if (data.swotOpportunities !== undefined)
-      updateValues.swotOpportunities = data.swotOpportunities;
-    if (data.swotThreats !== undefined)
-      updateValues.swotThreats = data.swotThreats;
     if (data.siteVisitNeeded !== undefined)
       updateValues.siteVisitNeeded = data.siteVisitNeeded;
     if (data.siteVisitPerson !== undefined)
@@ -1456,16 +1484,16 @@ export class WoDetailsService {
 
       case 3:
         return {
-          swotStrengths: detail.swotStrengths,
-          swotWeaknesses: detail.swotWeaknesses,
-          swotOpportunities: detail.swotOpportunities,
-          swotThreats: detail.swotThreats,
+          swotStrengths: detail.woBasicDetail?.swotStrengths ?? null,
+          swotWeaknesses: detail.woBasicDetail?.swotWeaknesses ?? null,
+          swotOpportunities: detail.woBasicDetail?.swotOpportunities ?? null,
+          swotThreats: detail.woBasicDetail?.swotThreats ?? null,
           swotCompletedAt: detail.swotCompletedAt,
           hasContent: !!(
-            detail.swotStrengths ||
-            detail.swotWeaknesses ||
-            detail.swotOpportunities ||
-            detail.swotThreats
+            detail.woBasicDetail?.swotStrengths ||
+            detail.woBasicDetail?.swotWeaknesses ||
+            detail.woBasicDetail?.swotOpportunities ||
+            detail.woBasicDetail?.swotThreats
           ),
         };
 
@@ -1627,14 +1655,7 @@ export class WoDetailsService {
         break;
 
       case 3:
-        if (data.swotStrengths !== undefined)
-          updateValues.swotStrengths = data.swotStrengths;
-        if (data.swotWeaknesses !== undefined)
-          updateValues.swotWeaknesses = data.swotWeaknesses;
-        if (data.swotOpportunities !== undefined)
-          updateValues.swotOpportunities = data.swotOpportunities;
-        if (data.swotThreats !== undefined)
-          updateValues.swotThreats = data.swotThreats;
+        // SWOT content is stored on wo_basic_details (handled in savePageRelatedData).
         break;
 
       case 4:
@@ -1730,6 +1751,21 @@ export class WoDetailsService {
           await this.savePage1Contacts(woBasicDetailId, data.contacts);
         }
         break;
+
+      case 3: {
+        const swotUpdate: Partial<typeof woBasicDetails.$inferInsert> = {
+          updatedAt: new Date(),
+        };
+        if (data.swotStrengths !== undefined) swotUpdate.swotStrengths = data.swotStrengths;
+        if (data.swotWeaknesses !== undefined) swotUpdate.swotWeaknesses = data.swotWeaknesses;
+        if (data.swotOpportunities !== undefined) swotUpdate.swotOpportunities = data.swotOpportunities;
+        if (data.swotThreats !== undefined) swotUpdate.swotThreats = data.swotThreats;
+        await this.db
+          .update(woBasicDetails)
+          .set(swotUpdate)
+          .where(eq(woBasicDetails.id, woBasicDetailId));
+        break;
+      }
 
       case 4:
         await this.savePage4Data(woDetailId, woBasicDetailId, data);
