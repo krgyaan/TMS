@@ -11,7 +11,9 @@ export default defineConfig(({ command }) => ({
         tailwindcss(),
         VitePWA({
             registerType: "autoUpdate",
-            injectRegister: "auto",
+            // Registered manually in src/lib/pwa.ts so new deployments reload
+            // already-open tabs and periodically check for updates.
+            injectRegister: false,
             includeAssets: ["ve_favicon.png", "pwa-icons/*.png"],
             manifest: {
                 name: "TMS App",

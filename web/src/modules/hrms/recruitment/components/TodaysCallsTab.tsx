@@ -237,54 +237,52 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
     const columns = useMemo<ColDef<TodaysCallRow>[]>(
         () => [
             {
-                field: "candidateCode",
-                headerName: "Candidate Code",
-                width: 120,
-                minWidth: 108,
-                cellClass: "font-mono text-xs font-semibold text-primary",
-            },
-            {
                 field: "candidateName",
-                headerName: "Candidate Name",
-                flex: 1.2,
-                minWidth: 160,
+                headerName: "Candidate",
+                flex: 1.5,
+                minWidth: 210,
                 cellRenderer: (p: { data?: TodaysCallRow }) =>
                     p.data ? (
-                        <div className="flex items-center gap-1.5 truncate">
-                            <span className="truncate font-medium">
-                                {p.data.candidateName}
+                        <div className="flex min-w-0 flex-col justify-center py-1 leading-tight">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                                <span className="truncate font-medium text-foreground">
+                                    {p.data.candidateName}
+                                </span>
+                                {p.data.isSample && (
+                                    <Badge
+                                        variant="outline"
+                                        className="h-4 shrink-0 px-1 text-[10px]"
+                                    >
+                                        SAMPLE
+                                    </Badge>
+                                )}
+                            </div>
+                            <span className="truncate font-mono text-[11px] text-muted-foreground">
+                                {p.data.candidateCode}
+                                {p.data.contactNo ? ` · ${p.data.contactNo}` : ""}
                             </span>
-                            {p.data.isSample && (
-                                <Badge
-                                    variant="outline"
-                                    className="h-4 px-1 text-[10px]"
-                                >
-                                    SAMPLE
-                                </Badge>
-                            )}
                         </div>
                     ) : (
                         "—"
                     ),
             },
             {
-                field: "contactNo",
-                headerName: "Contact No.",
-                width: 125,
-                minWidth: 115,
-                cellClass: "font-mono text-xs",
-            },
-            {
                 field: "appliedRole",
                 headerName: "Applied Role",
                 flex: 1.2,
                 minWidth: 160,
+                tooltipField: "appliedRole",
+                cellRenderer: (p: { value?: string }) => (
+                    <span className="truncate" title={p.value || ""}>
+                        {p.value || "—"}
+                    </span>
+                ),
             },
             {
                 field: "callCategory",
-                headerName: "Call Queue Type",
-                width: 135,
-                minWidth: 125,
+                headerName: "Queue",
+                width: 125,
+                minWidth: 115,
                 cellRenderer: (p: { value?: TodaysCallRow["callCategory"] }) => {
                     if (!p.value) return "—";
                     const variant =
@@ -298,13 +296,13 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
             },
             {
                 field: "scheduledSlotLabel",
-                headerName: "Callback / Added Date",
-                width: 155,
-                minWidth: 140,
+                headerName: "Callback / Added",
+                width: 150,
+                minWidth: 135,
             },
             {
                 field: "currentStatus",
-                headerName: "Current Status",
+                headerName: "Status",
                 width: 145,
                 minWidth: 130,
                 cellRenderer: (p: { value?: string }) => (
@@ -314,77 +312,71 @@ export const TodaysCallsTab = memo(function TodaysCallsTab({
             {
                 field: "lastRemarks",
                 headerName: "Remarks",
-                flex: 1.4,
-                minWidth: 180,
+                flex: 1.3,
+                minWidth: 170,
+                tooltipField: "lastRemarks",
                 cellClass: "text-xs text-muted-foreground",
+                cellRenderer: (p: { value?: string }) => (
+                    <span className="truncate" title={p.value || ""}>
+                        {p.value || "—"}
+                    </span>
+                ),
             },
             {
-                colId: "quickButtons",
-                headerName: "Quick Actions",
+                colId: "actions",
+                headerName: "Actions",
                 filter: false,
                 sortable: false,
-                width: 265,
-                minWidth: 255,
+                pinned: "right",
+                lockPinned: true,
+                width: 214,
+                minWidth: 214,
+                maxWidth: 224,
                 cellRenderer: (p: { data?: TodaysCallRow }) => {
                     const row = p.data;
                     if (!row || !canManage) return "—";
                     return (
-                        <div className="flex items-center gap-1.5">
+                        <div
+                            className="flex w-full flex-nowrap items-center justify-end gap-1.5"
+                            onClick={e => e.stopPropagation()}
+                        >
                             <Button
                                 type="button"
                                 size="sm"
-                                className="h-7 px-2 text-xs"
-                                onClick={e => {
-                                    e.stopPropagation();
-                                    onLogCall(row.candidate);
-                                }}
+                                className="h-7 shrink-0 px-2.5 text-xs"
+                                onClick={() => onLogCall(row.candidate)}
                             >
                                 <PhoneCall className="mr-1 h-3 w-3" />
                                 Log Call
                             </Button>
                             <Button
                                 type="button"
-                                size="sm"
+                                size="icon"
                                 variant="outline"
-                                className="h-7 px-2 text-xs"
-                                onClick={e => {
-                                    e.stopPropagation();
-                                    onSendWhatsApp(row.candidate);
-                                }}
+                                className="h-7 w-7 shrink-0"
+                                title="Send WhatsApp"
+                                aria-label="Send WhatsApp"
+                                onClick={() => onSendWhatsApp(row.candidate)}
                             >
-                                <MessageSquare className="mr-1 h-3 w-3" />
-                                WhatsApp
+                                <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
                             </Button>
                             <Button
                                 type="button"
-                                size="sm"
+                                size="icon"
                                 variant="ghost"
-                                className="h-7 px-2 text-xs"
-                                onClick={e => {
-                                    e.stopPropagation();
-                                    onRescheduleCall(row.candidate);
-                                }}
+                                className="h-7 w-7 shrink-0"
+                                title="Reschedule Call"
+                                aria-label="Reschedule Call"
+                                onClick={() => onRescheduleCall(row.candidate)}
                             >
-                                <CalendarClock className="mr-1 h-3 w-3" />
-                                Reschedule
+                                <CalendarClock className="h-3.5 w-3.5" />
                             </Button>
+                            <div className="shrink-0">
+                                {createActionColumnRenderer(rowActions)({ data: row } as never)}
+                            </div>
                         </div>
                     );
                 },
-            },
-            {
-                headerName: "",
-                filter: false,
-                sortable: false,
-                width: 64,
-                minWidth: 60,
-                maxWidth: 68,
-                cellRenderer: createActionColumnRenderer(rowActions),
-                cellStyle: {
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                } as ColDef<TodaysCallRow>["cellStyle"],
             },
         ],
         [canManage, onLogCall, onSendWhatsApp, onRescheduleCall, rowActions]

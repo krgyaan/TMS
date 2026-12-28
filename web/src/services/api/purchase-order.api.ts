@@ -4,6 +4,7 @@ import type {
     CreatePurchaseOrderDTO,
     UpdatePurchaseOrderDTO,
     CreatePartyDTO,
+    CreateSellerPersonDTO,
     PurchaseOrderRow,
     SetTdsDTO,
     SellerOption,
@@ -50,6 +51,10 @@ class PurchaseOrderApiService extends BaseApiService {
 
     async getSellerPersons(orgId: number): Promise<SellerPersonOption[]> {
         return this.get(`/parties/sellers/${orgId}/persons`);
+    }
+
+    async createSellerPerson(orgId: number, data: CreateSellerPersonDTO): Promise<SellerPersonOption> {
+        return this.post(`/parties/sellers/${orgId}/persons`, data);
     }
 
     async getSellerGsts(orgId: number): Promise<SellerGstOption[]> {
@@ -125,7 +130,16 @@ class PurchaseOrderApiService extends BaseApiService {
         return url;
     }
 
-    async getApprovalCounts(section?: string): Promise<{ pending: number; approved: number; rejected: number; new: number; closed: number; invoicePending: number }> {
+    async getApprovalCounts(section?: string): Promise<{
+        pending: number;
+        tlPending: number;
+        accountsPending: number;
+        approved: number;
+        rejected: number;
+        new: number;
+        closed: number;
+        invoicePending: number;
+    }> {
         const searchParams = new URLSearchParams();
         if (section) searchParams.set('section', section);
         const qs = searchParams.toString();

@@ -640,6 +640,7 @@ export interface WoBillingBoq {
   itemCode: string | null;
   itemDescription: string;
   hsnSac: string | null;
+  unit: string | null;
   quantity: string;
   rate: string;
   amount: string | null;
@@ -658,6 +659,7 @@ export interface CreateWoBillingBoqDto {
   itemCode?: string | null;
   itemDescription: string;
   hsnSac?: string | null;
+  unit?: string | null;
   quantity: string;
   rate: string;
   gstRate?: string;
@@ -670,6 +672,7 @@ export interface UpdateWoBillingBoqDto {
   itemCode?: string | null;
   itemDescription?: string;
   hsnSac?: string | null;
+  unit?: string | null;
   quantity?: string;
   rate?: string;
   gstRate?: string;
@@ -689,6 +692,7 @@ export interface WoBuybackBoq {
   itemCode: string | null;
   itemDescription: string;
   hsnSac: string | null;
+  unit: string | null;
   quantity: string;
   rate: string;
   amount: string | null;
@@ -707,6 +711,7 @@ export interface CreateWoBuybackBoqDto {
   itemCode?: string | null;
   itemDescription: string;
   hsnSac?: string | null;
+  unit?: string | null;
   quantity: string;
   rate: string;
   gstRate?: string;
@@ -719,6 +724,7 @@ export interface UpdateWoBuybackBoqDto {
   itemCode?: string | null;
   itemDescription?: string;
   hsnSac?: string | null;
+  unit?: string | null;
   quantity?: string;
   rate?: string;
   gstRate?: string;

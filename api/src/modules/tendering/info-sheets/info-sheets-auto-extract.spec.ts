@@ -167,6 +167,7 @@ describe('TenderInfoSheetsService Auto-Extract & Path Resolution', () => {
                 mainTenderPath: 'tenders/101_bid.pdf',
                 atcPaths: [],
                 boqPath: null,
+                supportingPaths: [],
                 userId: 42,
             });
             expect(response).toEqual({
@@ -203,6 +204,7 @@ describe('TenderInfoSheetsService Auto-Extract & Path Resolution', () => {
                 mainTenderPath: 'tenders/101_nit.pdf',
                 atcPaths: ['tenders/101_atc1.pdf', 'tenders/101_atc2.pdf'],
                 boqPath: 'tenders/101_boq.pdf',
+                supportingPaths: ['tenders/101_confidential_specs.pdf'],
                 userId: 42,
             });
 
@@ -213,7 +215,7 @@ describe('TenderInfoSheetsService Auto-Extract & Path Resolution', () => {
             });
         });
 
-        it('SECURITY BOUNDARY GUARD: otherDocuments must NEVER appear in the payload dispatched to VolksAI', async () => {
+        it('forwards supporting PDFs for provenance and excludes non-PDF documents', async () => {
             const structuredDoc = JSON.stringify({
                 schemaVersion: 1,
                 mainTender: 'tenders/sec_nit.pdf',
@@ -246,11 +248,11 @@ describe('TenderInfoSheetsService Auto-Extract & Path Resolution', () => {
             expect(dispatchedPayload).not.toHaveProperty('otherDocumentsPaths');
             expect(dispatchedPayload).not.toHaveProperty('other_documents');
 
-            // Assert none of the sensitive file names appear anywhere in the serialized payload
+            // Only PDF supporting documents travel to extraction; non-PDF files remain excluded.
             const serializedPayload = JSON.stringify(dispatchedPayload);
             expect(serializedPayload).not.toContain('confidential_financial_pnl.xlsx');
-            expect(serializedPayload).not.toContain('proprietary_schematic.pdf');
             expect(serializedPayload).not.toContain('internal_memo.docx');
+            expect(dispatchedPayload.supportingPaths).toEqual(['tenders/proprietary_schematic.pdf']);
 
             // Assert allowed payload keys only
             expect(dispatchedPayload).toEqual({
@@ -259,6 +261,7 @@ describe('TenderInfoSheetsService Auto-Extract & Path Resolution', () => {
                 mainTenderPath: 'tenders/sec_nit.pdf',
                 atcPaths: ['tenders/sec_atc.pdf'],
                 boqPath: 'tenders/sec_boq.pdf',
+                supportingPaths: ['tenders/proprietary_schematic.pdf'],
                 userId: 99,
             });
         });
@@ -330,9 +333,22 @@ describe('TenderInfoSheetsService Auto-Extract & Path Resolution', () => {
             expect(result).toEqual({
                 jobId: 'extract-tender-101',
                 status: 'completed',
-                fields: mockExtractionData.fields,
+                fields: {
+                    emdAmount: {
+                        ...mockExtractionData.fields.emdAmount,
+                        trust_status: 'historical_unverified',
+                        evidence: {
+                            candidate_value: 100000,
+                            verified: false,
+                            status: 'historical_unverified',
+                            reason: 'source_unavailable_for_current_revalidation',
+                        },
+                    },
+                    processingFeeAmount: mockExtractionData.fields.processingFeeAmount,
+                },
                 missing_fields: ['tenderValue'],
                 extraction_version: '1.0.0',
+                evidence_validation_status: 'historical_unverified',
                 processing_time_ms: 2150,
                 llm_status: 'ok',
                 failed_categories: [],
@@ -704,7 +720,11 @@ describe('TenderInfoSheetsService Auto-Extract & Path Resolution', () => {
             expect(result).not.toBeNull();
             expect(result?.stale).toBe(true);
             expect(result?.isStale).toBe(true);
-            expect(result?.fields).toEqual({ tenderValue: { value: 500 } });
+            expect(result?.fields?.tenderValue).toMatchObject({
+                value: 500,
+                trust_status: 'historical_unverified',
+                evidence: { verified: false, status: 'historical_unverified', candidate_value: 500 },
+            });
         });
 
         it('should return stale: false and isStale: false when extractionVersion is not stale', async () => {

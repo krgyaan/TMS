@@ -44,7 +44,7 @@ describe("PurchaseOrderService.createPurchaseOrder snapshot", () => {
         const logger = { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() };
         const notifications = { notifyPoCreated: jest.fn().mockResolvedValue(undefined) };
         const cashFlow = { create: jest.fn().mockResolvedValue(undefined) };
-        service = new PurchaseOrderService(db as any, logger as any, {} as any, clientDirectory, {} as any, notifications as any, cashFlow as any);
+        service = new PurchaseOrderService(db as any, logger as any, {} as any, clientDirectory, notifications as any, cashFlow as any);
         jest.spyOn(service as any, "generatePdfForPO").mockResolvedValue({ generated: false });
         jest.spyOn(service, "getPurchaseOrder").mockResolvedValue({ id: 77 } as any);
     });

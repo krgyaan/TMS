@@ -19,6 +19,7 @@ export const GROUPS = {
   VEHAPPY_CALLING: '120363431618235448@g.us',
   VEACDCBD: '120363430349472121@g.us',
   VESB: '120363409990885715@g.us',
+  SI: '120363432623887938@g.us',
 } as const;
 
 export type GroupKey = keyof typeof GROUPS;

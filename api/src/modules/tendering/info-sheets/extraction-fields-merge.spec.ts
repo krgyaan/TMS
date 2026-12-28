@@ -53,6 +53,8 @@ describe('extractionFieldsUpsertValue (SQL shape)', () => {
         expect(JSON.parse(params[0] as string)).toEqual({ emdAmount: { value: 80144 } }); // stale copy dropped
         expect(sql).toContain('"tender_extractions"."fields" ?');
         expect(sql).toContain('jsonb_build_object(');
+        expect(sql).toContain("value ->> 'reviewed' = 'true'");
+        expect(sql).toContain('user_reviewed_historical');
         expect(sql).not.toContain('jsonb_strip_nulls');
         expect(params).toContain('biddingRequirementsAnalysis');
     });
@@ -106,6 +108,10 @@ describeDb('tender_extractions writers keep the cached analysis (real Postgres)'
     const storedFields = async () => {
         const [row] = await db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, 1175));
         return row?.fields as Record<string, unknown>;
+    };
+    const storedVersion = async () => {
+        const [row] = await db.select().from(tenderExtractions).where(eq(tenderExtractions.tenderId, 1175));
+        return row?.extractionVersion;
     };
 
     beforeAll(async () => {
@@ -208,6 +214,28 @@ describeDb('tender_extractions writers keep the cached analysis (real Postgres)'
             emdAmount: { value: 3 },
             metadata: { llm_status: 'ok', failed_categories: [] },
         });
+    });
+
+    it('extraction re-save preserves reviewed user values and labels their old evidence unverified', async () => {
+        await seed({
+            emdAmount: { value: 999, reviewed: true, evidence: { value: 500, verified: true, status: 'verified' } },
+            tenderValue: { value: 100, reviewed: false },
+            metadata: { llm_status: 'ok', failed_categories: [] },
+        });
+        await makeInfoSheetsService().saveExtractionResult(
+            1175,
+            { extraction_version: '1.2.0:current-hash', fields: { emdAmount: { value: 500, reviewed: false }, tenderValue: { value: 200 } } },
+            7,
+        );
+        const saved = await storedFields();
+        expect(saved.emdAmount).toMatchObject({
+            value: 999,
+            reviewed: true,
+            trust_status: 'user_reviewed_historical',
+            evidence: { verified: false, status: 'historical_unverified', reason: 'preserved_user_edit' },
+        });
+        expect(saved.tenderValue).toEqual({ value: 200 });
+        expect(await storedVersion()).toBe('legacy-unverified');
     });
 
     it('extraction save: keeps stored non-ok llm_status and failed_categories when caller sends none', async () => {

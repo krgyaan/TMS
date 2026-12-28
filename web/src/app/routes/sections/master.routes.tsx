@@ -30,6 +30,7 @@ const Master_Item_Edit = lazy(() => import("@/modules/master/item/edit"));
 const Master_InventoryItem_List = lazy(() => import("@/modules/accounts/inventory-items/InventoryItemListPage"));
 const Master_InventoryItem_Create = lazy(() => import("@/modules/accounts/inventory-items/InventoryItemCreatePage"));
 const Master_InventoryItem_Edit = lazy(() => import("@/modules/accounts/inventory-items/InventoryItemEditPage"));
+const Master_InventoryItem_Catalog = lazy(() => import("@/modules/accounts/inventory-items/ItemCatalogManagePage"));
 
 // Websites
 const Master_Website = lazy(() => import("@/modules/master/website"));
@@ -269,6 +270,14 @@ export default function MasterRoutes() {
                     element={
                         <RouteWrapper permission={{ module: "master.item-master", action: "create" }}>
                             <Master_InventoryItem_Create />
+                        </RouteWrapper>
+                    }
+                />
+                <Route
+                    path="catalog"
+                    element={
+                        <RouteWrapper permission={{ module: "master.item-master", action: "update" }}>
+                            <Master_InventoryItem_Catalog />
                         </RouteWrapper>
                     }
                 />

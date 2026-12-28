@@ -1,12 +1,13 @@
 import { Module } from "@nestjs/common";
-import { TallyModule } from "../integrations/tally/tally.module";
+import { QueueModule } from "@/infra/queue/queue.module";
+import { TallyServiceModule } from "../integrations/tally/tally-service.module";
 import { ImprestAdminController } from "./imprest-admin.controller";
 import { ImprestAdminService } from "./imprest-admin.service";
 import { PermissionService } from "../auth/services/permission.service";
 import { PdfGeneratorModule } from "../pdf/pdf-generator.module";
 
 @Module({
-    imports: [PdfGeneratorModule, TallyModule],
+    imports: [PdfGeneratorModule, TallyServiceModule, QueueModule],
     controllers: [ImprestAdminController],
     providers: [ImprestAdminService, PermissionService],
     exports: [ImprestAdminService],

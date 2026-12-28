@@ -7,7 +7,7 @@
  * user's own permissions) and the route guard allows only these URL
  * prefixes.
  */
-import { BookUser, Mail, PhoneCall, Wallet, Warehouse, type LucideIcon } from "lucide-react";
+import { BookUser, ClipboardList, Mail, PhoneCall, Wallet, Warehouse, type LucideIcon } from "lucide-react";
 import { paths } from "@/app/routes/paths";
 
 /** URL prefixes reachable in field mode (besides "/" and "/profile").
@@ -19,6 +19,7 @@ export const FIELD_PATH_PREFIXES = [
     "/crm/followup", // leads follow-up page lives at /crm/followup/:leadId
     "/crm/enquiries",
     "/shared/imprests",
+    "/shared/maker-requests", // Maker Requests list + create page
     "/shared/item-entry", // HO Warehouse page (Central HO Warehouse / PROJECT HO Warehouse)
     "/operations/po", // PO PDF TL approval page (/operations/po/:id/approval)
     "/operations/wo", // WO PDF TL approval page (/operations/wo/:id/approval)
@@ -89,7 +90,7 @@ export const FIELD_DASHBOARD_TILES: FieldDashboardTile[] = [
     {
         title: "Purchase Orders",
         subtitle: "Manage purchase orders",
-        icon: Wallet,   
+        icon: Wallet,
         color: "text-green-600",
         bgColor: "bg-green-50 dark:bg-green-950/30",
         url: paths.operations.purchaseOrders,
@@ -97,11 +98,20 @@ export const FIELD_DASHBOARD_TILES: FieldDashboardTile[] = [
     },
     {
         title: "HO Warehouse",
-        subtitle: "Manage HO & Project stock",
+        subtitle: "Manage HO and project warehouse stock",
         icon: Warehouse,
         color: "text-amber-600",
         bgColor: "bg-amber-50 dark:bg-amber-950/30",
         url: paths.shared.itemEntry,
         permission: "shared.item-entry",
+    },
+    {
+        title: "Maker Requests",
+        subtitle: "Create and track maker requests",
+        icon: ClipboardList,
+        color: "text-rose-600",
+        bgColor: "bg-rose-50 dark:bg-rose-950/30",
+        url: paths.shared.makerRequests,
+        permission: "shared.imprests",
     },
 ];

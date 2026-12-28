@@ -6,7 +6,7 @@ import { TallySyncLedgerStore } from "../src/modules/integrations/tally/posting/
 import { TallyVoucherReconciler } from "../src/modules/integrations/tally/posting/tally-voucher-reconciler";
 import { ImprestVoucherSource } from "../src/modules/integrations/tally/sources/imprest-voucher.source";
 import { createNodeTallyRequester } from "../src/modules/integrations/tally/transport/tally-http.transport";
-import { RateLimiter } from "../src/modules/integrations/tally/transport/rate-limiter";
+import { RateLimiter } from "../src/modules/integrations/shared/rate-limiter";
 
 const USAGE = `Usage: pnpm tally:reconcile [--dry-run]
 

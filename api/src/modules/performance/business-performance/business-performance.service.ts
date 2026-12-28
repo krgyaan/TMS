@@ -9,12 +9,13 @@ import type { DbInstance } from "@/db";
 
 import { tenderInfos } from "@/db/schemas/tendering/tenders.schema";
 import { bidSubmissions } from "@/db/schemas/tendering/bid-submissions.schema";
-import { paymentInstruments, paymentRequests } from "@/db/schemas/tendering/payment-requests.schema";
+import { instrumentChequeDetails, paymentInstruments, paymentRequests } from "@/db/schemas/tendering/payment-requests.schema";
 import { tenderCostingSheets } from "@/db/schemas/tendering/tender-costing-sheets.schema";
 import { tenderCostingDetails } from "@/db/schemas/tendering/tender-costing-details.schema";
 import { locations } from "@/db/schemas/master/locations.schema";
 import { items } from "@/db/schemas/master/items.schema";
 import { itemHeadings } from "@/db/schemas/master/item-headings.schema";
+import { statuses } from "@/db/schemas/master/statuses.schema";
 import { teams } from "@/db/schemas/master/teams.schema";
 import { users } from "@/db/schemas/auth/users.schema";
 
@@ -42,6 +43,11 @@ const STATUS = {
 } as const;
 
 const DATE_FORMAT = "dd-MM-yyyy hh:mm a";
+
+const dateRange = (fromDate: string, toDate: string): { from: Date; to: Date } => ({
+    from: new Date(`${fromDate}T00:00:00+05:30`),
+    to: new Date(`${toDate}T23:59:59.999+05:30`),
+});
 
 const STATUS_LABEL = (s: number): string =>
     (STATUS.WON as readonly number[]).includes(s)
@@ -89,9 +95,7 @@ export class BusinessPerformanceService {
     async getBusinessPerformance(query: BusinessPerformanceQuery): Promise<BusinessPerformanceResponse> {
         const { heading, fromDate, toDate } = query;
 
-        const from = new Date(fromDate);
-        const to = new Date(toDate);
-        to.setHours(23, 59, 59, 999);
+        const { from, to } = dateRange(fromDate, toDate);
 
         this.logger.info("Fetching business performance", { heading, fromDate, toDate });
 
@@ -121,7 +125,7 @@ export class BusinessPerformanceService {
 
             const tenderList = this.buildTenderList(tenderListRows);
 
-            const margins = tenderListRows.map(row => Number(row.avgGrossMargin)).filter(v => Number.isFinite(v));
+            const margins = tenderListRows.map(row => (row.avgGrossMargin === null || row.avgGrossMargin === undefined ? null : Number(row.avgGrossMargin))).filter((v): v is number => v !== null && Number.isFinite(v));
             const avgGrossMargin = margins.length > 0 ? margins.reduce((acc, v) => acc + v, 0) / margins.length : null;
 
             this.logger.info("Business performance computed", { heading });
@@ -152,7 +156,13 @@ export class BusinessPerformanceService {
             .innerJoin(tenderInfos, eq(tenderInfos.id, bidSubmissions.tenderId))
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
-            .where(and(eq(itemHeadings.id, heading), between(bidSubmissions.submissionDatetime, from, to))) as unknown as TenderRow[];
+            .where(
+                and(
+                    eq(tenderInfos.deleteStatus, 0),
+                    eq(itemHeadings.id, heading),
+                    between(tenderInfos.createdAt, from, to)
+                )
+            ) as unknown as TenderRow[];
     }
 
     // ─── Query 2: all tenders (assigned / approved) ───────────────────────────
@@ -168,7 +178,7 @@ export class BusinessPerformanceService {
             .from(tenderInfos)
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
-            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.dueDate, from, to))) as unknown as AssignedTenderRow[];
+            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.createdAt, from, to))) as unknown as AssignedTenderRow[];
     }
 
     // ─── Query 3: EMD paid / returned ────────────────────────────────────────
@@ -181,23 +191,24 @@ export class BusinessPerformanceService {
                 .select({ one: sql`1` })
                 .from(paymentRequests)
                 .innerJoin(paymentInstruments, eq(paymentInstruments.requestId, paymentRequests.id))
+                .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
                 .where(
                     and(
                         eq(paymentRequests.tenderId, tenderInfos.id),
                         eq(paymentRequests.purpose, "EMD"),
-                        sql`CAST(${paymentRequests.amountRequired} AS DECIMAL) > 0`,
-                        eq(paymentInstruments.isActive, true),
-                        or(
-                            and(eq(paymentInstruments.action, 1), eq(paymentInstruments.status, "ACCOUNTS_FORM_ACCEPTED")),
-                            and(
-                                eq(paymentInstruments.action, 2),
-                                eq(paymentInstruments.status, "FOLLOWUP_INITIATED"),
-                                inArray(paymentInstruments.instrumentType, ["DD", "FDR", "Cheque", "Bank Transfer", "Portal Payment"])
-                            ),
-                            and(eq(paymentInstruments.action, 4), eq(paymentInstruments.status, "FOLLOWUP_INITIATED"), eq(paymentInstruments.instrumentType, "BG"))
-                        )
+                        sql`${paymentInstruments.status} NOT ILIKE '%rejected%'`,
+                        sql`${paymentInstruments.status} NOT ILIKE '%pending%'`,
+                        sql`NOT (${paymentInstruments.instrumentType} = 'Cheque' AND (${instrumentChequeDetails.linkedDdId} IS NOT NULL OR ${instrumentChequeDetails.linkedFdrId} IS NOT NULL))`
                     )
                 )
+        );
+    }
+
+    private emdReturnCondition() {
+        return or(
+            and(inArray(paymentInstruments.instrumentType, ["DD", "FDR"]), inArray(paymentInstruments.action, [3, 4, 7])),
+            and(inArray(paymentInstruments.instrumentType, ["Bank Transfer", "Portal Payment"]), inArray(paymentInstruments.action, [3, 4])),
+            and(eq(paymentInstruments.instrumentType, "BG"), inArray(paymentInstruments.action, [6, 8, 9]))
         );
     }
 
@@ -211,11 +222,9 @@ export class BusinessPerformanceService {
                     and(
                         eq(paymentRequests.tenderId, tenderInfos.id),
                         eq(paymentRequests.purpose, "EMD"),
-                        eq(paymentInstruments.isActive, true),
-                        or(
-                            and(inArray(paymentInstruments.instrumentType, ["Bank Transfer", "Portal Payment", "DD", "FDR"]), inArray(paymentInstruments.action, [3, 4])),
-                            and(eq(paymentInstruments.instrumentType, "BG"), eq(paymentInstruments.action, 6))
-                        )
+                        sql`${paymentInstruments.status} NOT ILIKE '%rejected%'`,
+                        sql`${paymentInstruments.status} NOT ILIKE '%pending%'`,
+                        this.emdReturnCondition()
                     )
                 )
         );
@@ -243,10 +252,10 @@ export class BusinessPerformanceService {
                 hasEmdReturned: this.emdReturnedSubquery(),
             })
             .from(tenderInfos)
-            .innerJoin(locations, eq(locations.id, tenderInfos.location))
+            .leftJoin(locations, eq(locations.id, tenderInfos.location))
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
-            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.dueDate, from, to))) as unknown as EmdTenderRow[];
+            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.createdAt, from, to))) as unknown as EmdTenderRow[];
     }
 
     // ─── Query 4: flat tender list (for category tables) ─────────────────────
@@ -265,6 +274,7 @@ export class BusinessPerformanceService {
                 team: teams.name,
                 itemName: items.name,
                 status: tenderInfos.status,
+                statusName: statuses.name,
                 tlStatus: tenderInfos.tlStatus,
                 bidStatus: bidSubmissions.status,
                 hasEmdPaid: this.emdPaidSubquery(),
@@ -277,8 +287,9 @@ export class BusinessPerformanceService {
             .innerJoin(items, eq(items.id, tenderInfos.item))
             .innerJoin(itemHeadings, eq(itemHeadings.id, items.headingId))
             .leftJoin(bidSubmissions, eq(bidSubmissions.tenderId, tenderInfos.id))
-            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.dueDate, from, to)))
-            .groupBy(tenderInfos.id, users.name, teams.name, items.name, bidSubmissions.status)
+            .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
+            .where(and(eq(tenderInfos.deleteStatus, 0), eq(itemHeadings.id, heading), between(tenderInfos.createdAt, from, to)))
+            .groupBy(tenderInfos.id, users.name, teams.name, items.name, statuses.name, bidSubmissions.status)
             .orderBy(tenderInfos.dueDate)
             .execute()) as unknown as BusinessTenderRow[];
     }
@@ -311,7 +322,7 @@ export class BusinessPerformanceService {
                 member: row.member ?? "—",
                 team: row.team ?? "—",
                 item: row.itemName ?? "—",
-                status: STATUS_LABEL(s),
+                status: row.statusName ?? STATUS_LABEL(s),
                 bidStatus: row.bidStatus ?? "—",
                 avgGrossMargin: row.avgGrossMargin !== null && row.avgGrossMargin !== undefined ? row.avgGrossMargin.toFixed(2) : null,
                 category: categories,

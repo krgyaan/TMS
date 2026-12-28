@@ -12,7 +12,6 @@ import { teams } from "@db/schemas/master/teams.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { resolveConversion } from "./conversion-rules";
 import {
-    ITEM_CATALOG,
     fieldIsVisible,
     findCatalogItem,
     getAllowedConversionPairs,
@@ -20,8 +19,9 @@ import {
     getDefaultHsn,
     getItemMainCategory,
     type CatalogCategory,
+    type CatalogConversionPair,
     type CatalogItem,
-} from "./item-catalog";
+} from "./item-catalog-mapper";
 import { ItemCatalogService } from "./item-catalog.service";
 import { generateTemplatedItemCode } from "./item-code-generator";
 import { validateCatalogItemValues } from "./item-catalog-validation";
@@ -43,7 +43,7 @@ type ItemInput = {
     hsnCode?: string | null;
     isActive: boolean;
 };
-type ItemMasterResponse = InventoryItem & { createdByName: string };
+type ItemMasterResponse = InventoryItem & { createdByName: string; teamName?: string | null };
 type ItemCodePreviewInput = { category: string; itemName: string; specifications: Record<string, string> };
 type ItemCodeQueryDb = Pick<DbInstance, "select" | "execute">;
 type SpecWriteDb = Pick<DbInstance, "delete" | "insert">;
@@ -68,7 +68,28 @@ export class InventoryItemsService {
     ) {}
 
     private async getActiveCatalog(): Promise<CatalogCategory[]> {
-        return this.catalogService ? this.catalogService.getCategories() : ITEM_CATALOG;
+        return this.catalogService ? this.catalogService.getCategories() : [];
+    }
+
+    private async resolveTeamIdForItem(
+        category: string | null | undefined,
+        itemName: string,
+        explicitTeamId?: number | null,
+        db: Pick<DbInstance, "select"> = this.db,
+    ): Promise<number | null> {
+        if (explicitTeamId !== undefined && explicitTeamId !== null) {
+            await this.validateTeamId(explicitTeamId);
+            return explicitTeamId;
+        }
+        if (!this.catalogService) return null;
+        const group = await this.catalogService.getItemGroup(category, itemName);
+        if (!group) return null;
+        const [team] = await db
+            .select({ id: teams.id })
+            .from(teams)
+            .where(eq(teams.name, group))
+            .limit(1);
+        return team?.id ?? null;
     }
 
     private async loadSpecificationsMap(
@@ -159,9 +180,14 @@ export class InventoryItemsService {
         ].filter((filter): filter is SQL => Boolean(filter));
         const where = filters.length ? and(...filters) : undefined;
         const [rawData, count] = await Promise.all([
-            this.db.select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
+            this.db.select({
+                ...getTableColumns(inventoryItems),
+                createdByName: sql<string>`coalesce(${users.name}, '—')`,
+                teamName: sql<string | null>`${teams.name}`,
+            })
                 .from(inventoryItems)
                 .leftJoin(users, eq(inventoryItems.createdBy, users.id))
+                .leftJoin(teams, eq(inventoryItems.teamId, teams.id))
                 .where(where)
                 .orderBy(desc(inventoryItems.createdAt))
                 .limit(limit)
@@ -208,9 +234,14 @@ export class InventoryItemsService {
     }
 
     async findById(id: number, db: Pick<DbInstance, "select"> = this.db): Promise<ItemMasterResponse> {
-        const [item] = await db.select({ ...getTableColumns(inventoryItems), createdByName: sql<string>`coalesce(${users.name}, '—')` })
+        const [item] = await db.select({
+            ...getTableColumns(inventoryItems),
+            createdByName: sql<string>`coalesce(${users.name}, '—')`,
+            teamName: sql<string | null>`${teams.name}`,
+        })
             .from(inventoryItems)
             .leftJoin(users, eq(inventoryItems.createdBy, users.id))
+            .leftJoin(teams, eq(inventoryItems.teamId, teams.id))
             .where(and(eq(inventoryItems.id, id), isNull(inventoryItems.deletedAt)))
             .limit(1);
         if (!item) throw new NotFoundException(`Inventory item with ID ${id} not found`);
@@ -230,8 +261,7 @@ export class InventoryItemsService {
 
     async create(data: ItemInput, authenticatedUserId: number): Promise<ItemMasterResponse> {
         const catalog = await this.getActiveCatalog();
-        const { teamId: _ignoredTeamId, ...itemData } = data;
-        void _ignoredTeamId;
+        const { teamId: requestedTeamId, ...itemData } = data;
         const catalogItem = findCatalogItem(itemData.category, itemData.itemName, catalog);
         if (catalogItem?.pending) throw new BadRequestException(`${catalogItem.name} is pending finalization and cannot be created`);
         if (!getAllowedUnits(itemData.category, itemData.itemName, itemData.specifications, catalog).some(unit => unit === itemData.unit)) throw new BadRequestException(`Unit ${itemData.unit} is not valid for ${itemData.itemName}`);
@@ -257,6 +287,7 @@ export class InventoryItemsService {
             cleanSpecifications,
             getAllowedConversionPairs(itemData.category, itemData.itemName, cleanSpecifications, catalog),
         );
+        const resolvedTeamId = await this.resolveTeamIdForItem(itemData.category, itemData.itemName, requestedTeamId);
         const itemCode = generatedCode || await this.nextItemCode();
         await this.ensureUnique({ ...itemData, specifications: cleanSpecifications }, itemCode, undefined, this.db, true);
 
@@ -265,7 +296,7 @@ export class InventoryItemsService {
             try {
                 [inserted] = await tx.insert(inventoryItems).values({
                     itemGroup: itemData.itemGroup ?? null,
-                    teamId: null,
+                    teamId: resolvedTeamId,
                     category: itemData.category,
                     modelNumber: itemData.modelNumber?.trim() || null,
                     makeBrand: itemData.makeBrand?.trim() || null,
@@ -373,6 +404,13 @@ export class InventoryItemsService {
             specifications,
             getAllowedConversionPairs(category, updatedValues.itemName, specifications, catalog),
         );
+        const shouldResolveTeamId = data.teamId !== undefined
+            || current.teamId === null
+            || (itemData.category !== undefined && itemData.category !== current.category)
+            || (itemData.itemName !== undefined && itemData.itemName !== current.itemName);
+        const resolvedTeamId = shouldResolveTeamId
+            ? await this.resolveTeamIdForItem(updatedValues.category ?? category, updatedValues.itemName, data.teamId, tx)
+            : undefined;
         const values = {
             itemName: updatedValues.itemName,
             itemType: resolvedItemType,
@@ -386,6 +424,7 @@ export class InventoryItemsService {
             hsnCode,
             isActive: updatedValues.isActive,
             itemGroup: updatedValues.itemGroup ?? null,
+            ...(resolvedTeamId !== undefined ? { teamId: resolvedTeamId } : {}),
             updatedBy: authenticatedUserId,
             updatedAt: new Date(),
             itemCode: nextItemCode,
@@ -410,8 +449,8 @@ export class InventoryItemsService {
     async validateTeamId(teamId: number): Promise<void> {
         try {
             const [team] = await this.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)).limit(1);
-            if (!team || (team.name !== "AC" && team.name !== "DC")) {
-                throw new BadRequestException("Team must be AC or DC");
+            if (!team || !["AC", "DC", "Common"].includes(team.name)) {
+                throw new BadRequestException("Team must be AC, DC, or Common");
             }
         } catch (error) {
             if (error instanceof BadRequestException) throw error;
@@ -421,19 +460,21 @@ export class InventoryItemsService {
     }
 
     private async ensureUnique(
-        data: Pick<ItemInput, "itemName" | "unit" | "makeBrand" | "modelNumber" | "specifications">,
+        data: Pick<ItemInput, "category" | "itemName" | "unit" | "makeBrand" | "modelNumber" | "specifications">,
         itemCode: string,
         excludeId?: number,
         db: ItemCodeQueryDb = this.db,
         forceBusinessKey = false,
     ) {
-        let candidates: { id: number; itemCode: string; modelNumber: string | null; makeBrand: string | null; specifications?: Record<string, string> }[];
+        let candidates: { id: number; itemCode: string; category?: string | null; modelNumber: string | null; makeBrand: string | null; specifications?: Record<string, string> }[];
         const usesBusinessKey = forceBusinessKey || itemCode.startsWith("ITM-") || /^[A-Z]+-\d{3}$/.test(itemCode);
         if (usesBusinessKey) {
+            const normalizedCategory = (data.category || "").trim().toLowerCase();
             const normalizedName = data.itemName.trim().toLowerCase();
             const normalizedBrand = (data.makeBrand || "").trim().toLowerCase();
             const filters: SQL[] = [
                 isNull(inventoryItems.deletedAt),
+                sql`lower(trim(coalesce(${inventoryItems.category}, ''))) = ${normalizedCategory}`,
                 sql`lower(trim(${inventoryItems.itemName})) = ${normalizedName}`,
                 sql`lower(trim(coalesce(${inventoryItems.makeBrand}, ''))) = ${normalizedBrand}`,
                 eq(inventoryItems.unit, data.unit),
@@ -442,6 +483,7 @@ export class InventoryItemsService {
             candidates = await db.select({
                 id: inventoryItems.id,
                 itemCode: inventoryItems.itemCode,
+                category: inventoryItems.category,
                 modelNumber: inventoryItems.modelNumber,
                 makeBrand: inventoryItems.makeBrand,
             }).from(inventoryItems).where(and(...filters));
@@ -451,6 +493,7 @@ export class InventoryItemsService {
             candidates = await db.select({
                 id: inventoryItems.id,
                 itemCode: inventoryItems.itemCode,
+                category: inventoryItems.category,
                 modelNumber: inventoryItems.modelNumber,
                 makeBrand: inventoryItems.makeBrand,
             }).from(inventoryItems).where(and(...filters)).limit(1);
@@ -463,7 +506,8 @@ export class InventoryItemsService {
         const duplicate = candidates.find(candidate => {
             if (!usesBusinessKey) return true;
             const candidateSpecs = specsByCandidateId.get(candidate.id) ?? candidate.specifications ?? {};
-            return normalize(candidate.makeBrand) === normalize(data.makeBrand)
+            return normalize(candidate.category) === normalize(data.category)
+                && normalize(candidate.makeBrand) === normalize(data.makeBrand)
                 && normalize(candidate.modelNumber) === normalize(data.modelNumber)
                 && normalizedSpecifications(candidateSpecs) === normalizedSpecifications(data.specifications);
         });
@@ -488,7 +532,7 @@ export class InventoryItemsService {
         return candidate?.code === "23505" || candidate?.cause?.code === "23505";
     }
 
-    private resolveItemConversion(unit: string, conversionUnit: string | null | undefined, factor: unknown, specifications: Record<string, string>, allowedPairs?: { from: string; to: string }[]) {
+    private resolveItemConversion(unit: string, conversionUnit: string | null | undefined, factor: unknown, specifications: Record<string, string>, allowedPairs?: CatalogConversionPair[]) {
         try {
             return resolveConversion(unit, conversionUnit, factor, specifications, allowedPairs);
         } catch (error) {
@@ -496,7 +540,7 @@ export class InventoryItemsService {
         }
     }
 
-    private applicableSpecifications(category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = ITEM_CATALOG) {
+    private applicableSpecifications(category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = []) {
         const catalogItem = findCatalogItem(category, itemName, catalog);
         if (!catalogItem) return specifications;
         return Object.fromEntries(Object.entries(specifications).filter(([key]) => {

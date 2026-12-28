@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Put, Patch, Param, Body, Query, ParseIntPipe, HttpCode, HttpStatus } from "@nestjs/common";
 import { PaymentRequestService } from "./payment-request.service";
+import { paymentRequestCountsQuerySchema, paymentRequestListQuerySchema } from "./dto/payment-request-query.dto";
 import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 
@@ -29,9 +30,48 @@ export class PaymentRequestController {
         return this.service.getByProject(projectId);
     }
 
+    @Get("counts")
+    getCounts(
+        @Query("search") search?: string,
+        @Query("section") section?: string,
+        @Query("type") type?: "project" | "maker",
+        @Query("teamId") teamId?: string,
+        @CurrentUser() user?: ValidatedUser
+    ) {
+        const filters = paymentRequestCountsQuerySchema.parse({
+            search: search || undefined,
+            section: section || undefined,
+            type: type || undefined,
+            teamId: teamId ? Number(teamId) : undefined,
+        });
+        return this.service.getTabCounts(filters, user);
+    }
+
     @Get()
-    getAll(@Query("teamId") teamId?: string, @Query("type") type?: "project" | "maker") {
-        return this.service.getAll(teamId ? Number(teamId) : undefined, type);
+    getAll(
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("search") search?: string,
+        @Query("status") status?: string,
+        @Query("section") section?: string,
+        @Query("type") type?: "project" | "maker",
+        @Query("teamId") teamId?: string,
+        @Query("sortBy") sortBy?: string,
+        @Query("sortOrder") sortOrder?: "asc" | "desc",
+        @CurrentUser() user?: ValidatedUser
+    ) {
+        const filters = paymentRequestListQuerySchema.parse({
+            page: page ? parseInt(page, 10) : undefined,
+            limit: limit ? parseInt(limit, 10) : undefined,
+            search: search || undefined,
+            status: status || undefined,
+            section: section || undefined,
+            type: type || undefined,
+            teamId: teamId ? Number(teamId) : undefined,
+            sortBy: sortBy || undefined,
+            sortOrder: sortOrder || undefined,
+        });
+        return this.service.getAll(filters, user);
     }
 
     @Patch(":id/status")

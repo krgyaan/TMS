@@ -1,0 +1,20 @@
+[
+  {
+    "tender_id": "EXAMPLE_DO_NOT_EVAL_UNREVIEWED",
+    "pdf": "replace_with_real_tender.pdf",
+    "atc_pdfs": [],
+    "reviewed": false,
+    "reviewer": null,
+    "notes": "Starter template only. Copy to perf_samples/labels.json and fill with human-verified ground truth.",
+    "fields": {
+      "tenderValue": null,
+      "emdAmount": null,
+      "pbgPercentage": null,
+      "ldPercentage": null,
+      "maxLdPercentage": null,
+      "deliveryTimeSupplyDays": null,
+      "paymentTermsSupply": null,
+      "mafRequired": null
+    }
+  }
+]

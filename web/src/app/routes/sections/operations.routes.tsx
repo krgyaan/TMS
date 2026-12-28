@@ -43,6 +43,8 @@ const Operations_PurchaseOrderTabs = lazy(() => import("@/modules/operations/pur
 const Operations_RaiseSaleInvoiceFormPage = lazy(() => import("@/modules/operations/sale-invoices/CreateSaleInvoicePage"));
 const Operations_SaleInvoiceTabs = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoiceTabsPage"));
 const Operations_ViewSaleInvoice = lazy(() => import("@/modules/operations/sale-invoices/ViewSaleInvoicePage"));
+const Operations_EditSaleInvoice = lazy(() => import("@/modules/operations/sale-invoices/EditSaleInvoicePage"));
+const Operations_SaleInvoicePdfVersions = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoicePdfVersionsPage"));
 
 const Operations_RaiseVendorWoFormPage = lazy(() => import("@/modules/operations/vendor-work-orders/CreateVendorWorkOrderPage"));
 const Operations_ViewVendorWoPage = lazy(() => import("@/modules/operations/vendor-work-orders/pages/ViewVendorWorkOrderPage"));
@@ -73,7 +75,7 @@ export default function OperationsRoutes() {
             <Route path="item-master/:id" element={<RouteWrapper permission={{ module: "operations.item-master", action: "read" }}><Operations_ItemMaster_Detail team="operations" /></RouteWrapper>} />
             <Route path="item" element={<Navigate to="/operations/item-master" replace />} />
             <Route path="work-order/details/basic" element={<RouteWrapper><Basic_Details /></RouteWrapper>} />
-            <Route path="work-order/details/basic/create" element={<RouteWrapper adminOnly><Basic_Details_Create /></RouteWrapper>} />
+            <Route path="work-order/details/basic/create" element={<RouteWrapper><Basic_Details_Create /></RouteWrapper>} />
             <Route path="work-order/details/basic/:id/edit" element={<RouteWrapper><Basic_Details_Edit /></RouteWrapper>} />
             <Route path="work-order/details/basic/:id" element={<RouteWrapper><Basic_Details_Show /></RouteWrapper>} />
             <Route path="work-order/details/full/create/:woBasicDetailId" element={<RouteWrapper><Wo_Details_Create /></RouteWrapper>} />
@@ -122,6 +124,8 @@ export default function OperationsRoutes() {
             <Route path="project-dashboard/:projectId/sale-invoice/create" element={<RouteWrapper><Operations_RaiseSaleInvoiceFormPage /></RouteWrapper>} />
             <Route path="sale-invoices" element={<RouteWrapper><Operations_SaleInvoiceTabs /></RouteWrapper>} />
             <Route path="sale-invoices/:siId" element={<RouteWrapper><Operations_ViewSaleInvoice /></RouteWrapper>} />
+            <Route path="sale-invoices/:siId/edit" element={<RouteWrapper><Operations_EditSaleInvoice /></RouteWrapper>} />
+            <Route path="sale-invoices/:siId/pdf-versions" element={<RouteWrapper><Operations_SaleInvoicePdfVersions /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_CreatePurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit" element={<RouteWrapper><Operations_EditPurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-payment-request/create" element={<RouteWrapper><Operations_CreatePaymentRequest /></RouteWrapper>} />

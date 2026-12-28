@@ -4,9 +4,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tax Invoice - {{invoice_number}}</title>
+    <style>
+        .cancelled-wm {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-35deg);
+            font-size: 86px;
+            font-weight: 900;
+            letter-spacing: 10px;
+            color: #d00000;
+            opacity: 0.18;
+            z-index: 1000;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+    </style>
 </head>
 
 <body style="margin:0;background:#fff;color:#111;font-family: Arial, sans-serif;font-size:10px;">
+    {{#if is_cancelled}}
+    <div class="cancelled-wm" aria-hidden="true">CANCELLED</div>
+    {{/if}}
     <div
         style="width:281mm;margin:0 auto;padding:8mm 8mm 0;box-sizing:border-box;position:relative;">
         <div style="text-align:center;font-size:11px;font-weight:bold;height:25mm;">Tax Invoice</div>
@@ -176,6 +195,7 @@
         style="width:281mm;min-height:194mm;margin:0 auto;padding:8mm 8mm 0;box-sizing:border-box;background:#fff;position:relative;">
         <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px;line-height:1.3;">
             <colgroup>
+                {{#if has_discount}}
                 <col style="width:2%">
                 <col style="width:24%">
                 <col style="width:5%">
@@ -188,6 +208,18 @@
                 <col style="width:6%">
                 <col style="width:11%">
                 <col style="width:12%">
+                {{else}}
+                <col style="width:2%">
+                <col style="width:27%">
+                <col style="width:5%">
+                <col style="width:5%">
+                <col style="width:8%">
+                <col style="width:3%">
+                <col style="width:19%">
+                <col style="width:6%">
+                <col style="width:13%">
+                <col style="width:12%">
+                {{/if}}
             </colgroup>
             <tr>
                 <th rowspan="2" style="border:1px solid #222;padding:3px;">Sl.<br>No.</th>
@@ -196,14 +228,18 @@
                 <th rowspan="2" style="border:1px solid #222;padding:3px;">Qty</th>
                 <th rowspan="2" style="border:1px solid #222;padding:3px;">Rate</th>
                 <th rowspan="2" style="border:1px solid #222;padding:3px;">Per</th>
+                {{#if has_discount}}
                 <th colspan="2" style="border:1px solid #222;padding:3px;">Discount</th>
+                {{/if}}
                 <th rowspan="2" style="border:1px solid #222;padding:3px;">Taxable Value</th>
                 <th colspan="2" style="border:1px solid #222;padding:3px;">GST</th>
                 <th rowspan="2" style="border:1px solid #222;padding:3px;">Total Amount</th>
             </tr>
             <tr>
+                {{#if has_discount}}
                 <th style="border:1px solid #222;padding:3px;">Rate</th>
                 <th style="border:1px solid #222;padding:3px;">Amount</th>
+                {{/if}}
                 <th style="border:1px solid #222;padding:3px;">Rate</th>
                 <th style="border:1px solid #222;padding:3px;">Amount</th>
             </tr>
@@ -221,13 +257,16 @@
                     {{else}}
                     <b>{{this.po_item_description}}</b>
                     {{/if}}
+                    {{#if this.item_code}}<br>(<i style="font-size: 10px;">{{this.item_code}}</i>){{/if}}
                 </td>
-                <td style="border:1px solid #222;padding:3px;">{{this.hsn_sac}}</td>
-                <td style="border:1px solid #222;padding:3px;text-align:right;"><b>{{this.boq_quantity}}</b></td>
+                <td style="border:1px solid #222;padding:3px;">{{#if this.hsn_sac}}{{this.hsn_sac}}{{else}}—{{/if}}</td>
+                <td style="border:1px solid #222;padding:3px;text-align:right;"><b>{{this.quantity}}</b></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency this.rate}}</td>
                 <td style="border:1px solid #222;padding:3px;text-align:center;">{{this.unit}}</td>
+                {{#if ../has_discount}}
                 <td style="border:1px solid #222;padding:3px;text-align:center;">{{this.discount_percent}}%</td>
                 <td style="border:1px solid #222;padding:3px;text-align:center;">{{formatCurrency this.discount_amount}}</td>
+                {{/if}}
                 <td style="border:1px solid #222;padding:3px;text-align:right;">
                     <b>{{formatCurrency this.taxable_value}}</b>
                 </td>
@@ -251,7 +290,7 @@
             </tr>
             {{/each}}
             <tr>
-                <td colspan="8" style="border:1px solid #222;padding:3px;text-align:right;"><b>Line Item Subtotal</b></td>
+                <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="border:1px solid #222;padding:3px;text-align:right;"><b>Line Item Subtotal</b></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency taxable_value}}</td>
                 <td style="border:1px solid #222;padding:3px;"></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">
@@ -265,7 +304,7 @@
             </tr>
             {{#if freight}}
             <tr>
-                <td colspan="8" style="border:1px solid #222;padding:3px;text-align:right;">Freight</td>
+                <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="border:1px solid #222;padding:3px;text-align:right;">Freight</td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency freight}}</td>
                 <td colspan="2" style="border:1px solid #222;padding:3px;"></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency freight}}</td>
@@ -273,7 +312,7 @@
             {{/if}}
             {{#if other_charges}}
             <tr>
-                <td colspan="8" style="border:1px solid #222;padding:3px;text-align:right;">Other Charges</td>
+                <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="border:1px solid #222;padding:3px;text-align:right;">Other Charges</td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency other_charges}}</td>
                 <td colspan="2" style="border:1px solid #222;padding:3px;"></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency other_charges}}</td>
@@ -281,14 +320,14 @@
             {{/if}}
             {{#if round_off}}
             <tr>
-                <td colspan="8" style="border:1px solid #222;padding:3px;text-align:right;">Round Off</td>
+                <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="border:1px solid #222;padding:3px;text-align:right;">Round Off</td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency round_off}}</td>
                 <td colspan="2" style="border:1px solid #222;padding:3px;"></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">{{formatCurrency round_off}}</td>
             </tr>
             {{/if}}
             <tr>
-                <td colspan="8" style="border:1px solid #222;padding:3px;text-align:right;"><b>Grand Total</b></td>
+                <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="border:1px solid #222;padding:3px;text-align:right;"><b>Grand Total</b></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;"><b>{{formatCurrency taxable_value}}</b></td>
                 <td style="border:1px solid #222;padding:3px;"></td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">
@@ -301,7 +340,7 @@
                 <td style="border:1px solid #222;padding:3px;text-align:right;"><b>{{formatCurrency grand_total}}</b></td>
             </tr>
             <tr>
-                <td colspan="11" style="border:1px solid #222;padding:3px;">
+                <td colspan="{{#if has_discount}}11{{else}}9{{/if}}" style="border:1px solid #222;padding:3px;">
                     Amount Chargeable (in words): <b>{{amount_in_words}}</b>
                 </td>
                 <td style="border:1px solid #222;padding:3px;text-align:right;">E &amp; O.E.</td>

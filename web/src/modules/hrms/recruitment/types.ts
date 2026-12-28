@@ -310,6 +310,14 @@ export interface Candidate {
     currentLocation: string; // Manual text input
     preferredLocation: string; // Manual text input
     cvFileName: string | null;
+    currentCtc?: string | null;
+    expectedCtc?: string | null;
+    noticePeriod?: string | null;
+    skills?: string[];
+    summary?: string | null;
+    resumeRawText?: string | null;
+    resumeFilePath?: string | null;
+    resumeExtractionMeta?: ResumeExtractionMeta | null;
     autoFilledFields?: string[];
     initialNote: string | null;
     assignedHr: string;
@@ -416,6 +424,14 @@ export interface CreateCandidateProfilePayload {
     currentLocation: string;
     preferredLocation: string;
     cvFileName: string | null;
+    currentCtc?: string | null;
+    expectedCtc?: string | null;
+    noticePeriod?: string | null;
+    skills?: string[];
+    summary?: string | null;
+    resumeRawText?: string | null;
+    resumeFilePath?: string | null;
+    resumeExtractionMeta?: ResumeExtractionMeta | null;
     autoFilledFields?: string[];
     initialNote: string | null;
     assignedHr?: string;
@@ -485,6 +501,25 @@ export interface SaveJoiningPayload {
     documentsSubmitted: DocumentChecklistItem[];
     remarks: string;
     overrideGateReason?: string | null;
+}
+
+export type PipelineTab =
+    | "requisitions"
+    | "sourcing"
+    | "screening"
+    | "interviews"
+    | "offers"
+    | "archived";
+
+export interface ResumeExtractionMeta {
+    status: "success" | "partial" | "failed";
+    extractionMethod: "native_pdf" | "docx" | "plain_text" | "ocr" | "none";
+    ocrUsed: boolean;
+    llmUsed: boolean;
+    pageCount?: number;
+    fieldConfidence: Record<string, "high" | "medium" | "low" | "missing">;
+    missingFields: string[];
+    warnings: string[];
 }
 
 export interface SaveReferralPayload {

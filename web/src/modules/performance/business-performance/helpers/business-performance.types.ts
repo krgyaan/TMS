@@ -6,12 +6,14 @@ export interface BusinessPerformanceQuery {
     headingId: number | null;
     fromDate: string | null; // yyyy-mm-dd
     toDate: string | null; // yyyy-mm-dd
+    tab?: string;
 }
 
 export interface BusinessPerformanceParams {
     headingId: number;
     fromDate: string;
     toDate: string;
+    tab?: string;
 }
 
 // ─── API response (mirrors backend shape exactly) ─────────────────────────────

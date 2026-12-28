@@ -1,9 +1,10 @@
 import { ACCOUNT_PROJECT_IDS, FALLBACK_PROJECT_ID, canAccessProject, isAccountTeam, isPrivilegedProjectViewer, resolveTeamProjectScope } from "./project-access";
 
 describe("isPrivilegedProjectViewer", () => {
-    it("allows Super User and Admin role ids", () => {
+    it("allows Super User, Admin and Coordinator role ids", () => {
         expect(isPrivilegedProjectViewer({ roleId: 1 })).toBe(true);
         expect(isPrivilegedProjectViewer({ roleId: 2 })).toBe(true);
+        expect(isPrivilegedProjectViewer({ roleId: 4 })).toBe(true);
     });
 
     it("does not treat team or self scoped roles as privileged", () => {

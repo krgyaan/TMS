@@ -4,7 +4,9 @@ export type EquipmentCondition = "Good" | "Needs Repair" | "Needs Replacement";
 export type EquipmentMovementType =
     | "New Purchase"
     | "Discard - End of Life"
-    | "Discard - Damaged/Lost";
+    | "Discard - Damaged/Lost"
+    | "Quantity Adjustment (+)"
+    | "Quantity Adjustment (-)";
 export type ApplianceServiceFrequency =
     | "Monthly"
     | "Quarterly"
@@ -37,6 +39,8 @@ export const EQUIPMENT_MOVEMENT_TYPES: EquipmentMovementType[] = [
     "New Purchase",
     "Discard - End of Life",
     "Discard - Damaged/Lost",
+    "Quantity Adjustment (+)",
+    "Quantity Adjustment (-)",
 ];
 export const APPLIANCE_SERVICE_FREQUENCIES: ApplianceServiceFrequency[] = [
     "Monthly",
@@ -164,6 +168,7 @@ export interface OfficeEquipmentPayload {
     unit: string;
     location?: string | null;
     openingQty: number;
+    currentQty?: number;
     unitCost: number;
     condition: EquipmentCondition;
     remarks?: string | null;

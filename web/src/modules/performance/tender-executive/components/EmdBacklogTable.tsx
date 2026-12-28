@@ -20,7 +20,7 @@ export function EmdBacklogTable(props: { view: "user" | "team" | "all"; userId?:
                             <TableHead />
 
                             <TableHead className="text-center">
-                                <ColumnHeader title="Emd Paid (Prior)" description="EMD paid before the start of the period but not received back" />
+                                <ColumnHeader title="Emd Paid (Prior)" description="EMD paid before the start of the period, including those already returned" />
                             </TableHead>
 
                             <TableHead className="text-center">
@@ -28,7 +28,7 @@ export function EmdBacklogTable(props: { view: "user" | "team" | "all"; userId?:
                             </TableHead>
 
                             <TableHead className="text-center">
-                                <ColumnHeader title="Received (Prior Paid)" description="EMD received during the period for payments made before the period" />
+                                <ColumnHeader title="Received (Prior Paid)" description="EMD received up to the end of the period for payments made before the period" />
                             </TableHead>
 
                             <TableHead className="text-center">

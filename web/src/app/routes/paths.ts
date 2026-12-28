@@ -181,6 +181,7 @@ export const paths = {
             `/operations/project-dashboard/${projectId}/sale-invoice/create`,
         saleInvoices: "/operations/sale-invoices",
         viewSaleInvoice: (siId: number) => `/operations/sale-invoices/${siId}`,
+        siPdfVersions: (siId: number) => `/operations/sale-invoices/${siId}/pdf-versions`,
         raiseProjectPaymentRequestForm: (projectId: number, poId?: number, vwoId?: number) =>
             `/operations/project-dashboard/${projectId}/project-payment-request/create${poId ? `?poId=${poId}` : vwoId ? `?vwoId=${vwoId}` : ''}`,
         editProjectPaymentRequestPage: (prId: number, projectId: number) => `/operations/project-dashboard/${projectId}/project-payment-request/${prId}/edit`,
@@ -373,6 +374,7 @@ export const paths = {
         itemMaster: "/master/item-master",
         itemMasterNew: "/master/item-master/new",
         itemMasterEdit: (id: number | string) => `/master/item-master/${id}/edit`,
+        itemMasterCatalog: "/master/item-master/catalog",
         users: "/master/users",
         users_create: "/master/users/create",
         users_edit: (id: number | string) => `/master/users/${id}/edit`,
@@ -549,6 +551,8 @@ export const paths = {
 
         officeInventory: "/hrms/office-inventory",
         recruitment: "/hrms/recruitment",
+        recruitmentCandidate: (id: string) => `/hrms/recruitment/candidates/${encodeURIComponent(id)}`,
+        recruitmentVacancy: (id: string) => `/hrms/recruitment/vacancies/${encodeURIComponent(id)}`,
         
         //================ onboarding  ==============================//
         onboardingDashboard: "/hrms/onboarding/dashboard",

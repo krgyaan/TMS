@@ -252,7 +252,10 @@ export class SuretyBondService {
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
             .leftJoin(teamMemberUser, eq(teamMemberUser.id, tenderInfos.teamMember))
-            .leftJoin(opsPaymentRequests, eq(opsPaymentRequests.id, paymentInstruments.makerRequestId))
+            .leftJoin(
+                opsPaymentRequests,
+                sql`${opsPaymentRequests.id} = ANY(string_to_array(NULLIF(${paymentInstruments.makerRequestId}, ''), ',')::bigint[])`,
+            )
             .where(whereClause)
             .orderBy(orderClause)
             .limit(limit)
@@ -290,7 +293,10 @@ export class SuretyBondService {
             .leftJoin(statuses, eq(statuses.id, tenderInfos.status))
             .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
             .leftJoin(teamMemberUser, eq(teamMemberUser.id, tenderInfos.teamMember))
-            .leftJoin(opsPaymentRequests, eq(opsPaymentRequests.id, paymentInstruments.makerRequestId))
+            .leftJoin(
+                opsPaymentRequests,
+                sql`${opsPaymentRequests.id} = ANY(string_to_array(NULLIF(${paymentInstruments.makerRequestId}, ''), ',')::bigint[])`,
+            )
             .where(and(...conditions))
             .orderBy(desc(paymentInstruments.createdAt));
 
@@ -640,17 +646,20 @@ export class SuretyBondService {
             // stay in sync (maker -> Surety Bond is already handled by
             // syncLinkedInstruments on the operations side).
             if (decision === 'Rejected' && row.instrument.makerRequestId) {
-                await tx
-                    .update(opsPaymentRequests)
-                    .set({
-                        status: 'rejected',
-                        rejectionReason: reason,
-                        updatedAt: new Date(),
-                    })
-                    .where(and(
-                        eq(opsPaymentRequests.id, row.instrument.makerRequestId),
-                        ne(opsPaymentRequests.status, 'rejected'),
-                    ));
+                const firstMakerRequestId = Number(String(row.instrument.makerRequestId).split(',')[0].trim());
+                if (Number.isFinite(firstMakerRequestId) && firstMakerRequestId > 0) {
+                    await tx
+                        .update(opsPaymentRequests)
+                        .set({
+                            status: 'rejected',
+                            rejectionReason: reason,
+                            updatedAt: new Date(),
+                        })
+                        .where(and(
+                            eq(opsPaymentRequests.id, firstMakerRequestId),
+                            ne(opsPaymentRequests.status, 'rejected'),
+                        ));
+                }
             }
         });
 

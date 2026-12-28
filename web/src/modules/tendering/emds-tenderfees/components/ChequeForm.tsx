@@ -12,9 +12,11 @@ interface PaymentFormBaseProps {
     amount?: number;
     prefix?: string;
     readOnly?: boolean;
+    /** Hide the built-in amount field when the host form owns the amount. */
+    showAmount?: boolean;
 }
 
-export function ChequeForm({ prefix = 'emd.details', readOnly = false }: PaymentFormBaseProps) {
+export function ChequeForm({ prefix = 'emd.details', readOnly = false, showAmount = true }: PaymentFormBaseProps) {
     const { control } = useFormContext();
     const loanPartyOptions = useLoanPartyOptions();
     const deliveryMethod = useWatch({ control, name: `${prefix}.chequeDeliveryMethod` });
@@ -29,9 +31,11 @@ export function ChequeForm({ prefix = 'emd.details', readOnly = false }: Payment
                 placeholder="Select Purpose"
                 disabled={readOnly}
             />
-            <FieldWrapper control={control} name={`${prefix}.chequeAmount`} label="Cheque Amount" description="Leave blank for blank cheque">
-                {(field) => <NumberInput {...field} disabled={readOnly} />}
-            </FieldWrapper>
+            {showAmount && (
+                <FieldWrapper control={control} name={`${prefix}.chequeAmount`} label="Cheque Amount" description="Leave blank for blank cheque">
+                    {(field) => <NumberInput {...field} disabled={readOnly} />}
+                </FieldWrapper>
+            )}
             <FieldWrapper control={control} name={`${prefix}.chequeFavouring`} label="Cheque in Favour of">
                 {(field) => <Input {...field} value={field.value || ''} placeholder="e.g., Individual or Company Name" />}
             </FieldWrapper>

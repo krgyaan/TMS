@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { instrumentTransferDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
 import { COMMON_STATUSES } from "@/modules/tendering/payment-requests/constants/payment-request-statuses";
 
@@ -30,7 +30,9 @@ export async function syncLinkedInstruments(
     const instruments = await tx
         .select()
         .from(paymentInstruments)
-        .where(eq(paymentInstruments.makerRequestId, makerRequestId));
+        .where(
+            sql`${paymentInstruments.makerRequestId} IS NOT NULL AND ${String(makerRequestId)} = ANY(string_to_array(${paymentInstruments.makerRequestId}, ','))`,
+        );
 
     if (!instruments.length) {
         return;

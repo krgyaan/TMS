@@ -57,6 +57,7 @@ export const BOQItemSchema = z.object({
   itemCode: z.string().max(80).nullable().optional(),
   itemDescription: z.string().optional(),
   hsnSac: z.string().max(100).nullable().optional(),
+  unit: z.string().trim().max(20).nullable().optional(),
   quantity: z.number().optional(),
   rate: z.number().optional(),
   amount: z.number().optional(),
@@ -64,6 +65,14 @@ export const BOQItemSchema = z.object({
   gstAmount: z.number().optional(),
   totalAmount: z.number().optional(),
   sortOrder: z.number().optional(),
+}).superRefine((item, ctx) => {
+  if (!item.inventoryItemId || !item.itemCode?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["itemCode"],
+      message: "Select an item code",
+    });
+  }
 });
 
 export const AddressSchema = z.object({
@@ -75,9 +84,11 @@ export const AddressSchema = z.object({
   customerName: z.string().max(255).optional(),
   address: z.string().optional(),
   gst: z
-    .string()
-    .optional()
-    .or(z.literal("")),
+  .string()
+  .trim()
+  .min(1, "GST number is required")
+  .max(15, "GST must be at most 15 characters")
+  .transform((value) => value.toUpperCase()),
 });
 
 export const Page4FormSchema = z.object({

@@ -5,8 +5,8 @@ import type { VendorDocType, VendorRecipients, VendorSendInput } from "./vendor-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function parseVendorDocType(value: string): VendorDocType {
-    if (value === "po" || value === "vwo") return value;
-    throw new BadRequestException("Document type must be 'po' or 'vwo'");
+    if (value === "po" || value === "vwo" || value === "si") return value;
+    throw new BadRequestException("Document type must be 'Purchase Order', 'Work Order' or 'Sales Invoice'");
 }
 
 export function normalizeVendorEmails(raw: unknown): string[] {

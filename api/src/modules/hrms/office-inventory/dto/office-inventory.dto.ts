@@ -7,6 +7,8 @@ export const EQUIPMENT_MOVEMENT_TYPES = [
     "New Purchase",
     "Discard - End of Life",
     "Discard - Damaged/Lost",
+    "Quantity Adjustment (+)",
+    "Quantity Adjustment (-)",
 ] as const;
 export const APPLIANCE_SERVICE_FREQUENCIES = [
     "Monthly",
@@ -115,7 +117,9 @@ export const CreateEquipmentSchema = z.object({
     condition: z.enum(EQUIPMENT_CONDITIONS).default("Good"),
     remarks: optionalString,
 });
-export const UpdateEquipmentSchema = CreateEquipmentSchema.partial();
+export const UpdateEquipmentSchema = CreateEquipmentSchema.partial().extend({
+    currentQty: nonNegativeNumber.optional(),
+});
 
 // 5. Equipment Movement Log
 export const CreateEquipmentLogSchema = z.object({

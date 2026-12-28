@@ -1295,7 +1295,7 @@ export class WoBasicDetailsService {
     /**
      * Revise an existing order: snapshots the current order values into wo_order_revisions,
      * updates the wo_basic_details row with the new order values, and keeps the linked
-     * project (po_no, po_date, po_upload) in sync. No new project is created.
+     * project (po_no, po_date, po_documents) in sync. No new project is created.
      */
     async reviseOrder(id: number, data: ReviseOrderDto, userId?: number) {
         const [row] = await this.db

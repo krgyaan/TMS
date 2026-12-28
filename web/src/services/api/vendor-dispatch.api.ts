@@ -3,7 +3,7 @@ import { BaseApiService } from "./base.service";
 /** Root React Query key for vendor dispatch data; shared without importing the hooks. */
 export const VENDOR_DISPATCH_QUERY_KEY = "vendor-dispatch";
 
-export type VendorDocType = "po" | "vwo";
+export type VendorDocType = "po" | "vwo" | "si";
 
 /** TL approval choice: whether to send the copy, and to which saved addresses. */
 export interface VendorSendPayload {

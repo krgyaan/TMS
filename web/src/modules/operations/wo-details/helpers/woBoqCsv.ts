@@ -7,6 +7,7 @@ export const isBlankBoqItem = (item?: BOQItem | null) =>
     !item?.itemCode?.trim() &&
     !item?.itemDescription?.trim() &&
     !item?.hsnSac?.trim() &&
+    !item?.unit?.trim() &&
     (item?.quantity == null || item.quantity === 0) &&
     (item?.rate == null || item.rate === 0) &&
     (item?.gstRate == null || item.gstRate === 0) &&
@@ -22,6 +23,7 @@ export function mapProductsCsvRowsToBoqItems(rows: ProductsCsvRow[], firstSrNo: 
         itemDescription: row.description,
         hsnSac: row.hsnSac,
         quantity: row.qty,
+        unit: row.unit,
         rate: row.rate,
         gstRate: row.gstRate,
     }));

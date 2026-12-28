@@ -6,9 +6,10 @@
  *   document-level TDS (tds_percentage / tds_amount) applies:
  *     - PRs that already have actual_tds_deducted > 0 are left untouched and
  *       their value is counted toward the document cap first (idempotent).
- *     - PRs with actual_tds_deducted = 0 / NULL get
- *       computeTdsDeducted(amount, docPct, docCap, used) applied, written back
- *       to actual_tds_deducted, and a tds_returns row created (one per PR).
+ *     - PRs with actual_tds_deducted = 0 / NULL get the cumulative
+ *       computeTdsDeducted(amount, docPct, docCap, used, paidSoFar) applied,
+ *       written back to actual_tds_deducted, and a tds_returns row created
+ *       (one per PR).
  *     - tds_returns.tds_return_date = PR updated_at date (payment date proxy).
  *     - PRs without project_id only get the amount updated (no checklist row).
  *   The cumulative TDS per document never exceeds tds_amount.
@@ -160,11 +161,17 @@ async function backfillTds(db: ReturnType<typeof createDb>) {
         }
 
         // Pass 2 — allocate the remaining cap to PRs with nothing recorded yet.
+        let paid = 0;
         for (const row of list) {
+            const rowAmount = Number(row.amount ?? 0);
             const existing = Number(row.actual_tds_deducted ?? 0);
-            if (existing > 0) continue;
+            if (existing > 0) {
+                paid += rowAmount;
+                continue;
+            }
 
-            const actual = computeTdsDeducted(Number(row.amount ?? 0), docPct, docCap, used);
+            const actual = computeTdsDeducted(rowAmount, docPct, docCap, used, paid);
+            paid += rowAmount;
             if (actual <= 0) continue;
             used += actual;
             prsFilled += 1;

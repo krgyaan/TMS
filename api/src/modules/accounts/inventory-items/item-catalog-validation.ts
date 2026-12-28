@@ -1,4 +1,4 @@
-import { ITEM_CATALOG, fieldIsVisible, findCatalogItem, type CatalogCategory } from "./item-catalog";
+import { fieldIsVisible, findCatalogItem, type CatalogCategory } from "./item-catalog-mapper";
 
 const isBlank = (value: string | undefined) => value === undefined || value.trim() === "";
 
@@ -9,7 +9,7 @@ export const validateCatalogItemValues = (
     specifications: Record<string, string>,
     existingSpecificationKeys: string[] = [],
     allowMissingRequired = false,
-    catalog: CatalogCategory[] = ITEM_CATALOG,
+    catalog: CatalogCategory[] = [],
 ): string | undefined => {
     const item = findCatalogItem(category, itemName, catalog);
     if (!item) return `Item "${itemName}" is not configured in category "${category}"`;

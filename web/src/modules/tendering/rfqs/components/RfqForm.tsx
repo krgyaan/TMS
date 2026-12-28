@@ -54,6 +54,14 @@ const RfqFormSchema = z.object({
         requirement: z.string().min(1, "Requirement is required"),
         unit: z.string().min(1, "Unit is required"),
         qty: z.number().min(0.01, "Quantity must be greater than 0"),
+    }).superRefine((item, ctx) => {
+        if (!item.inventoryItemId || !item.itemCode?.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["itemCode"],
+                message: "Select an item code",
+            });
+        }
     })).min(1, "At least one requirement is needed"),
 
     vendorRows: z.array(z.object({
@@ -621,30 +629,27 @@ export function RfqForm({ tenderData, projectContext, initialData }: RfqFormProp
                                 {itemFields.map((field, index) => (
                                     <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 items-end gap-3 p-3 border rounded-md bg-muted/5 group">
                                         <div className="md:col-span-3">
-                                            <div className="mb-1 flex min-h-4 items-center justify-between gap-2">
-                                                <span className="text-xs font-medium text-muted-foreground">{index === 0 ? "Item Code" : ""}</span>
-                                                {form.watch(`items.${index}.hsnSac`) && (
-                                                    <span className="text-[10px] text-muted-foreground">HSN/SAC: {form.watch(`items.${index}.hsnSac`)}</span>
+                                            <FieldWrapper control={form.control} name={`items.${index}.itemCode`} label={index === 0 ? "Item Code *" : undefined}>
+                                                {() => (
+                                                    <ItemCodeCombobox
+                                                        value={form.watch(`items.${index}.itemCode`)}
+                                                        allowClear={false}
+                                                        onSelect={(item) => {
+                                                            if (!item) return;
+                                                            form.setValue(`items.${index}.inventoryItemId`, item.id, { shouldDirty: true });
+                                                            form.setValue(`items.${index}.itemCode`, item.itemCode, { shouldDirty: true, shouldValidate: true });
+                                                            form.setValue(`items.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
+                                                            if (!form.getValues(`items.${index}.requirement`)?.trim()) {
+                                                                form.setValue(`items.${index}.requirement`, item.itemName, { shouldDirty: true });
+                                                            }
+                                                            form.setValue(`items.${index}.unit`, item.unit, { shouldDirty: true });
+                                                        }}
+                                                    />
                                                 )}
-                                            </div>
-                                            <ItemCodeCombobox
-                                                value={form.watch(`items.${index}.itemCode`)}
-                                                onSelect={(item) => {
-                                                    if (!item) {
-                                                        form.setValue(`items.${index}.inventoryItemId`, null, { shouldDirty: true });
-                                                        form.setValue(`items.${index}.itemCode`, "", { shouldDirty: true });
-                                                        form.setValue(`items.${index}.hsnSac`, "", { shouldDirty: true });
-                                                        return;
-                                                    }
-                                                    form.setValue(`items.${index}.inventoryItemId`, item.id, { shouldDirty: true });
-                                                    form.setValue(`items.${index}.itemCode`, item.itemCode, { shouldDirty: true });
-                                                    form.setValue(`items.${index}.hsnSac`, item.hsnCode ?? "", { shouldDirty: true });
-                                                    if (!form.getValues(`items.${index}.requirement`)?.trim()) {
-                                                        form.setValue(`items.${index}.requirement`, item.itemName, { shouldDirty: true });
-                                                    }
-                                                    form.setValue(`items.${index}.unit`, item.unit, { shouldDirty: true });
-                                                }}
-                                            />
+                                            </FieldWrapper>
+                                            {form.watch(`items.${index}.hsnSac`) && (
+                                                <span className="mt-1 block text-[10px] text-muted-foreground">HSN/SAC: {form.watch(`items.${index}.hsnSac`)}</span>
+                                            )}
                                         </div>
                                         <div className="md:col-span-4">
                                             <FieldWrapper control={form.control} name={`items.${index}.requirement`} label={index === 0 ? "Requirement" : undefined}>

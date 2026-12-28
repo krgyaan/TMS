@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { useProjectVendorWorkOrders } from "@/hooks/api/useVendorWorkOrders";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
@@ -29,16 +28,13 @@ import { useNavigate } from "react-router-dom";
 
 interface VendorWorkOrdersSectionProps {
     projectId: number | null;
-    insuranceRequired?: boolean;
 }
 
 export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = ({
     projectId,
-    insuranceRequired = true,
 }) => {
     const navigate = useNavigate();
     const { data, isLoading, isError, error, refetch } = useProjectVendorWorkOrders(projectId!);
-    const { hasWC } = useHasWCInsurance(projectId ?? 0, insuranceRequired);
 
     const vendorWorkOrders = data ?? [];
 
@@ -322,7 +318,6 @@ export const VendorWorkOrdersSection: React.FC<VendorWorkOrdersSectionProps> = (
                         <Button
                             size="sm"
                             variant="default"
-                            disabled={!hasWC}
                             onClick={() =>
                                 navigate(
                                     paths.operations.raiseVendorWoForm(projectId),

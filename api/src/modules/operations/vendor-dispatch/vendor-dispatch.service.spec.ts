@@ -4,7 +4,6 @@ import { join } from "path";
 import { BadRequestException } from "@nestjs/common";
 
 import { VendorDispatchService } from "./vendor-dispatch.service";
-import { computePurchaseOrderContentHash } from "./vendor-document-hash.util";
 
 // Keep the Gmail client (and its ESM-only `uuid` dependency) out of this unit test.
 jest.mock("@/modules/notifications/notifications.dispatcher.service", () => ({
@@ -77,7 +76,7 @@ const basePo = {
     vendorSendNumbers: [],
     vendorCopySentAt: null,
     generatedPdfVersions: {
-        "v-2026-12-01_10-00-00": { path: TEST_PDF, hash: "" },
+        "v-2026-12-01_10-00-00": { path: TEST_PDF },
     },
 };
 const paymentRow = {
@@ -92,17 +91,30 @@ const paymentRow = {
     updatedAt: new Date("2026-12-05T10:00:00Z"),
 };
 
-function build(selectQueue: any[][], poOverrides: Record<string, unknown> = {}) {
+function build(
+    selectQueue: any[][],
+    poOverrides: Record<string, unknown> = {},
+    creatorOverrides: Record<string, unknown> = {},
+) {
     const po = { ...basePo, ...poOverrides };
     if (!poOverrides.generatedPdfVersions) {
         po.generatedPdfVersions = {
-            "v-2026-12-01_10-00-00": {
-                path: TEST_PDF,
-                hash: computePurchaseOrderContentHash(po, [], []),
-            },
+            "v-2026-12-01_10-00-00": { path: TEST_PDF },
         };
     }
-    const creator = po.poRaisedBy != null ? [[{ name: "Creator Name", email: "creator@x.com", mobile: "9000000009" }]] : [];
+    const creator =
+        po.poRaisedBy != null
+            ? [
+                  [
+                      {
+                          name: "Creator Name",
+                          email: "creator@x.com",
+                          mobile: "9000000009",
+                          ...creatorOverrides,
+                      },
+                  ],
+              ]
+            : [];
     const { db, updateCalls } = createMockDb([
         [po], // loadDocument: PO
         [], // products
@@ -158,6 +170,7 @@ describe("VendorDispatchService.sendCopy", () => {
             domain: "purchase_order",
             eventType: "po.copy_sent",
             fromUserId: 99,
+            fallbackTeamId: 1,
             to: [{ type: "emails", emails: ["v@x.com"] }],
             template: "vendor-document-copy",
             attachments: { files: [TEST_PDF] },
@@ -180,7 +193,43 @@ describe("VendorDispatchService.sendCopy", () => {
         );
     });
 
-    it("fills the tender reference, billing address, terms and requester in the copy", async () => {
+    it("uses the requester's team for the vendor-mail fallback even when the document has another team", async () => {
+        const { service, notifications } = build(
+            [
+                [], // already-sent emails
+                [], // already-sent numbers
+                [{ team: 1, primaryTeamId: 3 }], // buildCc: creator team
+            ],
+            { team: 5 },
+            { team: 9, primaryTeamId: 4 },
+        );
+
+        await service.sendCopy("po", 42, 10);
+
+        expect(notifications.send.mock.calls[0][0]).toMatchObject({
+            fromUserId: 99,
+            fallbackTeamId: 9,
+        });
+    });
+
+    it("uses the document team for the vendor-mail fallback when the requester is missing", async () => {
+        const { service, notifications } = build(
+            [
+                [], // already-sent emails
+                [], // already-sent numbers
+            ],
+            { poRaisedBy: null, team: 5 },
+        );
+
+        await service.sendCopy("po", 42, 10);
+
+        expect(notifications.send.mock.calls[0][0]).toMatchObject({
+            fromUserId: 10,
+            fallbackTeamId: 5,
+        });
+    });
+
+    it("fills the template fields for the vendor copy", async () => {
         const { service, notifications } = build(
             [
                 [{ tenderNo: "T/2026/1", tenderName: "Solar Tender" }], // tender lookup
@@ -202,17 +251,20 @@ describe("VendorDispatchService.sendCopy", () => {
 
         await service.sendCopy("po", 42, 10);
 
-        const data = notifications.send.mock.calls[0][0].data;
-        expect(data).toMatchObject({
+        const sent = notifications.send.mock.calls[0][0];
+        const data = sent.data;
+        expect(sent.subject).toBe("Congratulations Purchase Order Released by Volks Energie Pvt. Ltd.");
+        expect(data).toEqual({
+            docLabel: "Purchase Order",
+            vendorName: "Vendor Co",
             docShortLabel: "PO",
-            tenderRef: "T/2026/1 – Solar Tender",
+            docNo: "PO/42",
             billingAddress: "Vendor Street 1",
             shippingAddress: "Site, Site Address",
-            deliveryTime: "2 Weeks",
-            paymentTerms: "30% Advance",
             requesterName: "Creator Name",
             requesterEmail: "creator@x.com",
             requesterPhone: "9000000009",
+            companyName: "Volks Energie Pvt. Ltd.",
         });
     });
 
@@ -226,7 +278,7 @@ describe("VendorDispatchService.sendCopy", () => {
         expect(notifications.send).not.toHaveBeenCalled();
     });
 
-    it("attaches the PDF matching the current document content, not merely the newest label", async () => {
+    it("attaches the latest generated PDF from the document, regardless of stored hash", async () => {
         const { service, notifications } = build(
             [
                 [], // already-sent emails
@@ -235,8 +287,8 @@ describe("VendorDispatchService.sendCopy", () => {
             ],
             {
                 generatedPdfVersions: {
-                    "v-2026-12-05_10-00-00": { path: "operations/po/newer-but-stale.pdf", hash: "stale" },
-                    "v-2026-11-01_10-00-00": { path: TEST_PDF, hash: computePurchaseOrderContentHash(basePo, [], []) },
+                    "v-2026-12-05_10-00-00": { path: TEST_PDF, hash: "stale" },
+                    "v-2026-11-01_10-00-00": { path: "operations/po/older.pdf", hash: "current" },
                 },
             },
         );
@@ -249,7 +301,7 @@ describe("VendorDispatchService.sendCopy", () => {
     it("refuses to send when the latest PDF file is missing", async () => {
         const { service, notifications, openwa } = build([[],[],[{ team: 1, primaryTeamId: 1 }]], {
             generatedPdfVersions: {
-                "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf", hash: computePurchaseOrderContentHash(basePo, [], []) },
+                "v-2026-12-01_10-00-00": { path: "operations/po/missing.pdf" },
             },
             vendorSendEmails: ["v@x.com"],
             vendorSendNumbers: ["919876543210"],
@@ -382,6 +434,8 @@ describe("VendorDispatchService.sendPaymentDetails", () => {
         expect(request).toMatchObject({
             eventType: "po.payment_sent",
             template: "vendor-payment-details",
+            fromUserId: 99,
+            fallbackTeamId: 1,
             to: [{ type: "emails", emails: ["v@x.com"] }],
         });
         expect(request.attachments).toBeUndefined();

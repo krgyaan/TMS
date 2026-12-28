@@ -132,6 +132,7 @@ export class NotificationsDomainRegistry {
             crm: new UndecoratedDomainStrategy("crm"),
             purchase_order: new UndecoratedDomainStrategy("purchase_order"),
             vendor_work_order: new UndecoratedDomainStrategy("vendor_work_order"),
+            sale_invoice: new UndecoratedDomainStrategy("sale_invoice"),
         };
     }
 

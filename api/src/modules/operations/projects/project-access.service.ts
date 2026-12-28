@@ -13,7 +13,7 @@ import { canAccessProject, isAccountTeam, isPrivilegedProjectViewer, resolveTeam
 /**
  * Single implementation of the project access policy used by every
  * project-scoped endpoint (list, overview, work orders, imprests, closure):
- * privileged roles 1/2, Accounts' fixed project list, same-team ownership, and
+ * privileged roles 1/2/4, Accounts' fixed project list, same-team ownership, and
  * the fallback project for teams that own no projects (e.g. HR).
  */
 @Injectable()

@@ -27,7 +27,10 @@ import {
 } from '@db/schemas/tendering/payment-requests.schema';
 import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { beneficiaries } from '@db/schemas/operations/beneficiaries.schema';
+import { woBasicDetails } from '@db/schemas/operations/work-order.schema';
+import { paymentRequests as makerPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
 import { MakerRequestService } from '@/modules/operations/maker-requests/maker-request.service';
+import { normalizeBgDocumentPath, parseBgDocumentPaths, resolveBgDocumentOnDisk } from './utils/bg-document-path.util';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm';
@@ -1846,7 +1849,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .catch((error) =>
                     this.logger.error(`BG bank request email failed for instrument ${instrumentId}:`, error),
                 );
-            await this.createBgChargesMakerRequest(instrumentId, user?.id ?? user?.sub);
+            await this.createBgMakerRequests(instrumentId, user?.id ?? user?.sub);
             void this.operationNotification.notifyBgAccountsApproved(instrumentId, {
                 actorName: user?.name ?? null,
             });
@@ -1975,17 +1978,26 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     }
 
     /**
-     * Create a single "own bank" maker request for the BG charges when
-     * Accounts Form 1 is accepted.
+     * Auto-create the BG maker requests when Accounts Form 1 is accepted.
      *
-     * Amount = [BG value × (0.65% / 365) × quarter-wise days × 1.18]
-     *          + BG stamp paper value (from the request form)
-     *          + fixed SFMS charge (590)
+     * Source account category:
+     *   - Project dashboard (projectId > 0) -> AU_8316
+     *   - EMD / tender (tenderId > 0)       -> AU_9589
+     *   - Accounts / Admin                  -> AU_5190
      *
-     * The issue date is the moment Form 1 is submitted. Idempotent: skipped
-     * when the instrument already has a linked maker request.
+     * Makers created (in order):
+     *   1. BANK_TRANSFER: source -> AU_5242 beneficiary, amount = FDR value (fdr_amt)
+     *   2. PORTAL:        AU_5242 -> fixed deposit portal link, amount = FDR value
+     *   3. BANK_TRANSFER: source -> AU_5242 beneficiary, amount = calculated BG charges
+     *
+     * The created maker ids are stored comma-separated in
+     * payment_instruments.maker_request_id (e.g. "9,56,16"). Idempotent: skipped
+     * when the instrument already has a maker request linked. On partial
+     * failure any makers created in this run are removed.
      */
-    private async createBgChargesMakerRequest(instrumentId: number, requestedBy?: number): Promise<void> {
+    private async createBgMakerRequests(instrumentId: number, requestedBy?: number): Promise<void> {
+        const createdIds: number[] = [];
+        const FDR_PORTAL_LINK = 'https://cib.au.bank.in/iCashProGUI/#/paypro/master/fixeddeposit/initiate';
         try {
             const [instrument] = await this.db
                 .select({
@@ -1993,19 +2005,21 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                     makerRequestId: paymentInstruments.makerRequestId,
                     amount: paymentInstruments.amount,
                     requestId: paymentRequests.id,
+                    projectId: paymentRequests.projectId,
+                    tenderId: paymentRequests.tenderId,
                 })
                 .from(paymentInstruments)
                 .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
                 .where(eq(paymentInstruments.id, instrumentId))
                 .limit(1);
 
-            if (!instrument || instrument.makerRequestId) {
+            if (!instrument || (instrument.makerRequestId && instrument.makerRequestId.trim() !== '')) {
                 return;
             }
 
             if (!requestedBy) {
                 this.logger.warn(
-                    `BG charges maker request skipped for instrument ${instrumentId}: requestedBy missing`,
+                    `BG maker requests skipped for instrument ${instrumentId}: requestedBy missing`,
                 );
                 return;
             }
@@ -2014,27 +2028,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .select({
                     bgClaim: instrumentBgDetails.bgClaim,
                     stampCharges: instrumentBgDetails.stampCharges,
+                    fdrAmt: instrumentBgDetails.fdrAmt,
                 })
                 .from(instrumentBgDetails)
                 .where(eq(instrumentBgDetails.instrumentId, instrumentId))
                 .limit(1);
-
-            const bgValue = Number(instrument.amount) || 0;
-            const claimDate = bgDetails?.bgClaim ? new Date(bgDetails.bgClaim) : null;
-
-            if (!bgValue || !claimDate) {
-                this.logger.warn(
-                    `BG charges maker request skipped for instrument ${instrumentId}: amount or claim date missing`,
-                );
-                return;
-            }
-
-            const issueDate = new Date();
-            const days = this.countBgQuarterDays(issueDate, claimDate);
-            const interestWithGST = bgValue * (0.0065 / 365) * days * 1.18;
-            const stampPaperValue = bgDetails?.stampCharges != null ? Number(bgDetails.stampCharges) : 0;
-            const sfmsFixedCharges = 590;
-            const total = interestWithGST + stampPaperValue + sfmsFixedCharges;
 
             const [beneficiary] = await this.db
                 .select()
@@ -2042,48 +2040,119 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .where(eq(beneficiaries.accountNumber, '2502245699295242'))
                 .limit(1);
 
-            if (!beneficiary) {
-                this.logger.warn(
-                    `BG charges maker request skipped for instrument ${instrumentId}: beneficiary account not found`,
-                );
-                return;
-            }
+            const isProject = Number(instrument.projectId) > 0;
+            const isEmd = !isProject && Number(instrument.tenderId) > 0;
+            const sourceCategory = isProject ? 'AU_8316' : isEmd ? 'AU_9589' : 'AU_5190';
+
+            const fdrValue = bgDetails?.fdrAmt != null ? Number(bgDetails.fdrAmt) : 0;
+            const hasFdrValue = Number.isFinite(fdrValue) && fdrValue > 0;
+
+            const bgValue = Number(instrument.amount) || 0;
+            const claimDate = bgDetails?.bgClaim ? new Date(bgDetails.bgClaim) : null;
+            const days = claimDate ? this.countBgQuarterDays(new Date(), claimDate) : 0;
+            const interestWithGST = bgValue > 0 && days > 0 ? bgValue * (0.0065 / 365) * days * 1.18 : 0;
+            const stampPaperValue = bgDetails?.stampCharges != null ? Number(bgDetails.stampCharges) : 0;
+            const sfmsFixedCharges = 590;
+            const bankCharges = interestWithGST + stampPaperValue + sfmsFixedCharges;
+            const hasBankCharges = bgValue > 0 && days > 0;
 
             const money = (value: number) =>
                 value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-            const created = await this.makerRequestService.create(
-                {
+            const chargesBreakdown =
+                `BG charges: ₹${money(interestWithGST)}; `
+                + `Stamp charges: ₹${money(stampPaperValue)}; `
+                + `SFMS charges: ₹${money(sfmsFixedCharges)}; `
+                + `Total: ₹${money(bankCharges)}`;
+
+            const createMaker = async (payload: Record<string, any>) => {
+                const created = await this.makerRequestService.create(payload, requestedBy);
+                createdIds.push(created.id);
+                return created;
+            };
+
+            if (!beneficiary) {
+                this.logger.warn(
+                    `BG transfer maker requests skipped for instrument ${instrumentId}: AU_5242 beneficiary not found`,
+                );
+            }
+
+            if (hasFdrValue && beneficiary) {
+                // 1. Source account -> AU_5242, FDR value
+                await createMaker({
                     paymentMode: 'BANK_TRANSFER',
-                    amount: total.toFixed(2),
-                    category: 'own_bank',
+                    amount: fdrValue.toFixed(2),
+                    category: sourceCategory,
                     beneficiaryId: beneficiary.id,
                     partyName: beneficiary.name,
                     accountNumber: beneficiary.accountNumber,
                     bankName: beneficiary.bankName,
                     ifsc: beneficiary.ifsc,
                     billFiles: [],
-                    remark:
-                        `Auto-created from BG request #${instrument.requestId} — `
-                        + `BG charges: ₹${money(interestWithGST)}; `
-                        + `Stamp charges: ₹${money(stampPaperValue)}; `
-                        + `SFMS charges: ₹${money(sfmsFixedCharges)}; `
-                        + `Total: ₹${money(total)}`,
-                },
-                requestedBy,
-            );
+                    remark: `Auto-created from BG request #${instrument.requestId} — FDR value transfer ${sourceCategory} → AU_5242`,
+                });
+
+                // 2. AU_5242 -> fixed deposit portal link, FDR value
+                await createMaker({
+                    paymentMode: 'PORTAL',
+                    amount: fdrValue.toFixed(2),
+                    category: 'AU_5242',
+                    portalLink: FDR_PORTAL_LINK,
+                    billFiles: [],
+                    remark: `Auto-created from BG request #${instrument.requestId} — FDR value portal payment AU_5242`,
+                });
+            } else if (!hasFdrValue) {
+                this.logger.warn(
+                    `BG FDR-value maker requests skipped for instrument ${instrumentId}: FDR value missing`,
+                );
+            }
+
+            if (hasBankCharges && beneficiary) {
+                // 3. Source account -> AU_5242, calculated BG charges
+                await createMaker({
+                    paymentMode: 'BANK_TRANSFER',
+                    amount: bankCharges.toFixed(2),
+                    category: sourceCategory,
+                    beneficiaryId: beneficiary.id,
+                    partyName: beneficiary.name,
+                    accountNumber: beneficiary.accountNumber,
+                    bankName: beneficiary.bankName,
+                    ifsc: beneficiary.ifsc,
+                    billFiles: [],
+                    remark: `Auto-created from BG request #${instrument.requestId} — ${chargesBreakdown} (${sourceCategory} → AU_5242)`,
+                });
+            } else if (!hasBankCharges) {
+                this.logger.warn(
+                    `BG charges maker request skipped for instrument ${instrumentId}: amount or claim date missing`,
+                );
+            }
+
+            if (createdIds.length === 0) {
+                return;
+            }
 
             await this.db
                 .update(paymentInstruments)
-                .set({ makerRequestId: created.id })
+                .set({ makerRequestId: createdIds.join(',') })
                 .where(eq(paymentInstruments.id, instrumentId));
 
             this.logger.log(
-                `BG charges maker request ${created.requestNo ?? created.id} created for instrument ${instrumentId}`,
+                `BG maker requests [${createdIds.join(',')}] created for instrument ${instrumentId} (${sourceCategory})`,
             );
         } catch (error) {
+            if (createdIds.length > 0) {
+                try {
+                    await this.db
+                        .delete(makerPaymentRequests)
+                        .where(inArray(makerPaymentRequests.id, createdIds));
+                } catch (cleanupError) {
+                    this.logger.error(
+                        `BG maker request cleanup failed for instrument ${instrumentId}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+                    );
+                }
+            }
             this.logger.warn(
-                `BG charges maker request creation failed for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
+                `BG maker request creation failed for instrument ${instrumentId}: ${error instanceof Error ? error.message : String(error)}`,
             );
         }
     }
@@ -2737,42 +2806,33 @@ private readBodyFileValue(body: unknown, field: string): unknown {
     }
 
     private toBgDocumentPaths(value?: unknown): string[] {
-        if (value === null || value === undefined) {
-            return [];
-        }
-        if (Array.isArray(value)) {
-            return value.filter(
-                (path): path is string =>
-                    typeof path === 'string' &&
-                    path.trim().length > 0 &&
-                    !path.includes('[object File]'),
-            );
-        }
-        if (typeof value !== 'string') {
-            return [];
-        }
-        const trimmed = value.trim();
-        if (trimmed.length === 0 || trimmed.includes('[object File]')) {
-            return [];
-        }
-        if (trimmed.startsWith('[') || trimmed.startsWith('"')) {
-            try {
-                const parsed = JSON.parse(trimmed);
-                if (typeof parsed === 'string') {
-                    return this.toBgDocumentPaths(parsed);
-                }
-                if (Array.isArray(parsed)) {
-                    return parsed.filter(
-                        (path): path is string =>
-                            typeof path === 'string' &&
-                            path.trim().length > 0 &&
-                            !path.includes('[object File]'),
-                    );
-                }
-            } catch {
+        const result: string[] = [];
+        const seen = new Set<string>();
+
+        for (const rawPath of parseBgDocumentPaths(value)) {
+            const normalized = normalizeBgDocumentPath(rawPath);
+            if (normalized && !seen.has(normalized)) {
+                seen.add(normalized);
+                result.push(normalized);
             }
         }
-        return [trimmed];
+
+        return result;
+    }
+
+    private filterExistingBgDocuments(paths: string[]): string[] {
+        const result: string[] = [];
+        const seen = new Set<string>();
+
+        for (const documentPath of paths) {
+            const resolved = resolveBgDocumentOnDisk(documentPath);
+            if (resolved && !seen.has(resolved.servePath)) {
+                seen.add(resolved.servePath);
+                result.push(resolved.servePath);
+            }
+        }
+
+        return result;
     }
 
     private parseBgTenderMainDoc(raw?: string | null): string | null {
@@ -2799,15 +2859,28 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         tenderId?: number | null;
         bgPo?: string | null;
     }) {
-        const uploaded = this.toBgDocumentPaths(request.bgPo);
+        const uploaded = this.filterExistingBgDocuments(this.toBgDocumentPaths(request.bgPo));
 
         if (request.projectId) {
             const [project] = await this.db
-                .select({ poUpload: projects.poUpload })
+                .select({ poUpload: projects.poUpload, woBasicDetailId: projects.woBasicDetailId })
                 .from(projects)
                 .where(eq(projects.id, Number(request.projectId)))
                 .limit(1);
-            const poPaths = this.toBgDocumentPaths(project?.poUpload);
+
+            let poPaths = this.filterExistingBgDocuments(this.toBgDocumentPaths(project?.poUpload));
+
+            // Older projects created from WO Basic Details may have the PO
+            // document only on the linked WO draft row.
+            if (poPaths.length === 0 && project?.woBasicDetailId) {
+                const [woBasic] = await this.db
+                    .select({ woDraft: woBasicDetails.woDraft })
+                    .from(woBasicDetails)
+                    .where(eq(woBasicDetails.id, Number(project.woBasicDetailId)))
+                    .limit(1);
+                poPaths = this.filterExistingBgDocuments(this.toBgDocumentPaths(woBasic?.woDraft));
+            }
+
             return {
                 supportingDocuments: poPaths.length > 0 ? poPaths : uploaded,
                 supportingDocumentLabel: 'PO Document',
@@ -2821,8 +2894,11 @@ private readBodyFileValue(body: unknown, field: string): unknown {
                 .where(eq(tenderInfos.id, Number(request.tenderId)))
                 .limit(1);
             const mainDoc = this.parseBgTenderMainDoc(tender?.documents);
+            const tenderPaths = mainDoc
+                ? this.filterExistingBgDocuments(this.toBgDocumentPaths(mainDoc))
+                : [];
             return {
-                supportingDocuments: mainDoc ? [mainDoc] : uploaded,
+                supportingDocuments: tenderPaths.length > 0 ? tenderPaths : uploaded,
                 supportingDocumentLabel: 'Tender Document',
             };
         }
@@ -3068,6 +3144,41 @@ private readBodyFileValue(body: unknown, field: string): unknown {
         return { instrumentId, requestId: result.request.id, tlApprovalStatus: 'PENDING' };
     }
 
+    /**
+     * Enriches the stored `courier_address_json` with the sender's display
+     * name at read time. Storage keeps only the user ID in `empFrom`.
+     */
+    private async resolveCourierAddressJsonSender(
+        rawJson: unknown,
+        fallback?: { empFrom?: number | null; empFromName?: string | null },
+    ): Promise<Record<string, any> | null> {
+        if (!rawJson || typeof rawJson !== 'object' || Array.isArray(rawJson)) {
+            return null;
+        }
+
+        const json = rawJson as Record<string, any>;
+        if (json.empFromName) {
+            return json;
+        }
+
+        const jsonEmpFrom = Number(json.empFrom);
+        if (!Number.isFinite(jsonEmpFrom) || jsonEmpFrom <= 0) {
+            return json;
+        }
+
+        if (fallback?.empFromName && Number(fallback.empFrom) === jsonEmpFrom) {
+            return { ...json, empFromName: fallback.empFromName };
+        }
+
+        const [sender] = await this.db
+            .select({ name: users.name })
+            .from(users)
+            .where(eq(users.id, jsonEmpFrom))
+            .limit(1);
+
+        return sender?.name ? { ...json, empFromName: sender.name } : json;
+    }
+
     async getById(id: number) {
         const tlApprover = alias(users, 'bg_tl_approver');
         const [result] = await this.db
@@ -3235,9 +3346,13 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             tenderId: result.tenderId,
             bgPo: result.bgPo,
         });
+        const courierAddressJson = await this.resolveCourierAddressJsonSender(
+            result.courierAddressJson,
+        );
 
         return {
             ...result,
+            courierAddressJson,
             ...supporting,
         };
     }
@@ -3439,6 +3554,14 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             ? jsonDocs.filter((d): d is string => typeof d === 'string')
             : (fallbackDocs ?? []);
 
+        // Resolve the courier sender name from `courier_address_json.empFrom`
+        // even when no shared `couriers` row is linked yet (e.g. req_no is
+        // empty), so the UI can display the name instead of the raw user ID.
+        const courierAddressJson = await this.resolveCourierAddressJsonSender(
+            result.courierAddressJson,
+            courierDetails ?? undefined,
+        );
+
         const currentStep = Number(result.action ?? 0);
         const hasAccountsForm1Data = currentStep >= 1;
         const hasAccountsForm2Data = currentStep >= 2;
@@ -3509,7 +3632,7 @@ private readBodyFileValue(body: unknown, field: string): unknown {
             uniqueAdviceMessage: result.uniqueAdviceMessage,
             courierNo: result.courierNo,
             courierAddress: result.courierAddress,
-            courierAddressJson: (result.courierAddressJson ?? null) as Record<string, any> | null,
+            courierAddressJson,
             courierDocs,
             reqNo: result.reqNo,
             courierDetails,

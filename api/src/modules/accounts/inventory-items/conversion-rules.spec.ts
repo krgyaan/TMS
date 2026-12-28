@@ -1,4 +1,4 @@
-import { CONVERSION_RULES, getConversionOptions, getConversionRule, resolveConversion } from "./conversion-rules";
+import { CONVERSION_RULES, evaluateConversionFormula, getConversionOptions, getConversionRule, isValidConversionFormulaSyntax, resolveConversion } from "./conversion-rules";
 
 describe("inventory item conversion rules", () => {
     it("allows only configured pairs", () => {
@@ -20,6 +20,8 @@ describe("inventory item conversion rules", () => {
         expect(getConversionOptions("Mtr", {})).toEqual([
             { to: "Kg", factor: null, factorMode: "manual" },
             { to: "Ft", factor: 3.28084, factorMode: "fixed" },
+            { to: "Length (3M)", factor: 0.333333, factorMode: "fixed" },
+            { to: "Length (6M)", factor: 0.166667, factorMode: "fixed" },
         ]);
         expect(getConversionOptions("RMtr", { width: "1000 mm" })).toEqual([
             { to: "Sq. Mtr.", factor: 1, factorMode: "width" },
@@ -59,5 +61,28 @@ describe("inventory item conversion rules", () => {
         expect(resolveConversion("Pcs", "Sq. Mtr.", null, { width: "900 mm" }, [{ from: "Pcs", to: "Sq. Mtr." }]).conversionFactor).toBe("2.25");
         expect(resolveConversion("Pcs", "Sq. Mtr.", null, { width: "1200 mm" }, [{ from: "Pcs", to: "Sq. Mtr." }]).conversionFactor).toBe("3");
         expect(resolveConversion("Sq. Mtr.", "Pcs", null, { width: "1000 mm" }, [{ from: "Sq. Mtr.", to: "Pcs" }]).conversionFactor).toBe("0.4");
+    });
+
+    it("supports per-template fixed factors, Length (3M/6M) -> Mtr, and safe spec-derived formulas", () => {
+        // Per-template fixed factor overrides global Nos.->Mtr (1.8)
+        expect(resolveConversion("Nos.", "Mtr", null, {}, [{ from: "Nos.", to: "Mtr", factor: 3 }]).conversionFactor).toBe("3");
+        expect(resolveConversion("Length (3M)", "Mtr", null, {}, [{ from: "Length (3M)", to: "Mtr" }]).conversionFactor).toBe("3");
+        expect(resolveConversion("Length (6M)", "Mtr", null, {}, [{ from: "Length (6M)", to: "Mtr" }]).conversionFactor).toBe("6");
+
+        // Safe formula evaluation (no eval)
+        expect(isValidConversionFormulaSyntax("2.5 * (width / 1000)")).toBe(true);
+        expect(isValidConversionFormulaSyntax("process.exit(1)")).toBe(false);
+        expect(evaluateConversionFormula("2.5 * (width / 1000)", { width: "900 mm" })).toBe(2.25);
+        expect(evaluateConversionFormula("length / 1000", { length: "2500" })).toBe(2.5);
+
+        const formulaPairs = [
+            { from: "Pcs", to: "Sq. Mtr.", formula: "2.5 * (width / 1000)" },
+            { from: "Nos.", to: "Mtr", formula: "length / 1000" },
+        ];
+        expect(getConversionOptions("Pcs", { width: "1200 mm" }, formulaPairs)).toEqual([
+            { to: "Sq. Mtr.", factor: 3, factorMode: "formula" },
+        ]);
+        expect(resolveConversion("Nos.", "Mtr", "999", { length: "2500" }, formulaPairs).conversionFactor).toBe("2.5");
+        expect(() => resolveConversion("Nos.", "Mtr", null, {}, formulaPairs)).toThrow(/Required specification values/);
     });
 });

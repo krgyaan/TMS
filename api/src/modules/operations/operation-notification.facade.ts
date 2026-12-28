@@ -95,6 +95,18 @@ export class OperationNotificationService {
         return this.enqueue("notifyDdAccountsRejected", args);
     }
 
+    notifyChequeCreated(...args: Parameters<OperationNotificationSender["notifyChequeCreated"]>): Promise<void> {
+        return this.enqueue("notifyChequeCreated", args);
+    }
+
+    notifyChequeAccepted(...args: Parameters<OperationNotificationSender["notifyChequeAccepted"]>): Promise<void> {
+        return this.enqueue("notifyChequeAccepted", args);
+    }
+
+    notifyChequeRejected(...args: Parameters<OperationNotificationSender["notifyChequeRejected"]>): Promise<void> {
+        return this.enqueue("notifyChequeRejected", args);
+    }
+
     notifyBgCreated(...args: Parameters<OperationNotificationSender["notifyBgCreated"]>): Promise<void> {
         return this.enqueue("notifyBgCreated", args);
     }
@@ -157,6 +169,26 @@ export class OperationNotificationService {
 
     notifyVwoUpdated(...args: Parameters<OperationNotificationSender["notifyVwoUpdated"]>): Promise<void> {
         return this.enqueue("notifyVwoUpdated", args);
+    }
+
+    notifySiCreated(...args: Parameters<OperationNotificationSender["notifySiCreated"]>): Promise<void> {
+        return this.enqueue("notifySiCreated", args);
+    }
+
+    notifySiTlDecision(...args: Parameters<OperationNotificationSender["notifySiTlDecision"]>): Promise<void> {
+        return this.enqueue("notifySiTlDecision", args);
+    }
+
+    notifySiApproved(...args: Parameters<OperationNotificationSender["notifySiApproved"]>): Promise<void> {
+        return this.enqueue("notifySiApproved", args);
+    }
+
+    notifySiRejected(...args: Parameters<OperationNotificationSender["notifySiRejected"]>): Promise<void> {
+        return this.enqueue("notifySiRejected", args);
+    }
+
+    notifySiUpdated(...args: Parameters<OperationNotificationSender["notifySiUpdated"]>): Promise<void> {
+        return this.enqueue("notifySiUpdated", args);
     }
 
     notifyWoBasicDetailsCreated(...args: Parameters<OperationNotificationSender["notifyWoBasicDetailsCreated"]>): Promise<void> {

@@ -276,7 +276,7 @@ export function BankGuaranteeView({
         || data.extendedClaimExpiryDate || data.extendedBankName || data.newStampChargeDeducted
         || parseFilePaths(data.extensionLetterPath).length > 0);
 
-    const courierSender = courierJson?.empFromName || courierDetails?.empFromName || courierJson?.empFrom || courierDetails?.empFrom;
+    const courierSender = courierJson?.empFromName || courierDetails?.empFromName || null;
     const isProjectRequest = Number(data.projectId) > 0;
     const supportingDocs: string[] = Array.isArray(data.supportingDocuments)
         ? data.supportingDocuments.filter((p: unknown): p is string => typeof p === 'string' && p.trim() !== '')

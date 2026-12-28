@@ -20,6 +20,8 @@ function invalidateDocument(queryClient: ReturnType<typeof useQueryClient>, docT
     queryClient.invalidateQueries({ queryKey: vendorDispatchKeys.status(docType, id) });
     if (docType === "po") {
         queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    } else if (docType === "si") {
+        queryClient.invalidateQueries({ queryKey: ["sale-invoices"] });
     } else {
         queryClient.invalidateQueries({ queryKey: vwoKeys.all });
     }

@@ -10,6 +10,7 @@ export interface CustomerPerformanceQuery {
     itemHeading: number | null;
     fromDate: string | null; // yyyy-mm-dd
     toDate: string | null; // yyyy-mm-dd
+    tab?: string;
 }
 
 // ─── Params ───────────────────────────────────────────────────────────────────
@@ -20,6 +21,7 @@ export interface CustomerPerformanceParams {
     itemHeading?: number;
     fromDate?: string;
     toDate?: string;
+    tab?: string;
 }
 
 // ─── API response (mirrors backend shape exactly) ─────────────────────────────

@@ -610,22 +610,30 @@ export default function OfficeInventoryPage() {
             {
                 field: "movementType",
                 headerName: "Movement Type",
-                width: 170,
-                cellRenderer: (p: { value?: string }) =>
-                    p.value ? (
-                        <Badge variant={p.value === "New Purchase" ? "secondary" : "destructive"}>
-                            {p.value}
-                        </Badge>
-                    ) : (
-                        "—"
-                    ),
+                width: 190,
+                cellRenderer: (p: { value?: string }) => {
+                    if (!p.value) return "—";
+                    const variant =
+                        p.value === "New Purchase"
+                            ? "secondary"
+                            : p.value.startsWith("Quantity Adjustment")
+                              ? "outline"
+                              : "destructive";
+                    return <Badge variant={variant}>{p.value}</Badge>;
+                },
             },
             {
                 field: "qty",
                 headerName: "Qty",
-                width: 75,
+                width: 85,
                 cellStyle: { fontWeight: 600 } as ColDef<OfficeEquipmentLog>["cellStyle"],
-                valueFormatter: p => formatQty(p.value),
+                valueGetter: p => {
+                    if (!p.data) return "";
+                    const isAdd =
+                        p.data.movementType === "New Purchase" ||
+                        p.data.movementType === "Quantity Adjustment (+)";
+                    return `${isAdd ? "+" : "-"}${formatQty(p.data.qty)}`;
+                },
             },
             currencyCol<OfficeEquipmentLog>("cost", { headerName: "Cost", width: 105 }),
             { field: "reasonNotes", headerName: "Reason / Notes", flex: 1.2, minWidth: 140, valueFormatter: p => p.value || "—" },

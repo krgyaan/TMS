@@ -814,6 +814,14 @@ export class WoDetailsService {
         page4Errors.push('At least one shipping address is required');
       }
 
+      const boqItems = [
+        ...(Array.isArray(detail.billingBoq) ? detail.billingBoq : []),
+        ...(Array.isArray(detail.buybackBoq) ? detail.buybackBoq : []),
+      ];
+      if (boqItems.some((item: any) => !item?.inventoryItemId && !item?.itemCode?.trim())) {
+        page4Errors.push('Item code is required for every BOQ item');
+      }
+
       if (page4Errors.length > 0) {
         incompletePages.push(4);
         errors[4] = page4Errors;
@@ -909,6 +917,14 @@ export class WoDetailsService {
 
     if (detail.oeWoAmendmentNeeded === true) {
       blockers.push('WO Amendment is pending');
+    }
+
+    const boqItems = [
+      ...(Array.isArray(detail.billingBoq) ? detail.billingBoq : []),
+      ...(Array.isArray(detail.buybackBoq) ? detail.buybackBoq : []),
+    ];
+    if (boqItems.some((item: any) => !item?.inventoryItemId && !item?.itemCode?.trim())) {
+      blockers.push('Item code is required for every BOQ item');
     }
 
     if (detail.oeWoAmendmentNeeded === false) {
@@ -1462,6 +1478,7 @@ export class WoDetailsService {
             id: item.id,
             srNo: item.srNo,
             itemDescription: item.itemDescription,
+            unit: item.unit,
             quantity: item.quantity,
             rate: item.rate,
             amount: item.amount,
@@ -1476,6 +1493,7 @@ export class WoDetailsService {
             id: item.id,
             srNo: item.srNo,
             itemDescription: item.itemDescription,
+            unit: item.unit,
             quantity: item.quantity,
             rate: item.rate,
             amount: item.amount,
@@ -1782,7 +1800,8 @@ export class WoDetailsService {
         inventoryItemId: item.inventoryItemId ?? null,
         itemCode: meta?.itemCode ?? item.itemCode?.trim() ?? null,
         itemDescription: item.itemDescription,
-        hsnSac: item.hsnSac?.trim() || meta?.hsnCode || null,
+        hsnSac: meta?.hsnCode || item.hsnSac?.trim() || null,
+        unit: item.unit?.trim() || null,
         quantity: item.quantity,
         rate: item.rate,
         amount: basicAmount.toFixed(2),

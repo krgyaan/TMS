@@ -152,7 +152,7 @@ export default function ChequeActionPage() {
                                        actionFormData.status === 'ACCOUNTS_FORM_ACCEPTED' || (actionFormData.action ?? 0) >= 1 ? 'Accepted' : undefined,
                             reasonReq: actionFormData.status === 'ACCOUNTS_FORM_REJECTED' ? actionFormData.rejectionReason ?? undefined : undefined,
                             chequeNo: actionFormData.chequeNo ?? undefined,
-                            dueDate: actionFormData.chequeDate ? new Date(actionFormData.chequeDate).toISOString() : undefined,
+                            dueDate: actionFormData.dueDate ? new Date(actionFormData.dueDate).toISOString() : undefined,
                             handover: actionFormData.handover ?? undefined,
                             chequeImages: actionFormData.chequeImagePath ? actionFormData.chequeImagePath.split(',') : undefined,
                             positivePayConfirmation: actionFormData.confirmation ?? undefined,

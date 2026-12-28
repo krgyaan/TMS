@@ -36,7 +36,7 @@ describeDb("payment done classification precedence (database)", () => {
 
     const seed = async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required)
+            `INSERT INTO projects (id, team, item_id, insurance_required)
              VALUES ($1, 'Classification Test', 1, false)`,
             [PROJECT_ID]
         );

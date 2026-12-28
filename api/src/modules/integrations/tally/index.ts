@@ -1,4 +1,5 @@
 export { TallyModule } from "./tally.module";
+export { TallyServiceModule } from "./tally-service.module";
 export { TallyClient } from "./client/tally.client";
 export type { TallyHealth, TallyLogger } from "./client/tally.client";
 export { TallyMastersService } from "./masters/tally-masters.service";
@@ -25,7 +26,15 @@ export { ImprestVoucherSource } from "./sources/imprest-voucher.source";
 export type { ListSnapshotsParams } from "./sources/imprest-voucher.source";
 export { buildVoucherSnapshot } from "./sources/voucher-snapshot.builder";
 export type { VoucherInput, VoucherLineInput, VoucherPostingLine, VoucherProblem, VoucherProblemCode, VoucherSnapshot } from "./sources/voucher-snapshot.builder";
-export { buildVoucherMessage, buildVoucherImportRequest, buildVoucherLookupRequest, buildJournalEntries, escapeTallyText, decodeTallyText, DEFAULT_VOUCHER_TYPE } from "./xml/voucher-xml.builder";
+export {
+    buildVoucherMessage,
+    buildVoucherImportRequest,
+    buildVoucherLookupRequest,
+    buildJournalEntries,
+    escapeTallyText,
+    decodeTallyText,
+    DEFAULT_VOUCHER_TYPE,
+} from "./xml/voucher-xml.builder";
 export type { VoucherMessageOptions, JournalEntry, JournalCostCentre } from "./xml/voucher-xml.builder";
 export { TallySyncLedgerStore } from "./posting/tally-sync-ledger.store";
 export type { TallySyncLedgerSnapshot, TallySyncLedgerRow, RecordSyncLedgerParams } from "./posting/tally-sync-ledger.store";

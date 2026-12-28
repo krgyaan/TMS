@@ -95,7 +95,24 @@ export function ChequeView({
         return expiryDate < new Date() ? 'Expired' : 'Valid';
     };
 
-    const expiryStatus = getExpiryStatus(data.dueDate || data.chequeDate, data.chequeReason, data.linkedDdStatus);
+    const expiryStatus = getExpiryStatus(data.dueDate, data.chequeReason, data.linkedDdStatus);
+
+    const isProjectCheque = Boolean(data.projectId) || data.requestType === 'Other Than Tender';
+    const projectName = data.projectMasterName || data.projectName;
+    const isVwoPayment = data.paymentAgainst === 'vwo' || (!data.poNumber && Boolean(data.woNumber));
+    const paymentAgainstLabels: Record<string, string> = {
+        po: 'Purchase Order (PO)',
+        vwo: 'Vendor Work Order (VWO)',
+    };
+    const paymentAgainstLabel = data.paymentAgainst
+        ? (paymentAgainstLabels[data.paymentAgainst] || data.paymentAgainst)
+        : '—';
+    const poOrWoNumber = isVwoPayment
+        ? (data.woNumber || data.poNumber)
+        : (data.poNumber || data.woNumber);
+    const deliveryMethodLabel = data.deliveryMethod
+        ? data.deliveryMethod.charAt(0).toUpperCase() + data.deliveryMethod.slice(1).toLowerCase()
+        : null;
 
     const getChequeStatus = (status: string | null): string => {
         if (status === 'ACCOUNTS_FORM_ACCEPTED') {
@@ -130,20 +147,37 @@ export function ChequeView({
                                     Basic Information
                                 </TableCell>
                             </TableRow>
-                            <TableRow className="hover:bg-muted/30 transition-colors">
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Tender Number
-                                </TableCell>
-                                <TableCell className="text-sm font-semibold">
-                                    {data.tenderNo}
-                                </TableCell>
-                                <TableCell className="text-sm font-medium text-muted-foreground">
-                                    Tender Name
-                                </TableCell>
-                                <TableCell className="text-sm font-semibold">
-                                    {data.tenderName}
-                                </TableCell>
-                            </TableRow>
+                            {isProjectCheque ? (
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">
+                                        Project Name
+                                    </TableCell>
+                                    <TableCell className="text-sm font-semibold">
+                                        {projectName || '—'}
+                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">
+                                        Project Code
+                                    </TableCell>
+                                    <TableCell className="text-sm font-semibold">
+                                        {data.projectCode || '—'}
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">
+                                        Tender Number
+                                    </TableCell>
+                                    <TableCell className="text-sm font-semibold">
+                                        {data.tenderNo}
+                                    </TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">
+                                        Tender Name
+                                    </TableCell>
+                                    <TableCell className="text-sm font-semibold">
+                                        {data.tenderName}
+                                    </TableCell>
+                                </TableRow>
+                            )}
                             <TableRow className="hover:bg-muted/30 transition-colors">
                                 <TableCell className="text-sm font-medium text-muted-foreground">
                                     Requested By
@@ -187,6 +221,45 @@ export function ChequeView({
                                 </TableCell>
                             </TableRow>
 
+                            {/* Project Payment Details */}
+                            {isProjectCheque && (
+                                <>
+                                    <TableRow className="bg-muted/50">
+                                        <TableCell colSpan={4} className="font-semibold text-sm">
+                                            Project Payment Details
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow className="hover:bg-muted/30 transition-colors">
+                                        <TableCell className="text-sm font-medium text-muted-foreground">
+                                            Payment Against
+                                        </TableCell>
+                                        <TableCell className="text-sm">
+                                            {paymentAgainstLabel}
+                                        </TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">
+                                            {isVwoPayment ? 'VWO No.' : 'PO No.'}
+                                        </TableCell>
+                                        <TableCell className="text-sm font-semibold">
+                                            {poOrWoNumber || '—'}
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow className="hover:bg-muted/30 transition-colors">
+                                        <TableCell className="text-sm font-medium text-muted-foreground">
+                                            Handover To
+                                        </TableCell>
+                                        <TableCell className="text-sm">
+                                            {data.handoverTo || '—'}
+                                        </TableCell>
+                                        <TableCell className="text-sm font-medium text-muted-foreground">
+                                            Delivery Method
+                                        </TableCell>
+                                        <TableCell className="text-sm">
+                                            {deliveryMethodLabel || '—'}
+                                        </TableCell>
+                                    </TableRow>
+                                </>
+                            )}
+
                             {/* Cheque Details */}
                             <TableRow className="bg-muted/50">
                                 <TableCell colSpan={4} className="font-semibold text-sm">
@@ -218,7 +291,7 @@ export function ChequeView({
                                     Cheque Needed In
                                 </TableCell>
                                 <TableCell className="text-sm">
-                                    {data.chequeNeeds || '—'} Hours
+                                    {data.chequeNeeds ? `${data.chequeNeeds} Hours` : '—'}
                                 </TableCell>
                             </TableRow>
                             <TableRow className="hover:bg-muted/30 transition-colors">
@@ -236,6 +309,26 @@ export function ChequeView({
                                 </TableCell>
                                 <TableCell colSpan={2} />
                             </TableRow>
+                            {(data.chequeRemarks || data.requestRemarks) && (
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">
+                                        Remarks
+                                    </TableCell>
+                                    <TableCell colSpan={3} className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                        {data.chequeRemarks || data.requestRemarks}
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                            {data.rejectionReason && (
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">
+                                        Rejection Reason
+                                    </TableCell>
+                                    <TableCell colSpan={3} className="text-sm whitespace-normal [overflow-wrap:anywhere]">
+                                        {data.rejectionReason}
+                                    </TableCell>
+                                </TableRow>
+                            )}
                             {data.generatedPdf && (
                                 <TableRow className="hover:bg-muted/30 transition-colors">
                                     <TableCell className="text-sm font-medium text-muted-foreground">

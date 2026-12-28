@@ -131,6 +131,7 @@ const DataTable = <T extends Record<string, any>>({
     const defaultGridOptions: GridOptions<T> = useMemo(() => ({
         pagination: !manualPagination && enablePagination,
         paginationPageSize: activePageSize,
+        paginationPageSizeSelector: pageSizeOptions,
         suppressPaginationPanel: manualPagination,
         domLayout: 'autoHeight',
         defaultColDef: {

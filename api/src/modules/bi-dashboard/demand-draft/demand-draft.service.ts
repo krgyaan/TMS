@@ -18,6 +18,12 @@ import { tenderInfos } from '@db/schemas/tendering/tenders.schema';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
+// DB `timestamp without time zone` columns store IST wall-clock values.
+// Serialize naive timestamps with an explicit IST offset so they display
+// correctly regardless of the API process timezone.
+const toIstIso = (column: any) =>
+    sql<string | null>`to_char(${column}, 'YYYY-MM-DD"T"HH24:MI:SS.MS') || '+05:30'`;
+
 @Injectable()
 export class DemandDraftService {
     private readonly logger;
@@ -814,7 +820,7 @@ export class DemandDraftService {
                 amountRequired: paymentRequests.amountRequired,
                 requestStatus: paymentRequests.status,
                 requestRemarks: paymentRequests.remarks,
-                requestCreatedAt: paymentRequests.createdAt,
+                requestCreatedAt: toIstIso(paymentRequests.createdAt),
                 requestUpdatedAt: paymentRequests.updatedAt,
 
                 // DD Details - all fields
@@ -926,7 +932,7 @@ export class DemandDraftService {
                 ddCopyPath: instrumentDdDetails.ddCopyPath,
                 tenderStatusName: statuses.name,
                 requestedByName: users.name,
-                requestCreatedAt: paymentRequests.createdAt,
+                requestCreatedAt: toIstIso(paymentRequests.createdAt),
             })
             .from(paymentInstruments)
             .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
@@ -1020,7 +1026,7 @@ export class DemandDraftService {
             ddDate: result.ddDate ? new Date(result.ddDate) : null,
             tenderStatusName: result.tenderStatusName,
             requestedByName: result.requestedByName || null,
-            requestCreatedAt: result.requestCreatedAt ? result.requestCreatedAt.toISOString() : null,
+            requestCreatedAt: result.requestCreatedAt ?? null,
             reqNo: result.reqNo,
             ddNeeds: result.ddNeeds,
             ddPurpose: result.ddPurpose,

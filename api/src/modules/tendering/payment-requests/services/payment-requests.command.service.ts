@@ -9,10 +9,17 @@ import { DRIZZLE } from '@db/database.module';
 import { instrumentBgDetails, instrumentChequeDetails, instrumentDdDetails, instrumentFdrDetails, instrumentStatusHistory, instrumentTransferDetails, paymentInstruments, paymentRequestMom, paymentRequests } from '@db/schemas/tendering/payment-requests.schema';
 import { instrumentSuretyBondDetails } from '@db/schemas/tendering/instrument-surety-bond-details.schema';
 import { paymentRequests as opsPaymentRequests } from '@db/schemas/operations/payment-requests.schema';
+import { beneficiaries } from '@db/schemas/operations/beneficiaries.schema';
+import { projects } from '@db/schemas/master/projects.schema';
+import { purchaseOrders } from '@db/schemas/operations/purchase-orders.schema';
+import { vendorWorkOrders } from '@db/schemas/operations/vendor-work-orders.schema';
+import { GROUPS } from '@/config/groups';
+import { OpenwaService } from '@/openwa/openwa.service';
+import { buildChequeActionAppUrl, buildChequeRequestMessage } from '@/modules/operations/operation-notification.service';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { PaymentRequestService } from '@/modules/operations/payment-requests/payment-request.service';
 import { OperationNotificationService } from '@/modules/operations/operation-notification.service';
-import { and, desc, eq, like } from 'drizzle-orm';
+import { and, desc, eq, inArray, like } from 'drizzle-orm';
 import type { CreateMomRemarkDto } from '../dto/payment-mom.dto';
 import type { CreatePaymentRequestDto, PaymentPurpose, UpdatePaymentRequestDto, UpdateStatusDto } from '../dto/payment-requests.dto';
 import { PaymentRequestsNotificationService } from './payment-requests-notification.service';
@@ -32,6 +39,7 @@ export class PaymentRequestsCommandService {
         @Inject(forwardRef(() => PaymentRequestService))
         private readonly paymentRequestService: PaymentRequestService,
         private readonly operationNotification: OperationNotificationService,
+        private readonly openwa: OpenwaService,
     ) {
         this.logger = this.appLogger.withContext(PaymentRequestsCommandService.name);
     }
@@ -75,6 +83,23 @@ export class PaymentRequestsCommandService {
             };
         }
 
+        // BI payment cheque created from Operations > Raise Payment: run the
+        // shared WC insurance + PO/VWO approval/limit guards before creating anything.
+        if (isNonTmsRequest && payload.EMD?.mode === 'CHEQUE') {
+            const chequeDetails = payload.EMD.details;
+            const chequeAmount = extractAmountFromDetails('CHEQUE', chequeDetails);
+            await this.paymentRequestService.validatePaymentRequestConstraints(
+                {
+                    projectId: payload.projectId,
+                    paymentAgainst: chequeDetails.paymentAgainst,
+                    purchaseOrderId: chequeDetails.purchaseOrderId,
+                    vendorWorkOrderId: chequeDetails.vendorWorkOrderId,
+                    amount: chequeAmount,
+                },
+                { requireApprovedOrder: true },
+            );
+        }
+
         const createdRequests: any[] = [];
         const results: any[] = [];
         let emdRequested = false;
@@ -86,9 +111,10 @@ export class PaymentRequestsCommandService {
                 const emdAmount = isNonTmsRequest
                     ? extractAmountFromDetails(payload.EMD.mode, payload.EMD.details)
                     : Number(tender?.emd) || 0;
-                const emdRemarks = payload.EMD.mode === 'DD' && payload.projectId && payload.EMD.details?.ddRemarks
-                    ? String(payload.EMD.details.ddRemarks)
-                    : `${payload.EMD.mode} Details`;
+                const emdRemarks = payload.remarks
+                    || (payload.EMD.mode === 'DD' && payload.projectId && payload.EMD.details?.ddRemarks
+                        ? String(payload.EMD.details.ddRemarks)
+                        : `${payload.EMD.mode} Details`);
 
                 const isBlankNonTmsCheque = isNonTmsRequest && payload.EMD.mode === 'CHEQUE';
 
@@ -351,6 +377,10 @@ export class PaymentRequestsCommandService {
                 try {
                     const mode = instrument.instrumentType;
 
+                    if (!isAutoCreatedCheque && mode === 'Cheque') {
+                        await this.sendNewChequeWhatsAppDirect(instrument.id);
+                    }
+
                     if (!isAutoCreatedCheque && mode === 'DD') {
                         await this.operationNotification.notifyDdCreated(instrument.id);
                         continue;
@@ -424,6 +454,58 @@ export class PaymentRequestsCommandService {
         } catch (error) {
             this.logger.error('Unexpected error in background operations:', error);
             throw error;
+        }
+    }
+
+    /**
+     * Temporary testing path: send the New Cheque Requested WhatsApp directly
+     * from the API process (bypassing the BullMQ operation-notification queue).
+     */
+    private async sendNewChequeWhatsAppDirect(instrumentId: number): Promise<void> {
+        try {
+            const [row] = await this.db
+                .select({
+                    amount: paymentInstruments.amount,
+                    requestId: paymentRequests.id,
+                    projectId: paymentRequests.projectId,
+                    projectName: projects.projectName,
+                    requestProjectName: paymentRequests.projectName,
+                    requestedByName: users.name,
+                    chequeNeededIn: instrumentChequeDetails.chequeNeeds,
+                    chequeNo: instrumentChequeDetails.chequeNo,
+                    paymentAgainst: instrumentChequeDetails.paymentAgainst,
+                    poNumber: purchaseOrders.poNumber,
+                    woNumber: vendorWorkOrders.woNumber,
+                })
+                .from(paymentInstruments)
+                .innerJoin(paymentRequests, eq(paymentRequests.id, paymentInstruments.requestId))
+                .leftJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                .leftJoin(projects, eq(projects.id, paymentRequests.projectId))
+                .leftJoin(purchaseOrders, eq(purchaseOrders.id, instrumentChequeDetails.purchaseOrderId))
+                .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, instrumentChequeDetails.vendorWorkOrderId))
+                .leftJoin(users, eq(users.id, paymentRequests.requestedBy))
+                .where(and(
+                    eq(paymentInstruments.id, instrumentId),
+                    eq(paymentInstruments.instrumentType, 'Cheque'),
+                ))
+                .limit(1);
+
+            if (!row) {
+                return;
+            }
+            if (!row.projectId) {
+                return;
+            }
+
+            const text = buildChequeRequestMessage(row, buildChequeActionAppUrl(instrumentId));
+
+            await this.openwa.sendText(GROUPS.PAYMENTS, text, undefined, {
+                eventType: 'cheque_requested',
+                referenceType: 'payment_instrument',
+                referenceId: instrumentId,
+            });
+        } catch {
+            // WhatsApp failures must not fail payment request creation.
         }
     }
 
@@ -781,8 +863,11 @@ export class PaymentRequestsCommandService {
                     bankName: details.chequeAccount || null,
                     chequeReason: details.chequePurpose || null,
                     chequeNeeds: details.chequeNeededIn || null,
-                    handover: details.chequeHandoverTo || null,
+                    handoverTo: details.chequeHandoverTo || null,
                     deliveryMethod: details.chequeDeliveryMethod || null,
+                    paymentAgainst: details.paymentAgainst || null,
+                    purchaseOrderId: details.purchaseOrderId ?? null,
+                    vendorWorkOrderId: details.vendorWorkOrderId ?? null,
                 }).execute();
                 break;
 
@@ -949,6 +1034,7 @@ export class PaymentRequestsCommandService {
                 accountNumber: transferDetail?.accountNumber || null,
                 ifsc: transferDetail?.ifsc || null,
                 amount: paymentRequest.amountRequired || '0',
+                fromAccount: 'AU_9589',
                 paymentAgainst: purpose,
                 paymentMode: mode,
                 billFiles: [],
@@ -965,9 +1051,16 @@ export class PaymentRequestsCommandService {
     }
 
     /**
-     * Auto-create a "Pay on Portal" maker request for the Surety Bond premium
-     * when an EMD Surety Bond payment request is created. The maker request is
-     * stored with category `surety_bond` and the bond's total charges as amount.
+     * Auto-create the Surety Bond maker requests when an EMD Surety Bond
+     * payment request is created.
+     *
+     * Makers created (in order), amount = bond total charges:
+     *   1. BANK_TRANSFER: AU_9589 -> AU_5242 beneficiary
+     *   2. PORTAL:        AU_5242 -> the payment link entered on the SB form
+     *
+     * Ids are stored comma-separated in payment_instruments.maker_request_id
+     * ("id1,id2"). On partial failure any makers created in this run are
+     * removed.
      */
     private async autoCreateSuretyBondMakerRequest(
         tx: any,
@@ -985,29 +1078,88 @@ export class PaymentRequestsCommandService {
             return null;
         }
 
+        const [beneficiary] = await this.db
+            .select()
+            .from(beneficiaries)
+            .where(eq(beneficiaries.accountNumber, '2502245699295242'))
+            .limit(1);
+
+        if (!beneficiary) {
+            this.logger.warn(
+                `Skipping auto-created maker requests for surety bond payment request ${paymentRequest.id}: AU_5242 beneficiary not found`
+            );
+            return null;
+        }
+
         const tenderName = tender?.tenderName || paymentRequest.projectName || 'Tender';
         const tenderNo = tender?.tenderNo || paymentRequest.tenderNo || 'NA';
         const portalLink = typeof details?.paymentLink === 'string' ? details.paymentLink.trim() : '';
-        const requestNo = await this.generateProjectPaymentRequestNo();
+        const createdIds: number[] = [];
 
-        const makerRequestBody: any = {
-            projectId: null,
-            requestNo,
-            amount: amount.toString(),
-            paymentAgainst: 'surety_bond',
-            paymentMode: 'PORTAL',
-            portalLink: portalLink || null,
-            billFiles: [],
-            remark: `Auto Maker Request for Surety Bond for ${tenderName} (${tenderNo})`,
-            requestedBy: userId || 0,
-        };
+        try {
+            // 1. AU_9589 -> AU_5242 beneficiary, bond total charges
+            const transferRequestNo = await this.generateProjectPaymentRequestNo();
+            const transferMaker = await this.paymentRequestService.create(
+                {
+                    projectId: null,
+                    requestNo: transferRequestNo,
+                    amount: amount.toString(),
+                    paymentAgainst: 'AU_9589',
+                    paymentMode: 'BANK_TRANSFER',
+                    beneficiaryId: beneficiary.id,
+                    partyName: beneficiary.name,
+                    accountNumber: beneficiary.accountNumber,
+                    bankName: beneficiary.bankName,
+                    ifsc: beneficiary.ifsc,
+                    billFiles: [],
+                    remark: `Auto Maker Request for Surety Bond for ${tenderName} (${tenderNo}) — AU_9589 → AU_5242`,
+                    requestedBy: userId || 0,
+                },
+                userId || 0
+            );
+            createdIds.push(transferMaker.id);
 
-        const makerRequest = await this.paymentRequestService.create(makerRequestBody, userId || 0);
-        await this.linkMakerRequestToInstrument(tx, instrument.id, makerRequest?.id);
-        this.logger.log(
-            `Auto-created maker request ${makerRequest?.requestNo} for surety bond payment request ${paymentRequest.id}`
-        );
-        return makerRequest;
+            // 2. AU_5242 -> payment link entered on the SB request form
+            const portalRequestNo = await this.generateProjectPaymentRequestNo();
+            const portalMaker = await this.paymentRequestService.create(
+                {
+                    projectId: null,
+                    requestNo: portalRequestNo,
+                    amount: amount.toString(),
+                    paymentAgainst: 'AU_5242',
+                    paymentMode: 'PORTAL',
+                    portalLink: portalLink || null,
+                    billFiles: [],
+                    remark: `Auto Maker Request for Surety Bond for ${tenderName} (${tenderNo}) — portal payment AU_5242`,
+                    requestedBy: userId || 0,
+                },
+                userId || 0
+            );
+            createdIds.push(portalMaker.id);
+
+            await tx
+                .update(paymentInstruments)
+                .set({ makerRequestId: createdIds.join(','), updatedAt: new Date() })
+                .where(eq(paymentInstruments.id, instrument.id));
+
+            this.logger.log(
+                `Auto-created maker requests [${createdIds.join(',')}] for surety bond payment request ${paymentRequest.id}`
+            );
+            return portalMaker;
+        } catch (error) {
+            if (createdIds.length > 0) {
+                try {
+                    await this.db
+                        .delete(opsPaymentRequests)
+                        .where(inArray(opsPaymentRequests.id, createdIds));
+                } catch (cleanupError) {
+                    this.logger.error(
+                        `Surety bond maker request cleanup failed for payment request ${paymentRequest.id}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`
+                    );
+                }
+            }
+            throw error;
+        }
     }
 
     async getSuretyBondDocuments(instrumentId: number) {
@@ -1175,7 +1327,7 @@ export class PaymentRequestsCommandService {
         }
         await tx
             .update(paymentInstruments)
-            .set({ makerRequestId, updatedAt: new Date() })
+            .set({ makerRequestId: String(makerRequestId), updatedAt: new Date() })
             .where(eq(paymentInstruments.id, instrumentId));
     }
 

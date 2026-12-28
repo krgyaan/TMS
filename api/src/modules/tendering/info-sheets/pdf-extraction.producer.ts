@@ -18,6 +18,7 @@ import {
     PdfExtractionJobStatusResponse,
 } from './types/pdf-extraction.types';
 import { PdfExtractionProcessor } from './pdf-extraction.processor';
+import { CURRENT_EVIDENCE_EXTRACTION_VERSION } from './extraction-trust';
 
 export interface EnqueueExtractionResult {
     jobId: string;
@@ -61,7 +62,7 @@ export class PdfExtractionProducer {
         private readonly db?: DbInstance,
     ) {}
 
-    public static readonly EXTRACTION_VERSION = '1.1.0';
+    public static readonly EXTRACTION_VERSION = CURRENT_EVIDENCE_EXTRACTION_VERSION;
 
     /**
      * Computes a SHA-256 hash across the main tender PDF, any ATC PDFs,
@@ -102,6 +103,10 @@ export class PdfExtractionProducer {
 
         if (data.boqPath) {
             await checkAndHashFile(data.boqPath);
+        }
+
+        for (const supportingPath of [...(data.supportingPaths || [])].sort()) {
+            await checkAndHashFile(supportingPath);
         }
 
         if (hasMissingOrUnreadable) {
@@ -224,7 +229,7 @@ export class PdfExtractionProducer {
 
             if (existing && existing.state === 'completed' && !data.force && isCacheable) {
                 const existingVersion = existing.data?.extractionVersion || existing.result?.extraction_version;
-                if (!existingVersion || existingVersion === expectedVersion) {
+                if (existingVersion === expectedVersion) {
                     this.logger.info(
                         `[PdfExtractionProducer] In-memory job ${jobId} already completed with matching hash. Returning existing extraction without re-queueing.`,
                         { tenderId: data.tenderId, jobId },
@@ -321,7 +326,7 @@ export class PdfExtractionProducer {
                 const existingVersion =
                     (existingJob.data as any)?.extractionVersion ||
                     existingJob.returnvalue?.extraction_version;
-                if (!existingVersion || existingVersion === expectedVersion) {
+                if (existingVersion === expectedVersion) {
                     this.logger.info(
                         `[PdfExtractionProducer] Job ${jobId} previously finished with state '${state}' and matching hash. Returning existing extraction without re-queueing (saving tokens).`,
                         { tenderId: data.tenderId, jobId, state },
@@ -339,9 +344,17 @@ export class PdfExtractionProducer {
                 }
             }
 
-            this.logger.info(
+            this.logger.warn(
                 `[PdfExtractionProducer] Job ${jobId} previously finished with state '${state}'. Removing old job for fresh run.`,
-                { tenderId: data.tenderId, jobId, state },
+                {
+                    tenderId: data.tenderId,
+                    jobId,
+                    state,
+                    previousFailedReason: existingJob.failedReason || null,
+                    previousAttemptsMade: existingJob.attemptsMade ?? 0,
+                    previousFinishedOn: existingJob.finishedOn || null,
+                    previousTimestamp: existingJob.timestamp || null,
+                },
             );
             await existingJob.remove();
         }
@@ -426,6 +439,9 @@ export class PdfExtractionProducer {
                                 processing_time_ms: saved.processingTimeMs || 0,
                                 llm_status: metadata?.llm_status || 'ok',
                                 failed_categories: metadata?.failed_categories || [],
+                                ...(metadata?.extraction_outcome ? { extraction_outcome: metadata.extraction_outcome } : {}),
+                                ...(metadata?.extraction_outcome_reason ? { extraction_outcome_reason: metadata.extraction_outcome_reason } : {}),
+                                ...(metadata?.request_id ? { request_id: metadata.request_id } : {}),
                             },
                         };
                     }

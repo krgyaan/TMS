@@ -82,7 +82,7 @@ export const paymentRequests = pgTable('payment_requests', {
 export const paymentInstruments = pgTable('payment_instruments', {
     id: serial('id').primaryKey(),
     requestId: integer('request_id').notNull(), // Links to payment_requests.id
-    makerRequestId: bigint('maker_request_id', { mode: 'number' }), // Links to operations project_payment_requests.id (auto-created maker request)
+    makerRequestId: varchar('maker_request_id', { length: 255 }), // Links to operations project_payment_requests.id; single id ("42") or comma-separated list ("9,56,16")
 
     instrumentType: instrumentTypeEnum('instrument_type').notNull(),
     purpose: varchar('purpose', { length: 255 }),
@@ -392,8 +392,22 @@ export const instrumentChequeDetails = pgTable('instrument_cheque_details', {
     // Delivery method (Courier/Handover)
     deliveryMethod: varchar('delivery_method', { length: 50 }),
 
+    // PO/VWO payment links (BI-only payment cheques)
+    paymentAgainst: varchar('payment_against', { length: 50 }),
+    purchaseOrderId: bigint('purchase_order_id', { mode: 'number' }),
+    vendorWorkOrderId: bigint('vendor_work_order_id', { mode: 'number' }),
+
+    // Person name for handover delivery (handover column stores the accounts-form document path)
+    handoverTo: varchar('handover_to', { length: 200 }),
+
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date()),
+}, (table) => {
+    return [
+        { paymentAgainstIdx: index('instrument_cheque_details_payment_against_idx').on(table.paymentAgainst) },
+        { purchaseOrderIdx: index('instrument_cheque_details_purchase_order_id_idx').on(table.purchaseOrderId) },
+        { vendorWorkOrderIdx: index('instrument_cheque_details_vendor_work_order_id_idx').on(table.vendorWorkOrderId) },
+    ];
 });
 
 // ============================================

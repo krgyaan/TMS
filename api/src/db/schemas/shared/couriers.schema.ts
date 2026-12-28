@@ -1,12 +1,8 @@
 // couriers.schema.ts
 import { pgTable, varchar, integer, boolean, timestamp, jsonb, text, serial } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
 
 export const couriers = pgTable("couriers", {
-    id: integer("id")
-        .primaryKey()
-        .notNull()
-        .default(sql`nextval('couriers_id_seq')`),
+    id: serial("id").primaryKey().notNull(),
 
     userId: integer("user_id").notNull(),
 

@@ -7,6 +7,7 @@ import dbConfig, { validateDbEnv } from "@/config/db.config";
 import googleConfig, { validateGoogleEnv } from "@/config/google.config";
 import openwaConfig, { validateOpenwaEnv } from "@/config/openwa.config";
 import redisConfig, { validateRedisEnv } from "@/config/redis.config";
+import sandboxConfig, { validateSandboxEnv } from "@/config/sandbox.config";
 import tallyConfig, { validateTallyEnv } from "@/config/tally.config";
 import volksAiConfig, { validateVolksAiEnv } from "@/config/volks-ai.config";
 import { DatabaseModule } from "@/db/database.module";
@@ -37,6 +38,7 @@ import { EmployeeProfilesModule } from "@/modules/hrms/employee-profiles/employe
 import { ImprestAdminModule } from "@/modules/imprest-admin/imprest-admin.module";
 import { GoogleIntegrationModule } from "@/modules/integrations/google/google.module";
 import { IntegrationsModule } from "@/modules/integrations/integrations.module";
+import { SandboxModule } from "@/modules/integrations/sandbox/sandbox.module";
 import { TallyModule } from "@/modules/integrations/tally/tally.module";
 import { AmcModule } from "@/modules/services/amc/amc.module";
 import { AmcBillingModule } from "@/modules/services/amc-billing/amc-billing.module";
@@ -111,7 +113,6 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
 import { join } from "path";
 import { AllExceptionsFilter } from "./logger/all-exception.filter";
-import { ObserveModule, observeOptions } from "./observe";
 import { AccountChecklistModule } from "./modules/accounts/account-checklist/account-checklist.module";
 import { LoanAdvanceModule } from "./modules/accounts/loan-advance/loan-advance.module";
 import { FixedExpensesModule } from "./modules/accounts/fixed-expenses/fixed-expenses.module";
@@ -122,7 +123,6 @@ import { RecruitmentModule } from "./modules/hrms/recruitment/recruitment.module
 import { TrainingModule } from "./modules/hrms/training/training.module";
 import { CircularsModule } from "./modules/master/circulars/circulars.module";
 import { PaymentCategoriesModule } from "./modules/master/payment-categories/payment-categories.module";
-import { ProjectsMasterModule } from "./modules/master/projects-master/projects-master.module";
 import { ContractAgreementModule } from "./modules/operations/contract-agreement/contract-agreement.module";
 import { KickOffMeetingModule } from "./modules/operations/kick-off-meeting/kick-off-meeting.module";
 import { MakerRequestModule } from "./modules/operations/maker-requests/maker-request.module";
@@ -157,7 +157,6 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
 
 @Module({
     imports: [
-        ObserveModule.forRootAsync({ useFactory: observeOptions }),
         SentryModule.forRoot(),
         ServeStaticModule.forRoot({
             rootPath: join(process.cwd(), "uploads"),
@@ -170,7 +169,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         ConfigModule.forRoot({
             isGlobal: true,
             expandVariables: true,
-            load: [appConfig, dbConfig, googleConfig, authConfig, redisConfig, openwaConfig, volksAiConfig, currencyConfig, tallyConfig],
+            load: [appConfig, dbConfig, googleConfig, authConfig, redisConfig, openwaConfig, volksAiConfig, currencyConfig, tallyConfig, sandboxConfig],
             validate: env => ({
                 ...validateAppEnv(env),
                 ...validateDbEnv(env),
@@ -181,6 +180,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
                 ...validateVolksAiEnv(env),
                 ...validateCurrencyEnv(env),
                 ...validateTallyEnv(env),
+                ...validateSandboxEnv(env),
             }),
         }),
         ScheduleModule.forRoot(),
@@ -210,6 +210,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         GoogleIntegrationModule,
         IntegrationsModule,
         TallyModule,
+        SandboxModule,
         CashFlowModule,
         AuthModule,
         WebsitesModule,
@@ -275,7 +276,6 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         FinanceDocumentsModule,
         HoItemsModule,
         SharedProjectsMasterModule,
-        ProjectsMasterModule,
         BusinessPerformanceModule,
         RequestExtensionsModule,
         SubmitQueriesModule,

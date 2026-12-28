@@ -7,7 +7,9 @@ import { AlertCircle, Database, Mail, RefreshCw, Server, Activity, Layers, Wifi,
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useSystemHealth, useTallyStatus } from "@/hooks/api/useHealth";
+import { useSandboxStatus } from "@/hooks/api/useSandbox";
 import { ClaudeTelemetrySection } from "./components/ClaudeTelemetrySection";
+import { SandboxStatusCard } from "./components/SandboxStatusCard";
 import { TallyStatusCard } from "./components/TallyStatusCard";
 import type { WorkerStatusDetail, QueueCounts } from "@/services/api/health.service";
 
@@ -280,6 +282,7 @@ function SkeletonDashboard() {
 const SystemHealthPage = () => {
     const { data, isLoading, error, refetch, isFetching } = useSystemHealth();
     const tallyStatus = useTallyStatus();
+    const sandboxStatus = useSandboxStatus();
 
     if (isLoading) return <SkeletonDashboard />;
 
@@ -396,6 +399,13 @@ const SystemHealthPage = () => {
                 isLoading={tallyStatus.isLoading}
                 isFetching={tallyStatus.isFetching}
                 error={tallyStatus.error}
+            />
+
+            <SandboxStatusCard
+                status={sandboxStatus.data}
+                isLoading={sandboxStatus.isLoading}
+                isFetching={sandboxStatus.isFetching}
+                error={sandboxStatus.error}
             />
 
             {/* Claude AI Token Telemetry, Sliding TPM & Leaderboard */}

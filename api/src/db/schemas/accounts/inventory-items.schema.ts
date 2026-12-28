@@ -70,7 +70,7 @@ export const itemTemplates = pgTable("item_templates", {
     unitOptionsByField: jsonb("unit_options_by_field").$type<Record<string, Record<string, string[]>>>(),
     defaultUnitByField: jsonb("default_unit_by_field").$type<Record<string, Record<string, string>>>(),
     conversionPairs: text("conversion_pairs"),
-    conversionPairsByField: jsonb("conversion_pairs_by_field").$type<Record<string, Record<string, { from: string; to: string }[]>>>(),
+    conversionPairsByField: jsonb("conversion_pairs_by_field").$type<Record<string, Record<string, { from: string; to: string; factor?: number; formula?: string }[]>>>(),
     pending: boolean("pending").notNull().default(false),
     hsnNotApplicable: boolean("hsn_not_applicable").notNull().default(false),
     sortOrder: integer("sort_order").notNull().default(0),

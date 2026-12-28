@@ -13,29 +13,31 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useProjectOverview } from "@/hooks/api/useProjectDashboard";
-import { useHasWCInsurance } from "@/hooks/api/useProjectInsurance";
 import { ProcurementCreationBlocked } from "@/modules/operations/project-dashboard/components/ProcurementCreationBlocked";
 import {
     getOptionalTenderId,
     getProcurementCreationBlock,
 } from "@/modules/operations/project-dashboard/helpers/procurementCreationGuard";
-import { useCreatePoParty, useCreatePurchaseOrder, useNextPONumber } from "@/hooks/api/usePurchaseOrders";
+import { useCreatePoParty, useCreatePurchaseOrder, useCreateSellerPerson, useNextPONumber } from "@/hooks/api/usePurchaseOrders";
 import { useSellerSelectOptions, useShipToSelectOptions } from "@/hooks/useSelectOptions";
 import { useGetTeamMembers } from "@/hooks/api/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, ArrowLeft, Building2, Calendar, Eye, FileText, Hash, Mail, MapPin, Phone, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
+import { ArrowLeft, Building2, Eye, Hash, MapPin, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { POFormPreview } from "../components/POFormPreview";
 import { ProductsField } from "../components/ProductsField";
-import { DEFAULT_TERMS_ROWS, TermsField } from "../components/TermsField";
+import { createDefaultTermsRows } from "../helpers/purchaseOrderTerms";
+import { TermsField } from "../components/TermsField";
 import { formatDateForInput, mapFormToCreateDTO } from "../helpers/purchaseOrder.mapper";
 import type { CreatePartyDTO } from "../helpers/purchaseOrder.types";
 import { purchaseOrderFormSchema, type PurchaseOrderFormValues } from "../helpers/purchaseOrder.schema";
 import { PartyFormDialog, type CreatePartyPayload } from "@/modules/master/vendor-master/components/PartyFormDialog";
+import { VendorContactBlock } from "../components/VendorContactBlock";
+import { VendorContactDialog, type VendorContactPayload } from "../components/VendorContactDialog";
 import { Label } from "@/components/ui/label";
 import { useSellerContactPerson } from "@/hooks/useSellerContactPerson";
 import { useSellerGstSelection } from "@/hooks/useSellerGstSelection";
@@ -74,7 +76,7 @@ const defaultFormValues: PurchaseOrderFormValues = {
     quotationDate: "",
     technicalSpecsAttachments: [],
     accessoriesPackagingListAttachments: [],
-    termsAndConditions: DEFAULT_TERMS_ROWS,
+    termsAndConditions: createDefaultTermsRows(),
     remarks: "",
 };
 
@@ -117,16 +119,18 @@ export default function CreatePurchaseOrderPage() {
         hasOverview: Boolean(overview?.project?.id),
     });
     const linkedTenderId = getOptionalTenderId(overview?.tender?.id);
-    const { hasWC, isLoading: isWCLoading } = useHasWCInsurance(projectId, overview?.project?.insuranceRequired ?? true);
     const createPOMutation = useCreatePurchaseOrder();
     const createPartyMutation = useCreatePoParty();
+    const createSellerPersonMutation = useCreateSellerPerson();
 
     const { data: nextPONumber } = useNextPONumber(overview?.project?.projectName);
 
     const [showPreview, setShowPreview] = useState(false);
     const [isAddPartyOpen, setIsAddPartyOpen] = useState(false);
     const [isShipToPartyOpen, setIsShipToPartyOpen] = useState(false);
+    const [isAddVendorContactOpen, setIsAddVendorContactOpen] = useState(false);
     const [partyCreationType, setPartyCreationType] = useState<"seller" | "ship_to">("seller");
+    const [autoSelectSellerId, setAutoSelectSellerId] = useState<string | null>(null);
 
     const form = useForm<PurchaseOrderFormValues>({
         resolver: zodResolver(purchaseOrderFormSchema),
@@ -151,8 +155,15 @@ export default function CreatePurchaseOrderPage() {
     const selectedUserId = form.watch("selectedUserId");
     const activeTeamMembers = useMemo(() => (teamMembers || []).filter((u: any) => u.isActive), [teamMembers]);
 
-    const { sellerPersons } = useSellerContactPerson(form);
-    const { sellerGsts, isLoading: isSellerGstsLoading } = useSellerGstSelection(form);
+    const selectedSellerRow = sellerRows.find(p => String(p.id) === selectedSellerId);
+
+    const { sellerPersons } = useSellerContactPerson(form, {
+        autoSelectFirstForSellerId: autoSelectSellerId,
+    });
+    const { sellerGsts, isLoading: isSellerGstsLoading } = useSellerGstSelection(form, {
+        autoSelectFirstForSellerId: autoSelectSellerId,
+        fallbackAddress: selectedSellerRow?.address || "",
+    });
 
     const sellerPersonOptions = useMemo(() => sellerPersons.map(p => ({ id: String(p.id), name: p.name || "Unnamed person" })), [sellerPersons]);
     const sellerGstOptions = useMemo(
@@ -172,7 +183,6 @@ export default function CreatePurchaseOrderPage() {
         if (!party) return;
         autoFilledSellerRef.current = selectedSellerId;
         form.setValue("sellerName", formatVendorName(party.name || ""));
-        form.setValue("sellerAddress", party.address || "");
         form.setValue("sellerPanNo", party.pan || "");
         form.setValue("sellerMsmeNo", party.msme || "");
         // Contact person is deliberately not written here: the seller effect used
@@ -224,13 +234,44 @@ export default function CreatePurchaseOrderPage() {
             // Select the just-created (or de-duplicated) party so the user does
             // not add the same seller again from the picker.
             if (created?.id != null) {
-                form.setValue(partyCreationType === "seller" ? "sellerId" : "partyId", String(created.id));
+                const createdId = String(created.id);
+                if (partyCreationType === "seller") {
+                    setAutoSelectSellerId(createdId);
+                    form.setValue("sellerId", createdId);
+                    form.setValue("sellerName", formatVendorName(created.name || partyData.name));
+                } else {
+                    form.setValue("partyId", createdId);
+                }
             }
             toast.success(`Party "${partyData.name}" has been added successfully.`);
             setIsAddPartyOpen(false);
             setIsShipToPartyOpen(false);
         } catch (error: any) {
             toast.error(error?.message || "Failed to add party. Please try again.");
+        }
+    };
+
+    const handleAddVendorContact = async (contactData: VendorContactPayload) => {
+        const orgId = Number(selectedSellerId);
+        if (!orgId) {
+            toast.error("Select a seller first");
+            return;
+        }
+
+        try {
+            const created = await createSellerPersonMutation.mutateAsync({
+                orgId,
+                data: contactData,
+            });
+            form.setValue("vendorPersonId", String(created.id));
+            form.setValue("vendorContactPersonName", created.name || "");
+            form.setValue("vendorContactPersonPhone", created.mobile || "");
+            form.setValue("vendorContactPersonEmail", created.email || "");
+            form.setValue("sellerEmail", created.email || "");
+            setIsAddVendorContactOpen(false);
+            toast.success(`Contact "${contactData.name}" added successfully.`);
+        } catch (error: any) {
+            toast.error(error?.message || "Failed to add contact. Please try again.");
         }
     };
 
@@ -291,38 +332,6 @@ export default function CreatePurchaseOrderPage() {
         );
     }
 
-    if (!isWCLoading && !hasWC) {
-        return (
-            <div className="container mx-auto py-6 max-w-6xl">
-                <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 transition-all hover:shadow-sm">
-                    <div className="flex items-center gap-5">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive shadow-sm">
-                            <ShieldCheck className="h-6 w-6" />
-                        </div>
-                        <div className="flex-1 space-y-1">
-                            <div className="flex items-center gap-2">
-                                <h3 className="text-lg font-bold">WC Insurance Required</h3>
-                                <Badge variant="destructive" className="text-[10px] uppercase tracking-wider font-bold h-5 px-1.5">
-                                    Action Required
-                                </Badge>
-                            </div>
-                            <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                                This project does not have an active WC (Workers Compensation) insurance policy. Please add a WC policy before creating a Purchase Order.
-                            </p>
-                        </div>
-                        <Button variant="outline" size="sm" className="hidden md:flex gap-2" onClick={() => navigate(paths.operations.projectDashboard(projectId))}>
-                            <AlertCircle className="h-4 w-4" />
-                            Go to Dashboard
-                        </Button>
-                    </div>
-                    <div className="absolute -right-10 -bottom-6 opacity-[0.03] text-foreground pointer-events-none">
-                        <AlertCircle size={120} />
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
         <Card>
             <CardHeader>
@@ -347,51 +356,8 @@ export default function CreatePurchaseOrderPage() {
             <CardContent className="space-y-8">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(handleSubmit)}>
-                        {/* ── PO Type ── */}
-                        <div className="rounded-lg border p-4 space-y-4 mb-4">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                                <SelectField
-                                    control={form.control}
-                                    name="poType"
-                                    label="PO Type *"
-                                    options={[
-                                        { id: "new", name: "New PO" },
-                                        { id: "pi", name: "PI Based" },
-                                    ]}
-                                    placeholder="Select PO type..."
-                                />
-                                <SelectField
-                                    control={form.control}
-                                    name="category"
-                                    label={
-                                        <>
-                                            <FileText className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                            Category <span className="text-destructive">*</span>
-                                        </>
-                                    }
-                                    options={[
-                                        { id: "Supply", name: "Supply" },
-                                        { id: "Admin/Misc.", name: "Admin/Misc." },
-                                        { id: "Buyback/Sale", name: "Buyback/Sale" },
-                                    ]}
-                                    placeholder="Select category..."
-                                />
-                                {form.watch("poType") === "pi" && (
-                                    <div className="space-y-1">
-                                        <FileUploader
-                                            label="Invoice Copy *"
-                                            context="tender-documents"
-                                            value={form.watch("piAttachments")}
-                                            onChange={paths => form.setValue("piAttachments", paths)}
-                                        />
-                                        {form.formState.errors.piAttachments && <p className="text-sm text-destructive">{form.formState.errors.piAttachments.message}</p>}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
                         {/* ── PO Details ── */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start">
                             <div className="space-y-2">
                                 <Label className="flex items-center gap-2">
                                     <Hash className="h-3.5 w-3.5 text-muted-foreground" />
@@ -407,12 +373,28 @@ export default function CreatePurchaseOrderPage() {
                                 </Label>
                                 <Input value={overview?.project?.projectName || ""} readOnly className="bg-muted" />
                             </div>
+                            <SelectField
+                                control={form.control}
+                                name="category"
+                                label={
+                                    <>
+                                        
+                                        Category <span className="text-destructive">*</span>
+                                    </>
+                                }
+                                options={[
+                                    { id: "Supply", name: "Supply" },
+                                    { id: "Admin/Misc.", name: "Admin/Misc." },
+                                    { id: "Buyback/Sale", name: "Buyback/Sale" },
+                                ]}
+                                placeholder="Select category..."
+                            />
                             <FieldWrapper
                                 control={form.control}
                                 name="poDate"
                                 label={
                                     <>
-                                        <Calendar className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                        
                                         PO Date <span className="text-destructive">*</span>
                                     </>
                                 }
@@ -446,6 +428,7 @@ export default function CreatePurchaseOrderPage() {
                                     title="Add New Seller"
                                     description="Add a new party to use as a seller."
                                     showAlias={false}
+                                    variant="seller"
                                     open={isAddPartyOpen}
                                     onOpenChange={open => {
                                         setIsAddPartyOpen(open);
@@ -454,8 +437,14 @@ export default function CreatePurchaseOrderPage() {
                                     onSubmit={handleAddNewParty}
                                     isLoading={createPartyMutation.isPending}
                                 />
+                                <VendorContactDialog
+                                    open={isAddVendorContactOpen}
+                                    onOpenChange={setIsAddVendorContactOpen}
+                                    onSubmit={handleAddVendorContact}
+                                    isLoading={createSellerPersonMutation.isPending}
+                                />
                                 <p className="text-sm text-muted-foreground mb-4">Select or enter seller/vendor details</p>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-4">
                                     <AsyncSelectField
                                         control={form.control}
                                         name="sellerId"
@@ -465,25 +454,8 @@ export default function CreatePurchaseOrderPage() {
                                         onSearch={onSellerSearch}
                                         isLoading={isSellerLoading}
                                     />
-                                    <SelectField
-                                        control={form.control}
-                                        name="sellerGstId"
-                                        label="GST Registration"
-                                        options={sellerGstOptions}
-                                        placeholder={
-                                            !selectedSellerId
-                                                ? "Select a vendor first"
-                                                : isSellerGstsLoading
-                                                  ? "Loading GSTs..."
-                                                  : sellerGsts.length === 0
-                                                    ? "No GSTs saved for this vendor"
-                                                    : "Select a GST..."
-                                        }
-                                        disabled={!selectedSellerId || sellerGsts.length === 0}
-                                        valueType="string"
-                                    />
                                     {selectedSellerId && selectedSellerId !== "" && (
-                                        <>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                             <FieldWrapper
                                                 control={form.control}
                                                 name="sellerName"
@@ -506,16 +478,31 @@ export default function CreatePurchaseOrderPage() {
                                             </FieldWrapper>
                                             <FieldWrapper
                                                 control={form.control}
-                                                name="sellerEmail"
+                                                name="sellerAddress"
                                                 label={
                                                     <>
-                                                        <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Seller Email
+                                                        
+                                                        Seller Address
                                                     </>
                                                 }
                                             >
-                                                {field => <Input {...field} type="email" placeholder="seller@example.com" />}
+                                                {field => <Textarea {...field} placeholder="Enter complete address" rows={2} />}
                                             </FieldWrapper>
+                                            <SelectField
+                                                control={form.control}
+                                                name="sellerGstId"
+                                                label="GST Registration"
+                                                options={sellerGstOptions}
+                                                placeholder={
+                                                    isSellerGstsLoading
+                                                        ? "Loading GSTs..."
+                                                        : sellerGsts.length === 0
+                                                          ? "No GSTs saved for this vendor"
+                                                          : "Select a GST..."
+                                                }
+                                                disabled={sellerGsts.length === 0}
+                                                valueType="string"
+                                            />
                                             <FieldWrapper control={form.control} name="sellerGstNo" label="GST Number">
                                                 {field => (
                                                     <Input
@@ -526,18 +513,6 @@ export default function CreatePurchaseOrderPage() {
                                                         onChange={e => field.onChange(e.target.value.toUpperCase())}
                                                     />
                                                 )}
-                                            </FieldWrapper>
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name="sellerAddress"
-                                                label={
-                                                    <>
-                                                        <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Seller Address
-                                                    </>
-                                                }
-                                            >
-                                                {field => <Textarea {...field} placeholder="Enter complete address" rows={2} />}
                                             </FieldWrapper>
                                             <FieldWrapper control={form.control} name="sellerPanNo" label="PAN Number">
                                                 {field => (
@@ -560,26 +535,14 @@ export default function CreatePurchaseOrderPage() {
                                                     />
                                                 )}
                                             </FieldWrapper>
-                                            <FieldWrapper
+                                            <VendorContactBlock
                                                 control={form.control}
-                                                name="sellerCinNo"
-                                                label={
-                                                    <>
-                                                        <Building2 className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                        Seller CIN Number
-                                                    </>
-                                                }
-                                            >
-                                                {field => (
-                                                    <Input
-                                                        {...field}
-                                                        placeholder="e.g. U74999KA2020PTC123456"
-                                                        className="font-mono"
-                                                        onChange={e => field.onChange(e.target.value.toUpperCase())}
-                                                    />
-                                                )}
-                                            </FieldWrapper>
-                                        </>
+                                                options={sellerPersonOptions}
+                                                placeholder={sellerPersons.length ? "Select vendor contact person..." : "No persons saved for this vendor"}
+                                                disabled={!selectedSellerGstId && sellerGsts.length > 0}
+                                                onAddContact={() => setIsAddVendorContactOpen(true)}
+                                            />
+                                        </div>
                                     )}
                                 </div>
                             </div>
@@ -644,7 +607,7 @@ export default function CreatePurchaseOrderPage() {
                                                 name="shippingAddress"
                                                 label={
                                                     <>
-                                                        <MapPin className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                        
                                                         Shipping Address <span className="text-destructive">*</span>
                                                     </>
                                                 }
@@ -681,52 +644,6 @@ export default function CreatePurchaseOrderPage() {
 
                         <div className="space-y-6 my-6">
                             <div>
-                                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-3">Vendor Contact Person</p>
-                                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                                    <SelectField
-                                        control={form.control}
-                                        name="vendorPersonId"
-                                        label={
-                                            <>
-                                                <Building2 className="h-3.5 w-3.5 inline mr-1" />
-                                                Vendor Contact Person
-                                            </>
-                                        }
-                                        options={sellerPersonOptions}
-                                        placeholder={sellerPersons.length ? "Select vendor contact person..." : "No persons saved for this vendor"}
-                                        disabled={!selectedSellerGstId && sellerGsts.length > 0}
-                                    />
-                                    <FieldWrapper control={form.control} name="vendorContactPersonName" label="Vendor Contact Name">
-                                        {field => <Input {...field} placeholder="Enter vendor contact name" />}
-                                    </FieldWrapper>
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="vendorContactPersonPhone"
-                                        label={
-                                            <>
-                                                <Phone className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                Vendor Contact Phone
-                                            </>
-                                        }
-                                    >
-                                        {field => <Input {...field} placeholder="e.g. +91-9876543210" />}
-                                    </FieldWrapper>
-                                    <FieldWrapper
-                                        control={form.control}
-                                        name="vendorContactPersonEmail"
-                                        label={
-                                            <>
-                                                <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
-                                                Vendor Contact Email
-                                            </>
-                                        }
-                                    >
-                                        {field => <Input {...field} type="email" placeholder="contact@example.com" />}
-                                    </FieldWrapper>
-                                </div>
-                            </div>
-
-                            <div>
                                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-3">Our Contact Person (printed on the PO)</p>
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                                     <SelectField
@@ -734,7 +651,7 @@ export default function CreatePurchaseOrderPage() {
                                         name="selectedUserId"
                                         label={
                                             <>
-                                                <UserCheck className="h-3.5 w-3.5 inline mr-1" />
+                                                
                                                 Quick Fill from Team Member
                                             </>
                                         }
@@ -749,7 +666,7 @@ export default function CreatePurchaseOrderPage() {
                                         name="contactPersonPhone"
                                         label={
                                             <>
-                                                <Phone className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                
                                                 Our Contact Phone
                                             </>
                                         }
@@ -761,7 +678,7 @@ export default function CreatePurchaseOrderPage() {
                                         name="contactPersonEmail"
                                         label={
                                             <>
-                                                <Mail className="h-3.5 w-3.5 inline mr-1 text-muted-foreground" />
+                                                
                                                 Our Contact Email
                                             </>
                                         }

@@ -12,6 +12,10 @@ export interface TdsDisplayInput {
     actualTds: number;
     isFinal: boolean;
     documentCap?: number;
+    /** TDS already deducted by other completed payment requests on the same PO/VWO. */
+    alreadyDeducted?: number;
+    /** Amount paid on other completed PO/VWO payment requests. */
+    alreadyPaid?: number;
 }
 
 export interface TdsDisplayResult {
@@ -23,12 +27,21 @@ export interface TdsDisplayResult {
 /**
  * Resolve the TDS to show for a payment request.
  *
- * The requested TDS is `amount × tdsPercentage`; if that exceeds the linked
- * PO/VWO `tdsAmount`, the deduction is capped at the document amount. Completed
- * payments display the persisted deduction, also clamped so legacy rows cannot
- * show more than the document cap.
+ * The target TDS is `totalPaidToDate × tdsPercentage` capped at the PO/VWO
+ * `tdsAmount`; anything already deducted on earlier completed requests is
+ * subtracted from that target, so a later request catches up any shortfall.
+ * Completed payments display the persisted deduction, clamped so legacy rows
+ * cannot show more than the document cap.
  */
-export function computeTdsDisplay({ amount, tdsPercentage, actualTds, isFinal, documentCap = 0 }: TdsDisplayInput): TdsDisplayResult {
+export function computeTdsDisplay({
+    amount,
+    tdsPercentage,
+    actualTds,
+    isFinal,
+    documentCap = 0,
+    alreadyDeducted = 0,
+    alreadyPaid = 0,
+}: TdsDisplayInput): TdsDisplayResult {
     const hasCap = documentCap > 0;
 
     if (isFinal) {
@@ -40,12 +53,14 @@ export function computeTdsDisplay({ amount, tdsPercentage, actualTds, isFinal, d
         };
     }
 
-    const estimate = calculateTds(amount, tdsPercentage).tdsAmount;
-    const tdsAmount = round2(hasCap ? Math.min(estimate, documentCap) : estimate);
+    const cumulativePaid = round2(alreadyPaid + amount);
+    const rawTarget = calculateTds(cumulativePaid, tdsPercentage).tdsAmount;
+    const target = hasCap ? Math.min(rawTarget, documentCap) : rawTarget;
+    const tdsAmount = round2(Math.max(0, target - alreadyDeducted));
     return {
         tdsAmount,
         netPayable: round2(amount - tdsAmount),
-        capped: hasCap && estimate > documentCap,
+        capped: hasCap && rawTarget > documentCap,
     };
 }
 
@@ -58,8 +73,12 @@ export interface TdsRowLike {
     vendorWorkOrderId?: number | null;
     poTdsPercentage?: number | string | null;
     poTdsAmount?: number | string | null;
+    poTdsAlreadyDeducted?: number | string | null;
+    poOtherPaidAmount?: number | string | null;
     vwoTdsPercentage?: number | string | null;
     vwoTdsAmount?: number | string | null;
+    vwoTdsAlreadyDeducted?: number | string | null;
+    vwoOtherPaidAmount?: number | string | null;
 }
 
 /** Resolve the capped TDS for a PO/VWO-linked payment request row. */
@@ -69,6 +88,8 @@ export function computeRowTdsDisplay(row: TdsRowLike): TdsDisplayResult {
     const documentPct = isPo
         ? Number(row.poTdsPercentage ?? row.tdsPercentage ?? 0)
         : Number(row.vwoTdsPercentage ?? row.tdsPercentage ?? 0);
+    const alreadyDeducted = Number((isPo ? row.poTdsAlreadyDeducted : row.vwoTdsAlreadyDeducted) ?? 0);
+    const alreadyPaid = Number((isPo ? row.poOtherPaidAmount : row.vwoOtherPaidAmount) ?? 0);
 
     return computeTdsDisplay({
         amount: Number(row.amount ?? 0),
@@ -76,5 +97,7 @@ export function computeRowTdsDisplay(row: TdsRowLike): TdsDisplayResult {
         actualTds: Number(row.actualTdsDeducted ?? 0),
         isFinal: row.status === "payment_done",
         documentCap,
+        alreadyDeducted,
+        alreadyPaid,
     });
 }

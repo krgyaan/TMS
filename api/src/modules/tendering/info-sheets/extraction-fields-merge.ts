@@ -28,7 +28,22 @@ export function extractionFieldsUpsertValue(newFields: Record<string, unknown> |
             THEN jsonb_build_object(${key}::text, ${tenderExtractions.fields} -> ${key}::text)
             ELSE '{}'::jsonb END)`,
     );
-    return sql`${JSON.stringify(incoming)}::jsonb || ${sql.join(carried, sql` || `)}`;
+    // Reviewed field values are user corrections. Keep their values across a
+    // re-extraction, but clearly remove their old document-verification claim.
+    const reviewedFields = sql`(
+        SELECT COALESCE(jsonb_object_agg(key,
+            jsonb_set(
+                jsonb_set(value, '{trust_status}', '"user_reviewed_historical"'::jsonb, true),
+                '{evidence}',
+                COALESCE(value -> 'evidence', '{}'::jsonb) ||
+                    '{"verified":false,"status":"historical_unverified","reason":"preserved_user_edit"}'::jsonb,
+                true
+            )
+        ), '{}'::jsonb)
+        FROM jsonb_each(COALESCE(${tenderExtractions.fields}, '{}'::jsonb))
+        WHERE jsonb_typeof(value) = 'object' AND value ->> 'reviewed' = 'true'
+    )`;
+    return sql`${JSON.stringify(incoming)}::jsonb || ${reviewedFields} || ${sql.join(carried, sql` || `)}`;
 }
 
 /** Number of extraction-owned keys in a fields object (preserved keys and metadata excluded). */

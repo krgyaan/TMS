@@ -648,6 +648,14 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
             currentLocation: payload.currentLocation,
             preferredLocation: payload.preferredLocation,
             cvFileName: payload.cvFileName || null,
+            currentCtc: payload.currentCtc ?? null,
+            expectedCtc: payload.expectedCtc ?? null,
+            noticePeriod: payload.noticePeriod ?? null,
+            skills: payload.skills ?? [],
+            summary: payload.summary ?? null,
+            resumeRawText: payload.resumeRawText ?? null,
+            resumeFilePath: payload.resumeFilePath ?? null,
+            resumeExtractionMeta: payload.resumeExtractionMeta ?? null,
             autoFilledFields: payload.autoFilledFields || [],
             initialNote: payload.initialNote || null,
             assignedHr: payload.assignedHr || vacancy.assignedHr || authorName || "Priya Nair (HR)",
@@ -745,6 +753,14 @@ export class InMemoryRecruitmentRepository implements IRecruitmentRepository {
         if (payload.preferredLocation !== undefined)
             candidate.preferredLocation = payload.preferredLocation;
         if (payload.cvFileName !== undefined) candidate.cvFileName = payload.cvFileName;
+        if (payload.currentCtc !== undefined) candidate.currentCtc = payload.currentCtc;
+        if (payload.expectedCtc !== undefined) candidate.expectedCtc = payload.expectedCtc;
+        if (payload.noticePeriod !== undefined) candidate.noticePeriod = payload.noticePeriod;
+        if (payload.skills !== undefined) candidate.skills = payload.skills;
+        if (payload.summary !== undefined) candidate.summary = payload.summary;
+        if (payload.resumeRawText !== undefined) candidate.resumeRawText = payload.resumeRawText;
+        if (payload.resumeFilePath !== undefined) candidate.resumeFilePath = payload.resumeFilePath;
+        if (payload.resumeExtractionMeta !== undefined) candidate.resumeExtractionMeta = payload.resumeExtractionMeta;
         if (payload.assignedHr !== undefined) candidate.assignedHr = payload.assignedHr;
 
         // Sync referral record if Employee Referral
@@ -1496,14 +1512,9 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
     }
 
     private async persistVacancy(vacancy: Vacancy, isCreate = false): Promise<Vacancy> {
-        try {
-            return isCreate
-                ? await this.post<Vacancy>("/vacancies", vacancy)
-                : await this.put<Vacancy>(`/vacancies/${vacancy.id}`, vacancy);
-        } catch (err) {
-            if (isClientRejectionError(err)) throw err;
-            return vacancy;
-        }
+        return isCreate
+            ? await this.post<Vacancy>("/vacancies", vacancy)
+            : await this.put<Vacancy>(`/vacancies/${vacancy.id}`, vacancy);
     }
 
     async createVacancy(payload: CreateVacancyPayload, authorName: string): Promise<Vacancy> {
@@ -1588,14 +1599,9 @@ export class HttpRecruitmentRepository extends BaseApiService implements IRecrui
     }
 
     private async persistCandidate(candidate: Candidate, isCreate = false): Promise<Candidate> {
-        try {
-            return isCreate
-                ? await this.post<Candidate>("/candidates", candidate)
-                : await this.put<Candidate>(`/candidates/${candidate.id}`, candidate);
-        } catch (err) {
-            if (isClientRejectionError(err)) throw err;
-            return candidate;
-        }
+        return isCreate
+            ? await this.post<Candidate>("/candidates", candidate)
+            : await this.put<Candidate>(`/candidates/${candidate.id}`, candidate);
     }
 
     async createCandidate(

@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import os
 import shutil
@@ -7,13 +8,17 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel
 
 from app.services.gem_field_aliases import MAIN_FIELD_ALIASES
 from app.services.pdf_parent_ingest import build_document_identity_check, ingest_parent_tender_pdf
 from app.services.tms_field_mapper import map_to_tms_dto
+from app.services.evidence_verifier import verify_quote_and_value
+from app.services.claim_resolution import ConfidenceAssessment, FieldPolicyEngine, JsonPolicyProvider, resolve_field_candidates
+from app.services.decision_timeline import attach_replay_result, replay_resolution_history, resolution_id_for
 from app.services.tender_mapper import (
     FIELD_STATUS_MISSING,
     FIELD_STATUS_NOT_APPLICABLE,
@@ -23,6 +28,13 @@ from app.services.tender_mapper import (
 
 router = APIRouter(tags=["Extract"])
 logger = logging.getLogger(__name__)
+EXTRACTION_VERSION = "1.4.0"
+EXTRACTION_SCHEMA_VERSION = "3"
+
+
+class ResolutionReplayRequest(BaseModel):
+    resolution_history: Dict[str, Any]
+    policy_snapshot: Optional[Dict[str, Any]] = None
 
 
 # Map internal source identifiers to canonical API sources
@@ -736,6 +748,11 @@ def _format_field_object(
     has_atc: bool = False,
     raw_display_value: Optional[Any] = None,
     field_flags: Optional[List[Dict[str, Any]]] = None,
+    llm_evidence: Optional[Dict[str, Any]] = None,
+    source_page_texts: Optional[Dict[Any, str]] = None,
+    source_hashes: Optional[Dict[str, str]] = None,
+    source_documents: Optional[List[Dict[str, Any]]] = None,
+    ambiguous: bool = False,
 ) -> Dict[str, Any]:
     """
     Transforms an extracted TMS DTO field into a structured object containing:
@@ -864,12 +881,139 @@ def _format_field_object(
             field_flags=flags_list,
         )
 
+    # 3. Build evidence then apply the same acceptance gate to every candidate.
+    if isinstance(llm_evidence, dict):
+        ev_status = llm_evidence.get("status", "unverified")
+        if ev_status == "unverified":
+            clean_value = None
+            confidence = "missing"
+            source = None
+            if not any(f.get("code") == "UNVERIFIED_LLM_VALUE" for f in flags_list):
+                flags_list.append({
+                    "code": "UNVERIFIED_LLM_VALUE",
+                    "severity": "warning",
+                    "message": f"LLM value rejected ({llm_evidence.get('reason') or 'unverified'})",
+                })
+        if llm_evidence.get("page_corrected") and not any(f.get("code") == "PAGE_CORRECTED" for f in flags_list):
+            flags_list.append({
+                "code": "PAGE_CORRECTED",
+                "severity": "info",
+                "message": f"Citation page corrected to {llm_evidence.get('page')}",
+            })
+        evidence_obj: Dict[str, Any] = {
+            "value": None if ev_status == "unverified" else clean_value,
+            "quote": llm_evidence.get("quote") or "",
+            "page": llm_evidence.get("page"),
+            "document": llm_evidence.get("document") or ("atc" if has_atc else "main"),
+            "verified": bool(llm_evidence.get("verified", False)) and ev_status != "unverified",
+            "repaired": bool(llm_evidence.get("repaired", False)),
+            "status": ev_status,
+        }
+        if ev_status == "unverified":
+            evidence_obj["rejected_value"] = llm_evidence.get("rejected_value")
+            evidence_obj["reason"] = llm_evidence.get("reason")
+    else:
+        src_main = sources_obj.get("main_tender") if isinstance(sources_obj, dict) else None
+        src_atc = sources_obj.get("atc") if isinstance(sources_obj, dict) else None
+        chosen = src_atc if (isinstance(src_atc, dict) and src_atc.get("snippet")) else src_main
+        ev_quote = (chosen.get("snippet") if isinstance(chosen, dict) else None) or sources_obj.get("snippet") or ""
+        ev_page = (chosen.get("page") if isinstance(chosen, dict) else None) or sources_obj.get("page")
+        ev_doc = "atc" if (chosen is src_atc and isinstance(src_atc, dict)) else "main"
+        if tms_key in RULE_DERIVED_FIELDS:
+            det_status = "rule_derived"
+        elif confidence == "not_applicable":
+            det_status = "not_applicable"
+        elif clean_value is None:
+            det_status = "missing"
+        elif ev_quote and ev_page is not None:
+            det_status = "verified"
+        else:
+            det_status = "unverified"
+        evidence_obj = {
+            "value": clean_value,
+            "quote": ev_quote,
+            "page": ev_page,
+            "document": ev_doc if ev_quote else None,
+            "verified": det_status == "verified",
+            "repaired": False,
+            "status": det_status,
+        }
+
+    candidate = clean_value
+    citation_value = llm_evidence.get("rejected_value", candidate) if isinstance(llm_evidence, dict) else (raw_display_value if raw_display_value is not None else candidate)
+    evidence_doc = str(evidence_obj.get("document") or "main").lower()
+    evidence_page = evidence_obj.get("page")
+    # Resolve a legacy role/page citation to one exact document only when the
+    # quote and field association validate against exactly one manifest entry.
+    acceptable_roles = {evidence_doc}
+    if evidence_doc == "atc":
+        acceptable_roles.update({"corrigendum", "addendum"})
+    role_candidates = [d for d in (source_documents or []) if d.get("document_role") in acceptable_roles]
+    matches: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
+    for doc_meta in role_candidates:
+        doc_id = str(doc_meta.get("document_id") or "")
+        doc_hash = str(doc_meta.get("document_hash") or "")
+        if not doc_id or not doc_hash or source_hashes.get(doc_id) != doc_hash:
+            continue
+        result = verify_quote_and_value(
+            value=citation_value, quote=evidence_obj.get("quote"),
+            page=evidence_page if isinstance(evidence_page, int) else None,
+            document=evidence_doc, document_id=doc_id,
+            page_texts=source_page_texts or {}, field_name=source_field_name,
+        )
+        if result.get("status") == "verified":
+            matches.append((doc_meta, result))
+    if len(matches) == 1:
+        doc_meta, gate = matches[0]
+        evidence_obj.update(document_id=doc_meta["document_id"], document_hash=doc_meta["document_hash"],
+                            document=doc_meta["document_role"], document_role=doc_meta["document_role"],
+                            source_filename=doc_meta.get("source_filename"))
+    else:
+        has_ocr_text = any(str(text or "").strip() for text in (source_page_texts or {}).values())
+        gate = {"value": None, "rejected_value": citation_value, "verified": False,
+                "status": "ambiguous" if len(matches) > 1 else ("unverified" if has_ocr_text else "ocr_failed"),
+                "reason": "multiple_documents_match" if len(matches) > 1 else ("document_identity_unresolved" if has_ocr_text else "ocr_failed")}
+    if candidate is not None and gate.get("status") == "verified":
+        verified_candidate = gate.get("value")
+        if isinstance(candidate, (int, float)) and isinstance(verified_candidate, (int, float)):
+            consistent = abs(float(candidate) - float(verified_candidate)) < 1e-6
+        else:
+            consistent = str(candidate).strip().casefold() == str(verified_candidate).strip().casefold()
+        if not consistent:
+            gate.update(value=None, rejected_value=candidate, verified=False,
+                        status="unverified", reason="normalization_mismatch")
+    raw_dual_conflict = any(
+        isinstance((dual_sources or {}).get(k), dict) and bool((dual_sources or {})[k].get("has_conflict"))
+        for k in (tms_key, source_field_name, (source_field_name or "").replace("_display", ""))
+    )
+    if sources_obj.get("has_conflict") or raw_dual_conflict:
+        gate.update(value=None, rejected_value=candidate, verified=False, status="conflict", reason="conflicting_documents")
+    elif ambiguous:
+        gate.update(value=None, rejected_value=candidate, verified=False, status="ambiguous", reason="multiple_unresolved_candidates")
+    if candidate is not None and gate.get("status") != "verified":
+        evidence_obj.update(gate)
+        evidence_obj["document_hash"] = evidence_obj.get("document_hash")
+        evidence_obj["candidate_value"] = candidate
+        evidence_obj["value"] = None
+        clean_value, confidence = None, "missing"
+        source = "rule" if tms_key in RULE_DERIVED_FIELDS else None
+        if not any(f.get("code") == "EVIDENCE_REJECTED" for f in flags_list):
+            flags_list.append({"code": "EVIDENCE_REJECTED", "severity": "warning", "message": f"Candidate rejected: {gate.get('status')} ({gate.get('reason', 'evidence_not_verified')})"})
+    elif candidate is not None:
+        evidence_obj.update(gate)
+        evidence_obj["value"] = candidate
+        evidence_obj["status"] = "verified"
+        evidence_obj["document_hash"] = evidence_obj.get("document_hash")
+    elif clean_value is None and evidence_obj.get("status") in ("missing", "not_applicable", "rule_derived"):
+        evidence_obj["status"] = "not_found" if evidence_obj.get("status") == "missing" else evidence_obj.get("status")
+
     return {
         "value": clean_value,
         "confidence": confidence,
         "source": source,
         "sources": sources_obj,
         "flags": flags_list,
+        "evidence": evidence_obj,
     }
 
 
@@ -896,11 +1040,84 @@ def _get_extract_semaphore() -> asyncio.Semaphore:
     return _EXTRACT_SEMAPHORE
 
 
+def _revalidate_cached_response(
+    cached_response: Dict[str, Any],
+    *,
+    page_texts: Dict[Any, str],
+    source_hashes: Dict[str, str],
+) -> Dict[str, Any]:
+    """Reapply current evidence rules to a cached DTO without trusting old flags."""
+    from copy import deepcopy
+
+    response = deepcopy(cached_response)
+    fields = response.get("fields") if isinstance(response, dict) else None
+    if not isinstance(fields, dict):
+        return response
+
+    for key, field in fields.items():
+        if not isinstance(field, dict) or field.get("value") is None:
+            continue
+        evidence = field.get("evidence")
+        if not isinstance(evidence, dict):
+            evidence = {}
+        candidate = field.get("value")
+        prior_candidate = evidence.get("candidate_value", evidence.get("value", candidate))
+        document = str(evidence.get("document") or "").lower()
+        document_id = evidence.get("document_id")
+        expected_hash = source_hashes.get(str(document_id)) if document_id else None
+        cited_hash = evidence.get("document_hash")
+        if not expected_hash or not cited_hash or cited_hash != expected_hash:
+            outcome: Dict[str, Any] = {"value": None, "rejected_value": prior_candidate, "verified": False,
+                                       "status": "unverified", "reason": "document_hash_mismatch"}
+        elif evidence.get("status") != "verified" or evidence.get("verified") is not True:
+            outcome = {"value": None, "rejected_value": prior_candidate, "verified": False,
+                       "status": "unverified", "reason": evidence.get("reason") or "cached_evidence_not_verified"}
+        else:
+            outcome = verify_quote_and_value(
+                value=candidate,
+                quote=evidence.get("quote"),
+                page=evidence.get("page") if isinstance(evidence.get("page"), int) else None,
+                document=document,
+                document_id=str(document_id),
+                page_texts=page_texts,
+                field_name=TMS_TO_SOURCE_KEY_MAP.get(key),
+            )
+            verified_value = outcome.get("value")
+            same = (
+                abs(float(candidate) - float(verified_value)) < 1e-6
+                if isinstance(candidate, (int, float)) and isinstance(verified_value, (int, float))
+                else str(candidate).strip().casefold() == str(verified_value).strip().casefold()
+            ) if outcome.get("status") == "verified" else False
+            if not same:
+                outcome.update(value=None, rejected_value=prior_candidate, verified=False,
+                               status="unverified", reason=outcome.get("reason") or "cached_value_mismatch")
+
+        if outcome.get("status") != "verified":
+            evidence.update(outcome)
+            evidence["candidate_value"] = prior_candidate
+            evidence["value"] = None
+            evidence["verified"] = False
+            field["value"] = None
+            field["confidence"] = "missing"
+            field["evidence"] = evidence
+            flags = field.setdefault("flags", [])
+            if isinstance(flags, list) and not any(isinstance(flag, dict) and flag.get("code") == "EVIDENCE_REJECTED" for flag in flags):
+                flags.append({"code": "EVIDENCE_REJECTED", "severity": "warning", "message": "Cached candidate failed current evidence validation"})
+
+    response["missing_fields"] = sorted(set(response.get("missing_fields") or []) | {
+        key for key, field in fields.items() if isinstance(field, dict) and field.get("value") is None
+        and field.get("confidence") != "not_applicable"
+    })
+    response["extraction_version"] = EXTRACTION_VERSION
+    return response
+
+
 @router.post("/extract")
 async def extract_tender(
     pdf_file: UploadFile = File(...),
     atc_files: List[UploadFile] = File(default=[]),
     boq_file: Optional[UploadFile] = File(None),
+    supporting_files: List[UploadFile] = File(default=[]),
     user_id: Optional[int] = Form(None),
 ) -> Dict[str, Any]:
     """
@@ -937,11 +1154,12 @@ async def extract_tender(
     from app.core.timing import init_stage_timings, stage_timer
     if not request_id_ctx_var.get():
         request_id_ctx_var.set(job_id)
+    correlation_id = request_id_ctx_var.get() or job_id
     init_stage_timings()
     start_time = time.time()
     logger.info(
         f"[EXTRACT_API] Starting extraction request for '{filename}' "
-        f"(job_id: {job_id}, user_id: {user_id}, atc_files: {len(atc_files or [])}, "
+        f"(request_id: {correlation_id}, job_id: {job_id}, user_id: {user_id}, atc_files: {len(atc_files or [])}, "
         f"boq_file: {bool(boq_file and boq_file.filename)})"
     )
 
@@ -996,7 +1214,90 @@ async def extract_tender(
                     boq_contents = await boq_file.read()
                     boq_dest.write_bytes(boq_contents)
                     boq_path = boq_dest
+
+                supporting_paths: List[Path] = []
+                for idx, supporting_upload in enumerate(supporting_files or []):
+                    if not supporting_upload or not supporting_upload.filename or not supporting_upload.filename.lower().endswith(".pdf"):
+                        continue
+                    supporting_dest = temp_dir_path / f"support_{idx}_{supporting_upload.filename}"
+                    supporting_dest.write_bytes(await supporting_upload.read())
+                    supporting_paths.append(supporting_dest)
                     logger.info(f"[EXTRACT_API] BOQ file saved to '{boq_dest}' ({len(boq_contents)} bytes)")
+
+                # Optional hash-keyed extraction cache (flag-gated, default OFF)
+                from app.services.llm_efficiency import (
+                    compute_extraction_cache_key,
+                    get_active_feature_flags,
+                    get_default_extraction_cache,
+                    is_extraction_cache_enabled,
+                )
+                from app.services.llm_gateway import get_role_configs
+
+                cache_key: Optional[str] = None
+                if is_extraction_cache_enabled():
+                    hash_parts = [contents]
+                    for p in atc_paths:
+                        hash_parts.append(p.read_bytes())
+                    if boq_path is not None:
+                        hash_parts.append(boq_path.read_bytes())
+                    for supporting_path in supporting_paths:
+                        hash_parts.append(supporting_path.read_bytes())
+                    cache_key = compute_extraction_cache_key(
+                        b"||".join(hash_parts),
+                        extraction_version=EXTRACTION_VERSION,
+                        schema_version=EXTRACTION_SCHEMA_VERSION,
+                        active_flags=get_active_feature_flags(),
+                        role_models={k: v.model for k, v in get_role_configs().items()},
+                    )
+                    cached_resp = get_default_extraction_cache().get(cache_key)
+                    if cached_resp is not None:
+                        # Cache hits must be checked against the uploaded source bytes.
+                        # With multiple ATCs the current evidence contract cannot assign
+                        # overlapping page numbers to a unique document, so force a miss.
+                        validated_cache = None
+                        if len(atc_paths) <= 1 and not supporting_paths:
+                            try:
+                                from app.services.pdf_text_extractor import extract_pdf_text_hybrid
+                                source_page_texts: Dict[Any, str] = {}
+                                source_hashes: Dict[str, str] = {}
+                                main_hash = hashlib.sha256(contents).hexdigest()
+                                main_id = f"main:{main_hash}"
+                                source_hashes[main_id] = main_hash
+                                main_pages = await asyncio.to_thread(
+                                    extract_pdf_text_hybrid, str(temp_pdf_path), temp_dir_path / "cache_validate_main", 150
+                                )
+                                source_page_texts.update({(main_id, int(p.get("page", i + 1))): str(p.get("text") or "") for i, p in enumerate(main_pages)})
+                                if atc_paths:
+                                    atc_file_bytes = atc_paths[0].read_bytes()
+                                    atc_pages = await asyncio.to_thread(
+                                        extract_pdf_text_hybrid, str(atc_paths[0]), temp_dir_path / "cache_validate_atc", 400
+                                    )
+                                    atc_hash = hashlib.sha256(atc_file_bytes).hexdigest()
+                                    atc_id = f"atc:{atc_hash}"
+                                    source_page_texts.update({(atc_id, int(p.get("page", i + 1))): str(p.get("text") or "") for i, p in enumerate(atc_pages)})
+                                    source_hashes[atc_id] = atc_hash
+                                validated_cache = _revalidate_cached_response(
+                                    cached_resp, page_texts=source_page_texts, source_hashes=source_hashes
+                                )
+                            except Exception as cache_validation_error:
+                                logger.warning("[EXTRACT_CACHE] Source revalidation unavailable; treating cache entry as miss: %s", cache_validation_error)
+                        if validated_cache is not None:
+                            cached_resp = validated_cache
+                            if isinstance(cached_resp.get("llm_diagnostics"), dict):
+                                cached_resp["llm_diagnostics"]["cache_hit"] = True
+                            else:
+                                cached_resp["llm_diagnostics"] = {"cache_hit": True, "status": "ok", "unverified_fields": []}
+                            from app.services.llm_observability import emit_request_summary_log
+
+                            emit_request_summary_log(
+                                request_id=request_id_ctx_var.get() or job_id,
+                                llm_usage=cached_resp.get("llm_usage"),
+                                latency_ms=int((time.time() - start_time) * 1000),
+                                error_codes=[],
+                                cache_hit=True,
+                            )
+                            logger.info("[EXTRACT_CACHE] Revalidated hit for '%s' (key=%s)", filename, cache_key[:12])
+                            return cached_resp
 
                 # Run orchestrator in threadpool to prevent blocking the async event loop
                 infosheet_data: Dict[str, Any] = await asyncio.to_thread(
@@ -1006,19 +1307,43 @@ async def extract_tender(
                     original_filename=filename,
                     explicit_atc_paths=atc_paths,
                     explicit_boq_path=boq_path,
+                    explicit_supporting_paths=supporting_paths,
                 )
 
-                with stage_timer("response_assembly", request_id=job_id):
+                with stage_timer("response_assembly", request_id=correlation_id):
                     response = _build_extract_response_from_infosheet(
                         infosheet_data=infosheet_data,
                         has_atc_default=bool(atc_paths),
                         start_time=start_time,
+                        request_id=correlation_id,
                     )
+
+                if cache_key is not None:
+                    get_default_extraction_cache().set(cache_key, response)
+
+                from app.services.llm_observability import emit_request_summary_log
+
+                diag = response.get("llm_diagnostics") if isinstance(response.get("llm_diagnostics"), dict) else {}
+                err_codes = [diag["error_code"]] if diag.get("error_code") else []
+                failed_cats = response.get("failed_categories") or []
+                emit_request_summary_log(
+                    request_id=correlation_id,
+                    llm_usage=response.get("llm_usage"),
+                    latency_ms=response.get("processing_time_ms", 0),
+                    error_codes=err_codes,
+                    circuit_state=diag.get("circuit_state"),
+                    cache_hit=False,
+                    extraction_outcome=response.get("extraction_outcome"),
+                    fields_count=len(response.get("fields") or {}),
+                    failed_categories_count=len(failed_cats),
+                )
 
                 logger.info(
                     f"[EXTRACT_API] Extraction complete for '{filename}' "
-                    f"({len(response['fields'])} fields, {len(response['missing_fields'])} missing, "
-                    f"{response['processing_time_ms']}ms)"
+                    f"(request_id={correlation_id}, outcome={response.get('extraction_outcome')}, "
+                    f"llm_status={response.get('llm_status')}, "
+                    f"{len(response['fields'])} fields, {len(response['missing_fields'])} missing, "
+                    f"{len(failed_cats)} failed_categories, {response['processing_time_ms']}ms)"
                 )
                 return response
 
@@ -1043,10 +1368,79 @@ async def extract_tender(
         sem.release()
 
 
+def classify_extraction_outcome(
+    infosheet_data: Dict[str, Any],
+    *,
+    usable_fields_count: int,
+    last_error: Any = None,
+) -> tuple[str, str]:
+    """
+    Classify extraction outcome explicitly so callers never mistake deterministic
+    fallback or partial LLM failure for full AI success.
+
+    Returns (outcome, reason) where outcome is one of:
+      FULL_SUCCESS | PARTIAL_SUCCESS | DETERMINISTIC_FALLBACK | FAILED
+    """
+    llm_status = str(infosheet_data.get("_llm_status", "ok") or "ok")
+    failed_categories = infosheet_data.get("_failed_categories") or []
+    is_partial = bool(infosheet_data.get("_partial", False))
+
+    usage = infosheet_data.get("_llm_usage") if isinstance(infosheet_data.get("_llm_usage"), dict) else {}
+    stages = usage.get("stages") if isinstance(usage.get("stages"), dict) else {}
+    total_llm_calls = 0
+    for st in stages.values():
+        if isinstance(st, dict):
+            total_llm_calls += int(st.get("calls_count", 0) or 0)
+    if total_llm_calls == 0 and (usage.get("input_tokens") or usage.get("output_tokens") or usage.get("total_input_tokens")):
+        total_llm_calls = 1
+
+    has_error = bool(last_error)
+    non_ok_status = llm_status != "ok"
+
+    if usable_fields_count == 0 and (has_error or non_ok_status):
+        err_code = last_error.get("code") if isinstance(last_error, dict) else None
+        return "FAILED", str(err_code or llm_status or "no_usable_fields")
+
+    if total_llm_calls > 0 and not failed_categories and not has_error and not non_ok_status and not is_partial:
+        return "FULL_SUCCESS", "llm_completed"
+
+    if (total_llm_calls > 0 and (failed_categories or has_error or non_ok_status)) or is_partial:
+        if non_ok_status:
+            return "PARTIAL_SUCCESS", f"llm_partial:{llm_status}"
+        if failed_categories:
+            return "PARTIAL_SUCCESS", "llm_failed_categories"
+        return "PARTIAL_SUCCESS", "pipeline_partial"
+
+    if non_ok_status:
+        reason = llm_status if llm_status.startswith("llm_") else f"llm_{llm_status}"
+        return "DETERMINISTIC_FALLBACK", reason
+    if has_error:
+        err_code = last_error.get("code") if isinstance(last_error, dict) else None
+        return "DETERMINISTIC_FALLBACK", str(err_code or "llm_error")
+    if failed_categories:
+        return "DETERMINISTIC_FALLBACK", "llm_categories_skipped"
+    return "DETERMINISTIC_FALLBACK", "no_llm_calls_needed"
+
+
+@router.post("/extract/replay", summary="Replay field decisions using verified claims only")
+async def replay_extraction_decisions(payload: ResolutionReplayRequest) -> Dict[str, Any]:
+    """Replay stored claim decisions without opening PDFs or invoking extraction."""
+    try:
+        provider = JsonPolicyProvider(config=payload.policy_snapshot) if payload.policy_snapshot else JsonPolicyProvider()
+        replay = replay_resolution_history(payload.resolution_history, provider)
+    except (TypeError, ValueError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid resolution history or policy snapshot: {exc}") from exc
+    return {
+        "replay": replay,
+        "resolution_history": attach_replay_result(payload.resolution_history, replay),
+    }
+
+
 def _build_extract_response_from_infosheet(
     infosheet_data: Dict[str, Any],
     has_atc_default: bool,
     start_time: float,
+    request_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build the canonical POST /extract response envelope from raw infosheet_data."""
     field_statuses: Dict[str, str] = infosheet_data.get("_info_sheet_statuses", {})
@@ -1063,6 +1457,15 @@ def _build_extract_response_from_infosheet(
     fields: Dict[str, Any] = {}
     missing_fields: List[str] = []
     field_flags_map: Dict[str, List[Dict[str, Any]]] = infosheet_data.get("_field_flags", {})
+    llm_evidence_map: Dict[str, Dict[str, Any]] = infosheet_data.get("_llm_evidence", {})
+    source_page_texts: Dict[Any, str] = infosheet_data.get("_source_page_texts", {})
+    source_hashes: Dict[str, str] = infosheet_data.get("_source_hashes", {})
+    source_documents: List[Dict[str, Any]] = infosheet_data.get("_source_documents", [])
+    policy_engine = FieldPolicyEngine()
+    policy_resolution: Dict[str, Any] = {}
+    from app.core.logging import request_id_ctx_var
+    resolved_request_id = request_id or request_id_ctx_var.get() or None
+    extraction_instance_id = resolved_request_id or str(uuid.uuid4())
 
     for tms_key, dto_val in tms_dto.items():
         source_key = TMS_TO_SOURCE_KEY_MAP.get(tms_key)
@@ -1080,7 +1483,80 @@ def _build_extract_response_from_infosheet(
             has_atc=has_atc,
             raw_display_value=infosheet_data.get(source_key),
             field_flags=list(field_flags_map.get(tms_key, [])),
+            llm_evidence=llm_evidence_map.get(source_key) if source_key else None,
+            source_page_texts=source_page_texts,
+            source_hashes=source_hashes,
+            source_documents=source_documents,
+            ambiguous=bool(ambiguous_field_conflicts.get(tms_key)),
         )
+
+        if field_obj.get("value") is not None:
+            decision, claims, relationships = resolve_field_candidates(
+                source_key or tms_key,
+                field_obj.get("sources") or {},
+                llm_evidence_map.get(source_key),
+                source_documents,
+                source_page_texts,
+                engine=policy_engine,
+            )
+            policy_resolution[tms_key] = {
+                **decision.to_dict(),
+                "resolution_id": resolution_id_for(extraction_instance_id, tms_key),
+                "claims": [vars(claim) for claim in claims],
+                "relationships": [vars(relationship) for relationship in relationships],
+            }
+            if decision.outcome == "auto_accept" and decision.accepted_claim_id:
+                accepted_claim = next((claim for claim in claims if claim.claim_id == decision.accepted_claim_id), None)
+                if accepted_claim is not None:
+                    field_obj["value"] = accepted_claim.normalized_value
+                    evidence_obj = field_obj.setdefault("evidence", {})
+                    evidence_obj.update({
+                        "value": accepted_claim.normalized_value,
+                        "quote": accepted_claim.evidence_quote,
+                        "page": accepted_claim.page_number,
+                        "page_number": accepted_claim.page_number,
+                        "document": accepted_claim.document_role,
+                        "document_id": accepted_claim.document_id,
+                        "document_hash": accepted_claim.document_hash,
+                        "document_role": accepted_claim.document_role,
+                        "source_filename": accepted_claim.source_filename,
+                        "verified": True,
+                        "status": "verified",
+                    })
+            else:
+                rejected_value = field_obj.get("value")
+                field_obj["value"] = None
+                field_obj["confidence"] = "missing"
+                field_obj["source"] = None
+                # Keep the candidate quote/page for review, but make the public
+                # evidence status agree with the accepted field value.
+                evidence_obj = field_obj.setdefault("evidence", {})
+                evidence_obj["rejected_value"] = rejected_value
+                evidence_obj["value"] = None
+                evidence_obj["verified"] = False
+                evidence_obj["status"] = "unverified"
+                evidence_obj["reason"] = decision.reason
+                evidence_obj["candidates"] = [
+                    {
+                        "claim_id": claim.claim_id,
+                        "value": claim.extracted_value,
+                        "normalized_value": claim.normalized_value,
+                        "document_id": claim.document_id,
+                        "document_hash": claim.document_hash,
+                        "document_role": claim.document_role,
+                        "source_filename": claim.source_filename,
+                        "page_number": claim.page_number,
+                        "quote": claim.evidence_quote,
+                    }
+                    for claim in claims
+                ]
+                if decision.outcome in ("conflict", "ambiguous"):
+                    field_obj.setdefault("sources", {})["has_conflict"] = True
+                field_obj.setdefault("flags", []).append({
+                    "code": "POLICY_REVIEW_REQUIRED",
+                    "message": f"Field policy decision: {decision.outcome} ({decision.reason})",
+                    "rawValue": None if rejected_value is None else str(rejected_value),
+                })
         fields[tms_key] = field_obj
 
         if (
@@ -1090,20 +1566,110 @@ def _build_extract_response_from_infosheet(
         ):
             missing_fields.append(tms_key)
 
+    from app.services.evidence_verifier import build_verification_summary
+    from app.services.llm_gateway import get_default_gateway
+
+    unverified_fields = [
+        k for k, f in fields.items()
+        if isinstance(f.get("evidence"), dict)
+        and f["evidence"].get("status") == "unverified"
+        and (f["evidence"].get("rejected_value") is not None or any(fl.get("code") == "UNVERIFIED_LLM_VALUE" for fl in f.get("flags", [])))
+    ]
+    repaired_fields = [
+        k for k, f in fields.items()
+        if isinstance(f.get("evidence"), dict) and f["evidence"].get("status") == "repaired"
+    ]
+    last_err_obj = infosheet_data.get("_last_error")
+    llm_diagnostics = {
+        "status": infosheet_data.get("_llm_status", "ok"),
+        "error_code": last_err_obj.get("code") if isinstance(last_err_obj, dict) else None,
+        "circuit_state": get_default_gateway().circuit_breaker.state,
+        "unverified_fields": unverified_fields,
+        "repaired_fields": repaired_fields,
+        "verification_summary": infosheet_data.get("_llm_verification_summary")
+        or build_verification_summary({
+            k: f.get("evidence", {})
+            for k, f in fields.items()
+            if f.get("source") == "llm" or k in unverified_fields
+        }),
+    }
+
+    llm_diagnostics["llm_skipped"] = (
+        llm_diagnostics["status"] != "ok" or llm_diagnostics["error_code"] is not None
+    )
+
+    usable_fields_count = sum(
+        1 for f in fields.values()
+        if isinstance(f, dict) and f.get("value") not in (None, "", [])
+    )
+    extraction_outcome, outcome_reason = classify_extraction_outcome(
+        infosheet_data,
+        usable_fields_count=usable_fields_count,
+        last_error=last_err_obj,
+    )
+
+    # Every DTO field receives a policy/history record, including fields with
+    # no candidate and fields explicitly marked not applicable.
+    for tms_key, field_obj in fields.items():
+        if tms_key in policy_resolution:
+            continue
+        source_key = TMS_TO_SOURCE_KEY_MAP.get(tms_key) or tms_key
+        effective_policy = policy_engine.provider.resolve(source_key)
+        if field_obj.get("confidence") == "not_applicable":
+            policy_resolution[tms_key] = {
+                "outcome": "not_applicable", "reason": "field_not_applicable",
+                "resolution_id": resolution_id_for(extraction_instance_id, tms_key),
+                "policy_version": effective_policy.policy_version, "policy_hash": effective_policy.policy_hash,
+                "claim_ids": [], "relationship_ids": [],
+                "rule_tree": {
+                    "rule_id": "field_policy_evaluation", "result": "pass",
+                    "code": "field_not_applicable", "detail": "Field is explicitly marked not applicable", "children": [],
+                },
+            }
+        else:
+            empty_decision = policy_engine.evaluate(
+                source_key, [], [], ConfidenceAssessment(0.0, reason="no_candidate"),
+            )
+            policy_resolution[tms_key] = {
+                **empty_decision.to_dict(),
+                "resolution_id": resolution_id_for(extraction_instance_id, tms_key),
+            }
+
+    from app.services.decision_timeline import build_resolution_history
+    provider_snapshot = policy_engine.provider.snapshot() if hasattr(policy_engine.provider, "snapshot") else None
+    resolution_history = build_resolution_history(
+        extraction_instance_id,
+        fields,
+        policy_resolution,
+        provider_snapshot,
+    )
+
     processing_time_ms = int((time.time() - start_time) * 1000)
     response: Dict[str, Any] = {
-        "extraction_version": "1.1.0",
+        "extraction_version": EXTRACTION_VERSION,
         "fields": fields,
         "missing_fields": missing_fields,
         "processing_time_ms": processing_time_ms,
         "llm_usage": infosheet_data.get("_llm_usage"),
         "llm_status": infosheet_data.get("_llm_status", "ok"),
+        "llm_diagnostics": llm_diagnostics,
+        "extraction_outcome": extraction_outcome,
+        "extraction_outcome_reason": outcome_reason,
+        "request_id": resolved_request_id,
         "failed_categories": infosheet_data.get("_failed_categories", []),
-        "last_error": infosheet_data.get("_last_error"),
+        "last_error": last_err_obj,
         "self_classified_atc": is_self_classified_atc,
         "has_atc": has_atc,
         "ambiguous_field_conflicts": ambiguous_field_conflicts,
         "documentIdentityCheck": document_identity_check,
+        "policy_resolution": policy_resolution,
+        "resolution_history": resolution_history,
+        "replay": {
+            "available": True,
+            "mode": "verified_claims_only",
+            "extraction_id": extraction_instance_id,
+            "policy_version": provider_snapshot.get("policy_version") if provider_snapshot else None,
+        },
     }
     if infosheet_data.get("per_schedule_emd"):
         response["per_schedule_emd"] = infosheet_data.get("per_schedule_emd")

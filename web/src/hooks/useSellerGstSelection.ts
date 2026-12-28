@@ -22,7 +22,13 @@ type SellerGstForm = {
 
 export function useSellerGstSelection<T extends SellerGstForm>(
     form: UseFormReturn<T>,
-    options?: { autoSelectFirst?: boolean },
+    options?: {
+        autoSelectFirst?: boolean;
+        /** Auto-select only for this seller id (used right after adding a seller). */
+        autoSelectFirstForSellerId?: string | null;
+        /** Organization address used when the seller has no GST registrations. */
+        fallbackAddress?: string;
+    },
 ) {
     const sellerId = form.watch("sellerId" as never) as unknown as string | undefined;
     const sellerGstId = form.watch("sellerGstId" as never) as unknown as string | undefined;
@@ -87,17 +93,41 @@ export function useSellerGstSelection<T extends SellerGstForm>(
                 setField("sellerGstId", String(match.id));
                 return;
             }
-            if (!options?.autoSelectFirst) return;
+            if (
+                !options?.autoSelectFirst &&
+                !(options?.autoSelectFirstForSellerId != null &&
+                    options.autoSelectFirstForSellerId === sellerId)
+            ) return;
         }
 
-        if (!options?.autoSelectFirst || sellerGsts.length === 0) return;
+        const shouldAutoSelectFirst =
+            options?.autoSelectFirst ||
+            (options?.autoSelectFirstForSellerId != null &&
+                options.autoSelectFirstForSellerId === sellerId);
 
-        // Create: auto-select the first GST and its address.
-        const first = sellerGsts[0];
-        setField("sellerGstId", String(first.id));
-        fillFrom(first);
+        if (shouldAutoSelectFirst && sellerGsts.length > 0) {
+            // Create: auto-select the first GST and its address.
+            const first = sellerGsts[0];
+            setField("sellerGstId", String(first.id));
+            fillFrom(first);
+            return;
+        }
+
+        // No GST registrations: the PO uses the vendor organization address.
+        if (!isLoading && sellerGsts.length === 0 && options?.fallbackAddress !== undefined) {
+            setField("sellerAddress", options.fallbackAddress || "");
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [orgId, sellerGsts, sellerGstId, sellerGstNo, isLoading]);
+    }, [
+        orgId,
+        sellerGsts,
+        sellerGstId,
+        sellerGstNo,
+        isLoading,
+        sellerId,
+        options?.autoSelectFirstForSellerId,
+        options?.fallbackAddress,
+    ]);
 
     // Edit pages call this after form.reset so the hydrated id is treated as
     // already applied: the effect must not overwrite the saved GST number.

@@ -1,15 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, inArray, between } from "drizzle-orm";
+import { and, eq, inArray, between, gte, lte, isNull } from "drizzle-orm";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { PerformanceQueryDto } from "../tender-executive-performance/zod/performance-query.dto";
 import { tenderInfos } from "@db/schemas/tendering/tenders.schema";
-import { tenderResults } from "@/db/schemas/tendering/tender-result.schema";
-import { bidSubmissions } from "@/db/schemas/tendering/bid-submissions.schema";
 import { timerTrackers } from "@db/schemas/workflow/timer.schema";
 import { TenderListQuery } from "../tender-executive-performance/zod/tender.dto";
 import { TenderOutcomeStatus } from "../tender-executive-performance/zod/stage-performance.type";
 import { users } from "@db/schemas/auth/users.schema";
+import { roles } from "@db/schemas/auth/roles.schema";
+import { RoleName } from "@/common/constants/roles.constant";
 import { StagePerformance } from "../tender-executive-performance/zod/stage-performance.type";
 import { mapStatusToKpi } from "../config/stage-status";
 import type { TenderKpiBucket } from "../tender-executive-performance/zod/tender-buckets.type";
@@ -30,18 +30,39 @@ const TL_STAGES = [
     {
         stageKey: "tender_approval",
         timerName: "tender_approval",
-        resolveDeadline: tender => tender.dueDate,
         tlStage: true,
     },
     {
         stageKey: "costing_sheet_approval",
         timerName: "costing_sheet_approval",
-        resolveDeadline: tender => tender.dueDate,
         tlStage: true,
     },
 ] as const;
 
-type TLStageKey = (typeof TL_STAGES)[number]["stageKey"];
+export interface StageDrilldownItem {
+    tenderId: number;
+    tenderNo?: string | null;
+    tenderName?: string | null;
+    stageKey: string;
+    deadline?: Date | null;
+    completedAt?: Date | null;
+    daysOverdue?: number | null;
+    meta?: Record<string, string>;
+}
+
+export interface TeamMemberBidRow {
+    id: number;
+    name: string;
+    role: string;
+    assigned: number;
+    bid: number;
+    assignedValue: number;
+    bidValue: number;
+    wonValue: number;
+    lostValue: number;
+}
+
+const BID_STATUS_BUCKETS: TenderKpiBucket[] = ["RESULT_AWAITED", "WON", "LOST", "DISQUALIFIED"];
 
 function getWeekNumber(date: Date): number {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -73,13 +94,13 @@ export class TeamLeaderPerformanceService {
     constructor(
         @Inject(DRIZZLE)
         private readonly db: DbInstance
-    ) { }
+    ) {}
 
     /* =====================================================
        CONTEXT
     ===================================================== */
 
-    async getContext(query: PerformanceQueryDto) {
+    getContext(query: PerformanceQueryDto) {
         const { userId, fromDate, toDate } = query;
 
         return {
@@ -125,7 +146,6 @@ export class TeamLeaderPerformanceService {
         if (tenders.length === 0) return [];
 
         const tenderIds = tenders.map(t => t.id);
-        const tenderMap = new Map(tenders.map(t => [t.id, t]));
 
         /* ----------------------------------------
        3. Fetch TL Approval Timers
@@ -221,12 +241,12 @@ export class TeamLeaderPerformanceService {
                 overdue: number;
                 notApplicable: number;
                 drilldown: {
-                    done: any[];
-                    onTime: any[];
-                    late: any[];
-                    pending: any[];
-                    overdue: any[];
-                    notApplicable: any[];
+                    done: StageDrilldownItem[];
+                    onTime: StageDrilldownItem[];
+                    late: StageDrilldownItem[];
+                    pending: StageDrilldownItem[];
+                    overdue: StageDrilldownItem[];
+                    notApplicable: StageDrilldownItem[];
                 };
             }
         >();
@@ -258,7 +278,7 @@ export class TeamLeaderPerformanceService {
             const counter = counters.get(stage.stageKey);
             if (!counter) continue;
 
-            const tenderMeta = {
+            const tenderMeta: StageDrilldownItem = {
                 tenderId: stage.tenderId,
                 tenderNo: stage.tenderNo,
                 tenderName: stage.tenderName,
@@ -273,8 +293,8 @@ export class TeamLeaderPerformanceService {
                     stage.stageKey === "tender_approval"
                         ? { approvalType: "Tender Approval" }
                         : stage.stageKey === "costing_sheet_approval"
-                            ? { approvalType: "Costing Sheet Approval" }
-                            : {},
+                          ? { approvalType: "Costing Sheet Approval" }
+                          : {},
             };
 
             /* ---------- NOT APPLICABLE ---------- */
@@ -455,7 +475,7 @@ export class TeamLeaderPerformanceService {
                 id: t.id,
                 tenderNo: t.tenderNo ?? null,
                 tenderName: t.tenderName ?? null,
-                organizationName: String(t.organization) ?? null,
+                organizationName: t.organization != null ? String(t.organization) : null,
                 dueDate: t.dueDate,
                 value: Number(t.value ?? 0),
                 statusBucket: bucket,
@@ -611,7 +631,7 @@ export class TeamLeaderPerformanceService {
     ===================================================== */
 
     async getTrends(query: PerformanceQueryDto & { bucket?: "week" | "month" }) {
-        const { userId, fromDate, toDate, bucket = "week" } = query;
+        const { fromDate, toDate, bucket = "week" } = query;
 
         /* ----------------------------------------
        1️⃣ Fetch TL stage performance ONCE
@@ -823,5 +843,108 @@ export class TeamLeaderPerformanceService {
         //             return true;
         //     }
         // });
+    }
+
+    /* =====================================================
+       TEAM MEMBER BIDS (EXECUTIVE MEMBERS)
+    ===================================================== */
+
+    async getTeamMemberBids(query: PerformanceQueryDto): Promise<TeamMemberBidRow[]> {
+        const { userId, fromDate, toDate } = query;
+
+        /* ----------------------------------------
+       1. Resolve Team Leader's team
+    ---------------------------------------- */
+
+        const leader = await this.db
+            .select({ teamId: users.team })
+            .from(users)
+            .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+            .limit(1);
+
+        const teamId = leader[0]?.teamId;
+        if (!teamId) return [];
+
+        /* ----------------------------------------
+       2. Resolve Executive members of the team
+    ---------------------------------------- */
+
+        const members = await this.db
+            .select({
+                id: users.id,
+                name: users.name,
+                role: roles.name,
+            })
+            .from(users)
+            .innerJoin(roles, eq(roles.id, users.roleId))
+            .where(and(eq(users.team, teamId), eq(users.isActive, true), isNull(users.deletedAt), eq(roles.name, RoleName.EXECUTIVE)));
+
+        if (members.length === 0) return [];
+
+        const memberIds = members.map(m => m.id);
+
+        /* ----------------------------------------
+       3. Fetch tenders assigned to members in range
+    ---------------------------------------- */
+
+        const from = new Date(fromDate);
+        from.setUTCHours(0, 0, 0, 0);
+        const to = new Date(toDate);
+        to.setUTCHours(23, 59, 59, 999);
+
+        const tenders = await this.db
+            .select({
+                teamMember: tenderInfos.teamMember,
+                status: tenderInfos.status,
+                value: tenderInfos.gstValues,
+            })
+            .from(tenderInfos)
+            .where(and(inArray(tenderInfos.teamMember, memberIds), eq(tenderInfos.deleteStatus, 0), gte(tenderInfos.createdAt, from), lte(tenderInfos.createdAt, to)));
+
+        /* ----------------------------------------
+       4. Aggregate assigned + bid counts per member
+    ---------------------------------------- */
+
+        const stats = new Map<number, TeamMemberBidRow>();
+        for (const member of members) {
+            stats.set(member.id, {
+                id: member.id,
+                name: member.name,
+                role: member.role,
+                assigned: 0,
+                bid: 0,
+                assignedValue: 0,
+                bidValue: 0,
+                wonValue: 0,
+                lostValue: 0,
+            });
+        }
+
+        for (const tender of tenders) {
+            if (tender.teamMember == null) continue;
+            const row = stats.get(tender.teamMember);
+            if (!row) continue;
+
+            const value = Number(tender.value ?? 0);
+            const kpi = mapStatusToKpi(Number(tender.status));
+
+            row.assigned++;
+            row.assignedValue += value;
+
+            if (BID_STATUS_BUCKETS.includes(kpi)) {
+                row.bid++;
+                row.bidValue += value;
+            }
+
+            if (kpi === "WON") {
+                row.wonValue += value;
+            }
+
+            if (kpi === "LOST") {
+                row.lostValue += value;
+            }
+        }
+
+        return Array.from(stats.values()).sort((a, b) => b.bid - a.bid || a.name.localeCompare(b.name));
     }
 }

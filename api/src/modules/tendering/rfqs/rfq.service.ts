@@ -824,9 +824,17 @@ export class RfqsService {
      * Resolve Item Master snapshots (code + HSN) for optional inventory links.
      * Item code and HSN are never taken from the client, mirroring WO BOQ.
      */
+    private assertInventoryItemsSelected(items: Array<{ inventoryItemId?: number | null }>) {
+        const missingIndex = items.findIndex(item => this.normalizeInventoryItemId(item.inventoryItemId) === null);
+        if (missingIndex !== -1) {
+            throw new BadRequestException(`Item ${missingIndex + 1}: select an item code`);
+        }
+    }
+
     private async resolveInventoryItems(
         items: Array<{ inventoryItemId?: number | null }>,
     ): Promise<Map<number, { itemCode: string; hsnCode: string | null }>> {
+        this.assertInventoryItemsSelected(items);
         const ids = [...new Set(
             items
                 .map(item => this.normalizeInventoryItemId(item.inventoryItemId))

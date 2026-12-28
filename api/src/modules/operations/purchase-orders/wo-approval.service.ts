@@ -5,7 +5,7 @@ import {
     Injectable,
     NotFoundException,
 } from "@nestjs/common";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 
@@ -18,6 +18,7 @@ import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.s
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
+import { instrumentChequeDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { CashFlowService } from "@/modules/operations/cash-flows/cash-flow.service";
 import {
@@ -172,12 +173,25 @@ export class WoApprovalService {
                 .from(paymentRequests)
                 .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
+            const [paidCheque] = await tx
+                .select({ id: paymentInstruments.id })
+                .from(paymentInstruments)
+                .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                .where(
+                    and(
+                        eq(paymentInstruments.instrumentType, "Cheque"),
+                        eq(instrumentChequeDetails.vendorWorkOrderId, id),
+                        notInArray(paymentInstruments.status, ["PENDING", "ACCOUNTS_FORM_REJECTED", "CANCELLED_TORN", "CANCELLED"]),
+                    ),
+                )
+                .limit(1);
+            const hasPaymentDone = Boolean(paid || paidCheque);
             const [invoice] = await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.vendorWorkOrderId, id)).limit(1);
-            const blockedReason = paid ? "payment_done" : invoice ? "invoice_received" : null;
+            const blockedReason = hasPaymentDone ? "payment_done" : invoice ? "invoice_received" : null;
             let overrideAudit: { reason: string; blockedReason: string } | null = null;
             if (blockedReason && !overrideReject) {
                 throw new BadRequestException(
-                    paid ? "Cannot reject this Work Order after a payment has been marked done." : "Cannot reject this Work Order after an invoice has been received."
+                    hasPaymentDone ? "Cannot reject this Work Order after a payment has been marked done." : "Cannot reject this Work Order after an invoice has been received."
                 );
             }
             if (blockedReason) {

@@ -486,11 +486,11 @@ export class OfficeInventoryService {
             .select({
                 equipmentId: officeEquipmentLogs.equipmentId,
                 addedQty:
-                    sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} = 'New Purchase' THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`.as(
+                    sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} IN ('New Purchase', 'Quantity Adjustment (+)') THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`.as(
                         "added_qty"
                     ),
                 discardedQty:
-                    sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} IN ('Discard - End of Life', 'Discard - Damaged/Lost') THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`.as(
+                    sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} IN ('Discard - End of Life', 'Discard - Damaged/Lost', 'Quantity Adjustment (-)') THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`.as(
                         "discarded_qty"
                     ),
             })
@@ -577,7 +577,7 @@ export class OfficeInventoryService {
         return created;
     }
 
-    async updateEquipment(id: number, dto: UpdateEquipmentDto) {
+    async updateEquipment(id: number, dto: UpdateEquipmentDto, userId?: number) {
         const [existing] = await this.db
             .select()
             .from(officeEquipment)
@@ -597,24 +597,77 @@ export class OfficeInventoryService {
             }
         }
 
-        const [updated] = await this.db
-            .update(officeEquipment)
-            .set({
-                ...(dto.category !== undefined ? { category: dto.category } : {}),
-                ...(nextCode !== undefined ? { equipmentCode: nextCode } : {}),
-                ...(dto.itemName !== undefined ? { itemName: dto.itemName } : {}),
-                ...(dto.unit !== undefined ? { unit: dto.unit } : {}),
-                ...(dto.location !== undefined ? { location: dto.location } : {}),
-                ...(dto.openingQty !== undefined ? { openingQty: String(dto.openingQty) } : {}),
-                ...(dto.unitCost !== undefined ? { unitCost: String(dto.unitCost) } : {}),
-                ...(dto.condition !== undefined ? { condition: dto.condition } : {}),
-                ...(dto.remarks !== undefined ? { remarks: dto.remarks } : {}),
-                updatedAt: new Date(),
-            })
-            .where(eq(officeEquipment.id, id))
-            .returning();
+        const nextOpeningQty =
+            dto.openingQty !== undefined ? dto.openingQty : toNum(existing.openingQty);
 
-        return updated;
+        return this.db.transaction(async tx => {
+            const [updated] = await tx
+                .update(officeEquipment)
+                .set({
+                    ...(dto.category !== undefined ? { category: dto.category } : {}),
+                    ...(nextCode !== undefined ? { equipmentCode: nextCode } : {}),
+                    ...(dto.itemName !== undefined ? { itemName: dto.itemName } : {}),
+                    ...(dto.unit !== undefined ? { unit: dto.unit } : {}),
+                    ...(dto.location !== undefined ? { location: dto.location } : {}),
+                    ...(dto.openingQty !== undefined ? { openingQty: String(dto.openingQty) } : {}),
+                    ...(dto.unitCost !== undefined ? { unitCost: String(dto.unitCost) } : {}),
+                    ...(dto.condition !== undefined ? { condition: dto.condition } : {}),
+                    ...(dto.remarks !== undefined ? { remarks: dto.remarks } : {}),
+                    updatedAt: new Date(),
+                })
+                .where(eq(officeEquipment.id, id))
+                .returning();
+
+            const [totals] = await tx
+                .select({
+                    addedQty:
+                        sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} IN ('New Purchase', 'Quantity Adjustment (+)') THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`,
+                    discardedQty:
+                        sql<string>`COALESCE(SUM(CASE WHEN ${officeEquipmentLogs.movementType} IN ('Discard - End of Life', 'Discard - Damaged/Lost', 'Quantity Adjustment (-)') THEN ${officeEquipmentLogs.qty} ELSE 0 END), 0)`,
+                })
+                .from(officeEquipmentLogs)
+                .where(eq(officeEquipmentLogs.equipmentId, id));
+
+            let added = toNum(totals?.addedQty);
+            let discarded = toNum(totals?.discardedQty);
+            const currentBefore = computeEquipmentQty(nextOpeningQty, added, discarded);
+
+            if (dto.currentQty !== undefined) {
+                const targetQty = round2(dto.currentQty);
+                const delta = round2(targetQty - currentBefore);
+                if (delta !== 0) {
+                    const { today } = getCurrentWeekBounds();
+                    const isIncrease = delta > 0;
+                    const absDelta = round2(Math.abs(delta));
+                    await tx.insert(officeEquipmentLogs).values({
+                        logDate: today,
+                        equipmentId: id,
+                        movementType: isIncrease
+                            ? "Quantity Adjustment (+)"
+                            : "Quantity Adjustment (-)",
+                        qty: String(absDelta),
+                        cost: null,
+                        reasonNotes: `Quantity updated from ${currentBefore} to ${targetQty} via Edit Equipment`,
+                        approvedBy: null,
+                        createdBy: userId ?? null,
+                    });
+                    if (isIncrease) {
+                        added = round2(added + absDelta);
+                    } else {
+                        discarded = round2(discarded + absDelta);
+                    }
+                }
+            }
+
+            return {
+                ...updated,
+                openingQty: toNum(updated.openingQty),
+                qtyAdded: round2(added),
+                qtyDiscarded: round2(discarded),
+                currentQty: computeEquipmentQty(nextOpeningQty, added, discarded),
+                unitCost: toNum(updated.unitCost),
+            };
+        });
     }
 
     async deleteEquipment(id: number) {

@@ -1,16 +1,20 @@
 import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import axiosInstance from "@/lib/axios";
 import { useCurrentUser } from "@/hooks/api/useAuth";
 import { useUsers } from "@/hooks/api/useUsers";
 import {
     recruitmentRepository,
     SAMPLE_EMPLOYEES,
+    type RecruitmentStoreSnapshot,
 } from "./repository";
 import type {
+    Candidate,
     ChangeVacancyStatusPayload,
     CreateCandidateProfilePayload,
     CreateVacancyPayload,
+    Referral,
     SaveCallLogPayload,
     SaveClosurePayload,
     SaveInterviewPayload,
@@ -19,6 +23,8 @@ import type {
     SaveReferralPayload,
     SaveScreeningPayload,
     UpdateVacancyPayload,
+    Vacancy,
+    WhatsAppTemplate,
 } from "./types";
 
 export const RECRUITMENT_QUERY_KEY = ["hrms", "recruitment"] as const;
@@ -51,6 +57,68 @@ export function useRecruitmentSnapshot() {
         queryKey: [...RECRUITMENT_QUERY_KEY, "snapshot"],
         queryFn: () => recruitmentRepository.getSnapshot(),
         staleTime: 30_000,
+    });
+}
+
+export function useRecruitmentCandidateDetail(id: string | undefined) {
+    const qc = useQueryClient();
+    return useQuery({
+        queryKey: [...RECRUITMENT_QUERY_KEY, "candidate", id],
+        enabled: Boolean(id),
+        staleTime: 15_000,
+        placeholderData: () => {
+            if (!id) return undefined;
+            const snap = qc.getQueryData<RecruitmentStoreSnapshot>([
+                ...RECRUITMENT_QUERY_KEY,
+                "snapshot",
+            ]);
+            const candidate = snap?.candidates.find(c => c.id === id);
+            if (!candidate) return undefined;
+            return {
+                candidate,
+                vacancy: snap?.vacancies.find(v => v.id === candidate.vacancyId) ?? null,
+                referral: snap?.referrals.find(r => r.candidateId === candidate.id) ?? null,
+                whatsappTemplates: snap?.whatsappTemplates ?? [],
+            };
+        },
+        queryFn: async () => {
+            const res = await axiosInstance.get<{
+                candidate: Candidate;
+                vacancy: Vacancy | null;
+                referral: Referral | null;
+                whatsappTemplates: WhatsAppTemplate[];
+            }>(`/hrms/recruitment/candidates/${encodeURIComponent(id!)}`);
+            return res.data;
+        },
+    });
+}
+
+export function useRecruitmentVacancyDetail(id: string | undefined) {
+    const qc = useQueryClient();
+    return useQuery({
+        queryKey: [...RECRUITMENT_QUERY_KEY, "vacancy", id],
+        enabled: Boolean(id),
+        staleTime: 15_000,
+        placeholderData: () => {
+            if (!id) return undefined;
+            const snap = qc.getQueryData<RecruitmentStoreSnapshot>([
+                ...RECRUITMENT_QUERY_KEY,
+                "snapshot",
+            ]);
+            const vacancy = snap?.vacancies.find(v => v.id === id);
+            if (!vacancy) return undefined;
+            return {
+                vacancy,
+                candidates: snap?.candidates.filter(c => c.vacancyId === vacancy.id) ?? [],
+            };
+        },
+        queryFn: async () => {
+            const res = await axiosInstance.get<{
+                vacancy: Vacancy;
+                candidates: Candidate[];
+            }>(`/hrms/recruitment/vacancies/${encodeURIComponent(id!)}`);
+            return res.data;
+        },
     });
 }
 
@@ -350,6 +418,109 @@ export function useRecruitmentMutations() {
         onError: e => toast.error(getErrorMessage(e, "Failed to update referral")),
     });
 
+    const patchCandidate = useMutation({
+        mutationFn: async ({ id, patch }: { id: string; patch: Partial<Candidate> }) => {
+            const res = await axiosInstance.patch<Candidate>(
+                `/hrms/recruitment/candidates/${id}`,
+                patch
+            );
+            return res.data;
+        },
+        onMutate: async ({ id, patch }) => {
+            const snapshotKey = [...RECRUITMENT_QUERY_KEY, "snapshot"];
+            await qc.cancelQueries({ queryKey: snapshotKey });
+            const prev = qc.getQueryData<RecruitmentStoreSnapshot>(snapshotKey);
+            if (prev) {
+                qc.setQueryData<RecruitmentStoreSnapshot>(snapshotKey, {
+                    ...prev,
+                    candidates: prev.candidates.map(c =>
+                        c.id === id ? { ...c, ...patch, updatedAt: new Date().toISOString() } : c
+                    ),
+                });
+            }
+            return { prev };
+        },
+        onError: (e, _vars, ctx) => {
+            if (ctx?.prev) {
+                qc.setQueryData([...RECRUITMENT_QUERY_KEY, "snapshot"], ctx.prev);
+            }
+            toast.error(getErrorMessage(e, "Failed to save change"));
+        },
+        onSuccess: saved => {
+            const snapshotKey = [...RECRUITMENT_QUERY_KEY, "snapshot"];
+            const prev = qc.getQueryData<RecruitmentStoreSnapshot>(snapshotKey);
+            if (prev) {
+                qc.setQueryData<RecruitmentStoreSnapshot>(snapshotKey, {
+                    ...prev,
+                    candidates: prev.candidates.map(c => (c.id === saved.id ? saved : c)),
+                });
+            }
+        },
+    });
+
+    const patchVacancy = useMutation({
+        mutationFn: async ({ id, patch }: { id: string; patch: Partial<Vacancy> }) => {
+            const res = await axiosInstance.patch<Vacancy>(
+                `/hrms/recruitment/vacancies/${id}`,
+                patch
+            );
+            return res.data;
+        },
+        onMutate: async ({ id, patch }) => {
+            const snapshotKey = [...RECRUITMENT_QUERY_KEY, "snapshot"];
+            await qc.cancelQueries({ queryKey: snapshotKey });
+            const prev = qc.getQueryData<RecruitmentStoreSnapshot>(snapshotKey);
+            if (prev) {
+                qc.setQueryData<RecruitmentStoreSnapshot>(snapshotKey, {
+                    ...prev,
+                    vacancies: prev.vacancies.map(v =>
+                        v.id === id ? { ...v, ...patch, updatedAt: new Date().toISOString() } : v
+                    ),
+                });
+            }
+            return { prev };
+        },
+        onError: (e, _vars, ctx) => {
+            if (ctx?.prev) {
+                qc.setQueryData([...RECRUITMENT_QUERY_KEY, "snapshot"], ctx.prev);
+            }
+            toast.error(getErrorMessage(e, "Failed to save requisition change"));
+        },
+        onSuccess: saved => {
+            const snapshotKey = [...RECRUITMENT_QUERY_KEY, "snapshot"];
+            const prev = qc.getQueryData<RecruitmentStoreSnapshot>(snapshotKey);
+            if (prev) {
+                qc.setQueryData<RecruitmentStoreSnapshot>(snapshotKey, {
+                    ...prev,
+                    vacancies: prev.vacancies.map(v => (v.id === saved.id ? saved : v)),
+                });
+            }
+        },
+    });
+
+    const createCandidateDirect = useMutation({
+        mutationFn: async (candidate: Candidate) => {
+            const res = await axiosInstance.post<Candidate>(
+                "/hrms/recruitment/candidates",
+                candidate
+            );
+            return res.data;
+        },
+        onSuccess: saved => {
+            const snapshotKey = [...RECRUITMENT_QUERY_KEY, "snapshot"];
+            const prev = qc.getQueryData<RecruitmentStoreSnapshot>(snapshotKey);
+            if (prev) {
+                qc.setQueryData<RecruitmentStoreSnapshot>(snapshotKey, {
+                    ...prev,
+                    candidates: [saved, ...prev.candidates.filter(c => c.id !== saved.id)],
+                });
+            } else {
+                invalidate();
+            }
+        },
+        onError: e => toast.error(getErrorMessage(e, "Failed to add candidate")),
+    });
+
     const resetSampleData = useMutation({
         mutationFn: () => recruitmentRepository.resetToSampleData(),
         onSuccess: () => {
@@ -381,6 +552,9 @@ export function useRecruitmentMutations() {
         logWhatsAppMessage,
         addCandidateNote,
         updateReferral,
+        patchCandidate,
+        patchVacancy,
+        createCandidateDirect,
         resetSampleData,
     };
 }

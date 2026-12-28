@@ -13,6 +13,7 @@ AGENTS.md
 CLAUDE.md
 .opencode
 opencode.json
+.claude
 deploy.sh
 ecosystem.config.js
 volksAi/venv/

@@ -1,19 +1,21 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, gt, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { access, readFile } from "fs/promises";
 import { join } from "path";
 
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import { tenderInfos, users } from "@/db/schemas";
+import { projects, tenderInfos, users } from "@/db/schemas";
 import { emailLogs } from "@/db/schemas/email/email-log.schema";
 import { whatsappLogs } from "@/db/schemas/integrations/whatsapp-logs.schema";
 import { paymentRequests } from "@/db/schemas/operations";
+import { instrumentChequeDetails, paymentInstruments } from "@/db/schemas/tendering/payment-requests.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { projectCashFlows } from "@/db/schemas/operations/project-cash-flows.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
+import { saleInvoiceItems, saleInvoices } from "@/db/schemas/operations/sale-invoices.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import type { NotificationDomain, RecipientSource } from "@/modules/notifications/dto/notification.dto";
@@ -22,7 +24,6 @@ import { NotificationsDispatcher } from "@/modules/notifications/notifications.d
 import { OpenwaService, type WhatsappSendContext } from "@/openwa/openwa.service";
 
 import { normalizeVendorEmails, normalizeVendorNumbers } from "./vendor-contacts.util";
-import { computePurchaseOrderContentHash, computeVendorWorkOrderContentHash } from "./vendor-document-hash.util";
 import type { VendorDocType, VendorRecipientStore, VendorRecipients, VendorSendResult, VendorSendStatus } from "./vendor-dispatch.types";
 import {
     mergeAccountEmails,
@@ -41,7 +42,10 @@ const MAIL_CLAIM_WINDOW_MS = 15 * 60 * 1000;
 const DOC_CONFIG: Record<VendorDocType, { label: string; prefix: string; referenceType: string; domain: NotificationDomain }> = {
     po: { label: "Purchase Order", prefix: "po", referenceType: "purchase_order", domain: "purchase_order" },
     vwo: { label: "Work Order", prefix: "vwo", referenceType: "vendor_work_order", domain: "vendor_work_order" },
+    si: { label: "Sale Invoice", prefix: "si", referenceType: "sale_invoice", domain: "sale_invoice" },
 };
+
+const SI_APPROVED_STATUSES = new Set(["e_invoiced", "payment_received", "completed", "credit_note"]);
 
 export interface CopyRequest {
     emails?: unknown;
@@ -90,6 +94,7 @@ interface VendorDocument {
     tenderNo: string | null;
     tenderName: string | null;
     raisedBy: number | null;
+    requesterTeamId: number | null;
     requesterName: string | null;
     requesterEmail: string | null;
     requesterPhone: string | null;
@@ -124,11 +129,11 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-/** Selects the PDF whose content hash matches the current document, not merely the newest label. */
-function pdfPathForHash(versions: unknown, contentHash: string): string | null {
-    const entries = Object.entries((versions ?? {}) as Record<string, { path?: string; hash?: string }>);
-    const match = entries.find(([, entry]) => entry?.path && entry.hash === contentHash);
-    return match?.[1].path ?? null;
+/** The newest version key is the current PDF for every document type. */
+function latestPdfPath(versions: unknown): string | null {
+    const entries = Object.entries((versions ?? {}) as Record<string, { path?: string }>).filter(([, entry]) => entry?.path);
+    entries.sort(([a], [b]) => b.localeCompare(a));
+    return entries[0]?.[1].path ?? null;
 }
 
 @Injectable()
@@ -219,11 +224,12 @@ export class VendorDispatchService {
                     referenceId: id,
                     eventType,
                     fromUserId,
+                    fallbackTeamId: doc.requesterTeamId ?? undefined,
                     to: [{ type: "emails", emails }],
                     cc,
                     subject: this.copySubject(doc),
                     template: "vendor-document-copy",
-                    data: this.copyData(doc),
+                    data: this.copyTemplateData(doc),
                     attachments: { files: [doc.pdfPath] },
                 });
                 if (emailResult.success) {
@@ -342,6 +348,7 @@ export class VendorDispatchService {
                         referenceId: id,
                         eventType,
                         fromUserId,
+                        fallbackTeamId: doc.requesterTeamId ?? undefined,
                         to: [{ type: "emails", emails }],
                         cc: await this.buildCc(doc.raisedBy, doc.team),
                         subject: this.paymentSubject(doc, payment),
@@ -420,12 +427,34 @@ export class VendorDispatchService {
                 .from(whatsappLogs)
                 .where(and(eq(whatsappLogs.referenceType, referenceType), eq(whatsappLogs.referenceId, id), inArray(whatsappLogs.eventType, eventTypes)))
                 .orderBy(desc(whatsappLogs.createdAt)),
-            this.db
-                .select({ id: paymentRequests.id })
-                .from(paymentRequests)
-                .where(and(paymentDocFilter, eq(paymentRequests.status, "payment_done")))
-                .limit(1),
-            this.db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(invoiceDocFilter).limit(1),
+            docType === "si"
+                ? Promise.resolve([])
+                : (async () => {
+                      const [opsPaid] = await this.db
+                          .select({ id: paymentRequests.id })
+                          .from(paymentRequests)
+                          .where(and(paymentDocFilter, eq(paymentRequests.status, "payment_done")))
+                          .limit(1);
+                      if (opsPaid) return [opsPaid];
+                      const chequeFilter =
+                          docType === "po" ? eq(instrumentChequeDetails.purchaseOrderId, id) : eq(instrumentChequeDetails.vendorWorkOrderId, id);
+                      return this.db
+                          .select({ id: paymentInstruments.id })
+                          .from(paymentInstruments)
+                          .innerJoin(instrumentChequeDetails, eq(instrumentChequeDetails.instrumentId, paymentInstruments.id))
+                          .where(
+                              and(
+                                  eq(paymentInstruments.instrumentType, "Cheque"),
+                                  isNull(paymentInstruments.makerRequestId),
+                                  chequeFilter,
+                                  notInArray(paymentInstruments.status, ["PENDING", "ACCOUNTS_FORM_REJECTED", "CANCELLED_TORN", "CANCELLED"]),
+                              ),
+                          )
+                          .limit(1);
+                  })(),
+            docType === "si"
+                ? Promise.resolve([])
+                : this.db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(invoiceDocFilter).limit(1),
         ]);
 
         // A read reconciles a delivery that completed after the send response.
@@ -492,7 +521,7 @@ export class VendorDispatchService {
                 accounts: { emails: doc.recipientEmails.accounts, numbers: doc.recipientNumbers.accounts },
             },
             // Rejection stays available after approval until money moves or a vendor invoice arrives.
-            rejectBlockedReason: paidRows.length > 0 ? "payment_done" : invoiceRows.length > 0 ? "invoice_received" : null,
+            rejectBlockedReason: docType === "si" ? null : paidRows.length > 0 ? "payment_done" : invoiceRows.length > 0 ? "invoice_received" : null,
             pendingReason: this.pendingReason(doc, pdfAvailable),
             trail,
         };
@@ -519,8 +548,6 @@ export class VendorDispatchService {
         }
     }
 
-    // ---- Loading ----
-
     private async loadDocument(docType: VendorDocType, id: number): Promise<VendorDocument> {
         if (docType === "po") {
             const [po] = await this.db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)).limit(1);
@@ -541,7 +568,6 @@ export class VendorDispatchService {
             const numberStore = readRecipientStore(po.vendorSendNumbers);
             const creator = po.poRaisedBy != null ? await this.loadUser(po.poRaisedBy) : null;
             const tender = po.tenderId != null ? await this.loadTender(po.tenderId) : null;
-            const contentHash = computePurchaseOrderContentHash(po, products, charges);
 
             return {
                 docType,
@@ -561,6 +587,7 @@ export class VendorDispatchService {
                 tenderNo: tender?.tenderNo ?? null,
                 tenderName: tender?.tenderName ?? null,
                 raisedBy: po.poRaisedBy,
+                requesterTeamId: creator?.team ?? creator?.primaryTeamId ?? po.team,
                 requesterName: creator?.name ?? po.contactPersonName,
                 requesterEmail: creator?.email ?? po.contactPersonEmail,
                 requesterPhone: creator?.mobile ?? po.contactPersonPhone,
@@ -571,7 +598,7 @@ export class VendorDispatchService {
                 recipientEmails: emailStore,
                 recipientNumbers: numberStore,
                 copySentAt: po.vendorCopySentAt,
-                pdfPath: pdfPathForHash(po.generatedPdfVersions, contentHash),
+                pdfPath: latestPdfPath(po.generatedPdfVersions),
                 items: products.map(product => ({
                     description: product.description,
                     unit: product.unit,
@@ -588,6 +615,77 @@ export class VendorDispatchService {
                     gstAmount: charge.gstAmount,
                     totalAmount: charge.totalAmount,
                 })),
+            };
+        }
+
+        if (docType === "si") {
+            const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
+            if (!si) throw new NotFoundException("Sale Invoice not found");
+
+            const items = await this.db
+                .select()
+                .from(saleInvoiceItems)
+                .where(eq(saleInvoiceItems.saleInvoiceId, id))
+                .orderBy(asc(saleInvoiceItems.id));
+            const [project] = si.projectId
+                ? await this.db
+                      .select({ projectName: projects.projectName })
+                      .from(projects)
+                      .where(eq(projects.id, si.projectId))
+                      .limit(1)
+                : [];
+            const emailStore = readRecipientStore(si.vendorSendEmails);
+            const numberStore = readRecipientStore(si.vendorSendNumbers);
+            const creator = si.raisedBy != null ? await this.loadUser(si.raisedBy) : null;
+            const tender = si.tenderId != null ? await this.loadTender(si.tenderId) : null;
+
+            return {
+                docType,
+                id,
+                number: si.invoiceNumber ?? `SI #${id}`,
+                docDate: si.invoiceDate,
+                projectName: project?.projectName ?? null,
+                sellerName: si.billingCustomerName,
+                vendorContactName: si.billingContactPerson ?? si.billingCustomerName,
+                oeName: si.projectManagerName,
+                oePhone: si.projectManagerPhone,
+                oeEmail: si.projectManagerEmail,
+                shipToName: si.shippingCustomerName,
+                shippingAddress: si.shippingAddress,
+                sellerAddress: si.billingAddress,
+                terms: [],
+                tenderNo: tender?.tenderNo ?? null,
+                tenderName: tender?.tenderName ?? null,
+                raisedBy: si.raisedBy,
+                requesterTeamId: creator?.team ?? creator?.primaryTeamId ?? si.team,
+                requesterName: creator?.name ?? si.projectManagerName ?? si.billingContactPerson,
+                requesterEmail: creator?.email ?? si.projectManagerEmail ?? si.billingEmail,
+                requesterPhone: creator?.mobile ?? si.projectManagerPhone ?? si.billingPhone,
+                team: si.team,
+                approved: SI_APPROVED_STATUSES.has(si.status ?? ""),
+                savedEmails: recipientEmails(emailStore),
+                savedNumbers: recipientNumbers(numberStore),
+                recipientEmails: emailStore,
+                recipientNumbers: numberStore,
+                copySentAt: si.vendorCopySentAt,
+                pdfPath: latestPdfPath(si.generatedPdfVersions),
+                items: items.map(item => {
+                    const qty = Number(item.quantity ?? 0);
+                    const rate = Number(item.rate ?? 0);
+                    const taxableAmount = Number(item.amount ?? qty * rate);
+                    const gstAmount = Number(item.gstAmount ?? 0);
+                    return {
+                        description: item.itemDescription,
+                        unit: item.unit,
+                        qty: String(item.quantity ?? 0),
+                        rate: String(item.rate ?? 0),
+                        gstRate: String(item.gstRate ?? 0),
+                        taxableAmount: String(taxableAmount),
+                        gstAmount: String(gstAmount),
+                        totalAmount: String(item.totalAmount ?? taxableAmount + gstAmount),
+                    };
+                }),
+                charges: [],
             };
         }
 
@@ -609,7 +707,6 @@ export class VendorDispatchService {
         const numberStore = readRecipientStore(wo.vendorSendNumbers);
         const creator = wo.woRaisedBy != null ? await this.loadUser(wo.woRaisedBy) : null;
         const tender = wo.tenderId != null ? await this.loadTender(wo.tenderId) : null;
-        const contentHash = computeVendorWorkOrderContentHash(wo, items, charges);
 
         return {
             docType,
@@ -629,6 +726,7 @@ export class VendorDispatchService {
             tenderNo: tender?.tenderNo ?? null,
             tenderName: tender?.tenderName ?? null,
             raisedBy: wo.woRaisedBy,
+            requesterTeamId: creator?.team ?? creator?.primaryTeamId ?? wo.team,
             requesterName: creator?.name ?? wo.contactPersonName,
             requesterEmail: creator?.email ?? wo.contactPersonEmail,
             requesterPhone: creator?.mobile ?? wo.contactPersonPhone,
@@ -639,7 +737,7 @@ export class VendorDispatchService {
             recipientEmails: emailStore,
             recipientNumbers: numberStore,
             copySentAt: wo.vendorCopySentAt,
-            pdfPath: pdfPathForHash(wo.generatedPdfVersions, contentHash),
+            pdfPath: latestPdfPath(wo.generatedPdfVersions),
             items: items.map(item => ({
                 description: item.description,
                 unit: null,
@@ -661,7 +759,13 @@ export class VendorDispatchService {
 
     private async loadUser(userId: number) {
         const [user] = await this.db
-            .select({ name: users.name, email: users.email, mobile: users.mobile })
+            .select({
+                name: users.name,
+                email: users.email,
+                mobile: users.mobile,
+                team: users.team,
+                primaryTeamId: users.primaryTeamId,
+            })
             .from(users)
             .where(eq(users.id, userId))
             .limit(1);
@@ -770,8 +874,6 @@ export class VendorDispatchService {
         };
     }
 
-    // ---- Writes ----
-
     private async saveRecipients(docType: VendorDocType, id: number, recipients: VendorRecipients, doc: VendorDocument) {
         // Manual recipients join the Accounts group; TL choices are never overwritten.
         const emails = mergeAccountEmails(doc.recipientEmails, recipients.emails);
@@ -781,6 +883,11 @@ export class VendorDispatchService {
                 .update(purchaseOrders)
                 .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
                 .where(eq(purchaseOrders.id, id));
+        } else if (docType === "si") {
+            await this.db
+                .update(saleInvoices)
+                .set({ vendorSendEmails: emails, vendorSendNumbers: numbers, updatedAt: new Date() })
+                .where(eq(saleInvoices.id, id));
         } else {
             await this.db
                 .update(vendorWorkOrders)
@@ -793,6 +900,8 @@ export class VendorDispatchService {
         const sentAt = new Date();
         if (docType === "po") {
             await this.db.update(purchaseOrders).set({ vendorCopySentAt: sentAt }).where(eq(purchaseOrders.id, id));
+        } else if (docType === "si") {
+            await this.db.update(saleInvoices).set({ vendorCopySentAt: sentAt }).where(eq(saleInvoices.id, id));
         } else {
             await this.db.update(vendorWorkOrders).set({ vendorCopySentAt: sentAt }).where(eq(vendorWorkOrders.id, id));
         }
@@ -805,8 +914,6 @@ export class VendorDispatchService {
             .set({ status: "superseded" })
             .where(and(eq(emailLogs.referenceType, referenceType), eq(emailLogs.referenceId, id), eq(emailLogs.eventType, eventType), eq(emailLogs.status, "failed")));
     }
-
-    // ---- Transport ----
 
     private async sendWhatsappDocument(
         number: string,
@@ -862,12 +969,10 @@ export class VendorDispatchService {
 
         const cc: RecipientSource[] = [{ type: "emails", emails: [ACCOUNTS_MAILBOX] }];
         for (const teamId of [...new Set(teamIds)]) {
-            cc.push({ type: "role", role: "Admin", teamId }, { type: "role", role: "Team Leader", teamId });
+            cc.push({ type: "role", role: "Team Leader", teamId });
         }
         return cc;
     }
-
-    // ---- Vendor-facing content (TDS and internal remarks are never included) ----
 
     private documentHeader(doc: VendorDocument) {
         return {
@@ -882,57 +987,20 @@ export class VendorDispatchService {
         };
     }
 
-    private copyData(doc: VendorDocument) {
-        const grandTotal = sum(doc.items.map(item => item.totalAmount)) + sum(doc.charges.map(charge => charge.totalAmount));
-        const totalTaxable = sum(doc.items.map(item => item.taxableAmount)) + sum(doc.charges.map(charge => charge.taxableAmount));
-        const totalGst = sum(doc.items.map(item => item.gstAmount)) + sum(doc.charges.map(charge => charge.gstAmount));
-
+    private copyTemplateData(doc: VendorDocument) {
         return {
-            ...this.documentHeader(doc),
-            docShortLabel: doc.docType === "po" ? "PO" : "WO",
-            docDate: formatDate(doc.docDate),
-            tenderRef: [doc.tenderNo, doc.tenderName].filter(Boolean).join(" – "),
+            docLabel: DOC_CONFIG[doc.docType].label,
+            vendorName: doc.sellerName?.trim() || doc.vendorContactName?.trim() || "-",
+            docShortLabel: doc.docType === "po" ? "PO" : doc.docType === "si" ? "SI" : "WO",
+            docNo: doc.number,
             billingAddress: doc.sellerAddress?.trim() || "-",
             shippingAddress:
                 [doc.shipToName, doc.shippingAddress].filter(value => !!value?.trim()).join(", ") || "-",
-            deliveryTime: this.termValue(doc.terms, ["Delivery Period", "Delivery Time"]),
-            paymentTerms: this.termValue(doc.terms, ["Payment Terms"]),
             requesterName: doc.requesterName ?? "",
             requesterEmail: doc.requesterEmail ?? "",
             requesterPhone: doc.requesterPhone ?? "",
-            items: doc.items.map(item => ({
-                description: item.description ?? "",
-                qty: Number(item.qty),
-                unit: item.unit?.trim().toUpperCase() || "NOS",
-                rate: money(item.rate),
-                gstRate: Number(item.gstRate),
-                amount: money(item.taxableAmount),
-                gstAmount: money(item.gstAmount),
-                total: money(item.totalAmount),
-            })),
-            charges: doc.charges.map(charge => ({
-                label: charge.label,
-                amount: money(charge.taxableAmount),
-                gstAmount: money(charge.gstAmount),
-                total: money(charge.totalAmount),
-            })),
-            hasCharges: doc.charges.length > 0,
-            totalTaxable: money(totalTaxable),
-            totalGst: money(totalGst),
-            grandTotal: money(grandTotal),
-            shipToName: doc.shipToName ?? "",
+            companyName: COMPANY_NAME,
         };
-    }
-
-    /** First non-empty terms entry matching one of the given field names. */
-    private termValue(terms: VendorDocument["terms"], fieldNames: string[]): string {
-        const wanted = fieldNames.map(name => name.toLowerCase());
-        const entry = terms.find(term => {
-            const field = String(term.field ?? "").trim().toLowerCase();
-            const value = String(term.value ?? "").trim();
-            return wanted.includes(field) && value !== "";
-        });
-        return String(entry?.value ?? "").trim() || "-";
     }
 
     private paymentData(doc: VendorDocument, payment: PaymentRow) {
@@ -951,19 +1019,20 @@ export class VendorDispatchService {
     }
 
     private copySubject(doc: VendorDocument) {
-        return `${DOC_CONFIG[doc.docType].label} ${doc.number} – ${doc.projectName ?? "Project"} – ${COMPANY_NAME}`;
+        return `Congratulations ${DOC_CONFIG[doc.docType].label} Released by ${COMPANY_NAME}`;
     }
 
     private paymentSubject(doc: VendorDocument, payment: PaymentRow) {
-        return `Payment Details – ${DOC_CONFIG[doc.docType].label} ${doc.number} – UTR ${payment.utrNumber ?? "N/A"}`;
+        return `Payment Details - ${DOC_CONFIG[doc.docType].label} ${doc.number} ?? "N/A"}`;
     }
 
     private copyCaption(doc: VendorDocument) {
-        const data = this.copyData(doc);
+        const header = this.documentHeader(doc);
+        const grandTotal = sum(doc.items.map(item => item.totalAmount)) + sum(doc.charges.map(charge => charge.totalAmount));
         return [
-            `Dear ${data.greetingName}, please find attached ${data.docLabel} ${data.docNo} dated ${data.docDate} for ${data.projectName}.`,
-            `Grand Total: ₹${data.grandTotal} (incl. GST). Kindly acknowledge receipt.`,
-            `– ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
+            `Dear ${header.greetingName}, please find attached ${header.docLabel} ${header.docNo} dated ${formatDate(doc.docDate)} for ${header.projectName}.`,
+            `Grand Total: ₹${money(grandTotal)} (incl. GST). Kindly acknowledge receipt.`,
+            `- ${header.oeName}, ${header.oePhone}, ${COMPANY_NAME}`,
         ].join("\n");
     }
 
@@ -976,15 +1045,13 @@ export class VendorDispatchService {
             `Net paid: ₹${data.netPaid}`,
             `UTR: ${data.utr}`,
             `Kindly confirm receipt.`,
-            `– ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
+            `- ${data.oeName}, ${data.oePhone}, ${COMPANY_NAME}`,
         ].join("\n");
     }
 
     private pdfFilename(doc: VendorDocument) {
         return `${DOC_CONFIG[doc.docType].label.replace(/\s+/g, "_")}_${doc.number.replace(/[/\\]/g, "_")}.pdf`;
     }
-
-    // ---- Helpers ----
 
     private result(status: VendorSendStatus): VendorSendResult {
         return { status, emailSent: 0, emailQueued: 0, whatsappSent: 0, failures: [] };

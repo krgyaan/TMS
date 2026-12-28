@@ -48,67 +48,174 @@ export function notify(
 }
 
 export interface ParsedResumeResult {
+    status: "success" | "partial" | "failed";
+    filename: string;
+    storedFileName: string | null;
+    fileUrl: string | null;
+    extractionMethod: "native_pdf" | "docx" | "plain_text" | "ocr" | "none";
+    ocrUsed: boolean;
+    llmUsed: boolean;
+    pageCount: number;
+    rawText: string;
     candidateName: string;
     email: string;
     contactNo: string;
+    currentLocation: string;
     employer: string;
     designation: string;
     experience: number;
+    currentCtc: string;
+    expectedCtc: string;
+    noticePeriod: string;
+    skills: string[];
     education: string;
+    educationList: string[];
+    summary: string;
+    fieldConfidence: Record<string, "high" | "medium" | "low" | "missing">;
+    missingFields: string[];
+    warnings: string[];
     autoFilledFields: string[];
 }
 
 /**
- * Local CV parser behind parseResume(file) interface (Section 6 Step 1).
- * Reads text/filename heuristics locally without calling any external service.
- * TODO: Swap with backend OCR/ML resume parser endpoint if provided later.
+ * Calls the backend POST /hrms/recruitment/resume/extract endpoint, which
+ * persists the file and delegates parsing to volksAi (PyMuPDF/python-docx fast
+ * path -> PaddleOCR/Tesseract fallback -> Claude LLM gateway structured JSON).
  */
 export async function parseResume(file: File): Promise<ParsedResumeResult> {
-    const rawBase = file.name
-        .replace(/\.(pdf|docx?|txt)$/i, "")
-        .replace(/[_-]+/g, " ")
-        .replace(/\b(cv|resume|profile|updated|final|\d{4})\b/gi, "")
-        .trim();
+    const formData = new FormData();
+    formData.append("file", file);
 
-    let textContent = "";
     try {
-        if (file.size < 2 * 1024 * 1024) {
-            textContent = await file.text();
-        }
-    } catch {
-        textContent = "";
+        const res = await axiosInstance.post<Record<string, unknown>>(
+            "/hrms/recruitment/resume/extract",
+            formData,
+            {
+                headers: { "Content-Type": "multipart/form-data" },
+                timeout: 90_000,
+            }
+        );
+
+        const data = res.data || {};
+        const fields = (data.fields as Record<string, unknown>) || {};
+        const confidence =
+            (data.fieldConfidence as Record<string, "high" | "medium" | "low" | "missing">) || {};
+        const missingFields = Array.isArray(data.missingFields)
+            ? data.missingFields.map(String)
+            : [];
+        const warnings = Array.isArray(data.warnings) ? data.warnings.map(String) : [];
+        const skills = Array.isArray(fields.skills) ? fields.skills.map(String) : [];
+        const educationList = Array.isArray(fields.education)
+            ? fields.education.map(String)
+            : [];
+
+        const candidateName = String(fields.full_name ?? "").trim();
+        const email = String(fields.email ?? "").trim();
+        const contactNo = String(fields.phone ?? "").trim();
+        const currentLocation = String(fields.current_location ?? "").trim();
+        const employer = String(fields.current_company ?? "").trim();
+        const designation = String(fields.current_role ?? "").trim();
+        const experience =
+            fields.total_experience_years !== null &&
+            fields.total_experience_years !== undefined &&
+            Number.isFinite(Number(fields.total_experience_years))
+                ? Number(fields.total_experience_years)
+                : 0;
+        const currentCtc = String(fields.current_ctc ?? "").trim();
+        const expectedCtc = String(fields.expected_ctc ?? "").trim();
+        const noticePeriod = String(fields.notice_period ?? "").trim();
+        const summary = String(fields.summary ?? "").trim();
+
+        const autoFilledFields: string[] = [];
+        if (candidateName) autoFilledFields.push("candidateName");
+        if (email) autoFilledFields.push("email");
+        if (contactNo) autoFilledFields.push("contactNo");
+        if (currentLocation) autoFilledFields.push("currentLocation");
+        if (employer) autoFilledFields.push("employer");
+        if (designation) autoFilledFields.push("designation");
+        if (experience > 0) autoFilledFields.push("experience");
+        if (currentCtc) autoFilledFields.push("currentCtc");
+        if (expectedCtc) autoFilledFields.push("expectedCtc");
+        if (noticePeriod) autoFilledFields.push("noticePeriod");
+        if (educationList.length > 0) autoFilledFields.push("education");
+        if (skills.length > 0) autoFilledFields.push("skills");
+        if (summary) autoFilledFields.push("summary");
+
+        return {
+            status: (data.status as ParsedResumeResult["status"]) || "partial",
+            filename: String(data.filename ?? file.name),
+            storedFileName: (data.storedFileName as string | null) ?? null,
+            fileUrl: (data.fileUrl as string | null) ?? null,
+            extractionMethod:
+                (data.extractionMethod as ParsedResumeResult["extractionMethod"]) || "none",
+            ocrUsed: Boolean(data.ocrUsed),
+            llmUsed: Boolean(data.llmUsed),
+            pageCount: Number(data.pageCount ?? 0),
+            rawText: String(data.rawText ?? ""),
+            candidateName,
+            email,
+            contactNo,
+            currentLocation,
+            employer,
+            designation,
+            experience,
+            currentCtc,
+            expectedCtc,
+            noticePeriod,
+            skills,
+            education: educationList.join(" | "),
+            educationList,
+            summary,
+            fieldConfidence: confidence,
+            missingFields,
+            warnings,
+            autoFilledFields,
+        };
+    } catch (err) {
+        const message =
+            err instanceof Error ? err.message : "Resume extraction request failed.";
+        return {
+            status: "failed",
+            filename: file.name,
+            storedFileName: null,
+            fileUrl: null,
+            extractionMethod: "none",
+            ocrUsed: false,
+            llmUsed: false,
+            pageCount: 0,
+            rawText: "",
+            candidateName: "",
+            email: "",
+            contactNo: "",
+            currentLocation: "",
+            employer: "",
+            designation: "",
+            experience: 0,
+            currentCtc: "",
+            expectedCtc: "",
+            noticePeriod: "",
+            skills: [],
+            education: "",
+            educationList: [],
+            summary: "",
+            fieldConfidence: {},
+            missingFields: [
+                "full_name",
+                "email",
+                "phone",
+                "current_location",
+                "total_experience_years",
+                "current_company",
+                "current_role",
+                "current_ctc",
+                "expected_ctc",
+                "notice_period",
+                "skills",
+                "education",
+                "summary",
+            ],
+            warnings: [`Could not reach resume parser (${message}). Enter fields manually.`],
+            autoFilledFields: [],
+        };
     }
-
-    const emailMatch = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.exec(textContent);
-    const phoneMatch = /(?:\+?91[-\s]?)?[6-9]\d{9}/.exec(textContent);
-    const expMatch = /(\d{1,2}(?:\.\d)?)\+?\s*(?:years?|yrs?)/i.exec(textContent);
-
-    const inferredName =
-        rawBase.length >= 3
-            ? rawBase
-                  .split(/\s+/)
-                  .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-                  .join(" ")
-            : "";
-
-    const email = emailMatch ? emailMatch[0] : "";
-    const contactNo = phoneMatch ? phoneMatch[0].replace(/\s+/g, "") : "";
-    const experience = expMatch ? Number(expMatch[1]) : 0;
-
-    const autoFilledFields: string[] = [];
-    if (inferredName) autoFilledFields.push("candidateName");
-    if (email) autoFilledFields.push("email");
-    if (contactNo) autoFilledFields.push("contactNo");
-    if (experience > 0) autoFilledFields.push("experience");
-
-    return {
-        candidateName: inferredName,
-        email,
-        contactNo,
-        employer: "",
-        designation: "",
-        experience,
-        education: "",
-        autoFilledFields,
-    };
 }

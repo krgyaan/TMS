@@ -26,6 +26,8 @@ interface DeliveryEntry {
   messageType: 'text' | 'document' | 'image';
   body: string;
   attachmentName?: string;
+  attachmentMimeType?: string;
+  attachmentBytes?: number;
   ctx?: WhatsappSendContext;
 }
 
@@ -108,6 +110,8 @@ export class OpenwaService implements OnModuleInit {
         messageType: 'document',
         body: options.caption ?? '',
         attachmentName: options.filename,
+        attachmentMimeType: options.mimetype,
+        attachmentBytes: options.base64 ? Buffer.byteLength(options.base64, 'base64') : undefined,
         ctx,
       },
       () => this.client.messages.sendDocument(this.sessionId, { chatId, ...options }),
@@ -205,7 +209,28 @@ export class OpenwaService implements OnModuleInit {
         attempts,
         error: error instanceof Error ? error.message : String(error),
       });
+      this.logger.error(
+        `OpenWA ${entry.messageType} delivery failed: ${JSON.stringify({
+          chatId: entry.chatId,
+          attachmentName: entry.attachmentName ?? null,
+          attachmentMimeType: entry.attachmentMimeType ?? null,
+          attachmentBytes: entry.attachmentBytes ?? null,
+          errorMessage: error instanceof Error ? error.message : String(error),
+          providerStatus: error instanceof OpenWAApiError ? error.status : null,
+          providerBody: error instanceof OpenWAApiError ? this.describeProviderErrorBody(error.body) : null,
+        })}`,
+      );
       throw error;
+    }
+  }
+
+  private describeProviderErrorBody(body: unknown): string | null {
+    if (body == null) return null;
+    try {
+      const text = typeof body === 'string' ? body : JSON.stringify(body);
+      return text.length > 500 ? `${text.slice(0, 500)}…` : text;
+    } catch {
+      return null;
     }
   }
 

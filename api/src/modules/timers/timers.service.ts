@@ -294,6 +294,42 @@ export class TimersService {
         return this.computeTimer(updated);
     }
 
+    async reassignTimer(input: {
+        entityType: string;
+        entityId: number;
+        stage: string;
+        assignedUserId: number;
+        userId?: number;
+        reason?: string;
+    }): Promise<TimerWithComputed> {
+        const timer = await this.getTimerOrThrow(input.entityType, input.entityId, input.stage);
+
+        if (['completed', 'cancelled'].includes(timer.status)) {
+            throw new ConflictException(`Cannot reassign timer with status: ${timer.status}`);
+        }
+
+        const now = new Date();
+        const [updated] = await this.db
+            .update(timerTrackers)
+            .set({
+                assignedUserId: input.assignedUserId,
+                updatedAt: now,
+            })
+            .where(eq(timerTrackers.id, timer.id))
+            .returning();
+
+        await this.logEvent(
+            timer.id,
+            'reassigned',
+            timer.status,
+            timer.status,
+            input.userId,
+            input.reason
+        );
+
+        return this.computeTimer(updated);
+    }
+
     async cancelTimer(input: TimerActionInput): Promise<TimerWithComputed> {
         const timer = await this.getTimerOrThrow(input.entityType, input.entityId, input.stage);
 

@@ -3,7 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { DRIZZLE } from "@db/database.module";
 import { GmailClient } from "@/modules/email/gmail.client";
 import { users } from "@/db/schemas";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import type { DbInstance } from "@/db";
 import type { NotificationRequest, NotificationResult, RecipientSource } from "./dto/notification.dto";
 import { NotificationsDomainRegistry } from "./domain/domain.registry";
@@ -56,18 +56,19 @@ export class NotificationsDispatcher {
 
         const resolution = await this.domainRegistry.resolve(request);
 
-        const effectiveUserId = await this.resolveEffectiveSender(request.fromUserId);
+        const effectiveSender = await this.resolveEffectiveSender(request.fromUserId, request.fallbackTeamId);
 
         let finalRequest: NotificationRequest;
-        if (effectiveUserId !== request.fromUserId) {
+        if (effectiveSender.userId !== request.fromUserId) {
             finalRequest = {
                 ...request,
-                fromUserId: effectiveUserId,
+                fromUserId: effectiveSender.userId,
                 data: {
                     ...request.data,
                     _senderFallback: {
                         originalFromUserId: request.fromUserId,
-                        fallbackToUserId: effectiveUserId,
+                        fallbackToUserId: effectiveSender.userId,
+                        fallbackKind: effectiveSender.kind,
                     },
                 },
             };
@@ -113,22 +114,57 @@ export class NotificationsDispatcher {
     }
 
     /**
-     * Fall back to FALLBACK_MAIL_USER_ID when the requested sender has no valid
-     * OAuth, mirroring the courier/follow-up pattern.
+     * Fall back in order: Team Leader of the supplied team (when the requester
+     * lacks OAuth), then FALLBACK_MAIL_USER_ID for non-vendor/general mail.
      */
-    private async resolveEffectiveSender(fromUserId: number): Promise<number> {
+    private async resolveEffectiveSender(
+        fromUserId: number,
+        fallbackTeamId?: number,
+    ): Promise<{ userId: number; kind: "requestor" | "team_leader" | "global_fallback" }> {
         if (await this.gmail.hasValidOAuth(fromUserId)) {
-            return fromUserId;
+            return { userId: fromUserId, kind: "requestor" };
+        }
+
+        if (fallbackTeamId != null && Number.isInteger(fallbackTeamId) && fallbackTeamId > 0) {
+            const teamLeaderId = await this.findTeamLeaderWithOAuth(fallbackTeamId);
+            if (teamLeaderId != null) {
+                this.logger.warn(
+                    `Sender ${fromUserId} lacks valid OAuth — falling back to Team Leader ${teamLeaderId} for team ${fallbackTeamId}`,
+                );
+                return { userId: teamLeaderId, kind: "team_leader" };
+            }
         }
 
         const fallbackStr = process.env.FALLBACK_MAIL_USER_ID;
         const fallbackUserId = fallbackStr ? Number(fallbackStr) : NaN;
         if (Number.isInteger(fallbackUserId) && fallbackUserId > 0) {
             this.logger.warn(`Sender ${fromUserId} lacks valid OAuth — falling back to FALLBACK_MAIL_USER_ID=${fallbackUserId}`);
-            return fallbackUserId;
+            return { userId: fallbackUserId, kind: "global_fallback" };
         }
 
-        return fromUserId;
+        return { userId: fromUserId, kind: "requestor" };
+    }
+
+    private async findTeamLeaderWithOAuth(teamId: number): Promise<number | null> {
+        const candidates = await this.db
+            .select({ id: users.id })
+            .from(users)
+            .where(
+                and(
+                    eq(users.roleId, 3),
+                    eq(users.isActive, true),
+                    or(eq(users.team, teamId), eq(users.primaryTeamId, teamId)),
+                ),
+            )
+            .orderBy(asc(users.id));
+
+        for (const candidate of candidates) {
+            if (await this.gmail.hasValidOAuth(candidate.id)) {
+                return candidate.id;
+            }
+        }
+
+        return null;
     }
 
     private async devUser(): Promise<{ email: string } | null> {

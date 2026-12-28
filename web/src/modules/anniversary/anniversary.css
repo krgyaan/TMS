@@ -1,0 +1,55 @@
+@keyframes anniversary-message-in {
+    0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.86);
+    }
+    10% {
+        opacity: 1;
+        transform: translateY(0) scale(1.04);
+    }
+    18% {
+        transform: translateY(0) scale(1);
+    }
+    82% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.98);
+    }
+}
+
+.anniversary-message {
+    animation: anniversary-message-in 3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anniversary-message-text {
+    font-size: clamp(1.75rem, 8vw, 6rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    color: transparent;
+    background-image: linear-gradient(180deg, #fef3c7 0%, #fcd34d 42%, #d97706 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-stroke: 2px #78350f;
+    paint-order: stroke fill;
+    filter:
+        drop-shadow(0 4px 0 rgba(69, 26, 3, 0.85))
+        drop-shadow(0 10px 26px rgba(0, 0, 0, 0.45));
+}
+
+.dark .anniversary-message-text {
+    background-image: linear-gradient(180deg, #fffbeb 0%, #fde047 40%, #f59e0b 100%);
+    -webkit-text-stroke-color: #451a03;
+    filter:
+        drop-shadow(0 4px 0 rgba(0, 0, 0, 0.75))
+        drop-shadow(0 0 28px rgba(251, 191, 36, 0.45));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .anniversary-message {
+        animation: none;
+    }
+}

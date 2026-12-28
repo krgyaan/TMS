@@ -1,7 +1,8 @@
-import { Module, Global } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
-import { ConfigService } from "@nestjs/config";
+import { TALLY_VOUCHER_QUEUE, TALLY_VOUCHER_QUEUE_NAME } from "@/modules/integrations/tally/posting/tally-queue.constants";
 
 @Global()
 @Module({
@@ -100,6 +101,22 @@ import { ConfigService } from "@nestjs/config";
             },
         },
         {
+            provide: TALLY_VOUCHER_QUEUE,
+            inject: ["REDIS_CONNECTION"],
+            useFactory: (connection: IORedis | null) => {
+                if (!connection) {
+                    return { add: async () => null, getJob: async () => null } as unknown as Queue;
+                }
+                return new Queue(TALLY_VOUCHER_QUEUE_NAME, {
+                    connection,
+                    defaultJobOptions: {
+                        removeOnComplete: { count: 1000, age: 7 * 24 * 3600 },
+                        removeOnFail: { count: 5000, age: 30 * 24 * 3600 },
+                    },
+                });
+            },
+        },
+        {
             provide: "OPERATION_NOTIFICATION_QUEUE",
             inject: ["REDIS_CONNECTION"],
             useFactory: (connection: IORedis | null) => {
@@ -125,8 +142,9 @@ import { ConfigService } from "@nestjs/config";
         "GENERIC_QUEUE",
         "LEAD_FOLLOWUP_QUEUE",
         "PDF_EXTRACTION_QUEUE",
+        TALLY_VOUCHER_QUEUE,
         "OPERATION_NOTIFICATION_QUEUE",
         "REDIS_CONNECTION",
     ],
 })
-export class QueueModule { }
+export class QueueModule {}

@@ -8,7 +8,7 @@ export * from "./imprest-categories.schema";
 export * from "./imprest-categories.relations";
 
 // Imprest Vouchers
-export * from "./employee-imprest-voucher";
+export * from "./employee-imprest-voucher.schema";
 export * from "./employee-imprest-voucher-item.schema";
 
 // Insurance Policies

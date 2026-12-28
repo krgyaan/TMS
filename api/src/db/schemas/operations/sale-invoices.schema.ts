@@ -1,4 +1,4 @@
-import { bigint, bigserial, date, index, integer, jsonb, numeric, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { purchaseOrderProducts } from "./purchase-order-products.schema";
 import { woBillingAddresses, woShippingAddresses } from "./work-order.schema";
 import { transporters } from "../master/transporters.schema";
@@ -19,20 +19,20 @@ export const saleInvoices = pgTable("sale_invoices", {
     billingCustomerName: varchar("billing_customer_name", { length: 255 }),
     billingAddress: text("billing_address"),
     billingGst: varchar("billing_gst", { length: 15 }),
+    billingPin: varchar("billing_pin", { length: 10 }),
     billingStateName: varchar("billing_state_name", { length: 100 }),
     billingPlaceOfSupply: varchar("billing_place_of_supply", { length: 100 }),
     billingContactPerson: varchar("billing_contact_person", { length: 255 }),
     billingPhone: varchar("billing_phone", { length: 50 }),
     billingEmail: varchar("billing_email", { length: 255 }),
     billingPanNo: varchar("billing_pan_no", { length: 50 }),
-    billingMsmeNo: varchar("billing_msme_no", { length: 50 }),
-    billingCinNo: varchar("billing_cin_no", { length: 50 }),
     billingAddressId: bigint("billing_address_id", { mode: "number" })
         .references(() => woBillingAddresses.id, { onDelete: "set null" }),
 
     shippingCustomerName: varchar("shipping_customer_name", { length: 255 }),
     shippingAddress: text("shipping_address"),
     shippingGst: varchar("shipping_gst", { length: 15 }),
+    shippingPin: varchar("shipping_pin", { length: 10 }),
     shippingStateName: varchar("shipping_state_name", { length: 100 }),
     shippingPlaceOfSupply: varchar("shipping_place_of_supply", { length: 100 }),
     shippingContactPerson: varchar("shipping_contact_person", { length: 255 }),
@@ -51,9 +51,6 @@ export const saleInvoices = pgTable("sale_invoices", {
     dispatchFromGst: varchar("dispatch_from_gst", { length: 15 }),
     dispatchVehicleNo: varchar("dispatch_vehicle_no", { length: 50 }),
     dispatchLrNo: varchar("dispatch_lr_no", { length: 100 }),
-    dispatchToName: varchar("dispatch_to_name", { length: 255 }),
-    dispatchToAddress: text("dispatch_to_address"),
-    dispatchToGst: varchar("dispatch_to_gst", { length: 15 }),
 
     totalPreGst: numeric("total_pre_gst", { precision: 20, scale: 2 }),
     totalGst: numeric("total_gst", { precision: 20, scale: 2 }),
@@ -69,36 +66,15 @@ export const saleInvoices = pgTable("sale_invoices", {
     invoiceTotal: numeric("invoice_total", { precision: 20, scale: 2 }),
     invoiceDocPaths: jsonb("invoice_doc_paths").$type<string[]>().default([]),
 
-    cnTaxable: numeric("cn_taxable", { precision: 20, scale: 2 }),
-    cnIgst: numeric("cn_igst", { precision: 14, scale: 2 }),
-    cnCgst: numeric("cn_cgst", { precision: 14, scale: 2 }),
-    cnSgst: numeric("cn_sgst", { precision: 14, scale: 2 }),
-    cnTotal: numeric("cn_total", { precision: 20, scale: 2 }),
-    creditNoteDocPaths: jsonb("credit_note_doc_paths").$type<string[]>().default([]),
+    // Status flow: tl_pending -> accounts_pending -> draft -> e_invoiced
+    // (plus changes_requested, rejected, cancelled, credit_note, payment_received, completed).
+    status: varchar("status", { length: 50 }).default("tl_pending"),
 
-    paymentAdviceDocPaths: jsonb("payment_advice_doc_paths").$type<string[]>().default([]),
-    paymentAdviceRequestedAt: timestamp("payment_advice_requested_at", { withTimezone: true }),
-    paymentAdviceReceivedAt: timestamp("payment_advice_received_at", { withTimezone: true }),
-    buybackInvoiceDocPaths: jsonb("buyback_invoice_doc_paths").$type<string[]>().default([]),
-    gstTds: numeric("gst_tds", { precision: 14, scale: 2 }),
-    itTds: numeric("it_tds", { precision: 14, scale: 2 }),
-    ldDeduction: numeric("ld_deduction", { precision: 14, scale: 2 }),
-    otherDeduction: numeric("other_deduction", { precision: 14, scale: 2 }),
-    netReceived: numeric("net_received", { precision: 20, scale: 2 }),
-
-    holdGstIgst: numeric("hold_gst_igst", { precision: 14, scale: 2 }),
-    holdGstCgst: numeric("hold_gst_cgst", { precision: 14, scale: 2 }),
-    holdGstSgst: numeric("hold_gst_sgst", { precision: 14, scale: 2 }),
-    holdItc: numeric("hold_itc", { precision: 14, scale: 2 }),
-    holdRetention: numeric("hold_retention", { precision: 14, scale: 2 }),
-    holdBuyback: numeric("hold_buyback", { precision: 14, scale: 2 }),
-    holdOther: numeric("hold_other", { precision: 14, scale: 2 }),
-    totalHoldAmount: numeric("total_hold_amount", { precision: 20, scale: 2 }),
-
-    holdReleasedAmount: numeric("hold_released_amount", { precision: 20, scale: 2 }),
-    holdReleasedAt: timestamp("hold_released_at", { withTimezone: true }),
-
-    status: varchar("status", { length: 50 }).default("oe_request"),
+    // Stage 1 TL approval: 0 = Pending, 1 = Approved, 2 = Rejected, 3 = Edit Requested
+    tlStatus: smallint("tl_status").notNull().default(0),
+    tlComment: text("tl_comment"),
+    tlFeedback: jsonb("tl_feedback"),
+    accountsApprovalRemark: text("accounts_approval_remark"),
 
     raisedBy: bigint("raised_by", { mode: "number" }),
     team: bigint("team", { mode: "number" }),
@@ -107,6 +83,17 @@ export const saleInvoices = pgTable("sale_invoices", {
     approvedBy: bigint("approved_by", { mode: "number" }),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     changesRemark: text("changes_remark"),
+
+    // Customer copy recipients: jsonb groups chosen by the TL and (Stage 2) Accounts.
+    vendorSendEmails: jsonb("vendor_send_emails")
+        .$type<{ tl: string[]; accounts: string[] }>()
+        .notNull()
+        .default({ tl: [], accounts: [] }),
+    vendorSendNumbers: jsonb("vendor_send_numbers")
+        .$type<{ tl: string[]; accounts: string[] }>()
+        .notNull()
+        .default({ tl: [], accounts: [] }),
+    vendorCopySentAt: timestamp("vendor_copy_sent_at", { withTimezone: true }),
 
     generatedPdfVersions: jsonb("generated_pdf_versions").notNull().default({}),
 
@@ -122,13 +109,18 @@ export const saleInvoiceItems = pgTable("sale_invoice_items", {
         .references(() => saleInvoices.id, { onDelete: "cascade" }),
     purchaseOrderProductId: bigint("purchase_order_product_id", { mode: "number" })
         .references(() => purchaseOrderProducts.id, { onDelete: "set null" }),
+    inventoryId: bigint("inventory_id", { mode: "number" }),
     lineItemSrNo: integer("line_item_sr_no"),
     unit: varchar("unit", { length: 20 }),
+    inventoryUnit: varchar("inventory_unit", { length: 20 }),
+    conversionFactor: numeric("conversion_factor", { precision: 20, scale: 6 }).notNull().default("1"),
+    isBillable: boolean("is_billable").notNull().default(true),
     hsnSac: varchar("hsn_sac", { length: 100 }),
 
     srNo: integer("sr_no"),
     itemDescription: text("item_description"),
     quantity: numeric("quantity", { precision: 20, scale: 2 }),
+    inventoryQuantity: numeric("inventory_quantity", { precision: 20, scale: 2 }),
     rate: numeric("rate", { precision: 20, scale: 2 }),
     amount: numeric("amount", { precision: 20, scale: 2 }),
     discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),

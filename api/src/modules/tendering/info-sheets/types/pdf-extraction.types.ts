@@ -4,6 +4,7 @@ export interface VolksAiExtractionPayload {
     mainTenderPath: string;
     atcPaths: string[];
     boqPath: string | null;
+    supportingPaths?: string[];
     userId: number;
     force?: boolean;
     documentHash?: string;
@@ -17,6 +18,7 @@ export interface PdfExtractionJobData {
     mainTenderPath?: string;
     atcPaths?: string[];
     boqPath?: string | null;
+    supportingPaths?: string[];
     userId: number;
     force?: boolean;
     documentHash?: string;
@@ -58,7 +60,27 @@ export interface PdfExtractionFieldValue<T = unknown> {
     source: string | null;
     sources?: FieldSources;
     flags?: ExtractionFieldFlag[];
+    /** Additive trust metadata for historical/unverified extraction values. */
+    trust_status?: 'historical_unverified' | 'user_reviewed_historical' | string;
+    evidence?: {
+        value?: unknown;
+        candidate_value?: unknown;
+        quote?: string;
+        page?: number | null;
+        document?: 'main' | 'atc' | null;
+        document_hash?: string;
+        verified?: boolean;
+        status?: string;
+        reason?: string;
+        [key: string]: unknown;
+    };
 }
+
+export type ExtractionOutcome =
+    | 'FULL_SUCCESS'
+    | 'PARTIAL_SUCCESS'
+    | 'DETERMINISTIC_FALLBACK'
+    | 'FAILED';
 
 export interface PdfExtractionJobResult {
     extraction_version: string;
@@ -67,8 +89,18 @@ export interface PdfExtractionJobResult {
     processing_time_ms: number;
     llm_usage?: Record<string, any>;
     llm_status?: string;
+    extraction_outcome?: ExtractionOutcome;
+    extraction_outcome_reason?: string | null;
+    request_id?: string | null;
+    llm_diagnostics?: {
+        status?: string;
+        error_code?: string | null;
+        circuit_state?: string | null;
+        llm_skipped?: boolean;
+    };
     failed_categories?: string[];
     last_error?: {
+        code?: string;
         status?: number | null;
         type?: string;
         message?: string;
@@ -79,6 +111,14 @@ export interface PdfExtractionJobResult {
     has_atc?: boolean;
     ambiguous_field_conflicts?: Record<string, any>;
     documentIdentityCheck?: DocumentIdentityCheck;
+    policy_resolution?: Record<string, unknown>;
+    resolution_history?: Record<string, any>;
+    replay?: {
+        available?: boolean;
+        mode?: string;
+        extraction_id?: string;
+        policy_version?: string | null;
+    };
 }
 
 /**

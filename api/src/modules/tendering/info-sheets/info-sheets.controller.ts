@@ -47,6 +47,16 @@ export class TenderInfoSheetsController {
         return this.infoSheetsService.getSavedExtraction(tenderId);
     }
 
+    @Post(':tenderId/extraction/replay')
+    @HttpCode(HttpStatus.OK)
+    async replaySavedExtraction(
+        @Param('tenderId', ParseIntPipe) tenderId: number,
+        @Body() body: { policyVersion?: string; policySnapshot?: Record<string, unknown> } = {},
+        @CurrentUser() user: ValidatedUser,
+    ) {
+        return this.infoSheetsService.replaySavedExtraction(tenderId, user.sub, body);
+    }
+
     /**
      * @deprecated POST /:tenderId/extraction/save is deprecated. The background extraction
      * worker is now the single writer that persists extraction results to PostgreSQL in

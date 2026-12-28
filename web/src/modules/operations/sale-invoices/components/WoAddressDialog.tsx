@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isValidGstin } from "@/utils/gst";
 
 export interface WoAddressPayload {
     customerName: string;
@@ -33,7 +34,7 @@ export function WoAddressDialog({ open, onOpenChange, type, onSubmit, isLoading 
         }
     }, [open]);
 
-    const canSubmit = customerName.trim() && address.trim();
+    const canSubmit = Boolean(customerName.trim() && address.trim() && isValidGstin(gst));
 
     const handleSubmit = () => {
         if (!canSubmit) return;
@@ -74,14 +75,17 @@ export function WoAddressDialog({ open, onOpenChange, type, onSubmit, isLoading 
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor={`wo-addr-gst-${type}`}>GST Number</Label>
+                        <Label htmlFor={`wo-addr-gst-${type}`}>
+                            GST Number <span className="text-destructive">*</span>
+                        </Label>
                         <Input
                             id={`wo-addr-gst-${type}`}
                             value={gst}
                             onChange={(e) => setGst(e.target.value.toUpperCase())}
-                            placeholder="e.g. 27ABCDE1234F1Z5"
+                            placeholder="e.g. 07AADCV9396C1ZZ"
                             className="font-mono"
                             maxLength={15}
+                            required
                         />
                     </div>
                 </div>

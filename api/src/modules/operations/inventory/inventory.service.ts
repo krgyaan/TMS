@@ -6,9 +6,11 @@ import { inventoryMovements } from "@/db/schemas/operations/inventory-movements.
 import { warehouses } from "@/db/schemas/operations/warehouses.schema";
 import type { WarehouseType } from "./inventory.warehouses";
 import { users } from "@/db/schemas";
-import { and, countDistinct, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, countDistinct, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
+import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
+import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -42,11 +44,19 @@ export class InventoryService {
                 warehouseId: inventory.warehouseId,
                 warehouseType: warehouses.type,
                 warehouseName: warehouses.name,
+                inventoryItemId: sql<number | null>`COALESCE(${inventory.inventoryItemId}, ${purchaseOrderProducts.inventoryItemId}, ${inventoryItems.id})`,
+                itemCode: sql<string | null>`COALESCE(NULLIF(${inventory.itemCode}, ''), NULLIF(${purchaseOrderProducts.itemCode}, ''), NULLIF(${inventoryItems.itemCode}, ''))`,
                 itemName: inventory.itemName,
-                hsn: inventory.hsn,
+                hsn: sql<string | null>`COALESCE(NULLIF(${inventory.hsn}, ''), ${inventoryItems.hsnCode})`,
+                unit: sql<string | null>`COALESCE(NULLIF(${inventory.unit}, ''), NULLIF(${purchaseOrderProducts.unit}, ''), NULLIF(${inventoryItems.unit}, ''))`,
                 price: inventory.price,
+                gstRate: inventory.gstRate,
                 qty: inventory.qty,
                 remainingQty: inventory.remainingQty,
+                reservedQty: inventory.reservedQty,
+                sourcePoId: inventory.sourcePoId,
+                sourcePoProductId: sql<number | null>`COALESCE(${inventory.sourcePoProductId}, ${inventory.lineItem})`,
+                sourcePurchaseInvoiceId: inventory.sourcePurchaseInvoiceId,
                 sourcePoNumber: sql<string | null>`(
                     SELECT po.po_number
                     FROM ${inventoryMovements} im
@@ -59,15 +69,30 @@ export class InventoryService {
             })
             .from(inventory)
             .leftJoin(warehouses, eq(warehouses.id, inventory.warehouseId))
+            .leftJoin(purchaseOrderProducts, eq(purchaseOrderProducts.id, inventory.lineItem))
+            .leftJoin(
+                inventoryItems,
+                or(
+                    eq(inventory.inventoryItemId, inventoryItems.id),
+                    and(isNull(inventory.inventoryItemId), eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id)),
+                ),
+            )
             .where(and(...conditions))
             .orderBy(inventory.itemName, inventory.id);
 
         return {
             items: rows.map(r => ({
                 ...r,
+                inventoryItemId: r.inventoryItemId == null ? null : Number(r.inventoryItemId),
+                sourcePoId: r.sourcePoId == null ? null : Number(r.sourcePoId),
+                sourcePoProductId: r.sourcePoProductId == null ? null : Number(r.sourcePoProductId),
+                sourcePurchaseInvoiceId: r.sourcePurchaseInvoiceId == null ? null : Number(r.sourcePurchaseInvoiceId),
                 price: Number(r.price),
+                gstRate: Number(r.gstRate),
                 qty: Number(r.qty),
                 remainingQty: Number(r.remainingQty),
+                reservedQty: Number(r.reservedQty),
+                availableQty: Math.max(0, Number(r.remainingQty) - Number(r.reservedQty)),
             })),
         };
     }
@@ -181,7 +206,10 @@ export class InventoryService {
                 inventoryId: inventoryMovements.inventoryId,
                 projectId: inventoryMovements.projectId,
                 movementType: inventoryMovements.movementType,
+                direction: inventoryMovements.direction,
+                referenceType: inventoryMovements.referenceType,
                 referenceId: inventoryMovements.referenceId,
+                referenceLineId: inventoryMovements.referenceLineId,
                 warehouseId: inventoryMovements.warehouseId,
                 fromProjectId: inventoryMovements.fromProjectId,
                 toProjectId: inventoryMovements.toProjectId,
@@ -189,9 +217,13 @@ export class InventoryService {
                 toWarehouseId: inventoryMovements.toWarehouseId,
                 poId: inventoryMovements.poId,
                 qty: inventoryMovements.qty,
+                balanceAfter: inventoryMovements.balanceAfter,
                 price: inventoryMovements.price,
+                itemCode: inventoryMovements.itemCode,
                 itemName: inventoryMovements.itemName,
                 hsn: inventoryMovements.hsn,
+                unit: inventoryMovements.unit,
+                remarks: inventoryMovements.remarks,
                 createdBy: users.name,
                 createdAt: inventoryMovements.createdAt,
             })
@@ -204,6 +236,7 @@ export class InventoryService {
             items: rows.map(r => ({
                 ...r,
                 qty: Number(r.qty),
+                balanceAfter: r.balanceAfter == null ? null : Number(r.balanceAfter),
                 price: Number(r.price),
             })),
         };

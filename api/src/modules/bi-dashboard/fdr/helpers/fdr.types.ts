@@ -12,6 +12,11 @@ export interface FdrDashboardRow {
     member: string | null;
     expiry: string | null;
     fdrStatus: string | null;
+    timer: {
+        remainingSeconds: number;
+        status: 'RUNNING' | 'OVERDUE' | 'COMPLETED' | 'STOPPED';
+        deadline: Date | null;
+    } | null;
 }
 
 export interface FdrDashboardCounts {

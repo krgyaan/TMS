@@ -14,6 +14,7 @@ export const projectMasterKey = {
     all: ["project-master"] as const,
     lists: () => [...projectMasterKey.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...projectMasterKey.lists(), { filters }] as const,
+    allList: () => [...projectMasterKey.all, "all"] as const,
     detail: (id: number) => [...projectMasterKey.all, "detail", id] as const,
 };
 
@@ -51,6 +52,18 @@ export const useProjectMasters = (
             }
             return undefined;
         },
+    });
+};
+
+export const useAllProjectMasters = (enabled = true) => {
+    return useQuery<ProjectMasterListRow[]>({
+        queryKey: projectMasterKey.allList(),
+        queryFn: async () => {
+            const response = await projectMasterService.getAll({ page: 1, limit: 500 });
+            return response.data;
+        },
+        enabled,
+        staleTime: 5 * 60 * 1000,
     });
 };
 

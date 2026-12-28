@@ -23,6 +23,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, InternalSer
 import { ConfigService } from '@nestjs/config';
 import { eq, inArray, or } from 'drizzle-orm';
 import { countExtractionFieldKeys, extractionFieldsUpsertValue } from './extraction-fields-merge';
+import { isCurrentEvidenceExtractionVersion, markHistoricalExtractionUnverified } from './extraction-trust';
 import { buildFileServeUrl, resolveTenderDocumentPaths } from '@/utils/tender-documents.util';
 
 export type TechnicalDocument = {
@@ -224,6 +225,7 @@ export class TenderInfoSheetsService {
             organisationName: tender?.organisationName || "",
             contacts: clients.map(c => ({
                 name: c.clientName || "",
+                designation: c.clientDesignation || null,
                 phone: c.clientMobile || null,
                 email: c.clientEmail || null,
             })),
@@ -353,6 +355,11 @@ export class TenderInfoSheetsService {
         }
 
         const currentTender = await this.tenderInfosService.findById(tenderId);
+        if (!currentTender?.teamMember) {
+            throw new BadRequestException(
+                'Assign a team member to this tender before filling the info sheet.'
+            );
+        }
         const prevStatus = currentTender?.status ?? null;
         const newStatus = 2;
 
@@ -791,6 +798,11 @@ export class TenderInfoSheetsService {
         }
 
         const tender = await this.tenderInfosService.findById(tenderId);
+        if (!tender?.teamMember) {
+            throw new BadRequestException(
+                'Assign a team member to this tender before filling the info sheet.'
+            );
+        }
         const isApproved = tender?.tlStatus === 1 || tender?.tlStatus === 2;
 
         try {
@@ -1628,9 +1640,7 @@ export class TenderInfoSheetsService {
             link: `${this.configService.get<string>('app.publicAppUrl')}/tendering/tender-approvals/${tenderId}/approval`,
             assignee: assignee.name,
         };
-
-        console.log("emailData", emailData);
-
+        
         await this.sendEmail(
             'info-sheet.filled',
             tenderId,
@@ -1836,6 +1846,7 @@ export class TenderInfoSheetsService {
             mainTenderPath: resolvedDocs.mainTenderPath,
             atcPaths: resolvedDocs.atcPaths,
             boqPath: resolvedDocs.boqPath,
+            supportingPaths: resolvedDocs.otherDocumentsPaths.filter((p) => p.toLowerCase().endsWith('.pdf')),
             userId,
             ...(force ? { force: true } : {}),
         };
@@ -1887,10 +1898,11 @@ export class TenderInfoSheetsService {
             }
 
             const isStale = row.extractionVersion === 'stale';
+            const evidenceCurrent = isCurrentEvidenceExtractionVersion(row.extractionVersion);
             const metadata = (row.fields as any)?.metadata;
             return {
                 tenderId: row.tenderId,
-                fields: row.fields as Record<string, any>,
+                fields: evidenceCurrent ? row.fields as Record<string, any> : markHistoricalExtractionUnverified(row.fields),
                 missing_fields: row.missingFields || [],
                 extraction_version: row.extractionVersion || '1.1.0',
                 processing_time_ms: row.processingTimeMs || 0,
@@ -1903,6 +1915,7 @@ export class TenderInfoSheetsService {
                 failed_categories: metadata?.failed_categories || [],
                 stale: isStale,
                 isStale: isStale,
+                evidence_validation_status: evidenceCurrent ? 'current' : 'historical_unverified',
             };
         } catch (error: any) {
             const underlyingError = error?.cause?.message || error?.message || String(error);
@@ -1911,6 +1924,81 @@ export class TenderInfoSheetsService {
             );
             return null;
         }
+    }
+
+    /** Replay persisted verified claims under a selected policy without re-extracting PDFs. */
+    async replaySavedExtraction(
+        tenderId: number,
+        userId: number,
+        options: { policyVersion?: string; policySnapshot?: Record<string, unknown> } = {},
+    ) {
+        const [row] = await this.db
+            .select({ fields: tenderExtractions.fields })
+            .from(tenderExtractions)
+            .where(eq(tenderExtractions.tenderId, tenderId))
+            .limit(1);
+        if (!row || !row.fields || typeof row.fields !== 'object') {
+            throw new NotFoundException(`No saved extraction is available for tender ${tenderId}`);
+        }
+        const fields = row.fields as Record<string, any>;
+        const metadata = fields.metadata || {};
+        const storedHistory = metadata.resolution_history;
+        const extractions = Array.isArray(storedHistory?.extractions)
+            ? storedHistory.extractions
+            : storedHistory && typeof storedHistory === 'object'
+            ? [storedHistory]
+            : [];
+        const latestId = storedHistory?.latest_extraction_id;
+        const history = extractions.find((entry: any) => entry?.extraction_id === latestId) || extractions[extractions.length - 1];
+        if (!history || !history.fields) {
+            throw new BadRequestException('Saved extraction has no replayable verified-claim history');
+        }
+
+        let policySnapshot = options.policySnapshot;
+        if (!policySnapshot && options.policyVersion) {
+            const version = (metadata.policy_history || []).find((entry: any) => entry?.policy_version === options.policyVersion);
+            policySnapshot = version?.policy_snapshot;
+            if (!policySnapshot) {
+                throw new BadRequestException(`Policy snapshot ${options.policyVersion} is not available for replay`);
+            }
+        }
+
+        const serviceUrl = this.configService.get<string>('volksAi.serviceUrl') || 'http://localhost:8001';
+        let replayResponse: Response;
+        try {
+            replayResponse = await fetch(`${serviceUrl.replace(/\/+$/, '')}/extract/replay`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Request-ID': `replay-${tenderId}-${Date.now()}` },
+                body: JSON.stringify({ resolution_history: history, policy_snapshot: policySnapshot }),
+                signal: AbortSignal.timeout(this.configService.get<number>('volksAi.timeoutMs') || 120000),
+            });
+        } catch (error: any) {
+            throw new InternalServerErrorException(`Policy replay service is unavailable: ${error?.message || error}`);
+        }
+        if (!replayResponse.ok) {
+            throw new BadRequestException(`Policy replay failed with HTTP ${replayResponse.status}: ${await replayResponse.text()}`);
+        }
+        const replayResult = await replayResponse.json() as { replay: Record<string, any>; resolution_history: Record<string, any> };
+        const updatedHistory = replayResult.resolution_history;
+        const updatedExtractions = extractions.map((entry: any) =>
+            entry?.extraction_id === updatedHistory.extraction_id ? updatedHistory : entry,
+        );
+        const nextHistory = {
+            schema_version: storedHistory?.schema_version ?? updatedHistory.schema_version ?? 1,
+            latest_extraction_id: storedHistory?.latest_extraction_id ?? updatedHistory.extraction_id,
+            extractions: updatedExtractions,
+        };
+        await this.db
+            .update(tenderExtractions)
+            .set({ fields: { ...fields, metadata: { ...metadata, resolution_history: nextHistory } } })
+            .where(eq(tenderExtractions.tenderId, tenderId));
+
+        this.logger.info(`Replayed tender ${tenderId} extraction under policy ${replayResult.replay?.policy_version}`, {
+            action: 'extraction_policy_replayed', tenderId, userId,
+            replayId: replayResult.replay?.replay_id,
+            policyVersion: replayResult.replay?.policy_version,
+        });
+        return replayResult;
     }
 
     /**
@@ -2003,7 +2091,10 @@ export class TenderInfoSheetsService {
                     tenderId,
                     fields: fieldsToPersist,
                     missingFields: data.missing_fields || [],
-                    extractionVersion: data.extraction_version || '1.1.0',
+                    // This deprecated client save path has no source material with
+                    // which to prove current evidence, so caller-supplied versions
+                    // must never promote data to current verification.
+                    extractionVersion: 'legacy-unverified',
                     processingTimeMs: data.processing_time_ms || null,
                     userId,
                     updatedAt: new Date(),
@@ -2015,7 +2106,7 @@ export class TenderInfoSheetsService {
                         // (the bidding-requirements analysis) instead of wiping them.
                         fields: extractionFieldsUpsertValue(fieldsToPersist),
                         missingFields: data.missing_fields || [],
-                        extractionVersion: data.extraction_version || '1.1.0',
+                        extractionVersion: 'legacy-unverified',
                         processingTimeMs: data.processing_time_ms || null,
                         userId,
                         updatedAt: new Date(),
@@ -2065,7 +2156,7 @@ export class TenderInfoSheetsService {
                 rawExtraction: {
                     fields: data.fields,
                     missing_fields: data.missing_fields || [],
-                    extraction_version: data.extraction_version || '1.1.0',
+                    extraction_version: 'legacy-unverified',
                     processing_time_ms: data.processing_time_ms || null,
                 },
             };
@@ -2096,13 +2187,18 @@ export class TenderInfoSheetsService {
         }
 
         if (jobStatus.state === 'completed') {
+            const extractionVersion = jobStatus.result?.extraction_version ?? '1.1.0';
+            const evidenceCurrent = isCurrentEvidenceExtractionVersion(extractionVersion);
             const metadata = (jobStatus.result?.fields as any)?.metadata;
             return {
                 jobId: jobStatus.jobId,
                 status: 'completed',
-                fields: jobStatus.result?.fields ?? {},
+                fields: evidenceCurrent
+                    ? jobStatus.result?.fields ?? {}
+                    : markHistoricalExtractionUnverified(jobStatus.result?.fields),
                 missing_fields: jobStatus.result?.missing_fields ?? [],
-                extraction_version: jobStatus.result?.extraction_version ?? '1.1.0',
+                extraction_version: extractionVersion,
+                evidence_validation_status: evidenceCurrent ? 'current' : 'historical_unverified',
                 processing_time_ms: jobStatus.result?.processing_time_ms ?? 0,
                 self_classified_atc: jobStatus.result?.self_classified_atc,
                 has_atc: jobStatus.result?.has_atc,

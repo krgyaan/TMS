@@ -1,4 +1,4 @@
-import type { CreatePartyDTO, CreatePurchaseOrderDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
+import type { CreatePartyDTO, CreatePurchaseOrderDTO, CreateSellerPersonDTO, SetTdsDTO, UpdatePurchaseOrderDTO } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import type { VendorSendPayload } from "@/services/api/vendor-dispatch.api";
 import { VENDOR_DISPATCH_QUERY_KEY } from "@/services/api/vendor-dispatch.api";
@@ -221,6 +221,19 @@ export const useCreatePoParty = () => {
         mutationFn: (data: CreatePartyDTO) => purchaseOrderApi.createParty(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.poParties() });
+        },
+    });
+};
+
+export const useCreateSellerPerson = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ orgId, data }: { orgId: number; data: CreateSellerPersonDTO }) =>
+            purchaseOrderApi.createSellerPerson(orgId, data),
+        onSuccess: (_, variables) => {
+            queryClient.invalidateQueries({
+                queryKey: purchaseOrderKeys.sellerPersons(variables.orgId),
+            });
         },
     });
 };

@@ -1,5 +1,5 @@
 import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
-import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseIntPipe, Post, Put, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { createReadStream, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Response } from "express";
@@ -152,6 +152,20 @@ export class ImprestAdminController {
     @CanUpdate("accounts.imprests")
     async postVoucherToTally(@Param("voucherId", ParseIntPipe) voucherId: number) {
         return this.service.postVoucherToTally(voucherId);
+    }
+
+    @Post("tally/sync-ledgers")
+    @HttpCode(HttpStatus.OK)
+    @CanUpdate("accounts.imprests")
+    async syncTallyLedgers() {
+        return this.service.syncTallyLedgers();
+    }
+
+    @Post("tally/reconcile")
+    @HttpCode(HttpStatus.OK)
+    @CanUpdate("accounts.imprests")
+    async reconcileTallyVouchers() {
+        return this.service.reconcileTallyVouchers();
     }
 
     @Get("voucher/:voucherId/pdf")

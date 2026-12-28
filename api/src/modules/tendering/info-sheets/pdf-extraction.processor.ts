@@ -12,8 +12,9 @@ import { eq } from 'drizzle-orm';
 import { FileUploadService } from '@/modules/file-upload/file-upload.service';
 import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.service';
 import { startHeartbeat } from '@/infra/queue/worker-heartbeat';
-import { PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
+import { ExtractionOutcome, PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
 import { extractionFieldsUpsertValue } from './extraction-fields-merge';
+import { isCurrentEvidenceExtractionVersion } from './extraction-trust';
 import { BiddingRequirementsService } from '@/modules/tendering/checklists/bidding-requirements.service';
 
 @Injectable()
@@ -79,7 +80,9 @@ export class PdfExtractionProcessor implements OnModuleInit {
         });
 
         this.worker.on('error', (err) => {
-            // Suppress unhandled error crash when Redis is offline in local development
+            this.logger.warn('[PdfExtractionProcessor] Redis worker error', {
+                error: err?.message || String(err),
+            });
         });
 
         this.logger.info(
@@ -99,7 +102,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
         serviceUrl: string,
         timeoutMs: number,
     ): Promise<PdfExtractionJobResult> {
-        const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, userId } = job.data;
+        const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, supportingPaths, userId } = job.data;
         const primaryPdf = mainTenderPath || pdfPath;
 
         this.logger.info(`[AutoExtract] Extraction started for tender ${tenderId}`, {
@@ -164,13 +167,28 @@ export class PdfExtractionProcessor implements OnModuleInit {
             }
         }
 
+        for (const supportingPath of supportingPaths || []) {
+            try {
+                const resolvedSupporting = this.resolvePdfPath(supportingPath);
+                if (fs.existsSync(resolvedSupporting) && resolvedSupporting.toLowerCase().endsWith('.pdf')) {
+                    const supportingBuffer = await fs.promises.readFile(resolvedSupporting);
+                    formData.append('supporting_files', new Blob([supportingBuffer], { type: 'application/pdf' }), path.basename(resolvedSupporting));
+                }
+            } catch (supportingErr) {
+                this.logger.warn(`[PdfExtractionProcessor] Could not load supporting PDF '${supportingPath}': ${(supportingErr as Error).message}`);
+            }
+        }
+
         if (userId) {
             formData.append('user_id', String(userId));
         }
 
         const endpoint = `${serviceUrl.replace(/\/+$/, '')}/extract`;
+        const correlationId = String(job.id || `extract-tender-${tenderId}`);
         this.logger.info(`[PdfExtractionProcessor] Dispatching POST to ${endpoint} with ${timeoutMs}ms timeout...`, {
             tenderId,
+            jobId: correlationId,
+            requestId: correlationId,
             endpoint,
         });
 
@@ -178,6 +196,9 @@ export class PdfExtractionProcessor implements OnModuleInit {
         try {
             response = await fetch(endpoint, {
                 method: 'POST',
+                headers: {
+                    'X-Request-ID': correlationId,
+                },
                 body: formData,
                 signal: AbortSignal.timeout(timeoutMs),
             });
@@ -204,17 +225,41 @@ export class PdfExtractionProcessor implements OnModuleInit {
         }
 
         const extractionResult = (await response.json()) as PdfExtractionJobResult;
+        const persistedExtractionVersion = isCurrentEvidenceExtractionVersion(extractionResult.extraction_version)
+            ? (job.data as any)?.extractionVersion || extractionResult.extraction_version
+            : extractionResult.extraction_version || 'legacy-unverified';
 
         const fieldCount = Object.keys(extractionResult.fields || {}).length;
         const missingCount = (extractionResult.missing_fields || []).length;
+        const resolvedOutcome = this.resolveExtractionOutcome(extractionResult);
+        const failedCats = extractionResult.failed_categories ?? (extractionResult.fields as any)?.metadata?.failed_categories ?? [];
+        const errorCode =
+            extractionResult.llm_diagnostics?.error_code ??
+            extractionResult.last_error?.code ??
+            null;
+        const circuitState = extractionResult.llm_diagnostics?.circuit_state ?? null;
+        const responseRequestId = extractionResult.request_id || correlationId;
+        const effectiveLogFn = resolvedOutcome.outcome === 'FULL_SUCCESS'
+            ? this.logger.info.bind(this.logger)
+            : this.logger.warn.bind(this.logger);
 
-        this.logger.info(
-            `[AutoExtract] Extraction result received for tender ${tenderId}: ${fieldCount} fields resolved, ${missingCount} missing, ${extractionResult.processing_time_ms}ms server time`,
+        effectiveLogFn(
+            `[AutoExtract] Extraction result received for tender ${tenderId}: outcome=${resolvedOutcome.outcome} (${resolvedOutcome.reason}), llm_status=${extractionResult.llm_status ?? 'unknown'}, ${fieldCount} fields resolved, ${missingCount} missing, ${failedCats.length} failed categories, ${extractionResult.processing_time_ms}ms server time`,
             {
                 event_type: 'autoextract_save',
                 action: 'extraction_result_received',
                 tenderId,
                 jobId: job.id,
+                requestId: responseRequestId,
+                extractionOutcome: resolvedOutcome.outcome,
+                outcomeReason: resolvedOutcome.reason,
+                llmStatus: extractionResult.llm_status ?? null,
+                errorCode,
+                circuitState,
+                failedCategories: failedCats,
+                failedCategoriesCount: failedCats.length,
+                hasAtc: Boolean(extractionResult.has_atc),
+                selfClassifiedAtc: Boolean(extractionResult.self_classified_atc),
                 fieldsCount: fieldCount,
                 missingCount,
                 processingTimeMs: extractionResult.processing_time_ms,
@@ -262,7 +307,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
             const callerLlmStatus = extractionResult.llm_status ?? (extractionResult.fields as any)?.metadata?.llm_status;
             const callerFailedCats = extractionResult.failed_categories ?? (extractionResult.fields as any)?.metadata?.failed_categories;
 
-            if (callerLlmStatus === undefined || callerFailedCats === undefined) {
+            if (callerLlmStatus === undefined || callerFailedCats === undefined || extractionResult.policy_resolution) {
                 try {
                     const [storedRow] = await this.db
                         .select({ fields: tenderExtractions.fields })
@@ -314,10 +359,78 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     ? existingMetadata.last_error
                     : null;
 
+            const policyResolution = extractionResult.policy_resolution;
+            const policyEntries = policyResolution
+                ? Object.values(policyResolution as Record<string, any>)
+                    .filter((entry) => entry && typeof entry === 'object' && typeof entry.policy_version === 'string')
+                : [];
+            const existingPolicyHistory = Array.isArray(existingMetadata?.policy_history)
+                ? existingMetadata.policy_history
+                : [];
+            const incomingResolutionHistory = extractionResult.resolution_history;
+            const seenPolicyVersions = new Set(existingPolicyHistory.map((entry: any) => `${entry?.policy_version}:${entry?.policy_hash}`));
+            const policyHistory = [...existingPolicyHistory];
+            for (const entry of policyEntries) {
+                const versionKey = `${entry.policy_version}:${entry.policy_hash}`;
+                if (!seenPolicyVersions.has(versionKey)) {
+                    policyHistory.push({
+                        policy_version: entry.policy_version,
+                        policy_hash: entry.policy_hash,
+                        first_seen_at: new Date().toISOString(),
+                        ...(incomingResolutionHistory?.policy_snapshot ? { policy_snapshot: incomingResolutionHistory.policy_snapshot } : {}),
+                    });
+                    seenPolicyVersions.add(versionKey);
+                }
+            }
+            const existingPolicyAudit = Array.isArray(existingMetadata?.policy_audit)
+                ? existingMetadata.policy_audit
+                : [];
+            const resolutionFields = incomingResolutionHistory?.fields && typeof incomingResolutionHistory.fields === 'object'
+                ? Object.values(incomingResolutionHistory.fields as Record<string, any>)
+                : [];
+            const policyAudit = policyResolution
+                ? [...existingPolicyAudit, {
+                    request_id: responseRequestId,
+                    extraction_id: incomingResolutionHistory?.extraction_id ?? responseRequestId,
+                    extraction_version: extractionResult.extraction_version ?? null,
+                    recorded_at: new Date().toISOString(),
+                    resolution_ids: resolutionFields.map((entry: any) => entry?.resolution_id).filter(Boolean),
+                    policy_versions: [...new Set(policyEntries.map((entry: any) => `${entry.policy_version}:${entry.policy_hash}`))],
+                    outcome_counts: policyEntries.reduce((counts: Record<string, number>, entry: any) => {
+                        const outcome = String(entry.outcome ?? 'unknown');
+                        counts[outcome] = (counts[outcome] ?? 0) + 1;
+                        return counts;
+                    }, {}),
+                }].slice(-10)
+                : existingPolicyAudit;
+            const existingResolutionHistory = existingMetadata?.resolution_history;
+            const priorExtractions = Array.isArray(existingResolutionHistory?.extractions)
+                ? existingResolutionHistory.extractions
+                : existingResolutionHistory && typeof existingResolutionHistory === 'object'
+                ? [existingResolutionHistory]
+                : [];
+            let resolutionHistory = existingResolutionHistory;
+            if (incomingResolutionHistory && typeof incomingResolutionHistory === 'object') {
+                const incomingId = incomingResolutionHistory.extraction_id;
+                const alreadyStored = priorExtractions.some((entry: any) => entry?.extraction_id === incomingId);
+                resolutionHistory = {
+                    schema_version: incomingResolutionHistory.schema_version ?? 1,
+                    latest_extraction_id: alreadyStored ? existingResolutionHistory?.latest_extraction_id ?? incomingId : incomingId,
+                    extractions: alreadyStored ? priorExtractions : [...priorExtractions, incomingResolutionHistory],
+                };
+            }
+
             fieldsToPersist.metadata = {
                 llm_status: effectiveLlmStatus,
                 failed_categories: effectiveFailedCategories,
+                extraction_outcome: resolvedOutcome.outcome,
+                extraction_outcome_reason: resolvedOutcome.reason,
+                ...(policyResolution ? { policy_resolution: policyResolution, policy_history: policyHistory, policy_audit: policyAudit } : {}),
+                ...(resolutionHistory ? { resolution_history: resolutionHistory } : {}),
                 ...(effectiveLastError !== null && effectiveLastError !== undefined ? { last_error: effectiveLastError } : {}),
+                ...(errorCode ? { error_code: errorCode } : {}),
+                ...(circuitState ? { circuit_state: circuitState } : {}),
+                request_id: responseRequestId,
             };
             extractionResult.fields = fieldsToPersist as any;
             const totalPersistFieldCount = Object.keys(fieldsToPersist).length;
@@ -338,7 +451,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                             tenderId,
                             fields: fieldsToPersist,
                             missingFields: extractionResult.missing_fields,
-                            extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                            extractionVersion: persistedExtractionVersion,
                             processingTimeMs: extractionResult.processing_time_ms,
                             userId: userId || null,
                             updatedAt: new Date(),
@@ -350,7 +463,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                                 // (the bidding-requirements analysis) instead of wiping them.
                                 fields: extractionFieldsUpsertValue(fieldsToPersist),
                                 missingFields: extractionResult.missing_fields,
-                                extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                                extractionVersion: persistedExtractionVersion,
                                 processingTimeMs: extractionResult.processing_time_ms,
                                 userId: userId || null,
                                 updatedAt: new Date(),
@@ -418,7 +531,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     rawExtraction: {
                         fields: fieldsToPersist,
                         missing_fields: extractionResult.missing_fields,
-                        extraction_version: extractionResult.extraction_version || '1.1.0',
+                        extraction_version: extractionResult.extraction_version || 'legacy-unverified',
                         processing_time_ms: extractionResult.processing_time_ms,
                     },
                 };
@@ -441,8 +554,75 @@ export class PdfExtractionProcessor implements OnModuleInit {
             }
         }
 
-        return extractionResult;
+        return {
+            ...extractionResult,
+            extraction_outcome: extractionResult.extraction_outcome ?? resolvedOutcome.outcome,
+            extraction_outcome_reason: extractionResult.extraction_outcome_reason ?? resolvedOutcome.reason,
+            request_id: responseRequestId,
+        };
 
+    }
+
+    /**
+     * Conservatively derives an explicit ExtractionOutcome so NestJS never
+     * reports FULL_SUCCESS when Claude was not successfully invoked.
+     */
+    public resolveExtractionOutcome(result: PdfExtractionJobResult): { outcome: ExtractionOutcome; reason: string } {
+        const declared = result.extraction_outcome;
+        if (
+            declared === 'FULL_SUCCESS' ||
+            declared === 'PARTIAL_SUCCESS' ||
+            declared === 'DETERMINISTIC_FALLBACK' ||
+            declared === 'FAILED'
+        ) {
+            return {
+                outcome: declared,
+                reason: result.extraction_outcome_reason || 'declared_by_volksai',
+            };
+        }
+
+        const llmStatus = String(result.llm_status || 'unknown');
+        const failedCats = result.failed_categories || [];
+        const hasError = Boolean(result.last_error || result.llm_diagnostics?.error_code);
+        const usableFieldsCount = Object.values(result.fields || {}).filter(
+            (f: any) => f && typeof f === 'object' && f.value !== null && f.value !== undefined && f.value !== '',
+        ).length;
+
+        const stages = result.llm_usage?.stages || {};
+        let llmCalls = 0;
+        if (stages && typeof stages === 'object') {
+            for (const st of Object.values(stages) as any[]) {
+                if (st && typeof st === 'object') {
+                    llmCalls += Number(st.calls_count || 0);
+                }
+            }
+        }
+        if (
+            llmCalls === 0 &&
+            (result.llm_usage?.input_tokens || result.llm_usage?.output_tokens || result.llm_usage?.total_input_tokens)
+        ) {
+            llmCalls = 1;
+        }
+
+        if (usableFieldsCount === 0 && (hasError || (llmStatus !== 'ok' && llmStatus !== 'unknown'))) {
+            return { outcome: 'FAILED', reason: result.llm_diagnostics?.error_code || llmStatus };
+        }
+        if (llmCalls > 0 && llmStatus === 'ok' && failedCats.length === 0 && !hasError) {
+            return { outcome: 'FULL_SUCCESS', reason: 'llm_completed' };
+        }
+        if (llmCalls > 0 && (failedCats.length > 0 || hasError || llmStatus !== 'ok')) {
+            return { outcome: 'PARTIAL_SUCCESS', reason: llmStatus !== 'ok' ? `llm_partial:${llmStatus}` : 'llm_failed_categories' };
+        }
+        if (llmStatus !== 'ok' && llmStatus !== 'unknown') {
+            return {
+                outcome: 'DETERMINISTIC_FALLBACK',
+                reason: llmStatus.startsWith('llm_') ? llmStatus : `llm_${llmStatus}`,
+            };
+        }
+        if (hasError) {
+            return { outcome: 'DETERMINISTIC_FALLBACK', reason: result.llm_diagnostics?.error_code || 'llm_error' };
+        }
+        return { outcome: 'DETERMINISTIC_FALLBACK', reason: 'no_llm_calls_needed' };
     }
 
     /**

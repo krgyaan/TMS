@@ -1,6 +1,7 @@
 import { CurrentUser } from '@/modules/auth/decorators/current-user.decorator';
 import type { ValidatedUser } from '@/modules/auth/strategies/jwt.strategy';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { RoleName } from '@/common/constants/roles.constant';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Inject, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { Logger } from "winston";
 import type { AssignOeDto, BatchCreateWoBasicDetailDto, CreateWoBasicDetailDto, RemoveOeAssignmentDto, ReviseOrderDto, UpdateWoBasicDetailDto, WoBasicDetailsQueryDto } from './dto/wo-basic-details.dto';
@@ -76,6 +77,7 @@ export class WoBasicDetailsController {
         @CurrentUser() user: ValidatedUser,
     ) {
         const parsed = BatchCreateWoBasicDetailSchema.parse(body) as BatchCreateWoBasicDetailDto;
+        this.assertCanCreateWithoutTenderOrEnquiry(parsed.tenderId, undefined, user);
         return this.woBasicDetailsService.createBatch(parsed, user.sub);
     }
 
@@ -88,7 +90,21 @@ export class WoBasicDetailsController {
         this.logger.info(`Creating WO basic detail for tender. User: ${user.sub}`);
         this.logger.debug(`Request Body: ${JSON.stringify(body, null, 2)}`);
         const parsed = CreateWoBasicDetailSchema.parse(body) as CreateWoBasicDetailDto;
+        this.assertCanCreateWithoutTenderOrEnquiry(parsed.tenderId, parsed.enquiryId, user);
         return this.woBasicDetailsService.create(parsed, user.sub);
+    }
+
+    private assertCanCreateWithoutTenderOrEnquiry(
+        tenderId: number | undefined,
+        enquiryId: number | undefined,
+        user: ValidatedUser,
+    ) {
+        if (tenderId || enquiryId) return;
+        const role = user.role;
+        if (role === RoleName.ADMIN || role === RoleName.SUPER_USER) return;
+        throw new ForbiddenException(
+            'Basic details can only be created without a tender or enquiry by an Admin or Super User.',
+        );
     }
 
     @Patch(':id')

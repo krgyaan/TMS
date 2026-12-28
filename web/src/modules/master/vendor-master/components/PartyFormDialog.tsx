@@ -18,6 +18,8 @@ interface PartyFormDialogProps {
     description?: string;
     initialValues?: Partial<NewPartyForm>;
     showAlias?: boolean;
+    /** Seller layout used by the PO "Add New Seller" dialog. */
+    variant?: "default" | "seller";
 }
 
 export interface CreatePartyPayload {
@@ -41,7 +43,9 @@ export function PartyFormDialog({
     description = "Add a new party to use as vendor or shipping destination.",
     initialValues,
     showAlias = false,
+    variant = "default",
 }: PartyFormDialogProps) {
+    const isSellerLayout = variant === "seller";
     const [form, setForm] = useState<NewPartyForm>({
         name: "",
         alias: "",
@@ -76,8 +80,14 @@ export function PartyFormDialog({
         setForm((prev) => ({ ...prev, [field]: value }));
     };
 
+    const hasTaxIdentity =
+        form.gstNo.trim().length > 0 || form.pan.trim().length > 0;
+
     const handleSubmit = () => {
         if (!form.name.trim()) {
+            return;
+        }
+        if (isSellerLayout && !hasTaxIdentity) {
             return;
         }
         onSubmit(form);
@@ -87,7 +97,8 @@ export function PartyFormDialog({
         onOpenChange(false);
     };
 
-    const isFormValid = form.name.trim().length > 0;
+    const isFormValid =
+        form.name.trim().length > 0 && (!isSellerLayout || hasTaxIdentity);
     const isMobileValid = form.mobile_number.trim().length > 0;
 
     return (
@@ -101,6 +112,128 @@ export function PartyFormDialog({
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
 
+                {isSellerLayout ? (
+                    <div className="grid gap-4 py-4">
+                        <div className="space-y-2">
+                            <Label>Party Name <span className="text-destructive">*</span></Label>
+                            <Input
+                                value={form.name}
+                                onChange={(e) => handleChange("name", e.target.value)}
+                                onBlur={() => handleChange("name", formatVendorName(form.name))}
+                                placeholder="Enter party name"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2">
+                                    <User className="h-3.5 w-3.5 text-muted-foreground" />
+                                    Contact Person
+                                </Label>
+                                <Input
+                                    value={form.contact_person}
+                                    onChange={(e) => handleChange("contact_person", e.target.value)}
+                                    placeholder="Enter contact person name"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Email</Label>
+                                <Input
+                                    type="email"
+                                    value={form.email}
+                                    onChange={(e) => handleChange("email", e.target.value)}
+                                    placeholder="example@email.com"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>
+                                    <span className="flex items-center gap-2">
+                                        <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                                        Mobile Number
+                                        <span className="text-destructive">*</span>
+                                    </span>
+                                </Label>
+                                <Input
+                                    value={form.mobile_number}
+                                    onChange={(e) => handleChange("mobile_number", e.target.value)}
+                                    placeholder="e.g. +91-9876543210"
+                                    maxLength={20}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label>Address</Label>
+                            <Textarea
+                                value={form.address}
+                                onChange={(e) => handleChange("address", e.target.value)}
+                                placeholder="Enter complete address"
+                                rows={2}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2">
+                                    GST Number
+                                    <TooltipProvider>
+                                        <Tooltip>
+                                            <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                            <TooltipContent>15-character GST identification number</TooltipContent>
+                                        </Tooltip>
+                                    </TooltipProvider>
+                                </Label>
+                                <Input
+                                    value={form.gstNo}
+                                    onChange={(e) => handleChange("gstNo", e.target.value.toUpperCase())}
+                                    placeholder="27ABCDE1234F1Z5"
+                                    className="font-mono"
+                                    maxLength={15}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2">
+                                    PAN Number
+                                    <TooltipProvider>
+                                        <Tooltip>
+                                            <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                            <TooltipContent>10-character Permanent Account Number</TooltipContent>
+                                        </Tooltip>
+                                    </TooltipProvider>
+                                </Label>
+                                <Input
+                                    value={form.pan}
+                                    onChange={(e) => handleChange("pan", e.target.value.toUpperCase())}
+                                    placeholder="ABCDE1234F"
+                                    className="font-mono"
+                                    maxLength={10}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2">
+                                    MSME Number
+                                    <TooltipProvider>
+                                        <Tooltip>
+                                            <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                            <TooltipContent>Udyam Registration Number</TooltipContent>
+                                        </Tooltip>
+                                    </TooltipProvider>
+                                </Label>
+                                <Input
+                                    value={form.msme}
+                                    onChange={(e) => handleChange("msme", e.target.value.toUpperCase())}
+                                    placeholder="UDYAM-XX-00-0000000"
+                                    className="font-mono"
+                                />
+                            </div>
+                        </div>
+                        {!hasTaxIdentity && (
+                            <p className="text-xs text-destructive">
+                                Enter at least one of GST Number or PAN Number.
+                            </p>
+                        )}
+                    </div>
+                ) : (
                 <div className="grid gap-4 py-4">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -228,6 +361,7 @@ export function PartyFormDialog({
                         </div>
                     </div>
                 </div>
+                )}
 
                 <DialogFooter className="gap-2">
                     <Button type="button" variant="outline" onClick={handleClose}>

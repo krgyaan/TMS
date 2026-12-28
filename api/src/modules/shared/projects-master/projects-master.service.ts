@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, count, desc, eq, gte, ilike, like, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, like, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
@@ -107,17 +107,30 @@ export class ProjectsMasterService {
         return normalized.length > 0 ? normalized : null;
     }
 
-    private mapSortField(field: string): string {
-        const mapping: Record<string, string> = {
-            poDate: "po_date",
-            sapPoDate: "sap_po_date",
-            performanceDate: "performance_date",
-            completionDate: "completion_date",
-            createdAt: "created_at",
-            updatedAt: "updated_at",
-            id: "id",
+    private getSortColumn(field?: string): SQLWrapper | undefined {
+        const mapping: Record<string, SQLWrapper> = {
+            id: projects.id,
+            teamName: projects.teamName,
+            projectName: projects.projectName,
+            projectCode: projects.projectCode,
+            poNo: projects.poNo,
+            poDate: projects.poDate,
+            orderNature: projects.orderNature,
+            poReceivedStatus: projects.poReceivedStatus,
+            sapPoDate: projects.sapPoDate,
+            sapPoNo: projects.sapPoNo,
+            performanceDate: projects.performanceDate,
+            completionDate: projects.completionDate,
+            createdAt: projects.createdAt,
+            updatedAt: projects.updatedAt,
+            organizationName: organizations.name,
+            itemName: items.name,
+            locationName: locations.name,
+            tenderName: tenderInfos.tenderName,
+            tenderNo: tenderInfos.tenderNo,
+            teamMemberName: users.name,
         };
-        return mapping[field] ?? field;
+        return field ? mapping[field] : undefined;
     }
 
     async findAll(filters: ListProjectsFilters) {
@@ -153,6 +166,9 @@ export class ProjectsMasterService {
         }
 
         const where = whereConditions.length > 0 ? and(...whereConditions) : undefined;
+
+        const sortColumn = this.getSortColumn(filters.sortBy);
+        const orderByClause = sortColumn ? (filters.sortOrder === "desc" ? desc(sortColumn) : asc(sortColumn)) : desc(projects.createdAt);
 
         const [rows, [{ total }]] = await Promise.all([
             this.db
@@ -197,13 +213,7 @@ export class ProjectsMasterService {
                 .leftJoin(tenderInfos, eq(tenderInfos.id, projects.tenderId as any))
                 .leftJoin(users, eq(users.id, tenderInfos.teamMember as any))
                 .where(where as any)
-                .orderBy(
-                    filters.sortBy
-                        ? filters.sortOrder === "desc"
-                            ? desc(sql`${sql.identifier(this.mapSortField(filters.sortBy))}`)
-                            : sql`${sql.identifier(this.mapSortField(filters.sortBy))}`
-                        : desc(projects.createdAt)
-                )
+                .orderBy(orderByClause)
                 .limit(limit)
                 .offset(offset),
             this.db.select({ total: count() }).from(projects).where(where),

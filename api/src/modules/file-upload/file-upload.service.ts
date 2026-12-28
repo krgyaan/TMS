@@ -9,6 +9,7 @@ import sharp from 'sharp';
 import { PDFDocument } from 'pdf-lib';
 import { AppLogger } from '@/logger/app-logger.service';
 import { getFileConfig, getStorageDir, formatBytes, isImage, type FileContext, type FileConfig, type ResolvedFileConfig, FILE_CONFIGS, LEGACY_CONTEXT_ALIASES, DEFAULT_STORAGE_DIR } from './config';
+import { PDF_CONFIG, getOutputBaseDir } from '@/modules/pdf/config/pdf-config';
 
 export interface UploadedFile {
     originalName: string;
@@ -30,6 +31,8 @@ export interface UploadResult {
 const BG_PATH_PREFIX = 'bi-dashboard/bank-guarantee/';
 const FDR_PATH_PREFIX = 'bi-dashboard/fdr/';
 const DD_PATH_PREFIX = 'bi-dashboard/demand-draft/';
+/** Generated PDFs are written directly under uploads/<output base dir>/... */
+const GENERATED_PDF_PATH_PREFIXES = Object.keys(PDF_CONFIG.templateTypes).map(templateType => `${getOutputBaseDir(templateType).replace(/\/+$/, '')}/`);
 
 @Injectable()
 export class FileUploadService implements OnModuleInit {
@@ -103,7 +106,9 @@ export class FileUploadService implements OnModuleInit {
         }
 
         let resolved: string;
-        if (normalized.startsWith(BG_PATH_PREFIX) || normalized.startsWith(FDR_PATH_PREFIX) || normalized.startsWith(DD_PATH_PREFIX)) {
+        if (GENERATED_PDF_PATH_PREFIXES.some(prefix => normalized.startsWith(prefix))) {
+            resolved = path.join(this.uploadsRoot, normalized);
+        } else if (normalized.startsWith(BG_PATH_PREFIX) || normalized.startsWith(FDR_PATH_PREFIX) || normalized.startsWith(DD_PATH_PREFIX)) {
             resolved = path.join(this.uploadsRoot, normalized);
         } else {
             // Legacy flat `<context>/<file>`: resolve against the module-level

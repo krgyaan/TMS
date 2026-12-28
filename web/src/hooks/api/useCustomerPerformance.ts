@@ -8,8 +8,10 @@ export const customerPerformanceKeys = {
 };
 
 export function useCustomerPerformance(params: CustomerPerformanceParams | null) {
+    const queryKeyParams = params ? { ...params, tab: undefined } : null;
+
     return useQuery<CustomerPerformanceResponse>({
-        queryKey: customerPerformanceKeys.report(params),
+        queryKey: customerPerformanceKeys.report(queryKeyParams),
         queryFn: () => customerPerformanceService.getReport(params!),
         enabled: params !== null,
         staleTime: 1000 * 60 * 5,

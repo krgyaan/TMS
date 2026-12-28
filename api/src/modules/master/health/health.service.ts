@@ -24,6 +24,7 @@ const WORKER_KEYS: Record<string, string> = {
     accountChecklist: "worker:account-checklist",
     videoProcessing: "worker:video-processing",
     genericMail: "worker:generic-mail",
+    tally: "worker:tally",
 };
 
 const QUEUE_DEFINITIONS: { key: string; token: string }[] = [

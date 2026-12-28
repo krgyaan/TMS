@@ -41,7 +41,7 @@ describeDb("VWO lifecycle amount tracking", () => {
         await command(`DELETE FROM projects WHERE id = 199`);
 
         // 1. Insert project
-        await command(`INSERT INTO projects (id, team_name, item_id, insurance_required) VALUES (199, 'VWO Lifecycle Test', 1, false)`);
+        await command(`INSERT INTO projects (id, team, item_id, insurance_required) VALUES (199, 'VWO Lifecycle Test', 1, false)`);
 
         // 2. Insert vendor work order with explicit id=2
         await command(`
@@ -133,7 +133,7 @@ describeDb("VWO lifecycle amount tracking", () => {
         await command(`DELETE FROM vendor_work_orders WHERE id = 1000004`);
 
         // Insert guard project (high ID to avoid dev DB collision)
-        await command(`INSERT INTO projects (id, team_name, item_id, insurance_required) VALUES (1000004, 'VWO Guard Project', 1, false)`);
+        await command(`INSERT INTO projects (id, team, item_id, insurance_required) VALUES (1000004, 'VWO Guard Project', 1, false)`);
 
         // Insert VWO with single item (total 1000, 0% GST)
         // ── NOTE: VWO inserted FIRST (items FK-reference it) ──

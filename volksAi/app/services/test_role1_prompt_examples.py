@@ -41,6 +41,7 @@ class _FakeMessages:
 
 def _run_role1(monkeypatch, text, fields, tool_input_by_call=lambda i, kw: {}):
     monkeypatch.setenv("LLM_FALLBACK_ENABLED", "true")
+    monkeypatch.setenv("LLM_RETRIEVAL_FALLBACK_ENABLED", "true")
     resolver = LLMFieldResolver(api_key="test-key-not-real")
     fake = _FakeMessages(tool_input_by_call)
     resolver.client = SimpleNamespace(messages=fake)

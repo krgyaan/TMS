@@ -74,37 +74,39 @@ function makeUser(overrides: Partial<ValidatedUser> = {}): ValidatedUser {
 
 describe("ProjectDashboardService.getOverview authorization", () => {
     it("allows privileged roles without a team lookup and returns financials", async () => {
-        const { db, execute, select } = createDbMock([[projectRow]]);
-        const service = makeService(db);
+        for (const roleId of [1, 2, 4]) {
+            const { db, execute, select } = createDbMock([[projectRow]]);
+            const service = makeService(db);
 
-        const result = await service.getOverview(1, makeUser({ roleId: 1 }));
+            const result = await service.getOverview(1, makeUser({ roleId }));
 
-        expect(select).toHaveBeenCalledTimes(1);
-        expect(execute).toHaveBeenCalledTimes(4);
-        expect(result.financials.invoiceReceived.totals).toEqual({
-            preGst: "0.00",
-            gst: "0.00",
-            total: "0.00",
-            invoiceCount: 0,
-        });
-        expect(result.financials.plannedGp).toEqual({
-            source: "unavailable",
-            amount: null,
-            marginPercentage: null,
-            revenueBase: null,
-            approvedCostingDetailCount: 0,
-            fallbackReason: "noLinkedTender",
-            unavailableReason: "missingWoBasicDetails",
-        });
-        expect(result.financials.approvedProcurement.totals).toEqual({
-            preGst: "0.00",
-            gst: "0.00",
-            total: "0.00",
-        });
-        expect(result.financials.paymentDone.totals).toEqual({
-            includedPaymentRequests: "0.00",
-            amount: "0.00",
-        });
+            expect(select).toHaveBeenCalledTimes(1);
+            expect(execute).toHaveBeenCalledTimes(4);
+            expect(result.financials.invoiceReceived.totals).toEqual({
+                preGst: "0.00",
+                gst: "0.00",
+                total: "0.00",
+                invoiceCount: 0,
+            });
+            expect(result.financials.plannedGp).toEqual({
+                source: "unavailable",
+                amount: null,
+                marginPercentage: null,
+                revenueBase: null,
+                approvedCostingDetailCount: 0,
+                fallbackReason: "noLinkedTender",
+                unavailableReason: "missingWoBasicDetails",
+            });
+            expect(result.financials.approvedProcurement.totals).toEqual({
+                preGst: "0.00",
+                gst: "0.00",
+                total: "0.00",
+            });
+            expect(result.financials.paymentDone.totals).toEqual({
+                includedPaymentRequests: "0.00",
+                amount: "0.00",
+            });
+        }
     });
 
     it("allows a user whose team owns the project", async () => {
@@ -197,8 +199,8 @@ describe("ProjectDashboardService.getOverview authorization", () => {
 describe("ProjectDashboardService.getWorkOrders authorization", () => {
     const workOrderRow = { id: 11, poNumber: "PO-11", createdAt: new Date(), sellerName: "Vendor" };
 
-    it("allows privileged roles 1 and 2", async () => {
-        for (const roleId of [1, 2]) {
+    it("allows privileged roles 1, 2 and 4", async () => {
+        for (const roleId of [1, 2, 4]) {
             const { db, select } = createDbMock([[projectRow], [workOrderRow]]);
             const service = makeService(db);
 
@@ -257,8 +259,8 @@ describe("ProjectDashboardService.getWorkOrders authorization", () => {
 describe("ProjectDashboardService.getImprests authorization", () => {
     const imprestRow = { userName: "Employee", partyName: "Party", amount: "150.50", category: "Travel", remark: null, approvalStatus: 1, approvalDate: null, proof: null };
 
-    it("allows privileged roles 1 and 2", async () => {
-        for (const roleId of [1, 2]) {
+    it("allows privileged roles 1, 2 and 4", async () => {
+        for (const roleId of [1, 2, 4]) {
             const { db, select } = createDbMock([[projectRow], [imprestRow]]);
             const service = makeService(db);
 

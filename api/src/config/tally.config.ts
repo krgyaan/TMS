@@ -17,12 +17,10 @@ const boolFromEnv = (fallback = false) =>
         .default(fallback);
 
 /**
- * TALLY_VOUCHER_OPTIONAL defaults to true because optional vouchers stay out of
- * the books. Blank values use that fallback and "false" is honoured, but an
- * unrecognised value must not silently switch the voucher mode, so it falls
- * back to the safe default too.
+ * Strict boolean parser: blank/unknown values use the fallback, while explicit
+ * "true"/"false" values are honoured.
  */
-const optionalVoucherFromEnv = (fallback = true) =>
+const strictBoolFromEnv = (fallback = true) =>
     z
         .preprocess(value => {
             if (typeof value === "boolean") return value;
@@ -62,7 +60,8 @@ const tallyEnvSchema = z.object({
     TALLY_MAX_CONCURRENCY: intFromEnv(1),
     TALLY_MAX_RETRIES: intFromEnv(3, 0),
     TALLY_RETRY_BASE_DELAY_MS: intFromEnv(500),
-    TALLY_VOUCHER_OPTIONAL: optionalVoucherFromEnv(true),
+    TALLY_VOUCHER_OPTIONAL: strictBoolFromEnv(true),
+    TALLY_VOUCHER_QUEUE_ENABLED: strictBoolFromEnv(false),
 });
 
 export type TallyEnv = z.infer<typeof tallyEnvSchema>;
@@ -82,6 +81,8 @@ export interface TallyConfig {
     retryBaseDelayMs: number;
     /** Create imprest journals as optional vouchers (not posted to books until regularized in Tally). */
     voucherOptional: boolean;
+    /** Enqueue voucher posting instead of posting synchronously. */
+    voucherQueueEnabled: boolean;
 }
 
 const REQUIRED_WHEN_ENABLED = ["TALLY_BASE_URL", "TALLY_AUTH_TOKEN", "TALLY_COMPANY"] as const;
@@ -167,6 +168,7 @@ export function parseTallyEnv(env: Record<string, unknown>): TallyConfig {
         maxRetries: data.TALLY_MAX_RETRIES,
         retryBaseDelayMs: data.TALLY_RETRY_BASE_DELAY_MS,
         voucherOptional: data.TALLY_VOUCHER_OPTIONAL,
+        voucherQueueEnabled: data.TALLY_VOUCHER_QUEUE_ENABLED,
     };
 
     if (!data.TALLY_ENABLED) {

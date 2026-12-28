@@ -36,7 +36,7 @@ describeDb("planned gp source selection (database)", () => {
 
     const seed = async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required, tender_id, wo_basic_detail_id)
+            `INSERT INTO projects (id, team, item_id, insurance_required, tender_id, wo_basic_detail_id)
              VALUES
                 (9401, 'GP Test', 1, false, 9401, 9401),
                 (9402, 'GP Test', 1, false, 9402, 9402),

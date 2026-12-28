@@ -43,6 +43,7 @@ describe("parseTallyEnv", () => {
         expect(config.maxRetries).toBe(3);
         expect(config.retryBaseDelayMs).toBe(500);
         expect(config.voucherOptional).toBe(true);
+        expect(config.voucherQueueEnabled).toBe(false);
     });
 
     it("parses enabled config and strips trailing slashes", () => {
@@ -54,6 +55,13 @@ describe("parseTallyEnv", () => {
         expect(config.company).toBe("VEPL 2025-26");
         expect(config.caCertificate).toBeNull();
         expect(config.voucherOptional).toBe(true);
+        expect(config.voucherQueueEnabled).toBe(false);
+    });
+
+    it("can enable the voucher queue", () => {
+        const config = parseTallyEnv({ ...enabledEnv, TALLY_VOUCHER_QUEUE_ENABLED: "true" });
+
+        expect(config.voucherQueueEnabled).toBe(true);
     });
 
     it("can switch voucher posting to final (non-optional) mode", () => {

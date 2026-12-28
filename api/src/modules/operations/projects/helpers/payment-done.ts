@@ -156,6 +156,22 @@ export async function getPaymentDoneBreakdown(db: DbInstance, projectId: number)
             FROM project_payment_requests
             WHERE project_id = ${projectId}
               AND status = 'payment_done'
+            UNION ALL
+            SELECT pi.id,
+                   pi.amount,
+                   lower(btrim(icd.payment_against)) AS payment_against,
+                   icd.purchase_order_id,
+                   icd.vendor_work_order_id,
+                   NULL::bigint AS purchase_invoice_id
+            FROM payment_instruments pi
+            JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id
+            JOIN payment_requests prq ON prq.id = pi.request_id
+            WHERE pi.instrument_type = 'Cheque'
+              AND pi.maker_request_id IS NULL
+              AND icd.linked_dd_id IS NULL
+              AND icd.linked_fdr_id IS NULL
+              AND prq.project_id = ${projectId}
+              AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')
         ),
         links AS (
             SELECT pr.id,

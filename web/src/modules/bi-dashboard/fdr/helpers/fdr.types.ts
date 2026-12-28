@@ -25,6 +25,11 @@ export interface FdrDashboardRow {
     member: string | null;
     expiry: string | null;
     fdrStatus: string | null;
+    timer: {
+        remainingSeconds: number;
+        status: 'RUNNING' | 'OVERDUE' | 'COMPLETED' | 'STOPPED';
+        deadline: string | null;
+    } | null;
 }
 
 export interface FdrDashboardCounts {
@@ -70,6 +75,11 @@ export interface FDRActionFormData {
     generatedPdf: string | null;
     cancelPdf: string | null;
     docketSlip: string | null;
+    coverLetterPath?: string | null;
+    authorizationLetterPath?: string | null;
+    requestLetterPath?: string | null;
+    fdrFormPath?: string | null;
+    envelopeSlip?: string | null;
     courierDetails: {
         id: number;
         toOrg: string | null;

@@ -59,7 +59,7 @@ export const WoBasicDetailFormSchema = z.object({
     ctx.addIssue({ code: "custom", path: ["orderNature"], message: "Order Nature is required." });
   }
   if (!data.poReceivedStatus) {
-    ctx.addIssue({ code: "custom", path: ["poReceivedStatus"], message: "PO Received is required." });
+    ctx.addIssue({ code: "custom", path: ["poReceivedStatus"], message: "SAP PO Received is required." });
   }
   if (data.poReceivedStatus === "received" && data.sapPoUpload.length === 0) {
     ctx.addIssue({ code: "custom", path: ["sapPoUpload"], message: "Upload at least one SAP PO file." });

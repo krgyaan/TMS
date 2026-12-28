@@ -86,8 +86,8 @@ const Step1ProfileSchema = z.object({
     annualSalary: z.number().nullable().optional(),
     experience: z.coerce.number().min(0, { message: "Enter valid experience in years" }),
     education: z.string().optional(),
-    currentLocation: z.string().min(1, { message: "Current Location is required" }),
-    preferredLocation: z.string().min(1, { message: "Preferred Location is required" }),
+    currentLocation: z.string().optional().default(""),
+    preferredLocation: z.string().optional().default(""),
     assignedHr: z.string().optional(),
     initialNote: z.string().optional(),
 });
@@ -139,10 +139,22 @@ export function CandidateStepperDrawer({
 }: CandidateStepperDrawerProps) {
     const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
     const [activeCandidate, setActiveCandidate] = useState<Candidate | null>(null);
-    const [entryMode, setEntryMode] = useState<"upload" | "manual">("upload");
+    const [entryMode, setEntryMode] = useState<"upload" | "bulk" | "manual">("upload");
+    const [bulkRunning, setBulkRunning] = useState(false);
+    const [bulkItems, setBulkItems] = useState<
+        Array<{ fileName: string; status: "queued" | "extracting" | "added" | "failed"; detail: string }>
+    >([]);
     const [cvFileName, setCvFileName] = useState<string | null>(null);
     const [autoFilledFields, setAutoFilledFields] = useState<string[]>([]);
     const [cvParsedBanner, setCvParsedBanner] = useState(false);
+    const [cvParseInfo, setCvParseInfo] = useState<{
+        method: string;
+        ocrUsed: boolean;
+        llmUsed: boolean;
+        warnings: string[];
+        missingFields: string[];
+    } | null>(null);
+    const [parsedExtra, setParsedExtra] = useState<Partial<Candidate>>({});
     const [parsingCv, setParsingCv] = useState(false);
     const [duplicateMatch, setDuplicateMatch] = useState<Candidate | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
@@ -392,22 +404,61 @@ export function CandidateStepperDrawer({
         setCvFileName(file.name);
         setParsingCv(true);
         setFormError(null);
+        setCvParseInfo(null);
         try {
             const parsed = await parseResume(file);
-            step1Form.setValue("candidateName", parsed.candidateName, {
-                shouldValidate: true,
-            });
-            step1Form.setValue("email", parsed.email, { shouldValidate: true });
-            step1Form.setValue("contactNo", parsed.contactNo, { shouldValidate: true });
-            step1Form.setValue("employer", parsed.employer, { shouldValidate: true });
-            step1Form.setValue("designation", parsed.designation, {
-                shouldValidate: true,
-            });
-            step1Form.setValue("experience", parsed.experience, {
-                shouldValidate: true,
-            });
-            step1Form.setValue("education", parsed.education, { shouldValidate: true });
+            if (parsed.candidateName) {
+                step1Form.setValue("candidateName", parsed.candidateName, { shouldValidate: true });
+            }
+            if (parsed.email) {
+                step1Form.setValue("email", parsed.email, { shouldValidate: true });
+            }
+            if (parsed.contactNo) {
+                step1Form.setValue("contactNo", parsed.contactNo, { shouldValidate: true });
+            }
+            if (parsed.currentLocation) {
+                step1Form.setValue("currentLocation", parsed.currentLocation, { shouldValidate: true });
+            }
+            if (parsed.employer) {
+                step1Form.setValue("employer", parsed.employer, { shouldValidate: true });
+            }
+            if (parsed.designation) {
+                step1Form.setValue("designation", parsed.designation, { shouldValidate: true });
+            }
+            if (parsed.experience > 0) {
+                step1Form.setValue("experience", parsed.experience, { shouldValidate: true });
+            }
+            if (parsed.education) {
+                step1Form.setValue("education", parsed.education, { shouldValidate: true });
+            }
+
             setAutoFilledFields(parsed.autoFilledFields);
+            setCvParseInfo({
+                method: parsed.extractionMethod,
+                ocrUsed: parsed.ocrUsed,
+                llmUsed: parsed.llmUsed,
+                warnings: parsed.warnings,
+                missingFields: parsed.missingFields,
+            });
+            setParsedExtra({
+                currentCtc: parsed.currentCtc || null,
+                expectedCtc: parsed.expectedCtc || null,
+                noticePeriod: parsed.noticePeriod || null,
+                skills: parsed.skills,
+                summary: parsed.summary || null,
+                resumeRawText: parsed.rawText || null,
+                resumeFilePath: parsed.fileUrl || null,
+                resumeExtractionMeta: {
+                    status: parsed.status,
+                    extractionMethod: parsed.extractionMethod,
+                    ocrUsed: parsed.ocrUsed,
+                    llmUsed: parsed.llmUsed,
+                    pageCount: parsed.pageCount,
+                    fieldConfidence: parsed.fieldConfidence,
+                    missingFields: parsed.missingFields,
+                    warnings: parsed.warnings,
+                },
+            });
             setCvParsedBanner(true);
 
             // Immediate O(1) duplicate check after CV parse
@@ -421,6 +472,129 @@ export function CandidateStepperDrawer({
             }
         } finally {
             setParsingCv(false);
+        }
+    };
+
+    const handleBulkCvUpload = async (fileList: FileList | null) => {
+        if (!fileList || fileList.length === 0) return;
+        const files = Array.from(fileList);
+        const vacancyId = step1Form.getValues("vacancyId") || eligibleVacancies[0]?.id || "";
+        const source = (step1Form.getValues("source") || "Direct Contact") as CandidateSource;
+        const assignedHr = step1Form.getValues("assignedHr") || hrOptions[0] || "HR User";
+
+        if (!vacancyId) {
+            setFormError("Please select a target Role (Vacancy) before running Bulk Upload.");
+            return;
+        }
+
+        setFormError(null);
+        setBulkRunning(true);
+        setBulkItems(
+            files.map(f => ({
+                fileName: f.name,
+                status: "queued",
+                detail: "Waiting…",
+            }))
+        );
+
+        try {
+            // Process sequentially to avoid overloading volksAi OCR/parsing
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                setBulkItems(prev =>
+                    prev.map((item, idx) =>
+                        idx === i ? { ...item, status: "extracting", detail: "Extracting…" } : item
+                    )
+                );
+
+                try {
+                    const parsed = await parseResume(file);
+                    if (parsed.status === "failed" && !parsed.candidateName && !parsed.email && !parsed.contactNo) {
+                        setBulkItems(prev =>
+                            prev.map((item, idx) =>
+                                idx === i
+                                    ? {
+                                          ...item,
+                                          status: "failed",
+                                          detail: parsed.warnings[0] || "No readable text found",
+                                      }
+                                    : item
+                            )
+                        );
+                        continue;
+                    }
+
+                    const fallbackName = file.name
+                        .replace(/\.(pdf|docx?|txt|png|jpe?g|webp)$/i, "")
+                        .replace(/[_-]+/g, " ")
+                        .trim();
+
+                    const created = await mutations.createCandidate.mutateAsync({
+                        vacancyId,
+                        source,
+                        referrer: "N.A.",
+                        startDate: todayIsoDate(),
+                        candidateName: parsed.candidateName || fallbackName || "Unnamed Candidate",
+                        contactNo: parsed.contactNo || "0000000000",
+                        email: parsed.email || `pending-${Date.now()}-${i}@placeholder.local`,
+                        employer: parsed.employer || "",
+                        designation: parsed.designation || "",
+                        companyTurnover: null,
+                        annualSalary: null,
+                        experience: parsed.experience || 0,
+                        education: parsed.education || null,
+                        currentLocation: parsed.currentLocation || "",
+                        preferredLocation: "",
+                        cvFileName: parsed.filename,
+                        currentCtc: parsed.currentCtc || null,
+                        expectedCtc: parsed.expectedCtc || null,
+                        noticePeriod: parsed.noticePeriod || null,
+                        skills: parsed.skills,
+                        summary: parsed.summary || null,
+                        resumeRawText: parsed.rawText || null,
+                        resumeFilePath: parsed.fileUrl || null,
+                        resumeExtractionMeta: {
+                            status: parsed.status,
+                            extractionMethod: parsed.extractionMethod,
+                            ocrUsed: parsed.ocrUsed,
+                            llmUsed: parsed.llmUsed,
+                            pageCount: parsed.pageCount,
+                            fieldConfidence: parsed.fieldConfidence,
+                            missingFields: parsed.missingFields,
+                            warnings: parsed.warnings,
+                        },
+                        autoFilledFields: parsed.autoFilledFields,
+                        initialNote: null,
+                        assignedHr,
+                    });
+
+                    setBulkItems(prev =>
+                        prev.map((item, idx) =>
+                            idx === i
+                                ? {
+                                      ...item,
+                                      status: "added",
+                                      detail: `Added as ${created.candidateCode} (${parsed.extractionMethod})`,
+                                  }
+                                : item
+                        )
+                    );
+                } catch (err) {
+                    setBulkItems(prev =>
+                        prev.map((item, idx) =>
+                            idx === i
+                                ? {
+                                      ...item,
+                                      status: "failed",
+                                      detail: err instanceof Error ? err.message : "Failed to add candidate",
+                                  }
+                                : item
+                        )
+                    );
+                }
+            }
+        } finally {
+            setBulkRunning(false);
         }
     };
 
@@ -480,9 +654,10 @@ export function CandidateStepperDrawer({
                     : null,
             experience: Number(values.experience) || 0,
             education: values.education?.trim() || null,
-            currentLocation: values.currentLocation.trim(),
-            preferredLocation: values.preferredLocation.trim(),
+            currentLocation: (values.currentLocation || "").trim(),
+            preferredLocation: (values.preferredLocation || "").trim(),
             cvFileName,
+            ...parsedExtra,
             autoFilledFields,
             initialNote: values.initialNote?.trim() || null,
             assignedHr: values.assignedHr || hrOptions[0] || "Mamta (MK - HR)",
@@ -731,12 +906,78 @@ export function CandidateStepperDrawer({
                             <QuickFilter
                                 options={[
                                     { value: "upload", label: "Upload CV" },
+                                    { value: "bulk", label: "Bulk Upload CVs" },
                                     { value: "manual", label: "Enter Manually" },
                                 ]}
                                 value={entryMode}
-                                onChange={v => setEntryMode(v as "upload" | "manual")}
+                                onChange={v => setEntryMode(v as "upload" | "bulk" | "manual")}
                             />
                         </div>
+
+                        {entryMode === "bulk" && (
+                            <div className="space-y-3 rounded-lg border border-dashed bg-muted/15 p-4">
+                                <div className="flex items-center justify-between">
+                                    <Label
+                                        htmlFor="rec-cv-bulk-upload-input"
+                                        className="flex cursor-pointer items-center gap-2 text-sm font-semibold"
+                                    >
+                                        <FileUp className="h-4 w-4 text-primary" />
+                                        Bulk Upload CVs (PDF, DOCX, Images)
+                                    </Label>
+                                    {bulkRunning && (
+                                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            Processing batch…
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    Select multiple resumes to parse locally one-by-one using the selected Role &amp; Source below. Failed files will not block the rest.
+                                </p>
+                                <Input
+                                    id="rec-cv-bulk-upload-input"
+                                    type="file"
+                                    multiple
+                                    disabled={bulkRunning}
+                                    accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp"
+                                    onChange={e => {
+                                        void handleBulkCvUpload(e.target.files);
+                                        e.target.value = "";
+                                    }}
+                                />
+                                {bulkItems.length > 0 && (
+                                    <div className="max-h-52 space-y-1.5 overflow-y-auto pt-1">
+                                        {bulkItems.map((item, idx) => (
+                                            <div
+                                                key={`${item.fileName}-${idx}`}
+                                                className="flex items-center justify-between gap-2 rounded border bg-background px-2.5 py-1.5 text-xs"
+                                            >
+                                                <span className="min-w-0 truncate font-medium">
+                                                    {item.fileName}
+                                                </span>
+                                                <div className="flex shrink-0 items-center gap-2">
+                                                    <span className="max-w-[200px] truncate text-[11px] text-muted-foreground">
+                                                        {item.detail}
+                                                    </span>
+                                                    <Badge
+                                                        variant={
+                                                            item.status === "added"
+                                                                ? "default"
+                                                                : item.status === "failed"
+                                                                  ? "destructive"
+                                                                  : "secondary"
+                                                        }
+                                                        className="h-5 px-1.5 text-[10px] capitalize"
+                                                    >
+                                                        {item.status}
+                                                    </Badge>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {entryMode === "upload" && (
                             <div className="rounded-lg border border-dashed bg-muted/15 p-4 space-y-2">
@@ -758,7 +999,7 @@ export function CandidateStepperDrawer({
                                 <Input
                                     id="rec-cv-upload-input"
                                     type="file"
-                                    accept=".pdf,.doc,.docx,.txt"
+                                    accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp"
                                     onChange={e => {
                                         const file = e.target.files?.[0];
                                         if (file) void handleCvUpload(file);
@@ -774,10 +1015,29 @@ export function CandidateStepperDrawer({
                         )}
 
                         {cvParsedBanner && (
-                            <Alert className="border-primary/40 bg-primary/5">
+                            <Alert className={cvParseInfo?.warnings?.length ? "border-amber-300 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30" : "border-primary/40 bg-primary/5"}>
                                 <Sparkles className="h-4 w-4 text-primary" />
-                                <AlertDescription className="text-xs font-medium">
-                                    Details read from the CV. Check them before saving.
+                                <AlertDescription className="space-y-1 text-xs font-medium">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span>Details read from CV. Verify before saving.</span>
+                                        {cvParseInfo && (
+                                            <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                                                {cvParseInfo.method}
+                                                {cvParseInfo.ocrUsed ? " + OCR" : ""}
+                                                {cvParseInfo.llmUsed ? " + Claude" : " · Local"}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                    {cvParseInfo && cvParseInfo.missingFields.length > 0 && (
+                                        <p className="text-[11px] font-normal text-amber-700 dark:text-amber-300">
+                                            Missing / review needed: {cvParseInfo.missingFields.join(", ")}
+                                        </p>
+                                    )}
+                                    {cvParseInfo && cvParseInfo.warnings.length > 0 && (
+                                        <p className="text-[11px] font-normal text-amber-700 dark:text-amber-300">
+                                            {cvParseInfo.warnings.join(" · ")}
+                                        </p>
+                                    )}
                                 </AlertDescription>
                             </Alert>
                         )}
@@ -1020,12 +1280,13 @@ export function CandidateStepperDrawer({
                                     <FieldWrapper<Step1ProfileValues, "currentLocation">
                                         control={step1Form.control}
                                         name="currentLocation"
-                                        label="Current Location *"
+                                        label="Current Location"
                                     >
                                         {field => (
                                             <Input
-                                                placeholder="Enter current location manually"
+                                                placeholder="Optional — enter current location"
                                                 {...field}
+                                                value={field.value ?? ""}
                                             />
                                         )}
                                     </FieldWrapper>
@@ -1033,12 +1294,13 @@ export function CandidateStepperDrawer({
                                     <FieldWrapper<Step1ProfileValues, "preferredLocation">
                                         control={step1Form.control}
                                         name="preferredLocation"
-                                        label="Preferred Location *"
+                                        label="Preferred Location"
                                     >
                                         {field => (
                                             <Input
-                                                placeholder="Enter preferred location manually"
+                                                placeholder="Optional — enter preferred location"
                                                 {...field}
+                                                value={field.value ?? ""}
                                             />
                                         )}
                                     </FieldWrapper>

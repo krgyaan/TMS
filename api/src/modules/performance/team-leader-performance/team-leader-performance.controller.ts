@@ -19,7 +19,7 @@ export class TeamLeaderPerformanceController {
 
     @Get("context")
     @CanRead("performance.team-leader")
-    async getContext(@Query() query: unknown) {
+    getContext(@Query() query: unknown) {
         const parsed = PerformanceQuerySchema.parse(query);
         return this.teamLeaderPerformanceService.getContext(parsed);
     }
@@ -74,5 +74,12 @@ export class TeamLeaderPerformanceController {
     async getTenderList(@Query() query: unknown) {
         const parsed = TenderListQuerySchema.parse(query);
         return this.teamLeaderPerformanceService.getTenderList(parsed);
+    }
+
+    @Get("team-members")
+    @CanRead("performance.team-leader")
+    async getTeamMemberBids(@Query() query: unknown) {
+        const parsed = PerformanceQuerySchema.parse(query);
+        return this.teamLeaderPerformanceService.getTeamMemberBids(parsed);
     }
 }

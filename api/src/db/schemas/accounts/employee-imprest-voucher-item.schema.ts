@@ -1,5 +1,5 @@
 import { pgTable, bigint, integer, timestamp, primaryKey, index } from "drizzle-orm/pg-core";
-import { employeeImprestVouchers } from "./employee-imprest-voucher";
+import { employeeImprestVouchers } from "./employee-imprest-voucher.schema";
 import { employeeImprests } from "../shared/employee-imprest.schema";
 
 export const employeeImprestVoucherItems = pgTable(

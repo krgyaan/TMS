@@ -8,7 +8,7 @@ import { TallyVoucherPostingService, type TallyVoucherPostResult } from "../src/
 import { ImprestVoucherSource } from "../src/modules/integrations/tally/sources/imprest-voucher.source";
 import { toIstIsoDate } from "../src/modules/integrations/tally/dates/ist-date";
 import { createNodeTallyRequester } from "../src/modules/integrations/tally/transport/tally-http.transport";
-import { RateLimiter } from "../src/modules/integrations/tally/transport/rate-limiter";
+import { RateLimiter } from "../src/modules/integrations/shared/rate-limiter";
 import { buildVoucherMessage } from "../src/modules/integrations/tally/xml/voucher-xml.builder";
 
 const USAGE = `Usage:

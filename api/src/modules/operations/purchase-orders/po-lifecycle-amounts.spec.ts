@@ -41,7 +41,7 @@ describeDb("PO lifecycle amount tracking", () => {
         await command(`DELETE FROM projects WHERE id = 99`);
 
         // 1. Insert project
-        await command(`INSERT INTO projects (id, team_name, item_id, insurance_required) VALUES (99, 'PO Lifecycle Test', 1, false)`);
+        await command(`INSERT INTO projects (id, team, item_id, insurance_required) VALUES (99, 'PO Lifecycle Test', 1, false)`);
 
         // 2. Insert purchase order with explicit id=1
         await command(`
@@ -133,7 +133,7 @@ describeDb("PO lifecycle amount tracking", () => {
         await command(`DELETE FROM purchase_orders WHERE id = 1000002`);
 
         // Insert guard project (high ID to avoid dev DB collision)
-        await command(`INSERT INTO projects (id, team_name, item_id, insurance_required) VALUES (1000002, 'Guard Project', 1, false)`);
+        await command(`INSERT INTO projects (id, team, item_id, insurance_required) VALUES (1000002, 'Guard Project', 1, false)`);
 
         // Insert PO with single product (total 1000, 0% GST)
         // ── NOTE: PO inserted FIRST (products FK-reference it) ──

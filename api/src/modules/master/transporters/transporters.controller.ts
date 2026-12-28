@@ -25,7 +25,6 @@ function parseIds(raw?: string): number[] {
 }
 
 @Controller("transporters")
-@UseGuards(MasterWriteGuard)
 export class TransportersController {
     constructor(private readonly service: TransportersService) {}
 
@@ -51,6 +50,7 @@ export class TransportersController {
     }
 
     @Patch(":id")
+    @UseGuards(MasterWriteGuard)
     async update(@Param("id", ParseIntPipe) id: number, @Body() body: unknown) {
         const parsed = UpdateTransporterSchema.parse(body);
         const payload: UpdateTransporterDto = {

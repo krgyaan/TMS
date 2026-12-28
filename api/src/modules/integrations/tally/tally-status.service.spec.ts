@@ -17,6 +17,7 @@ const baseConfig: TallyConfig = {
     maxRetries: 3,
     retryBaseDelayMs: 500,
     voucherOptional: true,
+    voucherQueueEnabled: false,
 };
 
 interface CallOptions {

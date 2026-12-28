@@ -45,7 +45,7 @@ function copyRecipients(status: VendorDispatchStatus | undefined) {
 }
 
 function summarize(result: VendorSendResult): string {
-    if (result.status === "nothing_to_send") return "No vendor recipients are saved for this document.";
+    if (result.status === "nothing_to_send") return "No recipients are saved for this document.";
     if (result.status === "already_sent") return "The copy has already been sent to every saved recipient.";
     const parts = [
         `Sent to ${result.emailSent} email(s) and ${result.whatsappSent} WhatsApp number(s).`,
@@ -66,7 +66,8 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
     const sendCopy = useSendVendorCopy();
     const [manualOpen, setManualOpen] = useState(false);
     const [manual, setManual] = useState<VendorSendPayload>({ sendCopy: true, emails: [], numbers: [] });
-    const docLabel = docType === "vwo" ? "Work Order" : "Purchase Order";
+    const docLabel = docType === "vwo" ? "Work Order" : docType === "si" ? "Sale Invoice" : "Purchase Order";
+    const partyLabel = docType === "si" ? "customer" : "vendor";
 
     const sent = useMemo(() => copyRecipients(status), [status]);
 
@@ -74,7 +75,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
         return (
             <Card>
                 <CardContent className="flex items-center justify-between gap-3 py-4 text-sm">
-                    <span className="text-destructive">Could not load the vendor dispatch status.</span>
+                    <span className="text-destructive">Could not load the dispatch status.</span>
                     <Button size="sm" variant="outline" onClick={() => refetch()}>
                         Retry
                     </Button>
@@ -87,7 +88,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
             <Card>
                 <CardContent className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Checking the vendor dispatch status…
+                    Checking the dispatch status…
                 </CardContent>
             </Card>
         );
@@ -115,7 +116,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
         <Card>
             <CardHeader className="pb-3">
                 <CardTitle className="flex items-center justify-between gap-2 text-base">
-                    <span>Vendor Copy</span>
+                    <span>{partyLabel === "customer" ? "Customer Copy" : "Vendor Copy"}</span>
                     {copySent ? (
                         <Badge variant="default">Sent {formatDateTime(status.copySentAt ?? "")}</Badge>
                     ) : (
@@ -144,7 +145,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
                         ))}
                     </div>
                 ) : (
-                    <p className="text-xs text-muted-foreground">The Team Leader did not choose any vendor recipients.</p>
+                    <p className="text-xs text-muted-foreground">The Team Leader did not choose any {partyLabel} recipients.</p>
                 )}
 
                 {!copySent && hasSaved && status.pendingReason && (
@@ -201,7 +202,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
             <Dialog open={manualOpen} onOpenChange={open => !open && setManualOpen(false)}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Send {docLabel} copy to vendor</DialogTitle>
+                        <DialogTitle>Send {docLabel} copy to {partyLabel}</DialogTitle>
                         <DialogDescription>Choose the emails and WhatsApp numbers to send the copy to. The choice is saved for later payment details.</DialogDescription>
                     </DialogHeader>
                     <VendorSendPicker
@@ -210,6 +211,7 @@ export const VendorCopyPanel: React.FC<VendorCopyPanelProps> = ({ docType, id, e
                         emailOptions={emailOptions}
                         numberOptions={numberOptions}
                         docLabel={docLabel}
+                        partyLabel={partyLabel}
                         disabled={sendCopy.isPending}
                         showToggle={false}
                     />

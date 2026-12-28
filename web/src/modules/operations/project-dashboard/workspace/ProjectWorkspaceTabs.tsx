@@ -84,7 +84,7 @@ export function ProjectWorkspaceTabs({
     };
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 pt-5">
             <div
                 ref={shellRef}
                 className="sticky top-0 z-20 -mx-4 -mt-4 border-b border-border bg-background px-4 pb-2 pt-2"

@@ -31,6 +31,13 @@ load_dotenv(ROOT_DIR / ".env.dev")
 load_dotenv(ROOT_DIR / ".env")
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+from app.services.llm_gateway import (
+    ErrorCode,
+    is_strict_output_checks_enabled,
+    output_error,
+    output_problem,
+)
+
 logger = logging.getLogger(__name__)
 
 # =============================================================================
@@ -387,12 +394,12 @@ def _fmt_years(v) -> Optional[str]:
 FIELD_PROMPT_MAP: Dict[str, Tuple[str, str, str, Any]] = {
     "payment_terms_supply_display": (
         "payment_terms_supply", "string",
-        "Payment terms for supply portion, including all milestone percentages and conditions (e.g. 80% on receipt and acceptance at site, 20% after completion incl. handing over documents and taking away buy-back batteries), only if literally stated in the text",
+        "Payment terms for supply portion, including all milestone percentages and conditions (e.g. X% on receipt and acceptance at site, Y% after completion incl. handing over documents and taking away buy-back items), only if literally stated in the text",
         _fmt_str,
     ),
     "payment_terms_installation_display": (
         "payment_terms_installation", "string",
-        "Payment terms for service / installation portion, including milestone percentage and condition (e.g. 100% after completion of installation and commissioning of all SV stations), only if literally stated in the text. Set 'Not Applicable' if no service/installation scope.",
+        "Payment terms for service / installation portion, including milestone percentage and condition (e.g. X% after completion of installation and commissioning), only if literally stated in the text. Set 'Not Applicable' if no service/installation scope.",
         _fmt_str,
     ),
     "ld_percentage_display": (
@@ -730,17 +737,17 @@ def _find_section_slice(
     return scoped, start_page, end_page
 
 
-def extract_scoped_context(full_text: str, target: str) -> str:
+def extract_scoped_context_with_pages(full_text: str, target: str) -> Tuple[str, List[int]]:
     """
-    Extracts scoped document sections relevant to specific ambiguous fields or categories
-    to keep token usage minimal and focus Claude on relevant clauses.
-    Anchors on real section headings, taking the LAST occurrence followed by substantial body text.
-    Returns empty string if section is not found (no 6000-char blind fallback).
+    Extracts scoped document sections relevant to specific ambiguous fields or categories,
+    returning `(scoped_text, pages_sent)`.
+    When primary heading-based matching finds nothing and `LLM_RETRIEVAL_FALLBACK_ENABLED=true`,
+    falls back to table-preserving keyword-window + BM25 retrieval.
     """
     if not full_text:
         logger.info("[SCOPED_CONTEXT] Target '%s': empty full_text provided (0 chars)", target)
         print(f"[SCOPED_CONTEXT] Category '{target}': not_found (0 chars)")
-        return ""
+        return "", []
 
     t_lower = target.lower()
     is_bec = (
@@ -872,12 +879,33 @@ def extract_scoped_context(full_text: str, target: str) -> str:
             end_page = 12
 
     if not scoped_text:
+        from app.services.retrieval_fallback import (
+            is_retrieval_fallback_enabled,
+            retrieve_keyword_bm25_windows,
+        )
+        if is_retrieval_fallback_enabled():
+            fb_text, fb_pages = retrieve_keyword_bm25_windows(
+                full_text, target, max_chars=SCOPED_CONTEXT_MAX_CHARS_BEC
+            )
+            if fb_text:
+                logger.info(
+                    "[SCOPED_CONTEXT][BM25_FALLBACK] Category '%s': recovered pages=%s (%d chars)",
+                    target, fb_pages, len(fb_text),
+                )
+                return fb_text, fb_pages
+
         logger.warning(
             "[SCOPED_CONTEXT] Category '%s': NO specific section matched! Returning empty context (not_found).",
             target
         )
         print(f"[SCOPED_CONTEXT] Category '{target}': not_found (0 chars)")
-        return ""
+        return "", []
+
+    pages_sent: List[int] = []
+    if isinstance(start_page, int) and isinstance(end_page, int) and end_page >= start_page:
+        pages_sent = list(range(start_page, end_page + 1))
+    elif isinstance(start_page, int):
+        pages_sent = [start_page]
 
     first_120 = scoped_text[:120].replace('\n', ' ')
     logger.info(
@@ -887,6 +915,12 @@ def extract_scoped_context(full_text: str, target: str) -> str:
     print(
         f"[SCOPED_CONTEXT] Category '{target}': Pages {start_page}-{end_page} ({len(scoped_text)} chars). First 120 chars: {first_120!r}"
     )
+    return scoped_text, pages_sent
+
+
+def extract_scoped_context(full_text: str, target: str) -> str:
+    """Backwards-compatible wrapper returning only the scoped text string."""
+    scoped_text, _ = extract_scoped_context_with_pages(full_text, target)
     return scoped_text
 
 
@@ -1035,67 +1069,112 @@ def _build_missing_fields_tool_schema(missing_fields: List[str]) -> Dict[str, An
 _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA: Optional[Dict[str, Any]] = None
 
 
+def _is_strict_tool_schema_enabled() -> bool:
+    """Flag-gated Anthropic structured tool schema strictness (default OFF)."""
+    return os.getenv("LLM_STRICT_TOOL_SCHEMA", "false").lower() == "true"
+
+
 def _build_static_full_missing_fields_tool_schema() -> Dict[str, Any]:
     """
-    STEP 4 caching fix: Anthropic's prompt cache is prefix-based -- tool
-    definitions are part of that prefix ahead of the system block, so any
-    per-call variation in the tool schema breaks the system block's cache
-    reuse too, even though the system text itself is byte-identical across
-    calls (verified empirically: a differing tool schema causes
-    cache_creation instead of cache_read on every subsequent call,
-    regardless of whether the tool itself carries its own cache_control).
-
-    Role 1 previously built a category-scoped tool schema per batch call
-    (_build_missing_fields_tool_schema(cat_fields)), which varies every
-    call and defeated caching entirely. This builds ONE static schema
-    covering every field in FIELD_PROMPT_MAP (all optional, no `required`
-    list) exactly once, reused byte-for-byte across every category batch
-    call in a tender run so the cached system+tools prefix can actually be
-    reused from the 2nd call onward.
-
-    Fields outside the current category batch are still excluded from the
-    result: resolve_missing_fields() already filters
-    `extracted_dict.items()` down to `display_key in cat_fields` before
-    using anything, and the per-call user prompt still explicitly names
-    only the current category's fields to extract -- this schema change
-    only affects which properties CAN appear in the tool call shape, not
-    which ones the caller actually uses.
+    Build the static Role 1 tool schema covering all fields in FIELD_PROMPT_MAP.
+    When LLM_STRICT_TOOL_SCHEMA=true, sets strict=True and additionalProperties=False.
     """
     global _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA
-    if _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA is not None:
-        return _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA
+    if _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA is None:
+        properties = {}
+        for display_key, entry in FIELD_PROMPT_MAP.items():
+            prompt_field, json_type, desc, _ = entry
+            if json_type == "integer":
+                val_schema: Dict[str, Any] = {"type": ["integer", "null"]}
+            elif json_type == "number":
+                val_schema = {"type": ["number", "null"]}
+            elif json_type == "boolean":
+                val_schema = {"type": ["boolean", "null"]}
+            else:
+                val_schema = {"type": ["string", "null"]}
 
-    properties = {}
-    for display_key, entry in FIELD_PROMPT_MAP.items():
-        prompt_field, json_type, desc, _ = entry
-        if json_type == "integer":
-            properties[prompt_field] = {"type": ["integer", "null"], "description": desc}
-        elif json_type == "number":
-            properties[prompt_field] = {"type": ["number", "null"], "description": desc}
-        elif json_type == "boolean":
-            properties[prompt_field] = {"type": ["boolean", "null"], "description": desc}
+            properties[prompt_field] = {
+                "description": desc,
+                "anyOf": [
+                    val_schema,
+                    {
+                        "type": "object",
+                        "properties": {
+                            "value": val_schema,
+                            "quote": {"type": ["string", "null"]},
+                            "page": {"type": ["integer", "null"]},
+                        },
+                        "required": ["value", "quote", "page"],
+                        "additionalProperties": False,
+                    },
+                ],
+            }
+
+        _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA = {
+            "name": "extract_missing_fields",
+            "description": (
+                "Records extracted tender field values with supporting {value, quote, page} evidence. "
+                "Only populate the fields explicitly named in the current request's 'Fields to extract' list."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": properties,
+                "required": [],
+            },
+        }
+
+    schema = dict(_STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA)
+    schema["input_schema"] = dict(_STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA["input_schema"])
+    if _is_strict_tool_schema_enabled():
+        props = schema["input_schema"].get("properties", {})
+        req = schema["input_schema"].get("required", [])
+        opt_count = len(props) - len(req)
+        union_count = sum(1 for v in props.values() if "anyOf" in v or isinstance(v.get("type"), list))
+        if opt_count <= 24 and union_count <= 16:
+            schema["strict"] = True
+            schema["input_schema"]["additionalProperties"] = False
         else:
-            properties[prompt_field] = {"type": ["string", "null"], "description": desc}
-
-    _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA = {
-        "name": "extract_missing_fields",
-        "description": (
-            "Records extracted tender field values. Only populate the fields explicitly "
-            "named in the current request's 'Fields to extract' list -- leave every other "
-            "property absent/null."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": properties,
-            "required": [],
-        },
-    }
-    return _STATIC_FULL_MISSING_FIELDS_TOOL_SCHEMA
+            logger.warning(
+                "[STRICT_SCHEMA] Skipping strict=True on Role 1 static schema (optional=%d > 24 or union=%d > 16)",
+                opt_count, union_count,
+            )
+    return schema
 
 
 def _build_ambiguity_tool_schema() -> Dict[str, Any]:
-    """Build a strict JSON schema for Role 2 ambiguity resolution tool use."""
-    return {
+    """Build a JSON schema for Role 2 ambiguity resolution tool use."""
+    item_schema: Dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "field_name": {
+                "type": "string",
+                "description": "The exact display key being reviewed, e.g. 'net_worth_type_display'",
+            },
+            "action": {
+                "type": "string",
+                "enum": ["confirm", "override"],
+                "description": "Whether to confirm the regex candidate or override it with a corrected value",
+            },
+            "resolved_value": {
+                "type": ["string", "number", "null"],
+                "description": "The final resolved display string (e.g. 'Not Applicable', '80%', '90 Days'). If confirmed, matches candidate.",
+            },
+            "reasoning": {
+                "type": "string",
+                "description": "A concise one-line rationale explaining why the candidate was confirmed or overridden.",
+            },
+            "quote": {
+                "type": ["string", "null"],
+                "description": "Exact supporting quote from the tender text.",
+            },
+            "page": {
+                "type": ["integer", "null"],
+                "description": "1-based page number where the quote appears.",
+            },
+        },
+        "required": ["field_name", "action", "resolved_value", "reasoning"],
+    }
+    schema: Dict[str, Any] = {
         "name": "resolve_ambiguous_fields",
         "description": "Reviews candidate extracted fields against tender clauses to either confirm or override each field.",
         "input_schema": {
@@ -1103,72 +1182,27 @@ def _build_ambiguity_tool_schema() -> Dict[str, Any]:
             "properties": {
                 "decisions": {
                     "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "field_name": {
-                                "type": "string",
-                                "description": "The exact display key being reviewed, e.g. 'net_worth_type_display'"
-                            },
-                            "action": {
-                                "type": "string",
-                                "enum": ["confirm", "override"],
-                                "description": "Whether to confirm the regex candidate or override it with a corrected value"
-                            },
-                            "resolved_value": {
-                                "type": ["string", "number", "null"],
-                                "description": "The final resolved display string (e.g. 'Not Applicable', '80%', '90 Days'). If confirmed, matches candidate."
-                            },
-                            "reasoning": {
-                                "type": "string",
-                                "description": "A concise one-line rationale explaining why the candidate was confirmed or overridden."
-                            }
-                        },
-                        "required": ["field_name", "action", "resolved_value", "reasoning"]
-                    }
+                    "items": item_schema,
                 }
             },
-            "required": ["decisions"]
-        }
+            "required": ["decisions"],
+        },
     }
+    if _is_strict_tool_schema_enabled():
+        schema["strict"] = True
+        schema["input_schema"]["additionalProperties"] = False
+        item_schema["additionalProperties"] = False
+    return schema
 
 
 def classify_anthropic_error(exc: Exception) -> Dict[str, Any]:
     """
-    Classifies exceptions from Anthropic API calls into canonical error_type and user-friendly message.
-    Ensures no secret key is ever exposed.
+    Classifies exceptions from Anthropic API calls into canonical error_type,
+    stable error code, and user-friendly message. Ensures no secret key is exposed.
     """
-    status_code = getattr(exc, "status_code", None)
-    err_str = str(exc)
-    err_lower = err_str.lower()
-    exc_cls = type(exc).__name__
-    cls_lower = exc_cls.lower()
+    from app.services.llm_gateway import classify_error
 
-    if status_code == 401 or "authentication" in cls_lower or "invalid x-api-key" in err_lower or "api key" in err_lower:
-        error_type = "auth_error"
-        msg = "Anthropic API key rejected (401 Unauthorized)"
-    elif status_code == 404 or "not_found" in err_lower or "model" in err_lower:
-        error_type = "model_not_found"
-        msg = "Anthropic model not found"
-    elif status_code == 429 or "rate_limit" in cls_lower or "rate limit" in err_lower:
-        error_type = "rate_limited"
-        msg = "Anthropic rate limit exceeded (429)"
-    elif status_code == 408 or "timeout" in cls_lower or "timeout" in err_lower:
-        error_type = "timeout"
-        msg = "Anthropic request timed out"
-    else:
-        error_type = "api_error"
-        msg = f"Anthropic call failed ({exc_cls}: {status_code or 'no status'})"
-
-    # Redact any key-like substrings
-    sanitized_detail = re.sub(r'sk-ant-[a-zA-Z0-9_\-]+', '[REDACTED]', err_str)[:250]
-    return {
-        "status": status_code,
-        "type": error_type,
-        "message": msg,
-        "detail": sanitized_detail,
-        "class": exc_cls,
-    }
+    return classify_error(exc).to_dict()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1216,9 +1250,11 @@ class LLMFieldResolver:
         self.start_time = time.time()
         self.enabled = os.getenv("LLM_FALLBACK_ENABLED", "true").lower() == "true"
 
-        import anthropic
         import threading
-        self.client = anthropic.Anthropic(api_key=self.api_key, timeout=self.timeout)
+        from app.services.llm_gateway import get_default_gateway
+
+        self.gateway = get_default_gateway()
+        self.client = self.gateway.build_client(api_key=self.api_key, timeout=self.timeout)
         self._usage_lock = threading.Lock()
         self.llm_status: str = "ok"
         self.failed_categories: List[str] = []
@@ -1330,28 +1366,33 @@ class LLMFieldResolver:
             raw_toks = in_tok + out_tok + cache_create + cache_read
             self.total_raw_processing_tokens += raw_toks
 
-            # Calculate cost based on role pricing constants
-            if effective_role == "role2":
-                in_rate = SONNET_5_INPUT_PRICE_PER_M
-                out_rate = SONNET_5_OUTPUT_PRICE_PER_M
-                cache_write_rate = SONNET_5_CACHE_WRITE_5M_PER_M
-                cache_read_rate = SONNET_5_CACHE_READ_PER_M
-                stage_key = "ambiguity_resolution"
-            else:
-                in_rate = HAIKU_45_INPUT_PRICE_PER_M
-                out_rate = HAIKU_45_OUTPUT_PRICE_PER_M
-                cache_write_rate = HAIKU_45_CACHE_WRITE_5M_PER_M
-                cache_read_rate = HAIKU_45_CACHE_READ_PER_M
-                stage_key = "missing_field_fallback"
+            from app.services.llm_efficiency import (
+                compute_llm_cost_usd,
+                compute_output_utilization,
+                get_model_pricing,
+            )
 
-            call_cost = (
-                (in_tok / 1_000_000 * in_rate)
-                + (out_tok / 1_000_000 * out_rate)
-                + (cache_create / 1_000_000 * cache_write_rate)
-                + (cache_read / 1_000_000 * cache_read_rate)
+            if effective_role == "role2":
+                active_model = self.role2_model
+                stage_key = "ambiguity_resolution"
+                role_max_tokens = ROLE_2_MAX_TOKENS
+            else:
+                active_model = self.role1_model
+                stage_key = "missing_field_fallback"
+                role_max_tokens = ROLE_1_MAX_TOKENS
+
+            pricing = get_model_pricing(active_model)
+            call_cost = compute_llm_cost_usd(
+                active_model,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                cache_creation_tokens=cache_create,
+                cache_read_tokens=cache_read,
             )
             self.total_cost_usd += call_cost
 
+            in_rate = pricing["input_per_m"]
+            cache_read_rate = pricing["cache_read_per_m"]
             cache_read_discount = cache_read_rate / in_rate if in_rate else 1.0
             self.total_budget_weighted_tokens += (
                 in_tok + out_tok + cache_create + (cache_read * cache_read_discount)
@@ -1367,6 +1408,8 @@ class LLMFieldResolver:
                 st["total_tokens"] += raw_toks
                 st["estimated_cost_usd"] = round(st["estimated_cost_usd"] + call_cost, 6)
                 st["calls_count"] += 1
+                st["max_tokens"] = role_max_tokens
+                st["last_output_utilization"] = compute_output_utilization(out_tok, role_max_tokens)
 
     def get_usage_summary(self) -> Dict[str, Any]:
         """Return cumulative token usage, cache metrics, and estimated cost."""
@@ -1404,6 +1447,9 @@ class LLMFieldResolver:
         atc_full_text: str,
         missing_fields: List[str],
         doc_type: Optional[str] = None,
+        *,
+        page_texts: Optional[Dict[Tuple[str, int], str]] = None,
+        require_evidence: bool = False,
     ) -> Dict[str, Any]:
         """
         Role 1: Extracts missing fields using schema-constrained tool use on Claude Haiku 4.5.
@@ -1491,131 +1537,109 @@ class LLMFieldResolver:
                 f"Scoped Tender Clauses:\n--- START OF RELEVANT CLAUSES ---\n{scoped_text}\n--- END OF RELEVANT CLAUSES ---"
             )
 
-            max_retries = 3
-            backoff_base = 0.5
-
-            for retry_count in range(max_retries):
-                if abort_event.is_set():
-                    cat_out["status"] = "aborted"
-                    return cat_out
-                max_tokens_to_use = ROLE_1_MAX_TOKENS
-                try:
-                    for attempt in range(2):
-                        with stage_timer(f"llm_role1:{cat}"):
-                            response = call_anthropic_with_replay(
-                                self.client.messages.create,
-                                model=self.role1_model,
-                                max_tokens=max_tokens_to_use,
-                                system=system_blocks,
-                                messages=[{"role": "user", "content": user_prompt}],
-                                tools=[tool_spec],
-                                tool_choice={"type": "tool", "name": "extract_missing_fields"},
-                            )
-
-                        if hasattr(response, "usage") and response.usage:
-                            self.record_usage(response.usage, role="role1")
-                            logger.info(
-                                "[LLM_FALLBACK][Role 1] Category '%s' token usage: %d in / %d out (Est. total cost: $%.5f USD)",
-                                cat, response.usage.input_tokens, response.usage.output_tokens, self.total_cost_usd
-                            )
-
-                        stop_reason = getattr(response, "stop_reason", None)
-                        if stop_reason == "max_tokens" and attempt == 0:
-                            with self._usage_lock:
-                                self.role1_retries += 1
-                            max_tokens_to_use = ROLE_1_MAX_TOKENS_RETRY
-                            logger.warning(
-                                "[LLM_FALLBACK][Role 1] Output truncated (stop_reason='max_tokens') for category '%s'! Retrying once with max_tokens=%d...",
-                                cat, max_tokens_to_use
-                            )
-                            continue
-
-                        extracted_dict: Dict[str, Any] = {}
-                        for block in response.content:
-                            if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "extract_missing_fields":
-                                extracted_dict = getattr(block, "input", {}) or {}
-                                break
-
-                        cat_out["extracted_dict"] = extracted_dict
-                        for prompt_field, raw_val in extracted_dict.items():
-                            if raw_val is None:
-                                continue
-                            display_key = prompt_to_display.get(prompt_field)
-                            if not display_key or display_key not in cat_fields:
-                                continue
-
-                            formatter = FIELD_PROMPT_MAP[display_key][3]
-                            formatted_val = formatter(raw_val) if callable(formatter) else str(raw_val)
-
-                            if formatted_val is not None and str(formatted_val).strip():
-                                cat_out["fields"][display_key] = {
-                                    "value": formatted_val,
-                                    "raw_value": raw_val,
-                                    "confidence": 0.85,
-                                    "source": "llm",
-                                }
-                                _save_memory(display_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
-
-                        cat_out["ok"] = True
-                        break
-                    break
-                except Exception as exc:
-                    status_code = getattr(exc, "status_code", None)
-                    err_info = classify_anthropic_error(exc)
-                    cat_out["error"] = err_info
-                    cat_out["status"] = err_info["type"]
-
-                    if self._is_non_retryable_error(exc):
-                        logger.error(
-                            "[LLM_FALLBACK][Role 1] Non-retryable error for category '%s': type=%s, status=%s, msg=%s. Stopping all LLM calls.",
-                            cat, err_info["type"], status_code, err_info["message"]
-                        )
-                        abort_event.set()
+            max_tokens_to_use = ROLE_1_MAX_TOKENS
+            try:
+                for attempt in range(2):
+                    if abort_event.is_set():
+                        cat_out["status"] = "aborted"
                         return cat_out
-                    elif self._is_retryable_error(exc):
-                        if self.is_time_budget_exceeded():
-                            logger.error(
-                                "[LLM_FALLBACK][Role 1] Global LLM time budget (%.1fs) exceeded during retry for category '%s'. Giving up.",
-                                self.time_budget_sec, cat
-                            )
-                            cat_out["status"] = "timeout"
-                            cat_out["error"] = {"class": "TimeoutError", "status": 408, "type": "timeout", "message": "Global time budget exceeded during retry", "detail": "Global time budget exceeded"}
-                            abort_event.set()
-                            return cat_out
 
-                        if retry_count < max_retries - 1:
-                            sleep_sec = backoff_base * (2 ** retry_count)
-                            remaining = self.remaining_time_budget()
-                            if sleep_sec > remaining:
-                                logger.warning(
-                                    "[LLM_FALLBACK][Role 1] Backoff sleep (%.2fs) exceeds remaining budget (%.2fs) for category '%s'. Aborting retries.",
-                                    sleep_sec, remaining, cat
-                                )
-                                cat_out["status"] = "timeout"
-                                cat_out["error"] = {"class": "TimeoutError", "status": 408, "type": "timeout", "message": "Global time budget exceeded", "detail": "Global time budget exceeded"}
-                                abort_event.set()
-                                return cat_out
+                    response = self.gateway.call_messages(
+                        role="role1",
+                        client=self.client,
+                        max_retries=3,
+                        backoff_base=0.5,
+                        time_budget_remaining_fn=self.remaining_time_budget,
+                        abort_event=abort_event,
+                        stage_name=f"llm_role1:{cat}",
+                        model=self.role1_model,
+                        max_tokens=max_tokens_to_use,
+                        system=system_blocks,
+                        messages=[{"role": "user", "content": user_prompt}],
+                        tools=[tool_spec],
+                        tool_choice={"type": "tool", "name": "extract_missing_fields"},
+                    )
 
-                            logger.warning(
-                                "[LLM_FALLBACK][Role 1] Retryable error for category '%s' (attempt %d/%d): type=%s, status=%s. Backing off for %.2fs...",
-                                cat, retry_count + 1, max_retries, err_info["type"], status_code, sleep_sec
-                            )
-                            time.sleep(sleep_sec)
+                    if hasattr(response, "usage") and response.usage:
+                        self.record_usage(response.usage, role="role1")
+                        logger.info(
+                            "[LLM_FALLBACK][Role 1] Category '%s' token usage: %d in / %d out (Est. total cost: $%.5f USD)",
+                            cat, response.usage.input_tokens, response.usage.output_tokens, self.total_cost_usd
+                        )
+
+                    stop_reason = getattr(response, "stop_reason", None)
+                    if stop_reason == "max_tokens" and attempt == 0:
+                        with self._usage_lock:
+                            self.role1_retries += 1
+                        max_tokens_to_use = ROLE_1_MAX_TOKENS_RETRY
+                        logger.warning(
+                            "[LLM_FALLBACK][Role 1] Output truncated (stop_reason='max_tokens') for category '%s'! Retrying once with max_tokens=%d...",
+                            cat, max_tokens_to_use
+                        )
+                        continue
+
+                    extracted_dict: Dict[str, Any] = {}
+                    tool_input: Any = None
+                    for block in response.content:
+                        if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "extract_missing_fields":
+                            tool_input = getattr(block, "input", None)
+                            extracted_dict = tool_input or {}
+                            break
+
+                    if is_strict_output_checks_enabled():
+                        problem = output_problem(response, tool_input)
+                        if problem:
+                            cat_out["output_error"] = problem
+                            extracted_dict = {}
+
+                    cat_out["extracted_dict"] = extracted_dict
+                    for prompt_field, raw_entry in extracted_dict.items():
+                        if raw_entry is None:
                             continue
+                        display_key = prompt_to_display.get(prompt_field)
+                        if not display_key or display_key not in cat_fields:
+                            continue
+
+                        if isinstance(raw_entry, dict) and "value" in raw_entry:
+                            raw_val = raw_entry.get("value")
+                            quote = raw_entry.get("quote")
+                            page = raw_entry.get("page")
                         else:
-                            logger.error(
-                                "[LLM_FALLBACK][Role 1] Retries exhausted for category '%s' after %d attempts: type=%s, status=%s. Giving up.",
-                                cat, max_retries, err_info["type"], status_code
-                            )
-                            abort_event.set()
-                            return cat_out
-                    else:
-                        logger.error(
-                            "[LLM_FALLBACK][Role 1] Unexpected error for category '%s': type=%s, status=%s, msg=%s. Stopping.",
-                            cat, err_info["type"], status_code, err_info["message"]
-                        )
-                        abort_event.set()
-                        return cat_out
+                            raw_val = raw_entry
+                            quote = None
+                            page = None
+
+                        if raw_val is None:
+                            continue
+
+                        # A nested object is never a field value; formatting it would
+                        # turn it into text such as "{...}%".
+                        if isinstance(raw_val, dict) and is_strict_output_checks_enabled():
+                            cat_out["output_error"] = ErrorCode.MALFORMED_OUTPUT
+                            continue
+
+                        cat_out["fields"][display_key] = {
+                            "value": raw_val,
+                            "raw_value": raw_val,
+                            "quote": quote,
+                            "page": page,
+                            "confidence": 0.85,
+                            "source": "llm",
+                            "scoped_text": scoped_text,
+                        }
+
+                    cat_out["ok"] = True
+                    break
+            except Exception as exc:
+                err_info = classify_anthropic_error(exc)
+                cat_out["error"] = err_info
+                cat_out["status"] = err_info["type"]
+                logger.error(
+                    "[LLM_FALLBACK][Role 1] Category '%s' failed via gateway: code=%s type=%s status=%s msg=%s",
+                    cat, err_info.get("code"), err_info["type"], err_info.get("status"), err_info["message"]
+                )
+                abort_event.set()
+                return cat_out
 
             return cat_out
 
@@ -1635,6 +1659,13 @@ class LLMFieldResolver:
                 results["_failed_categories"] = list(self.failed_categories)
                 return False
 
+            if cat_out.get("output_error"):
+                # Recorded as a code only: llm_status is deliberately left unchanged.
+                self.last_error = output_error(cat_out["output_error"])
+                results["_last_error"] = self.last_error
+                if cat not in self.failed_categories:
+                    self.failed_categories.append(cat)
+
             results[f"_raw_tool_call_{cat}"] = cat_out["extracted_dict"]
             results[f"_scoped_text_{cat}"] = cat_out["scoped_text"]
             for disp_key, val_obj in cat_out["fields"].items():
@@ -1642,6 +1673,7 @@ class LLMFieldResolver:
             return True
 
         ready_categories: List[Tuple[str, List[str], str]] = []
+        pages_by_cat: Dict[str, List[int]] = {}
         for cat in sorted_categories:
             cat_fields = category_batches[cat]
             if self.llm_status == "llm_unavailable":
@@ -1684,7 +1716,7 @@ class LLMFieldResolver:
                 results["_failed_categories"] = list(self.failed_categories)
                 return results
 
-            scoped_text = extract_scoped_context(atc_full_text, cat)
+            scoped_text, cat_pages = extract_scoped_context_with_pages(atc_full_text, cat)
             if not scoped_text or not scoped_text.strip():
                 logger.warning(
                     "[SCOPED_CONTEXT][Role 1] Category '%s' section not found; marking 'not_found' without calling LLM.", cat
@@ -1694,13 +1726,25 @@ class LLMFieldResolver:
                 results[f"_status_{cat}"] = "not_found"
                 continue
 
+            pages_by_cat[cat] = cat_pages
             logger.info(
-                "[SCOPED_CONTEXT][Role 1] Category '%s' (%d fields: %s): Scoped %d chars from %d full doc chars",
-                cat, len(cat_fields), cat_fields, len(scoped_text), len(atc_full_text)
+                "[SCOPED_CONTEXT][Role 1] Category '%s' (%d fields: %s): Scoped %d chars from %d full doc chars (pages=%s)",
+                cat, len(cat_fields), cat_fields, len(scoped_text), len(atc_full_text), cat_pages,
             )
             ready_categories.append((cat, cat_fields, scoped_text))
 
+        if pages_by_cat:
+            results["_pages_sent"] = pages_by_cat
+
         if ready_categories:
+            from app.services.llm_efficiency import check_cache_prefix_floor
+
+            check_cache_prefix_floor(
+                role="role1",
+                model=self.role1_model,
+                tools=[tool_spec],
+                system=[{"type": "text", "text": static_system_text, "cache_control": {"type": "ephemeral"}}],
+            )
             # Wave 1: Run the highest-priority ready category first to warm the Anthropic prompt cache
             # and fail fast on non-retryable auth/quota errors without firing duplicate calls.
             first_cat, first_fields, first_scoped = ready_categories[0]
@@ -1741,7 +1785,8 @@ class LLMFieldResolver:
                         return results
                     eligible_wave2.append((cat, cat_fields, scoped_text))
 
-                max_llm_workers = max(1, int(os.getenv("VOLKSAI_LLM_CONCURRENCY", "4")))
+                parallel_enabled = os.getenv("LLM_PARALLEL_CATEGORIES", "false").lower() == "true"
+                max_llm_workers = max(1, int(os.getenv("VOLKSAI_LLM_CONCURRENCY", "4"))) if parallel_enabled else 1
                 if len(eligible_wave2) == 1 or max_llm_workers == 1:
                     for cat, cat_fields, scoped_text in eligible_wave2:
                         if self.total_budget_weighted_tokens >= LLM_TOKEN_BUDGET_PER_TENDER:
@@ -1784,9 +1829,164 @@ class LLMFieldResolver:
         if self.failed_categories:
             results["_failed_categories"] = list(self.failed_categories)
 
+        # ─── Workstream C: Two-Step Evidence Verification + Single Batched Repair ───
+        from app.services.evidence_verifier import (
+            build_verification_summary,
+            parse_page_tagged_dict,
+            verify_quote_and_value,
+        )
+
+        parsed_pages = page_texts if page_texts is not None else parse_page_tagged_dict(atc_full_text)
+        evidences: Dict[str, Dict[str, Any]] = {}
+        failed_for_repair: List[Tuple[str, Dict[str, Any], Dict[str, Any]]] = []
+
+        candidate_keys = [k for k in list(results.keys()) if not k.startswith("_") and isinstance(results[k], dict)]
+        for disp_key in candidate_keys:
+            item = results[disp_key]
+            raw_val = item.get("raw_value")
+            quote = item.get("quote")
+            page = item.get("page")
+
+            if require_evidence or quote is not None:
+                ev = verify_quote_and_value(
+                    value=raw_val,
+                    quote=quote,
+                    page=page,
+                    page_texts=parsed_pages,
+                    field_name=disp_key,
+                    repaired=False,
+                )
+                if ev.get("verified"):
+                    formatter = FIELD_PROMPT_MAP[disp_key][3]
+                    norm_or_raw = ev.get("value") if ev.get("value") is not None else raw_val
+                    formatted_val = formatter(norm_or_raw) if callable(formatter) else str(norm_or_raw)
+                    if formatted_val is not None and str(formatted_val).strip():
+                        item["value"] = formatted_val
+                        evidences[disp_key] = ev
+                        _save_memory(disp_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
+                    else:
+                        results.pop(disp_key, None)
+                else:
+                    failed_for_repair.append((disp_key, item, ev))
+            else:
+                formatter = FIELD_PROMPT_MAP[disp_key][3]
+                formatted_val = formatter(raw_val) if callable(formatter) else str(raw_val)
+                if formatted_val is not None and str(formatted_val).strip():
+                    item["value"] = formatted_val
+                    _save_memory(disp_key, str(raw_val), formatted_val, detected_type, confidence=0.85)
+                else:
+                    results.pop(disp_key, None)
+
+        REPAIR_MIN_BUDGET_SEC = 5.0
+        if failed_for_repair:
+            if self.remaining_time_budget() >= REPAIR_MIN_BUDGET_SEC and self.llm_status == "ok":
+                repair_lines = []
+                repair_snippets = []
+                seen_snippets: Set[str] = set()
+                for disp_key, item, ev in failed_for_repair:
+                    prompt_f, _, desc, _ = FIELD_PROMPT_MAP[disp_key]
+                    repair_lines.append(
+                        f"- `{prompt_f}` ({disp_key}): previous attempt failed ({ev.get('reason')}). {desc}"
+                    )
+                    st = item.get("scoped_text") or ""
+                    if st and st not in seen_snippets:
+                        seen_snippets.add(st)
+                        repair_snippets.append(st)
+
+                repair_prompt = (
+                    "REPAIR PASS: The following extracted fields failed quote/value verification.\n"
+                    "Re-extract ONLY these fields returning exact `{value, quote, page}` where `quote` is a verbatim "
+                    "substring of the tender text containing the value, or return `null` if not literally present.\n\n"
+                    "Failed fields:\n" + "\n".join(repair_lines) + "\n\n"
+                    "Scoped Tender Clauses:\n--- START OF RELEVANT CLAUSES ---\n"
+                    + "\n\n".join(repair_snippets)[:SCOPED_CONTEXT_MAX_CHARS_BEC]
+                    + "\n--- END OF RELEVANT CLAUSES ---"
+                )
+                try:
+                    repair_timeout = min(self.timeout, max(1.0, self.remaining_time_budget()))
+                    repair_resp = self.gateway.call_messages(
+                        role="role1",
+                        client=self.client,
+                        timeout=repair_timeout,
+                        max_retries=1,
+                        time_budget_remaining_fn=self.remaining_time_budget,
+                        stage_name="llm_role1:repair",
+                        model=self.role1_model,
+                        max_tokens=ROLE_1_MAX_TOKENS,
+                        system=[{"type": "text", "text": static_system_text, "cache_control": {"type": "ephemeral"}}],
+                        messages=[{"role": "user", "content": repair_prompt}],
+                        tools=[tool_spec],
+                        tool_choice={"type": "tool", "name": "extract_missing_fields"},
+                    )
+                    if hasattr(repair_resp, "usage") and repair_resp.usage:
+                        self.record_usage(repair_resp.usage, role="role1")
+
+                    repaired_dict: Dict[str, Any] = {}
+                    for block in getattr(repair_resp, "content", []) or []:
+                        if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "extract_missing_fields":
+                            repaired_dict = getattr(block, "input", {}) or {}
+                            break
+
+                    for disp_key, item, orig_ev in failed_for_repair:
+                        prompt_f = FIELD_PROMPT_MAP[disp_key][0]
+                        rep_entry = repaired_dict.get(prompt_f)
+                        if isinstance(rep_entry, dict) and "value" in rep_entry:
+                            r_val = rep_entry.get("value")
+                            r_quote = rep_entry.get("quote")
+                            r_page = rep_entry.get("page")
+                        else:
+                            r_val = rep_entry
+                            r_quote = None
+                            r_page = None
+
+                        if r_val is None:
+                            results.pop(disp_key, None)
+                            evidences[disp_key] = orig_ev
+                            continue
+
+                        ev2 = verify_quote_and_value(
+                            value=r_val,
+                            quote=r_quote,
+                            page=r_page,
+                            page_texts=parsed_pages,
+                            field_name=disp_key,
+                            repaired=True,
+                        )
+                        if ev2.get("verified"):
+                            formatter = FIELD_PROMPT_MAP[disp_key][3]
+                            norm_or_raw = ev2.get("value") if ev2.get("value") is not None else r_val
+                            formatted_val = formatter(norm_or_raw) if callable(formatter) else str(norm_or_raw)
+                            if formatted_val is not None and str(formatted_val).strip():
+                                item["value"] = formatted_val
+                                item["raw_value"] = r_val
+                                item["quote"] = ev2.get("quote")
+                                item["page"] = ev2.get("page")
+                                evidences[disp_key] = ev2
+                                _save_memory(disp_key, str(r_val), formatted_val, detected_type, confidence=0.85)
+                                continue
+                        results.pop(disp_key, None)
+                        evidences[disp_key] = ev2
+                except Exception as rep_exc:
+                    logger.warning("[LLM_REPAIR][Role 1] Repair call failed; nulling failed fields: %s", rep_exc)
+                    for disp_key, _, orig_ev in failed_for_repair:
+                        results.pop(disp_key, None)
+                        evidences[disp_key] = orig_ev
+            else:
+                logger.info(
+                    "[LLM_REPAIR][Role 1] Skipping repair for %d field(s) (remaining_budget=%.2fs)",
+                    len(failed_for_repair), self.remaining_time_budget(),
+                )
+                for disp_key, _, orig_ev in failed_for_repair:
+                    results.pop(disp_key, None)
+                    evidences[disp_key] = orig_ev
+
+        if evidences:
+            results["_evidence"] = evidences
+            results["_verification_summary"] = build_verification_summary(evidences)
+
         st1 = self.stages_usage.get("missing_field_fallback", {})
         logger.info(
-            "[LLM_SUMMARY] role=role1 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d cost_usd=%.6f status=%s",
+            "[LLM_SUMMARY] role=role1 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d est_cost_usd=%.6f status=%s",
             self.role1_model,
             st1.get("calls_count", 0),
             st1.get("input_tokens", 0),
@@ -1807,13 +2007,20 @@ class LLMFieldResolver:
         full_text: str,
         candidates: Dict[str, Any],
         doc_type: Optional[str] = None,
+        *,
+        page_texts: Optional[Dict[Tuple[str, int], str]] = None,
+        require_evidence: bool = False,
     ) -> Dict[str, Dict[str, Any]]:
         """
         Role 2: Re-evaluates ambiguity-prone fields against scoped document clauses using Claude Sonnet 5.
         Either confirms the regex candidate or overrides it with a corrected value and reasoning.
         Enforces ROLE_2_MAX_TOKENS (800) and prompt caching.
         """
-        if not self.enabled or self.llm_status == "llm_unavailable" or self.is_time_budget_exceeded():
+        if (
+            not self.enabled
+            or self.llm_status in ("llm_unavailable", "auth_error", "permission_denied", "circuit_open", "not_configured")
+            or self.is_time_budget_exceeded()
+        ):
             if self.is_time_budget_exceeded():
                 self.llm_status = "llm_unavailable"
                 if "ambiguity_resolution" not in self.failed_categories:
@@ -1831,10 +2038,12 @@ class LLMFieldResolver:
 
         # Build scoped context for all requested fields
         scoped_contexts = []
+        r2_pages_sent: Set[int] = set()
         for f in fields_to_check:
-            ctx = extract_scoped_context(full_text, f)
+            ctx, f_pages = extract_scoped_context_with_pages(full_text, f)
             if ctx:
                 scoped_contexts.append(f"### Scoped Context for `{f}`:\n{ctx}")
+                r2_pages_sent.update(f_pages)
 
         combined_scoped_text = "\n\n".join(scoped_contexts)
         if not combined_scoped_text.strip():
@@ -1883,18 +2092,37 @@ class LLMFieldResolver:
             f"{combined_scoped_text}\n--- END OF RELEVANT CLAUSES ---"
         )
 
+        from app.services.llm_efficiency import check_cache_prefix_floor
+
+        check_cache_prefix_floor(
+            role="role2",
+            model=self.role2_model,
+            tools=[tool_spec],
+            system=system_blocks,
+        )
+
+        r2_extra_kwargs: Dict[str, Any] = {}
+        if os.getenv("LLM_ROLE2_THINKING_BETWEEN_TOOLS", "false").lower() == "true":
+            effort = os.getenv("LLM_ROLE2_THINKING_EFFORT", "low").strip().lower()
+            if effort not in ("low", "medium", "high"):
+                effort = "low"
+            r2_extra_kwargs["thinking"] = {"type": "between_tools"}
+            r2_extra_kwargs["output_config"] = {"effort": effort}
+
         try:
-            from app.core.timing import stage_timer, call_anthropic_with_replay
-            with stage_timer("llm_role2:ambiguity_resolution"):
-                response = call_anthropic_with_replay(
-                    self.client.messages.create,
-                    model=self.role2_model,
-                    max_tokens=ROLE_2_MAX_TOKENS,
-                    system=system_blocks,
-                    messages=[{"role": "user", "content": user_prompt}],
-                    tools=[tool_spec],
-                    tool_choice={"type": "auto"},
-                )
+            response = self.gateway.call_messages(
+                role="role2",
+                client=self.client,
+                time_budget_remaining_fn=self.remaining_time_budget,
+                stage_name="llm_role2:ambiguity_resolution",
+                model=self.role2_model,
+                max_tokens=ROLE_2_MAX_TOKENS,
+                system=system_blocks,
+                messages=[{"role": "user", "content": user_prompt}],
+                tools=[tool_spec],
+                tool_choice={"type": "auto"},
+                **r2_extra_kwargs,
+            )
 
             if hasattr(response, "usage") and response.usage:
                 self.record_usage(response.usage, role="role2")
@@ -1905,14 +2133,28 @@ class LLMFieldResolver:
 
             decisions_list: List[Dict[str, Any]] = []
             raw_role2_tool_call: Dict[str, Any] = {}
+            tool_input: Any = None
             for block in response.content:
                 if getattr(block, "type", "") == "tool_use" and getattr(block, "name", "") == "resolve_ambiguous_fields":
-                    input_data = getattr(block, "input", {}) or {}
+                    tool_input = getattr(block, "input", None)
+                    input_data = tool_input or {}
                     raw_role2_tool_call = input_data
                     decisions_list = input_data.get("decisions", [])
                     break
 
+            if is_strict_output_checks_enabled():
+                problem = output_problem(response, tool_input)
+                if not problem and not isinstance(tool_input.get("decisions"), list):
+                    problem = ErrorCode.MALFORMED_OUTPUT
+                if problem:
+                    self.last_error = output_error(problem)
+                    if "ambiguity_resolution" not in self.failed_categories:
+                        self.failed_categories.append("ambiguity_resolution")
+                    return {"_last_error": self.last_error}
+
             results: Dict[str, Dict[str, Any]] = {}
+            if r2_pages_sent:
+                results["_pages_sent"] = sorted(r2_pages_sent)
             if raw_role2_tool_call:
                 results["_raw_tool_call_role2"] = raw_role2_tool_call
             for d in decisions_list:
@@ -1922,16 +2164,56 @@ class LLMFieldResolver:
                 action = d.get("action", "confirm")
                 resolved_val = d.get("resolved_value")
                 reasoning = d.get("reasoning", "")
+                quote = d.get("quote")
+                page = d.get("page")
 
                 results[f_name] = {
                     "action": action,
                     "resolved_value": resolved_val,
                     "reasoning": reasoning,
+                    "quote": quote,
+                    "page": page,
                 }
+
+            if require_evidence or any(
+                isinstance(v, dict) and v.get("quote") is not None
+                for k, v in results.items() if not k.startswith("_")
+            ):
+                from app.services.evidence_verifier import (
+                    build_verification_summary,
+                    parse_page_tagged_dict,
+                    verify_quote_and_value,
+                )
+
+                parsed_pages = page_texts if page_texts is not None else parse_page_tagged_dict(full_text)
+                r2_evidences: Dict[str, Dict[str, Any]] = {}
+                for k, dec in list(results.items()):
+                    if k.startswith("_") or not isinstance(dec, dict):
+                        continue
+                    r_val = dec.get("resolved_value")
+                    if r_val is None:
+                        continue
+                    if require_evidence or dec.get("quote") is not None:
+                        ev = verify_quote_and_value(
+                            value=r_val,
+                            quote=dec.get("quote"),
+                            page=dec.get("page"),
+                            page_texts=parsed_pages,
+                            field_name=k,
+                            repaired=False,
+                        )
+                        r2_evidences[k] = ev
+                        if not ev.get("verified"):
+                            dec["resolved_value"] = None
+                            dec["action"] = "override"
+                            dec["reasoning"] = f"{dec.get('reasoning', '')} [Unverified: {ev.get('reason')}]".strip()
+                if r2_evidences:
+                    results["_evidence"] = r2_evidences
+                    results["_verification_summary"] = build_verification_summary(r2_evidences)
 
             st2 = self.stages_usage.get("ambiguity_resolution", {})
             logger.info(
-                "[LLM_SUMMARY] role=role2 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d cost_usd=%.6f status=%s",
+                "[LLM_SUMMARY] role=role2 model=%s calls=%d input_tokens=%d output_tokens=%d cache_creation_tokens=%d cache_read_tokens=%d est_cost_usd=%.6f status=%s",
                 self.role2_model,
                 st2.get("calls_count", 0),
                 st2.get("input_tokens", 0),

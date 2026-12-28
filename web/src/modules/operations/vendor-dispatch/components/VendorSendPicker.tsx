@@ -14,6 +14,8 @@ interface VendorSendPickerProps {
     numberOptions: Array<string | null | undefined>;
     /** Document name used in the question, e.g. "Purchase Order" or "Work Order". */
     docLabel?: string;
+    /** Recipient noun used in the question, e.g. "vendor" or "customer". */
+    partyLabel?: string;
     /** Entries chosen by the Team Leader: always checked and cannot be removed. */
     lockedEmails?: string[];
     lockedNumbers?: string[];
@@ -102,6 +104,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
     emailOptions,
     numberOptions,
     docLabel = "PO",
+    partyLabel = "vendor",
     lockedEmails = [],
     lockedNumbers = [],
     disabled = false,
@@ -169,7 +172,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
         <div className="space-y-3">
             {showToggle && (
                 <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Send {docLabel} copy to vendor?</Label>
+                    <Label className="text-xs font-medium">Send {docLabel} copy to {partyLabel}?</Label>
                     <div className="grid grid-cols-2 gap-2">
                         <Button
                             type="button"
@@ -211,7 +214,7 @@ export const VendorSendPicker: React.FC<VendorSendPickerProps> = ({
                         input={emailInput}
                         onInputChange={setEmailInput}
                         onAdd={addEmail}
-                        placeholder="vendor@example.com"
+                        placeholder={partyLabel === "customer" ? "customer@example.com" : "vendor@example.com"}
                         inputType="email"
                         disabled={disabled}
                     />
