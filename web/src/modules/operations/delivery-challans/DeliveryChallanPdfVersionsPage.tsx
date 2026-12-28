@@ -22,10 +22,10 @@ interface VersionEntry {
 
 const parseDateFromLabel = (label: string): Date => {
     if (label === "v-original") return new Date(0);
-    const match = label.match(/^v-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})$/);
+    const match = label.match(/^v-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(?:-(\d{3}))?(?:-[0-9a-f-]+)?$/i);
     if (match) {
-        const [, y, m, d, h, min, s] = match.map(Number);
-        return new Date(y, m - 1, d, h, min, s);
+        const [, y, m, d, h, min, s, ms] = match;
+        return new Date(Number(y), Number(m) - 1, Number(d), Number(h), Number(min), Number(s), Number(ms ?? 0));
     }
     return new Date(0);
 };
@@ -43,14 +43,14 @@ const formatVersionDate = (label: string): string => {
 };
 
 const DeliveryChallanPdfVersionsPage: React.FC = () => {
-    const { siId } = useParams<{ siId: string }>();
+    const { dcId } = useParams<{ dcId: string }>();
     const navigate = useNavigate();
     const location = useLocation();
     const { user } = useAuth();
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [previewLabel, setPreviewLabel] = useState<string | null>(null);
 
-    const invoiceId = Number(siId);
+    const invoiceId = Number(dcId);
     const canRetryPdf = user?.id === 13;
 
     const { data: si } = useDeliveryChallan(invoiceId || null);
@@ -62,7 +62,7 @@ const DeliveryChallanPdfVersionsPage: React.FC = () => {
         if (!versionsData) return [];
         return Object.entries(versionsData)
             .map(([label, v]) => ({ label, ...v }))
-            .sort((a, b) => parseDateFromLabel(b.label).getTime() - parseDateFromLabel(a.label).getTime());
+            .sort((a, b) => b.label.localeCompare(a.label));
     }, [versionsData]);
 
     const versionPdfUrl = useCallback(
@@ -111,15 +111,15 @@ const DeliveryChallanPdfVersionsPage: React.FC = () => {
             const result = await retryPdfMutation.mutateAsync(invoiceId);
             toast.success(
                 result.status === "generated"
-                    ? "Invoice PDF generated."
-                    : "The latest invoice PDF is already current.",
+                    ? "Delivery challan PDF generated."
+                    : "The latest delivery challan PDF is already current.",
             );
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to generate invoice PDF");
+            toast.error(err instanceof Error ? err.message : "Failed to generate delivery challan PDF");
         }
     };
 
-    const invoiceNumber = si?.invoiceNumber ?? `SI #${siId}`;
+    const invoiceNumber = si?.invoiceNumber ?? `DC #${dcId}`;
 
     const handleBack = () => {
         if (location.key === "default") {
@@ -198,6 +198,7 @@ const DeliveryChallanPdfVersionsPage: React.FC = () => {
                                                     window.open(versionPdfUrl(entry.label), "_blank");
                                                 }}
                                                 className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                                aria-label={`Download PDF version ${entry.label}`}
                                             >
                                                 <Download className="h-3.5 w-3.5" />
                                             </button>
@@ -209,6 +210,7 @@ const DeliveryChallanPdfVersionsPage: React.FC = () => {
                                                         handleDelete(entry.label);
                                                     }}
                                                     className="rounded-md p-1 text-destructive/60 hover:bg-accent hover:text-destructive"
+                                                    aria-label={`Delete PDF version ${entry.label}`}
                                                 >
                                                     <Trash2 className="h-3.5 w-3.5" />
                                                 </button>

@@ -84,18 +84,15 @@ export type DeliveryChallanStatus =
     | "changes_requested"
     | "accounts_pending"
     | "draft"
-    | "e_invoiced"
+    | "created"
     | "cancelled"
-    | "credit_note"
-    | "payment_received"
-    | "completed"
     | "rejected";
 
 export type DeliveryChallanTab =
     | "tlPending"
     | "accountsPending"
     | "draft"
-    | "e_invoiced"
+    | "created"
     | "rejected"
     | "cancelled";
 
@@ -103,7 +100,7 @@ export interface DeliveryChallanTabCounts {
     tlPending: number;
     accountsPending: number;
     draft: number;
-    e_invoiced: number;
+    created: number;
     rejected: number;
     cancelled: number;
 }

@@ -70,7 +70,7 @@ export const createDeliveryChallanSchema = z.object({
                 qty: z.number().positive("Qty must be greater than 0"),
                 rate: z.number().min(0, "Rate is required"),
                 discountPercent: z.number().min(0).max(100).optional().default(0),
-                gstRate: z.number().default(18),
+                gstRate: z.number().nonnegative("GST rate cannot be negative").default(18),
                 unit: z.string().optional(),
                 hsnSac: z.string().optional(),
             })

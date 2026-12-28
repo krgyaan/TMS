@@ -113,6 +113,20 @@
       "when": 1798450098912,
       "tag": "0178_brown_supreme_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1798451000000,
+      "tag": "0178_delivery_challan_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1798452000000,
+      "tag": "0227_delivery_challan_hardening",
+      "breakpoints": true
     }
   ]
 }

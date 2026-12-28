@@ -7,6 +7,7 @@ function selectChain(rows: any[]) {
         from: jest.fn(() => chain),
         where: jest.fn(() => chain),
         limit: jest.fn(() => Promise.resolve(rows)),
+        for: jest.fn(() => Promise.resolve(rows)),
         then: (resolve: (value: any[]) => any, reject?: (reason: any) => any) => Promise.resolve(rows).then(resolve, reject),
     };
     return chain;
@@ -17,7 +18,7 @@ function buildService(selectResponses: any[][], updatedRow: any) {
     const updates: any[] = [];
 
     const db: any = {
-        select: jest.fn(() => selectChain(selectResponses[selectIndex++] ?? [])),
+        select: jest.fn(() => selectChain(selectResponses[selectIndex++] ?? (updatedRow ? [updatedRow] : []))),
         update: jest.fn((table: any) => ({
             set: jest.fn((payload: any) => {
                 updates.push({ table, payload });
@@ -28,6 +29,7 @@ function buildService(selectResponses: any[][], updatedRow: any) {
                 };
             }),
         })),
+        transaction: jest.fn(async (callback: (tx: any) => Promise<any>) => callback(db)),
     };
 
     const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
