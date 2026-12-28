@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { ColDef, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -21,6 +21,7 @@ import { useDeleteHoItem, useHoItems } from "@/hooks/api/useHoItems";
 import { ItemEntryModal } from "./components/ItemEntryModal";
 import { HoInModal } from "./components/HoInModal";
 import { HoOutModal } from "./components/HoOutModal";
+import { HO_WAREHOUSE_LABELS, getHoWarehouseLabel } from "./helpers/itemEntry.schema";
 import type { HoItemRow, HoWarehouse } from "./helpers/itemEntry.types";
 
 const PERMISSION_MODULE = "shared.item-entry";
@@ -37,9 +38,15 @@ const ItemEntryPage = () => {
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
 
-    useEffect(() => {
-        setPagination(prev => ({ ...prev, pageIndex: 0 }));
-    }, [debouncedSearch, warehouseTab]);
+    const handleWarehouseTabChange = useCallback((val: string) => {
+        setWarehouseTab(val as WarehouseFilterTab);
+        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
+    }, []);
+
+    const handleSearchChange = useCallback((nextValue: string) => {
+        setSearch(nextValue);
+        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
+    }, []);
 
     const handleSortChanged = useCallback((event: SortChangedEvent<HoItemRow>) => {
         const next = event.api
@@ -164,16 +171,17 @@ const ItemEntryPage = () => {
                 field: "warehouse",
                 colId: "warehouse",
                 headerName: "Warehouse",
-                width: 130,
-                minWidth: 115,
+                width: 195,
+                minWidth: 170,
                 sortable: true,
                 filter: true,
+                valueFormatter: params => (params.value ? getHoWarehouseLabel(params.value as HoWarehouse) : ""),
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => {
                     const wh = params.data?.warehouse;
                     if (!wh) return <span className="text-muted-foreground">—</span>;
                     return (
                         <Badge variant={wh === "HO" ? "secondary" : "outline"}>
-                            {wh}
+                            {getHoWarehouseLabel(wh)}
                         </Badge>
                     );
                 },
@@ -274,7 +282,9 @@ const ItemEntryPage = () => {
             <Card>
                 <CardHeader>
                     <CardTitle>HO Warehouse</CardTitle>
-                    <CardDescription>Manage HO and Project warehouse item entries</CardDescription>
+                    <CardDescription>
+                        Manage {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project} item entries
+                    </CardDescription>
                 </CardHeader>
                 <CardContent className="p-6">
                     <Alert variant="destructive">
@@ -294,32 +304,34 @@ const ItemEntryPage = () => {
     return (
         <>
             <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
+                <CardHeader className="gap-3 px-4 sm:px-6">
+                    <CardTitle className="flex flex-wrap items-center gap-2">
                         HO Warehouse
                         <Badge variant="secondary">
                             {totalRows} {totalRows === 1 ? "item" : "items"}
                         </Badge>
                     </CardTitle>
                     <CardDescription>
-                        Add and manage stock items across HO and Project warehouses
+                        Add and manage stock items across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
                     </CardDescription>
                     {canCreate(PERMISSION_MODULE) && (
-                        <CardAction>
+                        <CardAction className="col-span-full justify-self-start sm:col-span-1 sm:justify-self-end">
                             <div className="flex flex-wrap items-center gap-2">
-                                <Button variant="outline" onClick={() => setInModalOpen(true)}>
-                                    <ArrowDownLeft className="mr-2 h-4 w-4" />
+                                <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" onClick={() => setInModalOpen(true)}>
+                                    <ArrowDownLeft className="mr-1.5 h-4 w-4" />
                                     IN
                                 </Button>
                                 <Button
                                     variant="outline"
+                                    size="sm"
+                                    className="sm:h-9 sm:px-4"
                                     onClick={() => setOutModalState({ open: true, hoItemId: null })}
                                 >
-                                    <ArrowUpRight className="mr-2 h-4 w-4" />
+                                    <ArrowUpRight className="mr-1.5 h-4 w-4" />
                                     OUT
                                 </Button>
-                                <Button onClick={() => setModalState({ open: true, item: null })}>
-                                    <Plus className="mr-2 h-4 w-4" />
+                                <Button size="sm" className="sm:h-9 sm:px-4" onClick={() => setModalState({ open: true, item: null })}>
+                                    <Plus className="mr-1.5 h-4 w-4" />
                                     Add Item
                                 </Button>
                             </div>
@@ -339,25 +351,32 @@ const ItemEntryPage = () => {
                         </div>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-4 px-6 pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pb-4">
                         <Tabs
                             value={warehouseTab}
-                            onValueChange={val => setWarehouseTab(val as WarehouseFilterTab)}
+                            onValueChange={handleWarehouseTabChange}
+                            className="w-full sm:w-auto"
                         >
-                            <TabsList>
-                                <TabsTrigger value="all">All Warehouses</TabsTrigger>
-                                <TabsTrigger value="HO">HO</TabsTrigger>
-                                <TabsTrigger value="Project">Project</TabsTrigger>
+                            <TabsList className="h-auto w-full flex-wrap justify-start gap-1 sm:w-auto">
+                                <TabsTrigger value="all" className="text-xs sm:text-sm">
+                                    All Warehouses
+                                </TabsTrigger>
+                                <TabsTrigger value="HO" className="text-xs sm:text-sm">
+                                    {HO_WAREHOUSE_LABELS.HO}
+                                </TabsTrigger>
+                                <TabsTrigger value="Project" className="text-xs sm:text-sm">
+                                    {HO_WAREHOUSE_LABELS.Project}
+                                </TabsTrigger>
                             </TabsList>
                         </Tabs>
 
-                        <div className="relative flex-1 min-w-[240px] max-w-sm">
+                        <div className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-sm">
                             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 type="text"
                                 placeholder="Search code, description, project..."
                                 value={search}
-                                onChange={e => setSearch(e.target.value)}
+                                onChange={e => handleSearchChange(e.target.value)}
                                 className="pl-8"
                             />
                         </div>
@@ -386,6 +405,7 @@ const ItemEntryPage = () => {
                             showTotalCount
                             showLengthChange
                             gridOptions={{
+                                getRowId: params => String(params.data.id),
                                 defaultColDef: {
                                     editable: false,
                                     filter: true,

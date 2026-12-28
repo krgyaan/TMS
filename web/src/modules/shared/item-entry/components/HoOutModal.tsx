@@ -20,7 +20,7 @@ import { Combobox, type SelectOption } from "@/components/form/SelectField";
 import { NumberInput } from "@/components/form/NumberInput";
 import { handleQueryError } from "@/lib/react-query";
 import { useHoItemDropdownOptions, useRecordHoOut } from "@/hooks/api/useHoItems";
-import { hoOutFormSchema, type HoOutFormValues, type HoOutRowFormValues } from "../helpers/itemEntry.schema";
+import { getHoWarehouseLabel, hoOutFormSchema, type HoOutFormValues, type HoOutRowFormValues } from "../helpers/itemEntry.schema";
 import type { CreateHoOutBatchPayload } from "../helpers/itemEntry.types";
 
 interface HoOutModalProps {
@@ -65,10 +65,11 @@ export const HoOutModal = ({ open, onOpenChange, initialHoItemId = null, onSucce
         () =>
             hoItems.map(entry => {
                 const namePart = entry.itemName?.trim() || entry.itemDescription;
+                const whLabel = getHoWarehouseLabel(entry.warehouse);
                 const whTag =
                     entry.warehouse === "Project" && entry.projectCode
-                        ? `Project: ${entry.projectCode}`
-                        : entry.warehouse;
+                        ? `${whLabel}: ${entry.projectCode}`
+                        : whLabel;
                 return {
                     id: String(entry.id),
                     name: `${entry.itemCodeLabel} — ${namePart}`,
@@ -90,6 +91,31 @@ export const HoOutModal = ({ open, onOpenChange, initialHoItemId = null, onSucce
     const saving = recordOutMutation.isPending;
 
     const handleSubmit = async (values: HoOutFormValues) => {
+        const itemsById = new Map(hoItems.map(item => [item.id, item]));
+        const requestedUnits = new Map<number, number>();
+        let hasStockError = false;
+
+        values.items.forEach((row, index) => {
+            if (row.hoItemId === null || row.qty === null) return;
+            const units = Math.round(row.qty * 100);
+            const nextTotal = (requestedUnits.get(row.hoItemId) ?? 0) + units;
+            requestedUnits.set(row.hoItemId, nextTotal);
+
+            const entry = itemsById.get(row.hoItemId);
+            if (entry) {
+                const availableUnits = Math.round(entry.qty * 100);
+                if (nextTotal > availableUnits) {
+                    hasStockError = true;
+                    form.setError(`items.${index}.qty`, {
+                        type: "manual",
+                        message: `Exceeds available stock (${entry.qty})`,
+                    });
+                }
+            }
+        });
+
+        if (hasStockError) return;
+
         const payload: CreateHoOutBatchPayload = {
             items: values.items.map(row => ({
                 hoItemId: row.hoItemId!,

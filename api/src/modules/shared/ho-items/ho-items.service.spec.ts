@@ -102,9 +102,12 @@ describe("HoItemsService & DTOs", () => {
                 from: jest.Mock<MockSelectChain, []>;
                 leftJoin: jest.Mock<MockSelectChain, []>;
                 where: jest.Mock<MockSelectChain, []>;
+                groupBy: jest.Mock<MockSelectChain, []>;
                 orderBy: jest.Mock<MockSelectChain, []>;
                 limit: jest.Mock<MockSelectChain, []>;
                 offset: jest.Mock<Promise<unknown[]>, []>;
+                as: jest.Mock<MockSelectChain, []>;
+                for: jest.Mock<Promise<unknown[]>, []>;
                 then: (onFulfilled: (value: unknown[]) => unknown) => Promise<unknown>;
             }
 
@@ -114,31 +117,35 @@ describe("HoItemsService & DTOs", () => {
                     from: jest.fn((): MockSelectChain => chain),
                     leftJoin: jest.fn((): MockSelectChain => chain),
                     where: jest.fn((): MockSelectChain => chain),
+                    groupBy: jest.fn((): MockSelectChain => chain),
                     orderBy: jest.fn((): MockSelectChain => chain),
                     limit: jest.fn((): MockSelectChain => chain),
                     offset: jest.fn(() => Promise.resolve(result)),
+                    as: jest.fn((): MockSelectChain => chain),
+                    for: jest.fn(() => Promise.resolve(result)),
                     then: (onFulfilled: (value: unknown[]) => unknown) => Promise.resolve(result).then(onFulfilled),
                 };
                 return chain;
             };
 
             const mockTx = {
+                select: jest.fn((): MockSelectChain => makeSelectChain()),
                 insert: jest.fn((table: unknown) => ({
-                    values: jest.fn((values: Record<string, unknown>) => {
+                    values: jest.fn((values: Record<string, unknown> | Record<string, unknown>[]) => {
                         if (table === hoItem) {
-                            insertedHoItems.push(values);
+                            const row = Array.isArray(values) ? values[0] : values;
+                            insertedHoItems.push(row);
                             return {
                                 returning: jest.fn().mockResolvedValue([
                                     {
                                         id: 101,
-                                        itemCode: values.itemCode,
-                                        itemDescription: values.itemDescription,
-                                        warehouse: values.warehouse,
-                                        projectId: values.projectId ?? null,
-                                        qty: values.qty,
-                                        price: values.price,
-                                        createdBy: values.createdBy ?? null,
-                                        updatedBy: values.updatedBy ?? null,
+                                        itemCode: row.itemCode,
+                                        itemDescription: row.itemDescription,
+                                        warehouse: row.warehouse,
+                                        projectId: row.projectId ?? null,
+                                        price: row.price,
+                                        createdBy: row.createdBy ?? null,
+                                        updatedBy: row.updatedBy ?? null,
                                         createdAt: now,
                                         updatedAt: now,
                                     },
@@ -146,10 +153,44 @@ describe("HoItemsService & DTOs", () => {
                             };
                         }
                         if (table === hoInOut) {
-                            insertedLedgerEntries.push(values);
+                            if (Array.isArray(values)) {
+                                insertedLedgerEntries.push(...values);
+                            } else {
+                                insertedLedgerEntries.push(values);
+                            }
                         }
                         return Promise.resolve([]);
                     }),
+                })),
+                update: jest.fn(() => ({
+                    set: jest.fn((values: Record<string, unknown>) => ({
+                        where: jest.fn(() => ({
+                            returning: jest.fn().mockImplementation(() => {
+                                if (updateReturningRows.length > 0) {
+                                    return Promise.resolve(updateReturningRows);
+                                }
+                                return Promise.resolve([
+                                    {
+                                        id: 101,
+                                        itemCode: values.itemCode,
+                                        itemDescription: values.itemDescription,
+                                        warehouse: values.warehouse,
+                                        projectId: values.projectId ?? null,
+                                        price: values.price,
+                                        createdBy: 7,
+                                        updatedBy: values.updatedBy ?? null,
+                                        createdAt: now,
+                                        updatedAt: now,
+                                    },
+                                ]);
+                            }),
+                        })),
+                    })),
+                })),
+                delete: jest.fn(() => ({
+                    where: jest.fn(() => ({
+                        returning: jest.fn().mockImplementation(() => Promise.resolve(deleteReturningRows)),
+                    })),
                 })),
             };
 
@@ -295,25 +336,29 @@ describe("HoItemsService & DTOs", () => {
         });
 
         it("clears projectId when updating warehouse from Project to HO", async () => {
-            selectQueue.push([
-                {
-                    id: 101,
-                    itemCode: 22,
-                    itemCodeLabel: "DC-MOD-550",
-                    itemName: "550Wp Mono PERC Module",
-                    itemDescription: "550Wp Mono PERC Module",
-                    warehouse: "Project",
-                    projectId: 42,
-                    projectName: "NTPC Solar Park",
-                    projectCode: "AC/2627/NTPC/0042",
-                    qty: "100.00",
-                    price: "11200.00",
-                    createdBy: 9,
-                    updatedBy: 9,
-                    createdAt: now,
-                    updatedAt: now,
-                },
-            ]);
+            selectQueue.push(
+                [], // qtyAggSubquery
+                [
+                    {
+                        id: 101,
+                        itemCode: 22,
+                        itemCodeLabel: "DC-MOD-550",
+                        itemName: "550Wp Mono PERC Module",
+                        itemDescription: "550Wp Mono PERC Module",
+                        warehouse: "Project",
+                        projectId: 42,
+                        projectName: "NTPC Solar Park",
+                        projectCode: "AC/2627/NTPC/0042",
+                        qty: "100.00",
+                        price: "11200.00",
+                        createdBy: 9,
+                        updatedBy: 9,
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                ],
+                [{ qty: "100.00" }]
+            );
 
             const updated = await service.update(101, { warehouse: "HO" }, 11);
 
@@ -321,6 +366,46 @@ describe("HoItemsService & DTOs", () => {
             expect(updated.projectId).toBeNull();
             expect(updated.projectName).toBeNull();
             expect(updated.projectCode).toBeNull();
+            expect(updated.qty).toBe(100);
+        });
+
+        it("allows decimal OUT quantities that sum to exact available stock without float drift", async () => {
+            selectQueue.push(
+                [{ id: 101, itemDescription: "Copper Cable", price: "100.00" }],
+                [{ hoItemId: 101, qty: "0.30" }]
+            );
+
+            const res = await service.recordOutBatch(
+                {
+                    items: [
+                        { hoItemId: 101, qty: 0.1, amount: 10 },
+                        { hoItemId: 101, qty: 0.2, amount: 20 },
+                    ],
+                },
+                7
+            );
+
+            expect(res).toEqual({ count: 2, hoItemIds: [101] });
+            expect(insertedLedgerEntries).toHaveLength(2);
+        });
+
+        it("rejects OUT batch when cumulative quantity exceeds available stock", async () => {
+            selectQueue.push(
+                [{ id: 101, itemDescription: "Copper Cable", price: "100.00" }],
+                [{ hoItemId: 101, qty: "5.00" }]
+            );
+
+            await expect(
+                service.recordOutBatch(
+                    {
+                        items: [
+                            { hoItemId: 101, qty: 3, amount: 0 },
+                            { hoItemId: 101, qty: 2.5, amount: 0 },
+                        ],
+                    },
+                    7
+                )
+            ).rejects.toThrow(BadRequestException);
         });
 
         it("throws NotFoundException when deleting a non-existent item", async () => {
