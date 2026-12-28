@@ -6,8 +6,7 @@ import { myAgTheme } from '@/components/data-grid/theme';
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-// import "ag-grid-community/styles/ag-grid.css";
-import "ag-grid-community/styles/ag-theme-quartz.css";
+// AG Grid v33+ uses the JS Theming API (`themeQuartz`); legacy CSS is not needed.
 
 export interface DataTableProps<T = any> {
     data: T[];
@@ -151,7 +150,7 @@ const DataTable = <T extends Record<string, any>>({
 
         rowHeight: 40,
         headerHeight: 45,
-        animateRows: true,
+        animateRows: false,
         noRowsOverlayComponent: () => (
             <div className="flex items-center justify-center h-full text-muted-foreground">
                 No data available
@@ -194,7 +193,7 @@ const DataTable = <T extends Record<string, any>>({
                     </div>
                 )}
 
-                <div style={{ width: '100%' }}>
+                <div className="w-full bg-card">
                     <AgGridReact
                         enableCellTextSelection={enableCellTextSelection}
                         rowData={data}

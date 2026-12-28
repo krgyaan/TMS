@@ -108,25 +108,6 @@ const HoInPage = () => {
                             </Alert>
                         )}
 
-                        {/* Single Optional Batch Proof Upload */}
-                        <div className="rounded-lg border bg-muted/20 p-4">
-                            <FieldWrapper
-                                control={form.control}
-                                name="proof"
-                                label="Upload Proof / Document (Optional — applies to all items in this batch)"
-                                description="PDF, JPG, PNG, DOC, or XLS — max 10 MB"
-                            >
-                                {field => (
-                                    <CompactFileUploader
-                                        context="ho-in-out-proof"
-                                        value={field.value || undefined}
-                                        onChange={path => field.onChange(path ?? "")}
-                                        disabled={saving}
-                                    />
-                                )}
-                            </FieldWrapper>
-                        </div>
-
                         {/* Line Item Rows */}
                         <div className="space-y-4">
                             {fields.map((fieldItem, index) => {
@@ -264,6 +245,25 @@ const HoInPage = () => {
                                 <Plus className="mr-2 h-4 w-4" />
                                 Add Another Item
                             </Button>
+                        </div>
+
+                        {/* Single Optional Batch Proof Upload */}
+                        <div className="rounded-lg border bg-muted/20 p-4">
+                            <FieldWrapper
+                                control={form.control}
+                                name="proof"
+                                label="Upload Proof / Document (Optional — applies to all items in this batch)"
+                                description="PDF, JPG, PNG, DOC, or XLS — max 10 MB"
+                            >
+                                {field => (
+                                    <CompactFileUploader
+                                        context="ho-in-out-proof"
+                                        value={field.value || undefined}
+                                        onChange={path => field.onChange(path ?? "")}
+                                        disabled={saving}
+                                    />
+                                )}
+                            </FieldWrapper>
                         </div>
                     </CardContent>
 
