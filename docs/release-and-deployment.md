@@ -2,18 +2,33 @@
 
 ## Branch protection setup (repository administrator)
 
-Bootstrap develop and merge this governance PR into develop, then promote develop to main. Do not require a check until it has actually run and passed. Reconcile existing work branches and open PRs with develop.
+Bootstrap develop and merge this governance PR into develop after independent review and verification of the initial required checks. Then promote develop to main. Do not require a check until it has actually run and passed. Reconcile existing work branches and open PRs with develop.
 
 In Settings > Rules > Rulesets (or classic branch protection), create separate active branch rules for `develop` and `main`:
 
 - Require pull requests; require one independent approval, dismiss stale approvals, require conversation resolution.
 - Block force pushes and deletion.
 - Do not grant ordinary contributors bypass access.
-- Require checks: **Branch policy**, **API checks**, **Web checks** after they are established and existing failures are addressed. Select GitHub Actions as the check source when available.
-- Require the PR branch to be up to date before merge where compatible with the release flow. Keep develop synchronized with main after promotion if necessary; never force-push.
+- Require the initial checks listed below once they have run successfully. Select GitHub Actions as the expected check source when available.
+- Require the PR branch to be up to date before merge where compatible with the release flow. Keep develop synchronized with main after promotion using a reviewed same-repository main-to-develop merge-commit PR where needed; never force-push.
 - Use code-owner reviews for governance changes after configuring a backup reviewer; a PR author cannot approve their own PR.
 - Avoid requiring linear history on main: develop-to-main promotions use merge commits.
 - Restrict production merges to authorized maintainers where the repository settings/plan supports it. A separate restrict-updates ruleset with PR-only maintainer bypass, if available, can be combined with a standard PR/CI ruleset without bypass. Review configuration before enabling.
+
+### Required checks: staged rollout
+
+| Check name | Initial ruleset |
+| --- | --- |
+| Branch policy | Required |
+| API type check | Required |
+| API build | Required once verified |
+| Web type check | Required |
+| Web build | Required once verified |
+| Web unit tests | Required |
+| API unit tests | Visible, not required during baseline cleanup |
+| Web lint | Visible, not required during baseline cleanup |
+
+The original CI run reported 48 failing API tests and 1,621 web lint errors plus 99 warnings. Treat these as baseline findings, not acceptable new regressions. Fix tests and lint in separate reviewed branches. Require both checks after their baselines are clean. Each check runs in a separate job; failures remain failures and do not cancel other matrix jobs.
 
 GitHub does not provide a standard rule that stops someone from *opening* a PR against main. The Branch policy check rejects disallowed source branches and, once required, blocks their merge. The check only accepts develop from this exact repository, not a fork named develop. Branch policies are not tamper-proof without review of workflow changes. Keep workflow changes code-owned and reviewed. Never run untrusted PR builds on a production runner or expose deployment secrets.
 

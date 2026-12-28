@@ -11,9 +11,9 @@
 - Deployment / rollback considerations:
 
 ## Checklist
-- [ ] Work PR targets develop, or this is an authorized develop-to-main release PR.
+- [ ] Work PR targets develop, or this is an authorized release or main-to-develop synchronization PR.
 - [ ] I reviewed the diff and tested the affected flows.
-- [ ] Relevant build, type checks and tests pass.
+- [ ] Required CI checks pass; any known non-required baseline failures are documented and no new regressions are introduced.
 - [ ] Migration and configuration changes are documented (or not applicable).
 - [ ] No secrets, production data or unrelated files are included.
 - [ ] Relevant screenshots or test evidence are provided.

@@ -15,7 +15,7 @@ TMS is the internal operations platform for Volks Energie. Contributions must ke
 | `chore/<topic>` | Maintenance, tooling and dependencies |
 | `test/<topic>` | Tests |
 
-Create work branches from the latest `develop`. Do not open feature/fix PRs against `main`. Only the same-repository `develop` branch may be promoted to `main`, by an authorized maintainer after staging validation. Do not force-push, delete or rewrite shared branches. Never commit directly to `main` or `develop`.
+Create work branches from the latest `develop`. Do not open feature/fix PRs against `main`. Only the same-repository `develop` branch may be promoted to `main`, by an authorized maintainer after staging validation. Do not force-push, delete or rewrite shared branches. Never commit directly to `main` or `develop`. Maintainers may also open a reviewed `main` → `develop` synchronization PR after a release. This is the only exception to the work-branch naming policy for PRs into develop.
 
 ## Local workflow
 
@@ -74,6 +74,12 @@ pnpm --dir web lint
 pnpm --dir web build
 ```
 
+### CI rollout
+
+CI reports each check separately. The initial required checks, once verified and enabled in repository settings, are **Branch policy**, **API type check**, **API build**, **Web type check**, **Web build**, and **Web unit tests**.
+
+**API unit tests** and **Web lint** remain visible, non-required checks during the baseline cleanup. They still run and report real failures; no failure is converted into a success. Contributors must not introduce new test or lint regressions and must document any known baseline failures relevant to their PR. Fix unrelated baseline issues in separate, reviewed work branches. Maintainers should make these checks required after the baseline is clean and CI is stable.
+
 For SQL/Drizzle changes, include generated migration SQL and metadata, test on a dedicated database, document migration order, any backfill, locks, compatibility and recovery. Do not modify a migration already applied in a shared environment.
 
 For finance, tender, inventory and external integrations, test permissions, validation, retries, duplicate requests and failure paths. Use sandbox credentials or mocks; never trigger real payments, WhatsApp messages, emails or Tally entries from tests.
@@ -84,7 +90,7 @@ For finance, tender, inventory and external integrations, test permissions, vali
 2. Explain the change, test evidence, database/config changes and rollback considerations; add screenshots for UI changes.
 3. Request review from an appropriate teammate. Authors must not approve their own PRs. Address comments and resolve review threads.
 4. Required checks must pass and at least one independent reviewer must approve before merge. Use squash merge for work branches. Delete merged work branches.
-5. Maintainers validate `develop` in staging, then open a release PR from `develop` to `main`. Use a merge commit for promotion to preserve branch ancestry, not squash/rebase. A separate reviewer must approve release PRs.
+5. Maintainers validate `develop` in staging, then open a release PR from `develop` to `main`. Use a merge commit for promotion to preserve branch ancestry, not squash/rebase. A separate reviewer must approve release PRs. If main advances, synchronize the branches using a reviewed `main` → `develop` PR with a merge commit, not a squash or direct push.
 6. If production needs an emergency fix while develop contains unreleased changes, coordinate with the release maintainer. Do not bypass protection or deploy unreviewed code. A separately reviewed emergency-release policy would need to be agreed before permitting another source branch.
 
 ## Security and data
