@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { GROUPS } from "@/config/groups";
 import { OperationNotificationService, type HoWarehouseInItemData } from "@/modules/operations/operation-notification.service";
 import type {
     CreateHoInBatchDto,
@@ -63,14 +64,20 @@ export class HoItemsService {
 
     private notifyHoInFireAndForget(items: HoWarehouseInItemData[], userId: number | null): void {
         if (items.length === 0) return;
+        this.logger.log(`Attempting HOSTORE WhatsApp send -> ${GROUPS.HOSTORE} (${items.length} item${items.length === 1 ? "" : "s"})`);
         void this.operationNotification
             .notifyHoWarehouseIn({
                 items,
                 createdBy: userId,
                 recordedAt: new Date().toISOString(),
             })
+            .then(() => {
+                this.logger.log(`HOSTORE WhatsApp notification dispatched successfully -> ${GROUPS.HOSTORE}`);
+            })
             .catch(err => {
-                this.logger.warn(`Failed to send HO Warehouse IN notification: ${err instanceof Error ? err.message : String(err)}`);
+                const message = err instanceof Error ? err.message : String(err);
+                const stack = err instanceof Error ? err.stack : undefined;
+                this.logger.error(`HOSTORE WhatsApp notification failed -> ${GROUPS.HOSTORE}: ${message}`, stack);
             });
     }
 

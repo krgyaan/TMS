@@ -421,7 +421,7 @@ describe("HO Warehouse OOP Module", () => {
                         rejectNotification = reject;
                     })
             );
-            const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+            const errorSpy = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
 
             const res = await service.recordInBatch(
                 {
@@ -442,8 +442,8 @@ describe("HO Warehouse OOP Module", () => {
 
             rejectNotification(new Error("OpenWA timeout"));
             await new Promise(resolve => setImmediate(resolve));
-            expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("OpenWA timeout"));
-            warnSpy.mockRestore();
+            expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("OpenWA timeout"), expect.anything());
+            errorSpy.mockRestore();
         });
 
         it("rejects OUT batch when cumulative quantity exceeds available stock", async () => {

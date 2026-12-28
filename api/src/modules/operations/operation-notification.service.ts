@@ -2828,9 +2828,13 @@ export class OperationNotificationSender {
       lines.push(`View Today's IN / OUT: ${baseUrl}/shared/item-entry/today`);
 
       const text = lines.join('\n');
+      this.logger.log(`Attempting HOSTORE WhatsApp send -> ${GROUPS.HOSTORE} (${data.items.length} item${data.items.length === 1 ? '' : 's'})`);
       await this.sendToTargets(text, { type: 'group', group: GROUPS.HOSTORE });
+      this.logger.log(`HOSTORE WhatsApp notification sent successfully -> ${GROUPS.HOSTORE}`);
     } catch (err) {
-      this.logger.warn(`Failed to send HO Warehouse IN notification: ${err}`);
+      const message = err instanceof Error ? err.message : String(err);
+      const stack = err instanceof Error ? err.stack : undefined;
+      this.logger.error(`HOSTORE WhatsApp notification failed -> ${GROUPS.HOSTORE}: ${message}`, stack);
     }
   }
 }
