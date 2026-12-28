@@ -202,4 +202,8 @@ export class OperationNotificationService {
     notifyWoBasicDetailsRevised(...args: Parameters<OperationNotificationSender["notifyWoBasicDetailsRevised"]>): Promise<void> {
         return this.enqueue("notifyWoBasicDetailsRevised", args);
     }
+
+    notifyHoWarehouseIn(...args: Parameters<OperationNotificationSender["notifyHoWarehouseIn"]>): Promise<void> {
+        return this.enqueue("notifyHoWarehouseIn", args);
+    }
 }

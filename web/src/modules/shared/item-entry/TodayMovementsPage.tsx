@@ -1,8 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import type { ColDef, ValueFormatterParams } from "ag-grid-community";
-import type { CustomCellRendererProps } from "ag-grid-react";
-import { AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Eye, FileX2, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Clock, Eye, FileX2, Package, RefreshCw, Search, User } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,56 +8,40 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import DataTable from "@/components/ui/data-table";
 import { paths } from "@/app/routes/paths";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { formatDateTime } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useHoTodayMovements } from "@/hooks/api/useHoItems";
 import { HO_WAREHOUSE_LABELS, getHoWarehouseLabel } from "./helpers/itemEntry.schema";
-import type { HoMovementType, HoTodayGroupBy, HoTodayItemGroupRow, HoTodayMovementRow, HoWarehouse } from "./helpers/itemEntry.types";
+import type { HoMovementType, HoTodayItemGroupRow, HoWarehouse } from "./helpers/itemEntry.types";
 
 type TypeFilterTab = "all" | HoMovementType;
 type WarehouseFilterTab = "all" | HoWarehouse;
 
 const formatQty = (val: number | null | undefined) => {
-    if (val === null || val === undefined) return "—";
+    if (val === null || val === undefined) return "0";
     return Number(val).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 };
 
 const TodayMovementsPage = () => {
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
-    const [viewMode, setViewMode] = useState<HoTodayGroupBy>("item");
     const [typeTab, setTypeTab] = useState<TypeFilterTab>("all");
     const [warehouseTab, setWarehouseTab] = useState<WarehouseFilterTab>("all");
     const [search, setSearch] = useState("");
     const [detailItem, setDetailItem] = useState<HoTodayItemGroupRow | null>(null);
     const debouncedSearch = useDebouncedSearch(search, 300);
 
-    const handleViewModeChange = useCallback((val: string) => {
-        setViewMode(val as HoTodayGroupBy);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
-
     const handleTypeTabChange = useCallback((val: string) => {
         setTypeTab(val as TypeFilterTab);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
     }, []);
 
     const handleWarehouseTabChange = useCallback((val: string) => {
         setWarehouseTab(val as WarehouseFilterTab);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
     }, []);
 
     const handleSearchChange = useCallback((nextValue: string) => {
         setSearch(nextValue);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
-
-    const handlePageSizeChange = useCallback((newPageSize: number) => {
-        setPagination({ pageIndex: 0, pageSize: newPageSize });
     }, []);
 
     const {
@@ -69,388 +51,17 @@ const TodayMovementsPage = () => {
         error,
         refetch,
     } = useHoTodayMovements({
-        page: pagination.pageIndex + 1,
-        limit: pagination.pageSize,
-        groupBy: viewMode,
+        page: 1,
+        limit: 200,
+        groupBy: "item",
         type: typeTab === "all" ? undefined : typeTab,
         warehouse: warehouseTab === "all" ? undefined : warehouseTab,
         search: debouncedSearch || undefined,
     });
 
-    const groupedRows = apiResponse?.groupedData ?? [];
-    const movementRows = apiResponse?.data ?? [];
-    const totalRows = apiResponse?.meta?.total ?? 0;
+    const items = apiResponse?.groupedData ?? [];
     const summary = apiResponse?.summary ?? { totalInQty: 0, totalOutQty: 0, totalMovements: 0, totalItems: 0 };
-
-    const itemColumnDefs = useMemo<ColDef<HoTodayItemGroupRow>[]>(
-        () => [
-            {
-                field: "itemCodeLabel",
-                colId: "itemCode",
-                headerName: "Item Code",
-                flex: 1.1,
-                minWidth: 155,
-                sortable: true,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayItemGroupRow>) => (
-                    <TooltipProvider delayDuration={150}>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="font-mono text-xs font-semibold leading-snug break-words whitespace-normal py-1.5 block">
-                                    {params.data?.itemCodeLabel ?? "—"}
-                                </span>
-                            </TooltipTrigger>
-                            {params.data?.itemName && (
-                                <TooltipContent side="top" className="text-xs">
-                                    {params.data.itemName}
-                                </TooltipContent>
-                            )}
-                        </Tooltip>
-                    </TooltipProvider>
-                ),
-            },
-            {
-                field: "itemDescription",
-                colId: "itemDescription",
-                headerName: "Item Description",
-                flex: 1.6,
-                minWidth: 185,
-                sortable: true,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayItemGroupRow>) => (
-                    <div className="py-1.5 leading-snug break-words whitespace-normal">
-                        {params.data?.itemDescription ?? "—"}
-                    </div>
-                ),
-            },
-            {
-                field: "warehouse",
-                colId: "warehouse",
-                headerName: "Warehouse",
-                width: 195,
-                minWidth: 185,
-                sortable: true,
-                filter: true,
-                cellClass: "flex items-center",
-                valueFormatter: params => (params.value ? getHoWarehouseLabel(params.value as HoWarehouse) : ""),
-                cellRenderer: (params: CustomCellRendererProps<HoTodayItemGroupRow>) => {
-                    const wh = params.data?.warehouse;
-                    if (!wh) return <span className="text-muted-foreground">—</span>;
-                    return (
-                        <Badge variant={wh === "HO" ? "secondary" : "outline"} className="whitespace-nowrap">
-                            {getHoWarehouseLabel(wh)}
-                        </Badge>
-                    );
-                },
-            },
-            {
-                field: "movementCount",
-                colId: "movementCount",
-                headerName: "Movements",
-                width: 110,
-                minWidth: 95,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayItemGroupRow>) => {
-                    const count = params.data?.movementCount ?? 0;
-                    return (
-                        <Badge variant="secondary" className="whitespace-nowrap">
-                            {count} {count === 1 ? "txn" : "txns"}
-                        </Badge>
-                    );
-                },
-            },
-            {
-                field: "totalInQty",
-                colId: "totalInQty",
-                headerName: "Total IN",
-                width: 100,
-                minWidth: 85,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center font-semibold text-emerald-600 dark:text-emerald-400",
-                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) => formatQty(params.value),
-            },
-            {
-                field: "totalOutQty",
-                colId: "totalOutQty",
-                headerName: "Total OUT",
-                width: 100,
-                minWidth: 85,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center font-semibold text-amber-600 dark:text-amber-400",
-                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) => formatQty(params.value),
-            },
-            {
-                field: "netQty",
-                colId: "netQty",
-                headerName: "Net",
-                width: 90,
-                minWidth: 80,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center font-medium",
-                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) => formatQty(params.value),
-            },
-            {
-                field: "lastMovementAt",
-                colId: "lastMovementAt",
-                headerName: "Last Time",
-                width: 160,
-                minWidth: 145,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center",
-                valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, string>) => formatDateTime(params.value),
-            },
-            {
-                colId: "addedByNames",
-                headerName: "Added By",
-                flex: 1,
-                minWidth: 130,
-                sortable: false,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                valueGetter: params => params.data?.addedByNames.join(", ") ?? "",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayItemGroupRow>) => {
-                    const text = params.data?.addedByNames.join(", ");
-                    return text ? (
-                        <div className="py-1.5 leading-snug break-words whitespace-normal">{text}</div>
-                    ) : (
-                        <span className="text-muted-foreground">—</span>
-                    );
-                },
-            },
-            {
-                colId: "details",
-                headerName: "Details",
-                width: 95,
-                minWidth: 85,
-                sortable: false,
-                filter: false,
-                pinned: "right",
-                cellClass: "flex items-center justify-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayItemGroupRow>) => {
-                    const row = params.data;
-                    if (!row) return null;
-                    return (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={() => setDetailItem(row)}
-                        >
-                            <Eye className="mr-1 h-3.5 w-3.5" />
-                            View
-                        </Button>
-                    );
-                },
-            },
-        ],
-        [],
-    );
-
-    const movementColumnDefs = useMemo<ColDef<HoTodayMovementRow>[]>(
-        () => [
-            {
-                field: "createdAt",
-                colId: "createdAt",
-                headerName: "Time",
-                width: 155,
-                minWidth: 145,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center",
-                valueFormatter: (params: ValueFormatterParams<HoTodayMovementRow, string>) => formatDateTime(params.value),
-            },
-            {
-                field: "type",
-                colId: "type",
-                headerName: "Type",
-                width: 95,
-                minWidth: 85,
-                sortable: true,
-                filter: true,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayMovementRow>) => {
-                    const movementType = params.data?.type;
-                    if (!movementType) return <span className="text-muted-foreground">—</span>;
-                    return movementType === "IN" ? (
-                        <Badge className="bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 border border-emerald-600/30 hover:bg-emerald-600/20 whitespace-nowrap">
-                            <ArrowDownLeft className="mr-1 h-3 w-3" />
-                            IN
-                        </Badge>
-                    ) : (
-                        <Badge className="bg-amber-600/15 text-amber-600 dark:text-amber-400 border border-amber-600/30 hover:bg-amber-600/20 whitespace-nowrap">
-                            <ArrowUpRight className="mr-1 h-3 w-3" />
-                            OUT
-                        </Badge>
-                    );
-                },
-            },
-            {
-                field: "itemCodeLabel",
-                colId: "itemCode",
-                headerName: "Item Code",
-                flex: 1.05,
-                minWidth: 150,
-                sortable: true,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayMovementRow>) => (
-                    <TooltipProvider delayDuration={150}>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="font-mono text-xs font-semibold leading-snug break-words whitespace-normal py-1.5 block">
-                                    {params.data?.itemCodeLabel ?? "—"}
-                                </span>
-                            </TooltipTrigger>
-                            {params.data?.itemName && (
-                                <TooltipContent side="top" className="text-xs">
-                                    {params.data.itemName}
-                                </TooltipContent>
-                            )}
-                        </Tooltip>
-                    </TooltipProvider>
-                ),
-            },
-            {
-                field: "itemDescription",
-                colId: "itemDescription",
-                headerName: "Item Description",
-                flex: 1.5,
-                minWidth: 180,
-                sortable: true,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayMovementRow>) => (
-                    <div className="py-1.5 leading-snug break-words whitespace-normal">
-                        {params.data?.itemDescription ?? "—"}
-                    </div>
-                ),
-            },
-            {
-                field: "warehouse",
-                colId: "warehouse",
-                headerName: "Warehouse",
-                width: 195,
-                minWidth: 185,
-                sortable: true,
-                filter: true,
-                cellClass: "flex items-center",
-                valueFormatter: params => (params.value ? getHoWarehouseLabel(params.value as HoWarehouse) : ""),
-                cellRenderer: (params: CustomCellRendererProps<HoTodayMovementRow>) => {
-                    const wh = params.data?.warehouse;
-                    if (!wh) return <span className="text-muted-foreground">—</span>;
-                    return (
-                        <Badge variant={wh === "HO" ? "secondary" : "outline"} className="whitespace-nowrap">
-                            {getHoWarehouseLabel(wh)}
-                        </Badge>
-                    );
-                },
-            },
-            {
-                field: "qty",
-                colId: "qty",
-                headerName: "Quantity",
-                width: 95,
-                minWidth: 85,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center",
-                valueFormatter: (params: ValueFormatterParams<HoTodayMovementRow, number>) => formatQty(params.value),
-            },
-            {
-                field: "price",
-                colId: "price",
-                headerName: "Amount",
-                width: 125,
-                minWidth: 110,
-                sortable: true,
-                filter: false,
-                cellClass: "flex items-center",
-                valueFormatter: (params: ValueFormatterParams<HoTodayMovementRow, number>) =>
-                    formatINR(Number(params.value ?? 0)),
-            },
-            {
-                colId: "makeModel",
-                headerName: "Make / Model",
-                flex: 1,
-                minWidth: 140,
-                sortable: false,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                valueGetter: params => {
-                    const row = params.data;
-                    if (!row) return "";
-                    return [row.make, row.model].filter(Boolean).join(" / ");
-                },
-                cellRenderer: (params: CustomCellRendererProps<HoTodayMovementRow>) => {
-                    const text = [params.data?.make, params.data?.model].filter(Boolean).join(" / ");
-                    return text ? (
-                        <div className="py-1.5 leading-snug break-words whitespace-normal">{text}</div>
-                    ) : (
-                        <span className="text-muted-foreground">—</span>
-                    );
-                },
-            },
-            {
-                field: "remark",
-                colId: "remark",
-                headerName: "Remarks",
-                flex: 1.15,
-                minWidth: 145,
-                sortable: false,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayMovementRow>) => {
-                    const text = params.data?.remark;
-                    return text ? (
-                        <div className="py-1.5 leading-snug break-words whitespace-normal">{text}</div>
-                    ) : (
-                        <span className="text-muted-foreground">—</span>
-                    );
-                },
-            },
-            {
-                field: "createdByName",
-                colId: "createdByName",
-                headerName: "Added By",
-                flex: 0.9,
-                minWidth: 125,
-                sortable: true,
-                filter: true,
-                wrapText: true,
-                autoHeight: true,
-                cellClass: "flex items-center",
-                cellRenderer: (params: CustomCellRendererProps<HoTodayMovementRow>) => (
-                    <div className="py-1.5 leading-snug break-words whitespace-normal">
-                        {params.data?.createdByName ?? "—"}
-                    </div>
-                ),
-            },
-        ],
-        [],
-    );
+    const totalItems = summary.totalItems ?? items.length;
 
     if (isLoading && !apiResponse) {
         return (
@@ -459,8 +70,17 @@ const TodayMovementsPage = () => {
                     <Skeleton className="h-8 w-64" />
                     <Skeleton className="h-4 w-80 mt-2" />
                 </CardHeader>
-                <CardContent className="p-6">
-                    <Skeleton className="h-[440px] w-full" />
+                <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <Skeleton className="h-20 w-full rounded-xl" />
+                        <Skeleton className="h-20 w-full rounded-xl" />
+                        <Skeleton className="h-20 w-full rounded-xl" />
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <Skeleton className="h-44 w-full rounded-xl" />
+                        <Skeleton className="h-44 w-full rounded-xl" />
+                        <Skeleton className="h-44 w-full rounded-xl" />
+                    </div>
                 </CardContent>
             </Card>
         );
@@ -472,14 +92,14 @@ const TodayMovementsPage = () => {
                 <CardHeader>
                     <CardTitle>Today's IN / OUT</CardTitle>
                     <CardDescription>
-                        Daily stock movements across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
+                        Daily stock activity across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="p-6">
+                <CardContent>
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription className="flex items-center justify-between gap-4">
-                            <span>Failed to load today's movements: {error.message}</span>
+                            <span>Failed to load today's IN / OUT: {error.message}</span>
                             <Button variant="outline" size="sm" onClick={() => void refetch()}>
                                 Retry
                             </Button>
@@ -490,8 +110,6 @@ const TodayMovementsPage = () => {
         );
     }
 
-    const isEmpty = viewMode === "item" ? groupedRows.length === 0 : movementRows.length === 0;
-
     return (
         <>
             <Card>
@@ -499,20 +117,9 @@ const TodayMovementsPage = () => {
                     <div className="space-y-1.5 min-w-0">
                         <CardTitle className="flex flex-wrap items-center gap-2">
                             Today's IN / OUT
-                            <Badge variant="secondary">
-                                {summary.totalMovements} {summary.totalMovements === 1 ? "movement" : "movements"}
-                            </Badge>
-                            <Badge className="bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 border border-emerald-600/30">
-                                <ArrowDownLeft className="mr-1 h-3 w-3" />
-                                Total IN: {formatQty(summary.totalInQty)}
-                            </Badge>
-                            <Badge className="bg-amber-600/15 text-amber-600 dark:text-amber-400 border border-amber-600/30">
-                                <ArrowUpRight className="mr-1 h-3 w-3" />
-                                Total OUT: {formatQty(summary.totalOutQty)}
-                            </Badge>
                         </CardTitle>
                         <CardDescription>
-                            All stock IN and OUT ledger movements recorded today (IST) across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
+                            Item-wise stock IN and OUT summary for today (IST) across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -529,29 +136,54 @@ const TodayMovementsPage = () => {
                     </div>
                 </CardHeader>
 
-                <CardContent className="px-0">
+                <CardContent className="space-y-5 px-4 sm:px-6">
                     {error && (
-                        <div className="px-4 sm:px-6 pb-3">
-                            <Alert variant="destructive">
-                                <AlertCircle className="h-4 w-4" />
-                                <AlertDescription>Unable to refresh movements: {error.message}</AlertDescription>
-                            </Alert>
-                        </div>
+                        <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>Unable to refresh data: {error.message}</AlertDescription>
+                        </Alert>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pb-4">
-                        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                            <Tabs value={viewMode} onValueChange={handleViewModeChange}>
-                                <TabsList className="h-auto flex-wrap justify-start gap-1">
-                                    <TabsTrigger value="item" className="text-xs sm:text-sm">
-                                        Item-Wise
-                                    </TabsTrigger>
-                                    <TabsTrigger value="movement" className="text-xs sm:text-sm">
-                                        All Movements
-                                    </TabsTrigger>
-                                </TabsList>
-                            </Tabs>
+                    {/* Top Summary Tiles */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="rounded-xl border bg-muted/20 p-4 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Items Today</p>
+                                <p className="mt-1 text-2xl font-bold">{totalItems}</p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <Package className="h-5 w-5" />
+                            </div>
+                        </div>
 
+                        <div className="rounded-xl border border-emerald-600/25 bg-emerald-600/5 p-4 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Total IN</p>
+                                <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                                    {formatQty(summary.totalInQty)}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600/15 text-emerald-600 dark:text-emerald-400">
+                                <ArrowDownLeft className="h-5 w-5" />
+                            </div>
+                        </div>
+
+                        <div className="rounded-xl border border-amber-600/25 bg-amber-600/5 p-4 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-medium uppercase tracking-wide text-amber-600 dark:text-amber-400">Total OUT</p>
+                                <p className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">
+                                    {formatQty(summary.totalOutQty)}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-600/15 text-amber-600 dark:text-amber-400">
+                                <ArrowUpRight className="h-5 w-5" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Filters */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                             <Tabs value={typeTab} onValueChange={handleTypeTabChange}>
                                 <TabsList className="h-auto flex-wrap justify-start gap-1">
                                     <TabsTrigger value="all" className="text-xs sm:text-sm">
@@ -593,70 +225,109 @@ const TodayMovementsPage = () => {
                         </div>
                     </div>
 
-                    {isEmpty ? (
-                        <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6 text-center">
+                    {/* Item Tiles */}
+                    {items.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center h-64 rounded-xl border border-dashed text-muted-foreground px-6 text-center">
                             <FileX2 className="h-12 w-12 mb-4" />
-                            <p className="text-lg font-medium">No movements recorded today</p>
+                            <p className="text-lg font-medium">No stock activity recorded today</p>
                             <p className="text-sm mt-1">
                                 {debouncedSearch || typeTab !== "all" || warehouseTab !== "all"
                                     ? "Try adjusting your search or filter selections."
-                                    : "IN and OUT entries created today will appear here automatically."}
+                                    : "IN and OUT entries created today will appear here as tiles automatically."}
                             </p>
                         </div>
-                    ) : viewMode === "item" ? (
-                        <DataTable<HoTodayItemGroupRow>
-                            key="today-item-wise"
-                            data={groupedRows}
-                            columnDefs={itemColumnDefs}
-                            loading={isFetching}
-                            manualPagination
-                            rowCount={totalRows}
-                            paginationState={pagination}
-                            onPaginationChange={setPagination}
-                            onPageSizeChange={handlePageSizeChange}
-                            showTotalCount
-                            showLengthChange
-                            gridOptions={{
-                                getRowId: params => String(params.data.hoItemId),
-                                defaultColDef: {
-                                    editable: false,
-                                    filter: true,
-                                    sortable: true,
-                                    resizable: true,
-                                },
-                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No items found</span>',
-                            }}
-                        />
                     ) : (
-                        <DataTable<HoTodayMovementRow>
-                            key="today-all-movements"
-                            data={movementRows}
-                            columnDefs={movementColumnDefs}
-                            loading={isFetching}
-                            manualPagination
-                            rowCount={totalRows}
-                            paginationState={pagination}
-                            onPaginationChange={setPagination}
-                            onPageSizeChange={handlePageSizeChange}
-                            showTotalCount
-                            showLengthChange
-                            gridOptions={{
-                                getRowId: params => String(params.data.id),
-                                defaultColDef: {
-                                    editable: false,
-                                    filter: true,
-                                    sortable: true,
-                                    resizable: true,
-                                },
-                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No movements found</span>',
-                            }}
-                        />
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            {items.map(item => (
+                                <div
+                                    key={item.hoItemId}
+                                    className="rounded-xl border bg-card p-4 flex flex-col justify-between gap-4 transition-colors hover:border-primary/40"
+                                >
+                                    {/* Tile Header */}
+                                    <div className="space-y-2">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <span className="font-mono text-xs font-semibold text-muted-foreground break-words">
+                                                {item.itemCodeLabel}
+                                            </span>
+                                            <Badge variant={item.warehouse === "HO" ? "secondary" : "outline"} className="shrink-0 whitespace-nowrap">
+                                                {getHoWarehouseLabel(item.warehouse)}
+                                            </Badge>
+                                        </div>
+                                        <h3 className="text-base font-semibold leading-snug break-words">
+                                            {item.itemDescription}
+                                        </h3>
+                                    </div>
+
+                                    {/* IN / OUT / Net Metrics */}
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="rounded-lg bg-emerald-600/10 border border-emerald-600/20 px-2.5 py-2 text-center">
+                                            <div className="text-[11px] font-medium uppercase text-emerald-600 dark:text-emerald-400">IN</div>
+                                            <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                                                {formatQty(item.totalInQty)}
+                                            </div>
+                                        </div>
+
+                                        <div className="rounded-lg bg-amber-600/10 border border-amber-600/20 px-2.5 py-2 text-center">
+                                            <div className="text-[11px] font-medium uppercase text-amber-600 dark:text-amber-400">OUT</div>
+                                            <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
+                                                {formatQty(item.totalOutQty)}
+                                            </div>
+                                        </div>
+
+                                        <div className="rounded-lg bg-muted/50 border px-2.5 py-2 text-center">
+                                            <div className="text-[11px] font-medium uppercase text-muted-foreground">Net</div>
+                                            <div className="text-sm font-bold">
+                                                {item.netQty > 0 ? `+${formatQty(item.netQty)}` : formatQty(item.netQty)}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Meta + Action */}
+                                    <div className="space-y-2 pt-2 border-t text-xs text-muted-foreground">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="inline-flex items-center gap-1">
+                                                <Clock className="h-3.5 w-3.5 shrink-0" />
+                                                {formatDateTime(item.lastMovementAt)}
+                                            </span>
+                                            {item.addedByNames.length > 0 && (
+                                                <span className="inline-flex items-center gap-1 break-words">
+                                                    <User className="h-3.5 w-3.5 shrink-0" />
+                                                    {item.addedByNames.join(", ")}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {(item.makeModels.length > 0 || item.remarks.length > 0) && (
+                                            <p className="break-words leading-snug line-clamp-2">
+                                                {item.makeModels.length > 0 && (
+                                                    <span className="mr-2">{item.makeModels.join(", ")}</span>
+                                                )}
+                                                {item.remarks.length > 0 && (
+                                                    <span>• {item.remarks.join(", ")}</span>
+                                                )}
+                                            </p>
+                                        )}
+
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="w-full mt-1"
+                                            onClick={() => setDetailItem(item)}
+                                        >
+                                            <Eye className="mr-1.5 h-3.5 w-3.5" />
+                                            View Entries
+                                        </Button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     )}
                 </CardContent>
             </Card>
 
             <Dialog open={detailItem !== null} onOpenChange={open => !open && setDetailItem(null)}>
-                <DialogContent className="sm:max-w-[780px] max-h-[85vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-[720px] max-h-[85vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-sm">{detailItem?.itemCodeLabel}</span>
@@ -668,9 +339,6 @@ const TodayMovementsPage = () => {
                             )}
                         </DialogTitle>
                         <DialogDescription className="flex flex-wrap items-center gap-3 pt-1">
-                            <span>
-                                {detailItem?.movementCount ?? 0} {(detailItem?.movementCount ?? 0) === 1 ? "movement" : "movements"} today
-                            </span>
                             <span className="text-emerald-600 dark:text-emerald-400 font-medium">
                                 Total IN: {formatQty(detailItem?.totalInQty)}
                             </span>
@@ -678,7 +346,7 @@ const TodayMovementsPage = () => {
                                 Total OUT: {formatQty(detailItem?.totalOutQty)}
                             </span>
                             <span className="font-medium">
-                                Net: {formatQty(detailItem?.netQty)}
+                                Net: {detailItem && detailItem.netQty > 0 ? `+${formatQty(detailItem.netQty)}` : formatQty(detailItem?.netQty)}
                             </span>
                         </DialogDescription>
                     </DialogHeader>

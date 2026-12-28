@@ -51,6 +51,7 @@ export const OPERATION_NOTIFICATION_METHODS = [
     "notifyWoBasicDetailsCreated",
     "notifyWoBasicDetailsUpdated",
     "notifyWoBasicDetailsRevised",
+    "notifyHoWarehouseIn",
 ] as const;
 
 export type OperationNotificationMethod = (typeof OPERATION_NOTIFICATION_METHODS)[number];

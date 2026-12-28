@@ -1,7 +1,9 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Logger, NotFoundException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { DRIZZLE } from "@db/database.module";
 import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
+import { GROUPS } from "@/config/groups";
+import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { HoItemsService } from "./ho-items.service";
 import { CreateHoItemSchema, parseHoSchema } from "./dto/ho-items.dto";
 
@@ -90,6 +92,7 @@ describe("HoItemsService & DTOs", () => {
         let selectQueue: unknown[][];
         let updateReturningRows: unknown[];
         let deleteReturningRows: unknown[];
+        let mockOperationNotification: { notifyHoWarehouseIn: jest.Mock };
 
         beforeEach(async () => {
             insertedHoItems = [];
@@ -97,6 +100,9 @@ describe("HoItemsService & DTOs", () => {
             selectQueue = [];
             updateReturningRows = [];
             deleteReturningRows = [];
+            mockOperationNotification = {
+                notifyHoWarehouseIn: jest.fn().mockResolvedValue(undefined),
+            };
 
             interface MockSelectChain {
                 from: jest.Mock<MockSelectChain, []>;
@@ -233,7 +239,11 @@ describe("HoItemsService & DTOs", () => {
             };
 
             const moduleRef: TestingModule = await Test.createTestingModule({
-                providers: [HoItemsService, { provide: DRIZZLE, useValue: mockDb }],
+                providers: [
+                    HoItemsService,
+                    { provide: DRIZZLE, useValue: mockDb },
+                    { provide: OperationNotificationService, useValue: mockOperationNotification },
+                ],
             }).compile();
 
             service = moduleRef.get<HoItemsService>(HoItemsService);
@@ -525,7 +535,7 @@ describe("HoItemsService & DTOs", () => {
 
         it("records IN batch with qty = 50 without multiplying or duplicating ledger rows", async () => {
             selectQueue.push(
-                [{ id: 77, itemName: "UPVC Socket" }], // inventoryItems lookup
+                [{ id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket" }], // inventoryItems lookup
                 [{ id: 205, itemCode: 77 }, { id: 310, itemCode: 77 }] // duplicate HO items -> picks earliest id (205)
             );
 
@@ -544,6 +554,64 @@ describe("HoItemsService & DTOs", () => {
                 qty: "50.00",
                 price: "120.00",
             });
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    createdBy: 7,
+                    items: [
+                        expect.objectContaining({
+                            itemCodeLabel: "UPVC-SOCK-25",
+                            itemDescription: "UPVC Socket",
+                            warehouse: "HO",
+                            qty: 50,
+                            amount: 120,
+                        }),
+                    ],
+                })
+            );
+        });
+
+        it("sends one consolidated HOSTORE notification for multi-item IN batch and succeeds even if notification throws", async () => {
+            expect(GROUPS.HOSTORE).toBe("120363411666104303@g.us");
+
+            selectQueue.push(
+                [
+                    { id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket" },
+                    { id: 88, itemCode: "CPVC-PIPE-32", itemName: "CPVC Pipe" },
+                ],
+                [
+                    { id: 205, itemCode: 77 },
+                    { id: 206, itemCode: 88 },
+                ]
+            );
+
+            mockOperationNotification.notifyHoWarehouseIn.mockRejectedValueOnce(new Error("OpenWA timeout"));
+            const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+
+            const res = await service.recordInBatch(
+                {
+                    items: [
+                        { inventoryItemId: 77, qty: 10, amount: 1200, make: "Finolex", model: "S25" },
+                        { inventoryItemId: 88, qty: 5, amount: 2500 },
+                    ],
+                },
+                22
+            );
+
+            expect(res).toEqual({ count: 2, hoItemIds: [205, 206] });
+            expect(insertedLedgerEntries).toHaveLength(2);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    createdBy: 22,
+                    items: [
+                        expect.objectContaining({ itemCodeLabel: "UPVC-SOCK-25", qty: 10, amount: 1200, make: "Finolex", model: "S25" }),
+                        expect.objectContaining({ itemCodeLabel: "CPVC-PIPE-32", qty: 5, amount: 2500 }),
+                    ],
+                })
+            );
+            expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("OpenWA timeout"));
+            warnSpy.mockRestore();
         });
 
         it("returns today's IN/OUT movements in a single joined query with aggregated summary", async () => {

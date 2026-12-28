@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
@@ -6,6 +6,7 @@ import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
 import { projects } from "@db/schemas/master/projects.schema";
+import { OperationNotificationService, type HoWarehouseInItemData } from "@/modules/operations/operation-notification.service";
 import type {
     CreateHoInBatchDto,
     CreateHoItemDto,
@@ -122,7 +123,25 @@ type RawJoinedRow = {
 
 @Injectable()
 export class HoItemsService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
+    private readonly logger = new Logger(HoItemsService.name);
+
+    constructor(
+        @Inject(DRIZZLE) private readonly db: DbInstance,
+        private readonly operationNotification: OperationNotificationService
+    ) {}
+
+    private async notifyHoInSafe(items: HoWarehouseInItemData[], userId: number | null): Promise<void> {
+        if (items.length === 0) return;
+        try {
+            await this.operationNotification.notifyHoWarehouseIn({
+                items,
+                createdBy: userId,
+                recordedAt: new Date().toISOString(),
+            });
+        } catch (err) {
+            this.logger.warn(`Failed to send HO Warehouse IN notification: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
 
     private qtyAggSubquery(dbOrTx: Pick<DbInstance, "select"> = this.db) {
         return dbOrTx
@@ -679,6 +698,21 @@ export class HoItemsService {
             return insertedItem;
         });
 
+        await this.notifyHoInSafe(
+            [
+                {
+                    itemCodeLabel: itemMeta.itemCode,
+                    itemDescription: dto.itemDescription.trim(),
+                    warehouse: dto.warehouse,
+                    qty: dto.qty,
+                    amount: dto.price,
+                    updatedBalance: dto.qty,
+                    remark: "Initial item entry",
+                },
+            ],
+            userId
+        );
+
         return this.mapRow({
             ...created,
             qty: formattedQty,
@@ -796,24 +830,40 @@ export class HoItemsService {
         const invIds = [...new Set(dto.items.map(item => item.inventoryItemId).filter((id): id is number => Boolean(id)))];
 
         const touchedHoIds: number[] = [];
+        const notificationItems: HoWarehouseInItemData[] = [];
 
         await this.db.transaction(async tx => {
-            const existingHoSet = new Set<number>();
+            const directHoMeta = new Map<number, { itemCodeLabel: string; itemDescription: string; warehouse: HoWarehouse }>();
             if (directHoIds.length > 0) {
-                const existingRows = await tx.select({ id: hoItem.id }).from(hoItem).where(inArray(hoItem.id, directHoIds));
+                const existingRows = await tx
+                    .select({
+                        id: hoItem.id,
+                        itemCode: hoItem.itemCode,
+                        itemCodeLabel: inventoryItems.itemCode,
+                        itemDescription: hoItem.itemDescription,
+                        warehouse: hoItem.warehouse,
+                    })
+                    .from(hoItem)
+                    .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+                    .where(inArray(hoItem.id, directHoIds));
                 for (const row of existingRows) {
-                    existingHoSet.add(Number(row.id));
+                    directHoMeta.set(Number(row.id), {
+                        itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
+                        itemDescription: row.itemDescription,
+                        warehouse: row.warehouse === "Project" ? "Project" : "HO",
+                    });
                 }
-                const missingId = directHoIds.find(id => !existingHoSet.has(id));
+                const missingId = directHoIds.find(id => !directHoMeta.has(id));
                 if (missingId !== undefined) {
                     throw new NotFoundException(`Item entry with ID ${missingId} not found`);
                 }
             }
 
             const hoByInventoryId = new Map<number, number>();
+            const invMetaMap = new Map<number, { itemCodeLabel: string; itemName: string }>();
             if (invIds.length > 0) {
                 const invRows = await tx
-                    .select({ id: inventoryItems.id, itemName: inventoryItems.itemName })
+                    .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, itemName: inventoryItems.itemName })
                     .from(inventoryItems)
                     .where(and(inArray(inventoryItems.id, invIds), isNull(inventoryItems.deletedAt)));
 
@@ -821,6 +871,12 @@ export class HoItemsService {
                 const missingInv = invIds.find(id => !invMap.has(id));
                 if (missingInv !== undefined) {
                     throw new BadRequestException(`Item Master entry with ID ${missingInv} does not exist`);
+                }
+                for (const row of invRows) {
+                    invMetaMap.set(Number(row.id), {
+                        itemCodeLabel: row.itemCode ?? String(row.id),
+                        itemName: row.itemName,
+                    });
                 }
 
                 const existingHoForInv = await tx
@@ -869,6 +925,19 @@ export class HoItemsService {
             const ledgerValues = dto.items.map(item => {
                 const resolvedHoItemId = item.hoItemId ?? hoByInventoryId.get(item.inventoryItemId!)!;
                 touchedHoIds.push(resolvedHoItemId);
+
+                const directMeta = item.hoItemId ? directHoMeta.get(item.hoItemId) : undefined;
+                const invMeta = item.inventoryItemId ? invMetaMap.get(item.inventoryItemId) : undefined;
+                notificationItems.push({
+                    itemCodeLabel: directMeta?.itemCodeLabel ?? invMeta?.itemCodeLabel ?? String(resolvedHoItemId),
+                    itemDescription: directMeta?.itemDescription ?? invMeta?.itemName ?? "Warehouse Item",
+                    warehouse: directMeta?.warehouse ?? "HO",
+                    qty: item.qty,
+                    amount: item.amount,
+                    make: item.make?.trim() || null,
+                    model: item.model?.trim() || null,
+                });
+
                 return {
                     hoItemId: resolvedHoItemId,
                     movementType: "IN" as const,
@@ -894,6 +963,8 @@ export class HoItemsService {
                     .where(inArray(hoItem.id, uniqueTouched));
             }
         });
+
+        await this.notifyHoInSafe(notificationItems, userId);
 
         return { count: dto.items.length, hoItemIds: [...new Set(touchedHoIds)] };
     }
