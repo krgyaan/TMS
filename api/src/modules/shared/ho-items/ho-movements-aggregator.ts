@@ -1,7 +1,106 @@
 import { Injectable } from "@nestjs/common";
 import { sql, type SQL } from "drizzle-orm";
-import type { HoMovementType, HoWarehouse } from "./dto/ho-items.dto";
+import type { HoMovementType, HoPartyType, HoWarehouse } from "./dto/ho-items.dto";
 import { HoStockCalculator } from "./ho-stock-calculator";
+
+export interface RawPackagingListJoinedRow {
+    packagingListId: number;
+    plNumber: string;
+    direction: string;
+    destinationWarehouse: string | null;
+    partyType: string;
+    vendorId: number | null;
+    vendorName: string | null;
+    projectId: number | null;
+    projectCode: string | null;
+    projectName: string | null;
+    partyAddress: string | null;
+    proofFileUrl: string | null;
+    subtotalTaxable: string;
+    totalGst: string;
+    grandTotal: string;
+    createdBy: number | null;
+    createdByName: string | null;
+    createdAt: Date;
+    lineId: number | null;
+    hoItemId: number | null;
+    itemCode: number | null;
+    itemCodeLabel: string | null;
+    itemDescription: string | null;
+    uom: string | null;
+    lineUnit: string | null;
+    hsnSac: string | null;
+    qty: string | null;
+    rate: string | null;
+    gstPercent: string | null;
+    taxableAmount: string | null;
+    gstAmount: string | null;
+    totalAmount: string | null;
+    price: string | null;
+    make: string | null;
+    model: string | null;
+    remark: string | null;
+}
+
+export interface HoPackagingListLineItem {
+    id: number;
+    hoItemId: number;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemDescription: string;
+    hsnSac: string | null;
+    qty: number;
+    unit: string | null;
+    rate: number;
+    gstPercent: number;
+    taxableAmount: number;
+    gstAmount: number;
+    totalAmount: number;
+    make: string | null;
+    model: string | null;
+    remark: string | null;
+}
+
+export interface HoPackagingListBatchRow {
+    id: number;
+    plNumber: string;
+    direction: HoMovementType;
+    destinationWarehouse: HoWarehouse | null;
+    partyType: HoPartyType;
+    vendorId: number | null;
+    vendorName: string | null;
+    projectId: number | null;
+    projectCode: string | null;
+    projectName: string | null;
+    partyLabel: string;
+    partyAddress: string | null;
+    proofFileUrl: string | null;
+    subtotalTaxable: number;
+    totalGst: number;
+    grandTotal: number;
+    itemCount: number;
+    totalQty: number;
+    createdBy: number | null;
+    createdByName: string | null;
+    createdAt: Date;
+    items: HoPackagingListLineItem[];
+}
+
+export interface HoPackagingListResult {
+    data: HoPackagingListBatchRow[];
+    summary: {
+        totalBatches: number;
+        totalInQty: number;
+        totalOutQty: number;
+        grandTotal: number;
+    };
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+}
 
 export interface RawMovementRow {
     id: number;
@@ -245,6 +344,108 @@ export class HoMovementsAggregator {
                 page,
                 limit,
                 totalPages: Math.max(1, Math.ceil(totalGroups / limit)),
+            },
+        };
+    }
+
+    groupPackagingLists(rows: ReadonlyArray<RawPackagingListJoinedRow>, page: number, limit: number): HoPackagingListResult {
+        const offset = (page - 1) * limit;
+        const batchMap = new Map<number, HoPackagingListBatchRow>();
+        let totalInUnits = 0;
+        let totalOutUnits = 0;
+        let grandTotalCents = 0;
+
+        for (const row of rows) {
+            const batchId = Number(row.packagingListId);
+            let batch = batchMap.get(batchId);
+            if (!batch) {
+                const partyType: HoPartyType = row.partyType === "PROJECT" ? "PROJECT" : "VENDOR";
+                const partyLabel =
+                    partyType === "VENDOR"
+                        ? row.vendorName?.trim() || "Vendor"
+                        : [row.projectCode, row.projectName].filter(Boolean).join(" — ") || "Project";
+
+                batch = {
+                    id: batchId,
+                    plNumber: row.plNumber,
+                    direction: row.direction === "OUT" ? "OUT" : "IN",
+                    destinationWarehouse: row.destinationWarehouse === "Project" ? "Project" : row.destinationWarehouse === "HO" ? "HO" : null,
+                    partyType,
+                    vendorId: row.vendorId !== null ? Number(row.vendorId) : null,
+                    vendorName: row.vendorName ?? null,
+                    projectId: row.projectId !== null ? Number(row.projectId) : null,
+                    projectCode: row.projectCode ?? null,
+                    projectName: row.projectName ?? null,
+                    partyLabel,
+                    partyAddress: row.partyAddress ?? null,
+                    proofFileUrl: row.proofFileUrl ?? null,
+                    subtotalTaxable: this.calculator.roundQty(row.subtotalTaxable),
+                    totalGst: this.calculator.roundQty(row.totalGst),
+                    grandTotal: this.calculator.roundQty(row.grandTotal),
+                    itemCount: 0,
+                    totalQty: 0,
+                    createdBy: row.createdBy !== null ? Number(row.createdBy) : null,
+                    createdByName: row.createdByName ?? null,
+                    createdAt: row.createdAt,
+                    items: [],
+                };
+                batchMap.set(batchId, batch);
+                grandTotalCents += this.calculator.toUnits(row.grandTotal);
+            }
+
+            if (row.lineId !== null && row.hoItemId !== null && row.qty !== null) {
+                const qtyUnits = this.calculator.toUnits(row.qty);
+                if (batch.direction === "IN") {
+                    totalInUnits += qtyUnits;
+                } else {
+                    totalOutUnits += qtyUnits;
+                }
+                const qty = this.calculator.fromUnits(qtyUnits);
+                const rate = row.rate !== null ? Number(row.rate) : Number(row.price ?? 0);
+                const gstPercent = row.gstPercent !== null ? Number(row.gstPercent) : 0;
+                const taxableAmount = row.taxableAmount !== null ? Number(row.taxableAmount) : qty * rate;
+                const gstAmount = row.gstAmount !== null ? Number(row.gstAmount) : 0;
+                const totalAmount = row.totalAmount !== null ? Number(row.totalAmount) : Number(row.price ?? taxableAmount + gstAmount);
+
+                batch.items.push({
+                    id: Number(row.lineId),
+                    hoItemId: Number(row.hoItemId),
+                    itemCode: Number(row.itemCode ?? 0),
+                    itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode ?? ""),
+                    itemDescription: row.itemDescription ?? "—",
+                    hsnSac: row.hsnSac ?? null,
+                    qty,
+                    unit: row.lineUnit ?? row.uom ?? null,
+                    rate,
+                    gstPercent,
+                    taxableAmount,
+                    gstAmount,
+                    totalAmount,
+                    make: row.make ?? null,
+                    model: row.model ?? null,
+                    remark: row.remark ?? null,
+                });
+                batch.itemCount = batch.items.length;
+                batch.totalQty = this.calculator.roundQty(batch.totalQty + qty);
+            }
+        }
+
+        const allBatches = [...batchMap.values()];
+        const total = allBatches.length;
+
+        return {
+            data: allBatches.slice(offset, offset + limit),
+            summary: {
+                totalBatches: total,
+                totalInQty: this.calculator.fromUnits(totalInUnits),
+                totalOutQty: this.calculator.fromUnits(totalOutUnits),
+                grandTotal: this.calculator.fromUnits(grandTotalCents),
+            },
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.max(1, Math.ceil(total / limit)),
             },
         };
     }

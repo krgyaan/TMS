@@ -294,7 +294,7 @@ const ItemEntryPage = () => {
                         <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" asChild>
                             <Link to={paths.shared.itemEntryToday}>
                                 <CalendarClock className="mr-1.5 h-4 w-4" />
-                                Today's IN / OUT
+                                Packaging List
                             </Link>
                         </Button>
                         {canCreate(PERMISSION_MODULE) && (

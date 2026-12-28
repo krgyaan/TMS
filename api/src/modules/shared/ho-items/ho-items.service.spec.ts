@@ -1,7 +1,7 @@
 import { BadRequestException, Logger, NotFoundException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { DRIZZLE } from "@db/database.module";
-import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
+import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { HoItemsRepository } from "./ho-items.repository";
@@ -212,6 +212,7 @@ describe("HO Warehouse OOP Module", () => {
         let service: HoItemsService;
         let insertedHoItems: Record<string, unknown>[];
         let insertedLedgerEntries: Record<string, unknown>[];
+        let insertedPackagingLists: Record<string, unknown>[];
         let selectQueue: unknown[][];
         let deleteReturningRows: unknown[];
         let mockOperationNotification: { notifyHoWarehouseIn: jest.Mock };
@@ -219,6 +220,7 @@ describe("HO Warehouse OOP Module", () => {
         beforeEach(async () => {
             insertedHoItems = [];
             insertedLedgerEntries = [];
+            insertedPackagingLists = [];
             selectQueue = [];
             deleteReturningRows = [];
             mockOperationNotification = {
@@ -277,6 +279,19 @@ describe("HO Warehouse OOP Module", () => {
                                         updatedBy: row.updatedBy ?? null,
                                         createdAt: now,
                                         updatedAt: now,
+                                    },
+                                ]),
+                            };
+                        }
+                        if (table === hoPackagingList) {
+                            const row = Array.isArray(values) ? values[0] : values;
+                            insertedPackagingLists.push(row);
+                            return {
+                                returning: jest.fn().mockResolvedValue([
+                                    {
+                                        id: 500 + insertedPackagingLists.length,
+                                        ...row,
+                                        createdAt: now,
                                     },
                                 ]),
                             };
@@ -410,7 +425,8 @@ describe("HO Warehouse OOP Module", () => {
                 [
                     { id: 205, itemCode: 77 },
                     { id: 206, itemCode: 88 },
-                ]
+                ],
+                [{ plNumber: "PLI001" }] // latest PLI -> generates PLI002
             );
 
             // Simulate a slow/hanging notification promise — recordInBatch must NOT block on it.
@@ -425,25 +441,73 @@ describe("HO Warehouse OOP Module", () => {
 
             const res = await service.recordInBatch(
                 {
+                    destinationWarehouse: "HO",
+                    partyType: "VENDOR",
+                    vendorId: 12,
+                    partyAddress: "Industrial Area, Delhi",
                     proof: "ho-in-out-proof/batch-invoice.pdf",
                     items: [
-                        { inventoryItemId: 77, qty: 10, amount: 1200, make: "Finolex", model: "S25" },
-                        { inventoryItemId: 88, qty: 5, amount: 2500 },
+                        { inventoryItemId: 77, qty: 10, rate: 100, gstPercent: 18, amount: 1180, make: "Finolex", model: "S25" },
+                        { inventoryItemId: 88, qty: 5, rate: 400, gstPercent: 18, amount: 2360 },
                     ],
                 },
                 22
             );
 
-            expect(res).toEqual({ count: 2, hoItemIds: [205, 206] });
+            expect(res).toEqual({ count: 2, hoItemIds: [205, 206], packagingListId: 501, plNumber: "PLI002" });
+            expect(insertedPackagingLists).toHaveLength(1);
+            expect(insertedPackagingLists[0]).toMatchObject({
+                plNumber: "PLI002",
+                direction: "IN",
+                destinationWarehouse: "HO",
+                partyType: "VENDOR",
+                vendorId: 12,
+                subtotalTaxable: "3000.00",
+                totalGst: "540.00",
+                grandTotal: "3540.00",
+            });
             expect(insertedLedgerEntries).toHaveLength(2);
-            expect(insertedLedgerEntries[0]).toMatchObject({ proof: "ho-in-out-proof/batch-invoice.pdf" });
-            expect(insertedLedgerEntries[1]).toMatchObject({ proof: "ho-in-out-proof/batch-invoice.pdf" });
+            expect(insertedLedgerEntries[0]).toMatchObject({ packagingListId: 501, proof: "ho-in-out-proof/batch-invoice.pdf" });
+            expect(insertedLedgerEntries[1]).toMatchObject({ packagingListId: 501, proof: "ho-in-out-proof/batch-invoice.pdf" });
             expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({ plNumber: "PLI002" })
+            );
 
             rejectNotification(new Error("OpenWA timeout"));
             await new Promise(resolve => setImmediate(resolve));
             expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("OpenWA timeout"), expect.anything());
             errorSpy.mockRestore();
+        });
+
+        it("generates PLO001 and links OUT batch items inside a single transaction", async () => {
+            selectQueue.push(
+                [{ id: 101, itemDescription: "Copper Cable", price: "100.00" }],
+                [{ hoItemId: 101, qty: "10.00" }],
+                [] // no prior PLO -> generates PLO001
+            );
+
+            const res = await service.recordOutBatch(
+                {
+                    projectId: 42,
+                    partyAddress: "NTPC Solar Park, Rajasthan",
+                    items: [{ hoItemId: 101, qty: 4, rate: 100, gstPercent: 18, amount: 472 }],
+                },
+                7
+            );
+
+            expect(res).toEqual({ count: 1, hoItemIds: [101], packagingListId: 501, plNumber: "PLO001" });
+            expect(insertedPackagingLists).toHaveLength(1);
+            expect(insertedPackagingLists[0]).toMatchObject({
+                plNumber: "PLO001",
+                direction: "OUT",
+                partyType: "PROJECT",
+                projectId: 42,
+                subtotalTaxable: "400.00",
+                totalGst: "72.00",
+                grandTotal: "472.00",
+            });
+            expect(insertedLedgerEntries[0]).toMatchObject({ packagingListId: 501, movementType: "OUT", qty: "4.00" });
         });
 
         it("rejects OUT batch when cumulative quantity exceeds available stock", async () => {

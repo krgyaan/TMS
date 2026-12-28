@@ -35,6 +35,20 @@ export class HoStockCalculator {
         return this.fromUnits(units).toFixed(2);
     }
 
+    computeLinePricing(qty: number, rate: number, gstPercent = 0) {
+        const taxableCents = Math.round(qty * rate * HoStockCalculator.SCALE);
+        const gstCents = Math.round((taxableCents * gstPercent) / 100);
+        const totalCents = taxableCents + gstCents;
+        return {
+            taxableCents,
+            gstCents,
+            totalCents,
+            taxable: this.formatUnits(taxableCents),
+            gst: this.formatUnits(gstCents),
+            total: this.formatUnits(totalCents),
+        };
+    }
+
     computeAdjustment(current: number | string, target: number): StockAdjustment | null {
         const targetUnits = this.toUnits(target);
         if (targetUnits < 0) {

@@ -4,10 +4,11 @@ import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
 import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
-import { hoInOut, hoItem, type NewHoInOut, type NewHoItem } from "@db/schemas/shared/ho-item.schema";
+import { hoInOut, hoItem, hoPackagingList, type NewHoInOut, type NewHoItem, type NewHoPackagingList } from "@db/schemas/shared/ho-item.schema";
 import { projects } from "@db/schemas/master/projects.schema";
-import type { HoItemListQueryDto, HoTodayMovementsQueryDto } from "./dto/ho-items.dto";
-import type { RawMovementRow } from "./ho-movements-aggregator";
+import { vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
+import type { HoItemListQueryDto, HoMovementType, HoPackagingListQueryDto, HoTodayMovementsQueryDto } from "./dto/ho-items.dto";
+import type { RawMovementRow, RawPackagingListJoinedRow } from "./ho-movements-aggregator";
 
 export type DbOrTx = Pick<DbInstance, "select" | "insert" | "update" | "delete">;
 
@@ -69,10 +70,10 @@ export class HoItemsRepository {
             terms.push(ilike(projects.projectName, pattern), ilike(projects.projectCode, pattern));
         }
 
-        if ("central ho warehouse".includes(lowerSearch)) {
+        if ("central ho warehouse".includes(lowerSearch) || "ho central wh".includes(lowerSearch)) {
             terms.push(eq(hoItem.warehouse, "HO"));
         }
-        if ("project ho warehouse".includes(lowerSearch)) {
+        if ("project ho warehouse".includes(lowerSearch) || "ho project wh".includes(lowerSearch)) {
             terms.push(eq(hoItem.warehouse, "Project"));
         }
 
@@ -381,5 +382,139 @@ export class HoItemsRepository {
     async deleteById(tx: DbOrTx, id: number): Promise<{ id: number } | null> {
         const [deleted] = await tx.delete(hoItem).where(eq(hoItem.id, id)).returning({ id: hoItem.id });
         return deleted ?? null;
+    }
+
+    async generateNextPlNumber(tx: DbOrTx, direction: HoMovementType): Promise<string> {
+        const prefix = direction === "IN" ? "PLI" : "PLO";
+        const [latest] = await tx
+            .select({ plNumber: hoPackagingList.plNumber })
+            .from(hoPackagingList)
+            .where(eq(hoPackagingList.direction, direction))
+            .orderBy(desc(hoPackagingList.id))
+            .limit(1);
+
+        let nextNum = 1;
+        if (latest?.plNumber) {
+            const match = latest.plNumber.match(/(\d+)$/);
+            if (match) {
+                nextNum = Number(match[1]) + 1;
+            }
+        }
+        return `${prefix}${String(nextNum).padStart(3, "0")}`;
+    }
+
+    async insertPackagingList(tx: DbOrTx, values: NewHoPackagingList) {
+        const [inserted] = await tx.insert(hoPackagingList).values(values).returning();
+        return inserted;
+    }
+
+    async findExistingHoItemsByInventoryAndWarehouse(
+        tx: DbOrTx,
+        invIds: number[],
+        warehouse: "HO" | "Project",
+        projectId: number | null
+    ) {
+        if (invIds.length === 0) return [];
+        const conditions: SQL[] = [inArray(hoItem.itemCode, invIds), eq(hoItem.warehouse, warehouse)];
+        if (warehouse === "Project" && projectId !== null) {
+            conditions.push(eq(hoItem.projectId, projectId));
+        } else if (warehouse === "HO") {
+            conditions.push(isNull(hoItem.projectId));
+        }
+        return tx
+            .select({ id: hoItem.id, itemCode: hoItem.itemCode })
+            .from(hoItem)
+            .where(and(...conditions))
+            .orderBy(asc(hoItem.id));
+    }
+
+    async findPackagingListsWithItems(
+        filters: HoPackagingListQueryDto,
+        bounds?: { start: Date | SQL; end: Date | SQL }
+    ): Promise<RawPackagingListJoinedRow[]> {
+        const conditions: SQL[] = [];
+        if (bounds) {
+            conditions.push(gte(hoPackagingList.createdAt, bounds.start), lt(hoPackagingList.createdAt, bounds.end));
+        }
+        if (filters.direction) {
+            conditions.push(eq(hoPackagingList.direction, filters.direction));
+        }
+        if (filters.warehouse) {
+            conditions.push(eq(hoPackagingList.destinationWarehouse, filters.warehouse));
+        }
+        const search = filters.search?.trim();
+        if (search) {
+            const pattern = `%${search}%`;
+            const lower = search.toLowerCase();
+            const searchTerms: SQL[] = [
+                ilike(hoPackagingList.plNumber, pattern),
+                ilike(hoPackagingList.partyAddress, pattern),
+                ilike(vendorOrganizations.name, pattern),
+                ilike(projects.projectCode, pattern),
+                ilike(projects.projectName, pattern),
+                ilike(inventoryItems.itemCode, pattern),
+                ilike(hoItem.itemDescription, pattern),
+                ilike(users.name, pattern),
+            ];
+            if ("ho central wh".includes(lower) || "central ho warehouse".includes(lower)) {
+                searchTerms.push(eq(hoPackagingList.destinationWarehouse, "HO"));
+            }
+            if ("ho project wh".includes(lower) || "project ho warehouse".includes(lower)) {
+                searchTerms.push(eq(hoPackagingList.destinationWarehouse, "Project"));
+            }
+            const clause = or(...searchTerms);
+            if (clause) conditions.push(clause);
+        }
+
+        const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+        return this.db
+            .select({
+                packagingListId: hoPackagingList.id,
+                plNumber: hoPackagingList.plNumber,
+                direction: hoPackagingList.direction,
+                destinationWarehouse: hoPackagingList.destinationWarehouse,
+                partyType: hoPackagingList.partyType,
+                vendorId: hoPackagingList.vendorId,
+                vendorName: vendorOrganizations.name,
+                projectId: hoPackagingList.projectId,
+                projectCode: projects.projectCode,
+                projectName: projects.projectName,
+                partyAddress: hoPackagingList.partyAddress,
+                proofFileUrl: hoPackagingList.proofFileUrl,
+                subtotalTaxable: hoPackagingList.subtotalTaxable,
+                totalGst: hoPackagingList.totalGst,
+                grandTotal: hoPackagingList.grandTotal,
+                createdBy: hoPackagingList.createdBy,
+                createdByName: users.name,
+                createdAt: hoPackagingList.createdAt,
+                lineId: hoInOut.id,
+                hoItemId: hoInOut.hoItemId,
+                itemCode: hoItem.itemCode,
+                itemCodeLabel: inventoryItems.itemCode,
+                itemDescription: hoItem.itemDescription,
+                uom: inventoryItems.unit,
+                lineUnit: hoInOut.unit,
+                hsnSac: hoInOut.hsnSac,
+                qty: hoInOut.qty,
+                rate: hoInOut.rate,
+                gstPercent: hoInOut.gstPercent,
+                taxableAmount: hoInOut.taxableAmount,
+                gstAmount: hoInOut.gstAmount,
+                totalAmount: hoInOut.totalAmount,
+                price: hoInOut.price,
+                make: hoInOut.make,
+                model: hoInOut.model,
+                remark: hoInOut.remark,
+            })
+            .from(hoPackagingList)
+            .leftJoin(hoInOut, eq(hoInOut.packagingListId, hoPackagingList.id))
+            .leftJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(vendorOrganizations, eq(vendorOrganizations.id, hoPackagingList.vendorId))
+            .leftJoin(projects, eq(projects.id, hoPackagingList.projectId))
+            .leftJoin(users, eq(users.id, hoPackagingList.createdBy))
+            .where(whereClause)
+            .orderBy(desc(hoPackagingList.createdAt), desc(hoPackagingList.id), asc(hoInOut.id));
     }
 }
