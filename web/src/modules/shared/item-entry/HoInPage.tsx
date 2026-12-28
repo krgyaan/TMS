@@ -73,7 +73,12 @@ const HoInPage = () => {
     const watchedItems = useMemo(() => watchedItemsRaw ?? [], [watchedItemsRaw]);
 
     const { data: vendors = [], isLoading: isVendorsLoading } = useVendorOrganizations(true);
-    const { data: projects = [], isLoading: isProjectsLoading } = useAllProjectMasters(true);
+    const {
+        data: projects = [],
+        isLoading: isProjectsLoading,
+        isError: isProjectsError,
+        refetch: refetchProjects,
+    } = useAllProjectMasters(true);
 
     const vendorOptions = useMemo<SelectOption[]>(
         () =>
@@ -89,8 +94,8 @@ const HoInPage = () => {
         () =>
             projects.map(p => ({
                 id: String(p.id),
-                name: [p.projectCode, p.projectName].filter(Boolean).join(" — ") || `Project #${p.id}`,
-                description: [p.organizationName, p.locationName].filter(Boolean).join(", ") || undefined,
+                name: [p.projectCode, p.projectName].map(s => s?.trim()).filter(Boolean).join(" — ") || `Project #${p.id}`,
+                description: [p.organizationName, p.locationName].map(s => s?.trim()).filter(Boolean).join(", ") || undefined,
             })),
         [projects],
     );
@@ -98,12 +103,15 @@ const HoInPage = () => {
     // Autofill read-only address whenever Vendor or Project changes
     useEffect(() => {
         if (partyType === "VENDOR") {
-            const vendor = vendors.find(v => v.id === selectedVendorId);
+            const vendor = vendors.find(v => Number(v.id) === Number(selectedVendorId));
             form.setValue("partyAddress", vendor?.address?.trim() || "", { shouldValidate: false });
         } else if (partyType === "PROJECT") {
-            const project = projects.find(p => p.id === selectedProjectId);
+            const project = projects.find(p => Number(p.id) === Number(selectedProjectId));
             const addr = project
-                ? [project.projectName, project.organizationName, project.locationName].filter(Boolean).join(", ")
+                ? [project.projectName, project.organizationName, project.locationName]
+                      .map(s => s?.trim())
+                      .filter(Boolean)
+                      .join(", ")
                 : "";
             form.setValue("partyAddress", addr, { shouldValidate: false });
         } else {
@@ -205,6 +213,18 @@ const HoInPage = () => {
                             <Alert variant="destructive">
                                 <AlertCircle className="h-4 w-4" />
                                 <AlertDescription>{handleQueryError(recordInMutation.error)}</AlertDescription>
+                            </Alert>
+                        )}
+
+                        {isProjectsError && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription className="flex items-center justify-between gap-3">
+                                    <span>Unable to load projects list.</span>
+                                    <Button type="button" variant="outline" size="sm" onClick={() => void refetchProjects()}>
+                                        Retry
+                                    </Button>
+                                </AlertDescription>
                             </Alert>
                         )}
 

@@ -59,8 +59,8 @@ export const useAllProjectMasters = (enabled = true) => {
     return useQuery<ProjectMasterListRow[]>({
         queryKey: projectMasterKey.allList(),
         queryFn: async () => {
-            const response = await projectMasterService.getAll({ page: 1, limit: 500 });
-            return response.data;
+            const response = await projectMasterService.getAll({ page: 1, limit: 2000 });
+            return Array.isArray(response?.data) ? response.data : [];
         },
         enabled,
         staleTime: 5 * 60 * 1000,
