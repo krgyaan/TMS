@@ -121,6 +121,11 @@ export interface WoBasicDetail {
   gemChargesPortalLink?: string | null;
   gemChargesInvoice?: string | null;
   woDraft: string | null;
+  boqBreakup?: string | string[] | null;
+  swotStrengths?: string | null;
+  swotWeaknesses?: string | null;
+  swotOpportunities?: string | null;
+  swotThreats?: string | null;
   tmsDocuments: TmsDocuments | null;
   oeFirst: number | null;
   oeFirstName: string | null;
@@ -209,6 +214,11 @@ export interface CreateWoBasicDetailDto {
   gemChargesAmount?: number;
   gemChargesInvoice?: string;
   woDraft?: string;
+  boqBreakup?: string;
+  swotStrengths?: string;
+  swotWeaknesses?: string;
+  swotOpportunities?: string;
+  swotThreats?: string;
   tmsDocuments?: TmsDocuments;
 }
 
@@ -222,6 +232,11 @@ export interface CreateWoBasicDetailBatchOrderDto {
   projectCode?: string;
   projectName?: string;
   woDraft?: string;
+  boqBreakup?: string;
+  swotStrengths?: string;
+  swotWeaknesses?: string;
+  swotOpportunities?: string;
+  swotThreats?: string;
   budgetPreGst?: string;
   receiptPreGst?: string;
   grossMargin?: string;

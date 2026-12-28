@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import DataTable from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertCircle, FileText, Search, LayoutDashboard, Eye, Info } from "lucide-react";
+import { AlertCircle, FileText, Search, LayoutDashboard, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -219,11 +219,6 @@ export default function ProjectListPage() {
                                 label="Open Dashboard"
                                 onClick={() => navigate(paths.operations.projectDashboard(row.id))}
                             />
-                            <IconAction
-                                icon={Eye}
-                                label="View Details"
-                                onClick={() => navigate(paths.operations.projectShowPage(row.id))}
-                            />
                         </div>
                     );
                 },
@@ -258,7 +253,7 @@ export default function ProjectListPage() {
                         <div>
                             <CardTitle>Projects</CardTitle>
                             <CardDescription className="mt-2">
-                                Select a project to open its dashboard or view full details.
+                                Select a project to open its dashboard.
                             </CardDescription>
                         </div>
                         <div className="relative w-64">

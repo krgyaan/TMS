@@ -54,6 +54,13 @@ export const CreateWoBasicDetailSchema = z.object({
 
   // Document upload
   woDraft: z.string().max(255).optional(),
+  boqBreakup: z.string().optional(),
+
+  // SWOT analysis
+  swotStrengths: z.string().optional(),
+  swotWeaknesses: z.string().optional(),
+  swotOpportunities: z.string().optional(),
+  swotThreats: z.string().optional(),
 
   // Gem charges details (passed through to payment request)
   gemChargesAmount: z.number().nonnegative().optional(),
@@ -244,6 +251,11 @@ export const WoBasicDetailsResponseSchema = z.object({
   budgetBuybackSale: z.string().nullable(),
   budgetGemCharges: z.string().nullable(),
   woDraft: z.string().nullable(),
+  boqBreakup: z.any().nullable(),
+  swotStrengths: z.string().nullable(),
+  swotWeaknesses: z.string().nullable(),
+  swotOpportunities: z.string().nullable(),
+  swotThreats: z.string().nullable(),
   teChecklistConfirmed: z.boolean().nullable(),
   tmsDocuments: z.any().nullable(),
 
@@ -357,6 +369,11 @@ export const BatchOrderSchema = z.object({
   poReceivedStatus: z.enum(["received", "not_received", "not_applicable"]),
   sapPoUpload: z.string().optional(),
   woDraft: z.string().optional(),
+  boqBreakup: z.string().optional(),
+  swotStrengths: z.string().optional(),
+  swotWeaknesses: z.string().optional(),
+  swotOpportunities: z.string().optional(),
+  swotThreats: z.string().optional(),
   budgetPreGst: z.string().optional(),
   receiptPreGst: z.string().optional(),
   grossMargin: z.string().optional(),

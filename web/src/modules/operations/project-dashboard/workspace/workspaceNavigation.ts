@@ -8,20 +8,29 @@
 
 export const WORKSPACE_TABS = [
     "overview",
-    "procurement",
-    "inventory",
+    "po-wo",
+    "sales-docs",
     "finance",
+    "inventory",
     "insurance",
     "closure",
+    "rfqs",
+    "view-details",
 ] as const;
 
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
-export const PROCUREMENT_SECTIONS = ["po", "vwo", "rfq"] as const;
-export type ProcurementSection = (typeof PROCUREMENT_SECTIONS)[number];
+export const PO_WO_SECTIONS = ["po", "vwo"] as const;
+export type PoWoSection = (typeof PO_WO_SECTIONS)[number];
+
+export const SALES_DOC_SECTIONS = [
+    "sale-invoices",
+    "delivery-challans",
+    "eway-bills",
+] as const;
+export type SalesDocSection = (typeof SALES_DOC_SECTIONS)[number];
 
 export const FINANCE_SECTIONS = [
-    "sale-invoices",
     "purchase-invoices",
     "payments",
     "bi-requests",
@@ -29,16 +38,17 @@ export const FINANCE_SECTIONS = [
 ] as const;
 export type FinanceSection = (typeof FINANCE_SECTIONS)[number];
 
-export type WorkspaceSection = ProcurementSection | FinanceSection;
+export type WorkspaceSection = PoWoSection | SalesDocSection | FinanceSection;
 
 export const DEFAULT_WORKSPACE_TAB: WorkspaceTab = "overview";
-export const DEFAULT_PROCUREMENT_SECTION: ProcurementSection = "po";
-export const DEFAULT_FINANCE_SECTION: FinanceSection = "sale-invoices";
+export const DEFAULT_PO_WO_SECTION: PoWoSection = "po";
+export const DEFAULT_SALES_DOC_SECTION: SalesDocSection = "sale-invoices";
+export const DEFAULT_FINANCE_SECTION: FinanceSection = "purchase-invoices";
 
 export const WORKSPACE_TAB_PARAM = "tab";
 export const WORKSPACE_SECTION_PARAM = "section";
 
-export const WORKSPACE_NAVIGATION_STORAGE_PREFIX = "tms:project-workspace:v1";
+export const WORKSPACE_NAVIGATION_STORAGE_PREFIX = "tms:project-workspace:v2";
 
 export interface StoredWorkspaceNavigation {
     tab?: WorkspaceTab;
@@ -61,8 +71,12 @@ export function isWorkspaceTab(value: unknown): value is WorkspaceTab {
     return typeof value === "string" && (WORKSPACE_TABS as readonly string[]).includes(value);
 }
 
-export function isProcurementSection(value: unknown): value is ProcurementSection {
-    return typeof value === "string" && (PROCUREMENT_SECTIONS as readonly string[]).includes(value);
+export function isPoWoSection(value: unknown): value is PoWoSection {
+    return typeof value === "string" && (PO_WO_SECTIONS as readonly string[]).includes(value);
+}
+
+export function isSalesDocSection(value: unknown): value is SalesDocSection {
+    return typeof value === "string" && (SALES_DOC_SECTIONS as readonly string[]).includes(value);
 }
 
 export function isFinanceSection(value: unknown): value is FinanceSection {
@@ -70,21 +84,19 @@ export function isFinanceSection(value: unknown): value is FinanceSection {
 }
 
 export function isWorkspaceSection(value: unknown): value is WorkspaceSection {
-    return isProcurementSection(value) || isFinanceSection(value);
+    return isPoWoSection(value) || isSalesDocSection(value) || isFinanceSection(value);
 }
 
-export function getWorkspaceSections(tab: WorkspaceTab, canReadRfq: boolean): WorkspaceSection[] {
-    if (tab === "procurement") {
-        return PROCUREMENT_SECTIONS.filter(section => section !== "rfq" || canReadRfq);
-    }
-    if (tab === "finance") {
-        return [...FINANCE_SECTIONS];
-    }
+export function getWorkspaceSections(tab: WorkspaceTab, _canReadRfq: boolean): WorkspaceSection[] {
+    if (tab === "po-wo") return [...PO_WO_SECTIONS];
+    if (tab === "sales-docs") return [...SALES_DOC_SECTIONS];
+    if (tab === "finance") return [...FINANCE_SECTIONS];
     return [];
 }
 
 export function getDefaultSection(tab: WorkspaceTab): WorkspaceSection | null {
-    if (tab === "procurement") return DEFAULT_PROCUREMENT_SECTION;
+    if (tab === "po-wo") return DEFAULT_PO_WO_SECTION;
+    if (tab === "sales-docs") return DEFAULT_SALES_DOC_SECTION;
     if (tab === "finance") return DEFAULT_FINANCE_SECTION;
     return null;
 }
@@ -94,14 +106,31 @@ export function isSectionAvailableForTab(
     section: unknown,
     canReadRfq: boolean,
 ): section is WorkspaceSection {
-    if (isProcurementSection(section)) {
-        if (tab !== "procurement") return false;
-        return section !== "rfq" || canReadRfq;
-    }
-    if (isFinanceSection(section)) {
-        return tab === "finance";
-    }
+    if (isPoWoSection(section)) return tab === "po-wo";
+    if (isSalesDocSection(section)) return tab === "sales-docs";
+    if (isFinanceSection(section)) return tab === "finance";
     return false;
+}
+
+/** Maps legacy tab/section pairs from old URLs and stored preferences. */
+function normalizeLegacyNavigation(
+    explicitTab: string | null,
+    explicitSection: string | null,
+    canReadRfq: boolean,
+): { tab: string | null; section: string | null } {
+    if (explicitTab === "procurement") {
+        if (explicitSection === "rfq" && canReadRfq) {
+            return { tab: "rfqs", section: null };
+        }
+        return {
+            tab: "po-wo",
+            section: isPoWoSection(explicitSection) ? explicitSection : DEFAULT_PO_WO_SECTION,
+        };
+    }
+    if (explicitTab === "finance" && explicitSection === "sale-invoices") {
+        return { tab: "sales-docs", section: "sale-invoices" };
+    }
+    return { tab: explicitTab, section: explicitSection };
 }
 
 function resolveTab(
@@ -123,20 +152,27 @@ function resolveTab(
  * 2. valid persisted tab when no explicit tab is supplied;
  * 3. Overview.
  *
- * Sections fall back to the tab default when invalid, unavailable, or the RFQ
- * read permission is missing.
+ * Sections fall back to the tab default when invalid or unavailable.
  */
 export function resolveWorkspaceNavigation(
     input: ResolveWorkspaceNavigationInput,
 ): WorkspaceNavigationResolution {
-    const tab = resolveTab(input.explicitTab, input.stored);
+    const normalized = normalizeLegacyNavigation(
+        input.explicitTab,
+        input.explicitSection,
+        input.canReadRfq,
+    );
+    const tab = resolveTab(normalized.tab, input.stored);
+    if (tab === "rfqs" && !input.canReadRfq) {
+        return { tab: DEFAULT_WORKSPACE_TAB, section: null };
+    }
     const defaultSection = getDefaultSection(tab);
 
     if (!defaultSection) {
         return { tab, section: null };
     }
 
-    const explicitSection = input.explicitSection;
+    const explicitSection = normalized.section;
     if (explicitSection !== null) {
         return {
             tab,
