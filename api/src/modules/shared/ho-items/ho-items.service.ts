@@ -1,11 +1,22 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
 import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
+import { users } from "@db/schemas/auth/users.schema";
 import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
 import { projects } from "@db/schemas/master/projects.schema";
-import type { CreateHoInBatchDto, CreateHoItemDto, CreateHoOutBatchDto, HoItemListQueryDto, HoWarehouse, UpdateHoItemDto } from "./dto/ho-items.dto";
+import { OperationNotificationService, type HoWarehouseInItemData } from "@/modules/operations/operation-notification.service";
+import type {
+    CreateHoInBatchDto,
+    CreateHoItemDto,
+    CreateHoOutBatchDto,
+    HoItemListQueryDto,
+    HoMovementType,
+    HoTodayMovementsQueryDto,
+    HoWarehouse,
+    UpdateHoItemDto,
+} from "./dto/ho-items.dto";
 
 export interface HoItemRow {
     id: number;
@@ -35,6 +46,63 @@ export interface PaginatedHoItemsResult {
     };
 }
 
+export interface HoTodayMovementRow {
+    id: number;
+    hoItemId: number;
+    type: HoMovementType;
+    qty: number;
+    price: number;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemName: string | null;
+    itemDescription: string;
+    warehouse: HoWarehouse;
+    make: string | null;
+    model: string | null;
+    proof: string | null;
+    remark: string | null;
+    createdBy: number | null;
+    createdByName: string | null;
+    createdAt: Date;
+}
+
+export interface HoTodayItemGroupRow {
+    hoItemId: number;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemName: string | null;
+    itemDescription: string;
+    warehouse: HoWarehouse;
+    totalInQty: number;
+    totalOutQty: number;
+    netQty: number;
+    totalInAmount: number;
+    totalOutAmount: number;
+    movementCount: number;
+    lastMovementAt: Date;
+    addedByNames: string[];
+    makeModels: string[];
+    remarks: string[];
+    movements: HoTodayMovementRow[];
+}
+
+export interface HoTodayMovementsResult {
+    data: HoTodayMovementRow[];
+    groupedData?: HoTodayItemGroupRow[];
+    summary: {
+        totalInQty: number;
+        totalOutQty: number;
+        totalMovements: number;
+        totalItems?: number;
+    };
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+}
+
 type RawJoinedRow = {
     id: number;
     itemCode: number;
@@ -55,7 +123,25 @@ type RawJoinedRow = {
 
 @Injectable()
 export class HoItemsService {
-    constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
+    private readonly logger = new Logger(HoItemsService.name);
+
+    constructor(
+        @Inject(DRIZZLE) private readonly db: DbInstance,
+        private readonly operationNotification: OperationNotificationService
+    ) {}
+
+    private async notifyHoInSafe(items: HoWarehouseInItemData[], userId: number | null): Promise<void> {
+        if (items.length === 0) return;
+        try {
+            await this.operationNotification.notifyHoWarehouseIn({
+                items,
+                createdBy: userId,
+                recordedAt: new Date().toISOString(),
+            });
+        } catch (err) {
+            this.logger.warn(`Failed to send HO Warehouse IN notification: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
 
     private qtyAggSubquery(dbOrTx: Pick<DbInstance, "select"> = this.db) {
         return dbOrTx
@@ -243,6 +329,298 @@ export class HoItemsService {
         };
     }
 
+    async findTodayMovements(filters: HoTodayMovementsQueryDto): Promise<HoTodayMovementsResult> {
+        const page = filters.page;
+        const limit = filters.limit;
+        const offset = (page - 1) * limit;
+        const search = filters.search?.trim();
+
+        const istStartOfToday = sql`date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`;
+        const istStartOfTomorrow = sql`(date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') + INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata'`;
+
+        const conditions: SQL[] = [gte(hoInOut.createdAt, istStartOfToday), lt(hoInOut.createdAt, istStartOfTomorrow)];
+
+        if (filters.type) {
+            conditions.push(eq(hoInOut.movementType, filters.type));
+        }
+
+        if (filters.warehouse) {
+            conditions.push(eq(hoItem.warehouse, filters.warehouse));
+        }
+
+        if (search) {
+            const pattern = `%${search}%`;
+            const lowerSearch = search.toLowerCase();
+            const searchTerms: SQL[] = [
+                ilike(inventoryItems.itemCode, pattern),
+                ilike(inventoryItems.itemName, pattern),
+                ilike(hoItem.itemDescription, pattern),
+                ilike(hoItem.warehouse, pattern),
+                ilike(hoInOut.remark, pattern),
+                ilike(hoInOut.make, pattern),
+                ilike(hoInOut.model, pattern),
+                ilike(users.name, pattern),
+            ];
+            if ("central ho warehouse".includes(lowerSearch)) {
+                searchTerms.push(eq(hoItem.warehouse, "HO"));
+            }
+            if ("project ho warehouse".includes(lowerSearch)) {
+                searchTerms.push(eq(hoItem.warehouse, "Project"));
+            }
+            const searchClause = or(...searchTerms);
+            if (searchClause) {
+                conditions.push(searchClause);
+            }
+        }
+
+        const whereClause = and(...conditions);
+
+        if (filters.groupBy === "item") {
+            const allRows = await this.db
+                .select({
+                    id: hoInOut.id,
+                    hoItemId: hoInOut.hoItemId,
+                    type: hoInOut.movementType,
+                    qty: hoInOut.qty,
+                    price: hoInOut.price,
+                    itemCode: hoItem.itemCode,
+                    itemCodeLabel: inventoryItems.itemCode,
+                    itemName: inventoryItems.itemName,
+                    itemDescription: hoItem.itemDescription,
+                    warehouse: hoItem.warehouse,
+                    make: hoInOut.make,
+                    model: hoInOut.model,
+                    proof: hoInOut.proof,
+                    remark: hoInOut.remark,
+                    createdBy: hoInOut.createdBy,
+                    createdByName: users.name,
+                    createdAt: hoInOut.createdAt,
+                })
+                .from(hoInOut)
+                .innerJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+                .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+                .leftJoin(users, eq(users.id, hoInOut.createdBy))
+                .where(whereClause)
+                .orderBy(desc(hoInOut.createdAt), desc(hoInOut.id));
+
+            let totalInUnits = 0;
+            let totalOutUnits = 0;
+
+            const groupMap = new Map<
+                number,
+                {
+                    hoItemId: number;
+                    itemCode: number;
+                    itemCodeLabel: string;
+                    itemName: string | null;
+                    itemDescription: string;
+                    warehouse: HoWarehouse;
+                    inUnits: number;
+                    outUnits: number;
+                    inAmountCents: number;
+                    outAmountCents: number;
+                    lastMovementAt: Date;
+                    addedBySet: Set<string>;
+                    makeModelSet: Set<string>;
+                    remarkSet: Set<string>;
+                    movements: HoTodayMovementRow[];
+                }
+            >();
+
+            for (const row of allRows) {
+                const movement: HoTodayMovementRow = {
+                    id: Number(row.id),
+                    hoItemId: Number(row.hoItemId),
+                    type: row.type === "OUT" ? "OUT" : "IN",
+                    qty: this.roundQty(row.qty),
+                    price: Number(row.price),
+                    itemCode: Number(row.itemCode),
+                    itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
+                    itemName: row.itemName ?? null,
+                    itemDescription: row.itemDescription,
+                    warehouse: row.warehouse === "Project" ? "Project" : "HO",
+                    make: row.make ?? null,
+                    model: row.model ?? null,
+                    proof: row.proof ?? null,
+                    remark: row.remark ?? null,
+                    createdBy: row.createdBy !== null ? Number(row.createdBy) : null,
+                    createdByName: row.createdByName ?? null,
+                    createdAt: row.createdAt,
+                };
+
+                const qtyUnits = this.toStockUnits(row.qty);
+                const amountCents = this.toStockUnits(row.price);
+
+                let group = groupMap.get(movement.hoItemId);
+                if (!group) {
+                    group = {
+                        hoItemId: movement.hoItemId,
+                        itemCode: movement.itemCode,
+                        itemCodeLabel: movement.itemCodeLabel,
+                        itemName: movement.itemName,
+                        itemDescription: movement.itemDescription,
+                        warehouse: movement.warehouse,
+                        inUnits: 0,
+                        outUnits: 0,
+                        inAmountCents: 0,
+                        outAmountCents: 0,
+                        lastMovementAt: movement.createdAt,
+                        addedBySet: new Set<string>(),
+                        makeModelSet: new Set<string>(),
+                        remarkSet: new Set<string>(),
+                        movements: [],
+                    };
+                    groupMap.set(movement.hoItemId, group);
+                }
+
+                if (movement.type === "IN") {
+                    group.inUnits += qtyUnits;
+                    group.inAmountCents += amountCents;
+                    totalInUnits += qtyUnits;
+                } else {
+                    group.outUnits += qtyUnits;
+                    group.outAmountCents += amountCents;
+                    totalOutUnits += qtyUnits;
+                }
+
+                if (new Date(movement.createdAt).getTime() > new Date(group.lastMovementAt).getTime()) {
+                    group.lastMovementAt = movement.createdAt;
+                }
+                if (movement.createdByName) {
+                    group.addedBySet.add(movement.createdByName);
+                }
+                const mm = [movement.make, movement.model].filter(Boolean).join(" / ");
+                if (mm) {
+                    group.makeModelSet.add(mm);
+                }
+                if (movement.remark) {
+                    group.remarkSet.add(movement.remark);
+                }
+                group.movements.push(movement);
+            }
+
+            const allGroups: HoTodayItemGroupRow[] = [...groupMap.values()]
+                .sort((a, b) => new Date(b.lastMovementAt).getTime() - new Date(a.lastMovementAt).getTime())
+                .map(g => ({
+                    hoItemId: g.hoItemId,
+                    itemCode: g.itemCode,
+                    itemCodeLabel: g.itemCodeLabel,
+                    itemName: g.itemName,
+                    itemDescription: g.itemDescription,
+                    warehouse: g.warehouse,
+                    totalInQty: g.inUnits / 100,
+                    totalOutQty: g.outUnits / 100,
+                    netQty: (g.inUnits - g.outUnits) / 100,
+                    totalInAmount: g.inAmountCents / 100,
+                    totalOutAmount: g.outAmountCents / 100,
+                    movementCount: g.movements.length,
+                    lastMovementAt: g.lastMovementAt,
+                    addedByNames: [...g.addedBySet],
+                    makeModels: [...g.makeModelSet],
+                    remarks: [...g.remarkSet],
+                    movements: g.movements,
+                }));
+
+            const totalGroups = allGroups.length;
+            const pagedGroups = allGroups.slice(offset, offset + limit);
+
+            return {
+                data: [],
+                groupedData: pagedGroups,
+                summary: {
+                    totalInQty: totalInUnits / 100,
+                    totalOutQty: totalOutUnits / 100,
+                    totalMovements: allRows.length,
+                    totalItems: totalGroups,
+                },
+                meta: {
+                    total: totalGroups,
+                    page,
+                    limit,
+                    totalPages: Math.max(1, Math.ceil(totalGroups / limit)),
+                },
+            };
+        }
+
+        const [summaryRows, rows] = await Promise.all([
+            this.db
+                .select({
+                    totalMovements: sql<number>`count(*)::int`,
+                    totalInQty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE 0 END), 0)`,
+                    totalOutQty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'OUT' THEN ${hoInOut.qty} ELSE 0 END), 0)`,
+                })
+                .from(hoInOut)
+                .innerJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+                .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+                .leftJoin(users, eq(users.id, hoInOut.createdBy))
+                .where(whereClause),
+            this.db
+                .select({
+                    id: hoInOut.id,
+                    hoItemId: hoInOut.hoItemId,
+                    type: hoInOut.movementType,
+                    qty: hoInOut.qty,
+                    price: hoInOut.price,
+                    itemCode: hoItem.itemCode,
+                    itemCodeLabel: inventoryItems.itemCode,
+                    itemName: inventoryItems.itemName,
+                    itemDescription: hoItem.itemDescription,
+                    warehouse: hoItem.warehouse,
+                    make: hoInOut.make,
+                    model: hoInOut.model,
+                    proof: hoInOut.proof,
+                    remark: hoInOut.remark,
+                    createdBy: hoInOut.createdBy,
+                    createdByName: users.name,
+                    createdAt: hoInOut.createdAt,
+                })
+                .from(hoInOut)
+                .innerJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+                .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+                .leftJoin(users, eq(users.id, hoInOut.createdBy))
+                .where(whereClause)
+                .orderBy(desc(hoInOut.createdAt), desc(hoInOut.id))
+                .limit(limit)
+                .offset(offset),
+        ]);
+
+        const summaryRow = summaryRows[0];
+        const total = Number(summaryRow?.totalMovements ?? 0);
+
+        return {
+            data: rows.map(row => ({
+                id: Number(row.id),
+                hoItemId: Number(row.hoItemId),
+                type: row.type === "OUT" ? "OUT" : "IN",
+                qty: this.roundQty(row.qty),
+                price: Number(row.price),
+                itemCode: Number(row.itemCode),
+                itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
+                itemName: row.itemName ?? null,
+                itemDescription: row.itemDescription,
+                warehouse: row.warehouse === "Project" ? "Project" : "HO",
+                make: row.make ?? null,
+                model: row.model ?? null,
+                proof: row.proof ?? null,
+                remark: row.remark ?? null,
+                createdBy: row.createdBy !== null ? Number(row.createdBy) : null,
+                createdByName: row.createdByName ?? null,
+                createdAt: row.createdAt,
+            })),
+            summary: {
+                totalInQty: this.roundQty(summaryRow?.totalInQty ?? 0),
+                totalOutQty: this.roundQty(summaryRow?.totalOutQty ?? 0),
+                totalMovements: total,
+            },
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.max(1, Math.ceil(total / limit)),
+            },
+        };
+    }
+
     async findById(id: number): Promise<HoItemRow> {
         const qtyAgg = this.qtyAggSubquery(this.db);
         const [row] = await this.db
@@ -320,6 +698,21 @@ export class HoItemsService {
             return insertedItem;
         });
 
+        await this.notifyHoInSafe(
+            [
+                {
+                    itemCodeLabel: itemMeta.itemCode,
+                    itemDescription: dto.itemDescription.trim(),
+                    warehouse: dto.warehouse,
+                    qty: dto.qty,
+                    amount: dto.price,
+                    updatedBalance: dto.qty,
+                    remark: "Initial item entry",
+                },
+            ],
+            userId
+        );
+
         return this.mapRow({
             ...created,
             qty: formattedQty,
@@ -359,6 +752,16 @@ export class HoItemsService {
         const nextPrice = dto.price !== undefined ? dto.price.toFixed(2) : existing.price.toFixed(2);
 
         const { updated, freshQty } = await this.db.transaction(async tx => {
+            const [lockedItem] = await tx
+                .select({ id: hoItem.id })
+                .from(hoItem)
+                .where(eq(hoItem.id, id))
+                .for("update");
+
+            if (!lockedItem) {
+                throw new NotFoundException(`Item entry with ID ${id} not found`);
+            }
+
             const [updatedRow] = await tx
                 .update(hoItem)
                 .set({
@@ -384,9 +787,31 @@ export class HoItemsService {
                 .from(hoInOut)
                 .where(eq(hoInOut.hoItemId, id));
 
+            const currentUnits = this.toStockUnits(qtyRow?.qty ?? existing.qty);
+            let finalUnits = currentUnits;
+
+            if (dto.qty !== undefined) {
+                const targetUnits = this.toStockUnits(dto.qty);
+                if (targetUnits < 0) {
+                    throw new BadRequestException("Quantity cannot be negative");
+                }
+                const diffUnits = targetUnits - currentUnits;
+                if (diffUnits !== 0) {
+                    await tx.insert(hoInOut).values({
+                        hoItemId: id,
+                        movementType: diffUnits > 0 ? "IN" : "OUT",
+                        qty: (Math.abs(diffUnits) / 100).toFixed(2),
+                        price: nextPrice,
+                        remark: "Manual quantity adjustment",
+                        createdBy: userId,
+                    });
+                    finalUnits = targetUnits;
+                }
+            }
+
             return {
                 updated: updatedRow,
-                freshQty: qtyRow?.qty ?? existing.qty.toFixed(2),
+                freshQty: (finalUnits / 100).toFixed(2),
             };
         });
 
@@ -405,24 +830,40 @@ export class HoItemsService {
         const invIds = [...new Set(dto.items.map(item => item.inventoryItemId).filter((id): id is number => Boolean(id)))];
 
         const touchedHoIds: number[] = [];
+        const notificationItems: HoWarehouseInItemData[] = [];
 
         await this.db.transaction(async tx => {
-            const existingHoSet = new Set<number>();
+            const directHoMeta = new Map<number, { itemCodeLabel: string; itemDescription: string; warehouse: HoWarehouse }>();
             if (directHoIds.length > 0) {
-                const existingRows = await tx.select({ id: hoItem.id }).from(hoItem).where(inArray(hoItem.id, directHoIds));
+                const existingRows = await tx
+                    .select({
+                        id: hoItem.id,
+                        itemCode: hoItem.itemCode,
+                        itemCodeLabel: inventoryItems.itemCode,
+                        itemDescription: hoItem.itemDescription,
+                        warehouse: hoItem.warehouse,
+                    })
+                    .from(hoItem)
+                    .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+                    .where(inArray(hoItem.id, directHoIds));
                 for (const row of existingRows) {
-                    existingHoSet.add(Number(row.id));
+                    directHoMeta.set(Number(row.id), {
+                        itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
+                        itemDescription: row.itemDescription,
+                        warehouse: row.warehouse === "Project" ? "Project" : "HO",
+                    });
                 }
-                const missingId = directHoIds.find(id => !existingHoSet.has(id));
+                const missingId = directHoIds.find(id => !directHoMeta.has(id));
                 if (missingId !== undefined) {
                     throw new NotFoundException(`Item entry with ID ${missingId} not found`);
                 }
             }
 
             const hoByInventoryId = new Map<number, number>();
+            const invMetaMap = new Map<number, { itemCodeLabel: string; itemName: string }>();
             if (invIds.length > 0) {
                 const invRows = await tx
-                    .select({ id: inventoryItems.id, itemName: inventoryItems.itemName })
+                    .select({ id: inventoryItems.id, itemCode: inventoryItems.itemCode, itemName: inventoryItems.itemName })
                     .from(inventoryItems)
                     .where(and(inArray(inventoryItems.id, invIds), isNull(inventoryItems.deletedAt)));
 
@@ -431,14 +872,24 @@ export class HoItemsService {
                 if (missingInv !== undefined) {
                     throw new BadRequestException(`Item Master entry with ID ${missingInv} does not exist`);
                 }
+                for (const row of invRows) {
+                    invMetaMap.set(Number(row.id), {
+                        itemCodeLabel: row.itemCode ?? String(row.id),
+                        itemName: row.itemName,
+                    });
+                }
 
                 const existingHoForInv = await tx
                     .select({ id: hoItem.id, itemCode: hoItem.itemCode })
                     .from(hoItem)
-                    .where(and(inArray(hoItem.itemCode, invIds), eq(hoItem.warehouse, "HO")));
+                    .where(and(inArray(hoItem.itemCode, invIds), eq(hoItem.warehouse, "HO")))
+                    .orderBy(asc(hoItem.id));
 
                 for (const row of existingHoForInv) {
-                    hoByInventoryId.set(Number(row.itemCode), Number(row.id));
+                    const invId = Number(row.itemCode);
+                    if (!hoByInventoryId.has(invId)) {
+                        hoByInventoryId.set(invId, Number(row.id));
+                    }
                 }
 
                 const missingHoInvIds = invIds.filter(id => !hoByInventoryId.has(id));
@@ -474,6 +925,19 @@ export class HoItemsService {
             const ledgerValues = dto.items.map(item => {
                 const resolvedHoItemId = item.hoItemId ?? hoByInventoryId.get(item.inventoryItemId!)!;
                 touchedHoIds.push(resolvedHoItemId);
+
+                const directMeta = item.hoItemId ? directHoMeta.get(item.hoItemId) : undefined;
+                const invMeta = item.inventoryItemId ? invMetaMap.get(item.inventoryItemId) : undefined;
+                notificationItems.push({
+                    itemCodeLabel: directMeta?.itemCodeLabel ?? invMeta?.itemCodeLabel ?? String(resolvedHoItemId),
+                    itemDescription: directMeta?.itemDescription ?? invMeta?.itemName ?? "Warehouse Item",
+                    warehouse: directMeta?.warehouse ?? "HO",
+                    qty: item.qty,
+                    amount: item.amount,
+                    make: item.make?.trim() || null,
+                    model: item.model?.trim() || null,
+                });
+
                 return {
                     hoItemId: resolvedHoItemId,
                     movementType: "IN" as const,
@@ -499,6 +963,8 @@ export class HoItemsService {
                     .where(inArray(hoItem.id, uniqueTouched));
             }
         });
+
+        await this.notifyHoInSafe(notificationItems, userId);
 
         return { count: dto.items.length, hoItemIds: [...new Set(touchedHoIds)] };
     }

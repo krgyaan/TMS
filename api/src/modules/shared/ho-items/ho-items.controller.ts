@@ -4,7 +4,15 @@ import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
 import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
 import { HoItemsService } from "./ho-items.service";
-import { CreateHoInBatchSchema, CreateHoItemSchema, CreateHoOutBatchSchema, HoItemListQuerySchema, UpdateHoItemSchema, parseHoSchema } from "./dto/ho-items.dto";
+import {
+    CreateHoInBatchSchema,
+    CreateHoItemSchema,
+    CreateHoOutBatchSchema,
+    HoItemListQuerySchema,
+    HoTodayMovementsQuerySchema,
+    UpdateHoItemSchema,
+    parseHoSchema,
+} from "./dto/ho-items.dto";
 
 export const HO_ITEMS_PERMISSION_MODULE = "shared.item-entry";
 
@@ -34,6 +42,29 @@ export class HoItemsController {
             sortOrder: sortOrder || undefined,
         });
         return this.hoItemsService.findAll(query);
+    }
+
+    @Get("today-movements")
+    @CanRead(HO_ITEMS_PERMISSION_MODULE)
+    todayMovements(
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("type") type?: string,
+        @Query("warehouse") warehouse?: string,
+        @Query("search") search?: string,
+        @Query("groupBy") groupBy?: string
+    ) {
+        const normalizedType = type && type.toUpperCase() !== "ALL" ? type.toUpperCase() : undefined;
+        const normalizedWarehouse = warehouse && warehouse.toUpperCase() !== "ALL" ? warehouse : undefined;
+        const query = parseHoSchema(HoTodayMovementsQuerySchema, {
+            page: page || undefined,
+            limit: limit || undefined,
+            type: normalizedType,
+            warehouse: normalizedWarehouse,
+            search: search || undefined,
+            groupBy: groupBy || undefined,
+        });
+        return this.hoItemsService.findTodayMovements(query);
     }
 
     @Get(":id")

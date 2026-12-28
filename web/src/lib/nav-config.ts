@@ -62,6 +62,7 @@ export const navMain: NavGroup[] = [
             { title: "Payment Requests", url: paths.operations.paymentRequests, permission: "ops.payment-requests" },
             { title: "Item Master", url: paths.operations.itemMaster, permission: "operations.item-master" },
             { title: "HO Warehouse", url: paths.shared.itemEntry, permission: "shared.item-entry" },
+            { title: "Today's IN / OUT", url: paths.shared.itemEntryToday, permission: "shared.item-entry" },
         ],
     },
     {
@@ -195,6 +196,7 @@ export const navMain: NavGroup[] = [
             { title: "Imprests", url: paths.shared.imprest, permission: "shared.imprests" },
             { title: "Maker Requests", url: paths.shared.makerRequests, permission: "shared.imprests" },
             { title: "HO Warehouse", url: paths.shared.itemEntry, permission: "shared.item-entry" },
+            { title: "Today's IN / OUT", url: paths.shared.itemEntryToday, permission: "shared.item-entry" },
         ],
     },
 ];

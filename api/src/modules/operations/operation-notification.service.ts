@@ -150,6 +150,25 @@ export interface PoCreatedNotificationData {
   createdBy: number;
 }
 
+export interface HoWarehouseInItemData {
+  itemCodeLabel: string;
+  itemDescription: string;
+  warehouse: 'HO' | 'Project';
+  qty: number;
+  amount: number;
+  updatedBalance?: number | null;
+  make?: string | null;
+  model?: string | null;
+  remark?: string | null;
+}
+
+export interface HoWarehouseInNotificationData {
+  items: HoWarehouseInItemData[];
+  createdBy?: number | null;
+  createdByName?: string | null;
+  recordedAt?: string | Date;
+}
+
 export interface PoTlDecisionNotificationData {
   purchaseOrderId: number;
   poNumber: string;
@@ -2727,6 +2746,92 @@ export class OperationNotificationSender {
 
     const text = lines.join('\n');
     await this.sendToTargets(text, { type: 'group', group: GROUPS.WORKORDER });
+  }
+
+  async notifyHoWarehouseIn(data: HoWarehouseInNotificationData): Promise<void> {
+    if (!data.items || data.items.length === 0) return;
+
+    try {
+      let addedBy = data.createdByName?.trim() || null;
+      if (!addedBy && data.createdBy) {
+        const [user] = await this.db
+          .select({ name: users.name })
+          .from(users)
+          .where(eq(users.id, data.createdBy))
+          .limit(1);
+        addedBy = user?.name ?? null;
+      }
+
+      const warehouseLabel = (wh: 'HO' | 'Project') =>
+        wh === 'Project' ? 'PROJECT HO Warehouse' : 'Central HO Warehouse';
+
+      const uniqueWarehouses = [...new Set(data.items.map((item) => warehouseLabel(item.warehouse)))];
+      const timestamp = data.recordedAt ? new Date(data.recordedAt) : new Date();
+      const istTime = timestamp.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+
+      const formatInr = (value: number) =>
+        `₹${Number(value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+      const formatQty = (value: number) =>
+        Number(value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+      const lines: string[] = [
+        `*HO Warehouse - Stock IN*`,
+        '',
+        `Warehouse: ${uniqueWarehouses.join(', ')}`,
+        `Date/Time: ${istTime} IST`,
+      ];
+
+      if (data.items.length > 1) {
+        lines.push(`Items Added: ${data.items.length}`);
+      }
+
+      lines.push('');
+
+      data.items.forEach((item, index) => {
+        const prefix = data.items.length > 1 ? `${index + 1}. ` : '';
+        lines.push(`${prefix}${item.itemCodeLabel} — ${item.itemDescription}`);
+        const qtyLine =
+          item.updatedBalance != null
+            ? `   Qty IN: ${formatQty(item.qty)} (Balance: ${formatQty(item.updatedBalance)})`
+            : `   Qty IN: ${formatQty(item.qty)}`;
+        lines.push(qtyLine);
+        lines.push(`   Amount: ${formatInr(item.amount)}`);
+        const makeModel = [item.make?.trim(), item.model?.trim()].filter(Boolean).join(' / ');
+        if (makeModel) {
+          lines.push(`   Make / Model: ${makeModel}`);
+        }
+        if (item.remark?.trim()) {
+          lines.push(`   Remark: ${item.remark.trim()}`);
+        }
+        if (index < data.items.length - 1) {
+          lines.push('');
+        }
+      });
+
+      lines.push('');
+      lines.push(`Added By: ${addedBy || 'Unknown'}`);
+
+      const baseUrl = (
+        process.env.PUBLIC_APP_URL ||
+        process.env.FRONTEND_URL ||
+        'http://localhost:5173'
+      ).replace(/\/+$/, '');
+      lines.push(`View Today's IN / OUT: ${baseUrl}/shared/item-entry/today`);
+
+      const text = lines.join('\n');
+      await this.sendToTargets(text, { type: 'group', group: GROUPS.HOSTORE });
+    } catch (err) {
+      this.logger.warn(`Failed to send HO Warehouse IN notification: ${err}`);
+    }
   }
 }
 

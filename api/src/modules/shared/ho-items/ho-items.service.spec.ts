@@ -1,7 +1,9 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Logger, NotFoundException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { DRIZZLE } from "@db/database.module";
 import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
+import { GROUPS } from "@/config/groups";
+import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { HoItemsService } from "./ho-items.service";
 import { CreateHoItemSchema, parseHoSchema } from "./dto/ho-items.dto";
 
@@ -90,6 +92,7 @@ describe("HoItemsService & DTOs", () => {
         let selectQueue: unknown[][];
         let updateReturningRows: unknown[];
         let deleteReturningRows: unknown[];
+        let mockOperationNotification: { notifyHoWarehouseIn: jest.Mock };
 
         beforeEach(async () => {
             insertedHoItems = [];
@@ -97,9 +100,13 @@ describe("HoItemsService & DTOs", () => {
             selectQueue = [];
             updateReturningRows = [];
             deleteReturningRows = [];
+            mockOperationNotification = {
+                notifyHoWarehouseIn: jest.fn().mockResolvedValue(undefined),
+            };
 
             interface MockSelectChain {
                 from: jest.Mock<MockSelectChain, []>;
+                innerJoin: jest.Mock<MockSelectChain, []>;
                 leftJoin: jest.Mock<MockSelectChain, []>;
                 where: jest.Mock<MockSelectChain, []>;
                 groupBy: jest.Mock<MockSelectChain, []>;
@@ -115,6 +122,7 @@ describe("HoItemsService & DTOs", () => {
                 const result = selectQueue.shift() ?? [];
                 const chain: MockSelectChain = {
                     from: jest.fn((): MockSelectChain => chain),
+                    innerJoin: jest.fn((): MockSelectChain => chain),
                     leftJoin: jest.fn((): MockSelectChain => chain),
                     where: jest.fn((): MockSelectChain => chain),
                     groupBy: jest.fn((): MockSelectChain => chain),
@@ -231,7 +239,11 @@ describe("HoItemsService & DTOs", () => {
             };
 
             const moduleRef: TestingModule = await Test.createTestingModule({
-                providers: [HoItemsService, { provide: DRIZZLE, useValue: mockDb }],
+                providers: [
+                    HoItemsService,
+                    { provide: DRIZZLE, useValue: mockDb },
+                    { provide: OperationNotificationService, useValue: mockOperationNotification },
+                ],
             }).compile();
 
             service = moduleRef.get<HoItemsService>(HoItemsService);
@@ -357,6 +369,7 @@ describe("HoItemsService & DTOs", () => {
                         updatedAt: now,
                     },
                 ],
+                [{ id: 101 }], // locked row
                 [{ qty: "100.00" }]
             );
 
@@ -367,6 +380,86 @@ describe("HoItemsService & DTOs", () => {
             expect(updated.projectName).toBeNull();
             expect(updated.projectCode).toBeNull();
             expect(updated.qty).toBe(100);
+        });
+
+        it("records a manual IN ledger adjustment when editing qty upward", async () => {
+            selectQueue.push(
+                [], // qtyAggSubquery
+                [
+                    {
+                        id: 101,
+                        itemCode: 15,
+                        itemCodeLabel: "AC-CAB-001",
+                        itemName: "DC Solar Cable",
+                        itemDescription: "DC Solar Cable",
+                        warehouse: "HO",
+                        projectId: null,
+                        projectName: null,
+                        projectCode: null,
+                        qty: "10.00",
+                        price: "85.00",
+                        createdBy: 7,
+                        updatedBy: 7,
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                ],
+                [{ id: 101 }], // locked row
+                [{ qty: "10.00" }]
+            );
+
+            const updated = await service.update(101, { qty: 14.5 }, 11);
+
+            expect(updated.qty).toBe(14.5);
+            expect(insertedLedgerEntries).toHaveLength(1);
+            expect(insertedLedgerEntries[0]).toMatchObject({
+                hoItemId: 101,
+                movementType: "IN",
+                qty: "4.50",
+                price: "85.00",
+                remark: "Manual quantity adjustment",
+                createdBy: 11,
+            });
+        });
+
+        it("records a manual OUT ledger adjustment when editing qty downward", async () => {
+            selectQueue.push(
+                [], // qtyAggSubquery
+                [
+                    {
+                        id: 101,
+                        itemCode: 15,
+                        itemCodeLabel: "AC-CAB-001",
+                        itemName: "DC Solar Cable",
+                        itemDescription: "DC Solar Cable",
+                        warehouse: "HO",
+                        projectId: null,
+                        projectName: null,
+                        projectCode: null,
+                        qty: "10.00",
+                        price: "85.00",
+                        createdBy: 7,
+                        updatedBy: 7,
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                ],
+                [{ id: 101 }], // locked row
+                [{ qty: "10.00" }]
+            );
+
+            const updated = await service.update(101, { qty: 6.25 }, 11);
+
+            expect(updated.qty).toBe(6.25);
+            expect(insertedLedgerEntries).toHaveLength(1);
+            expect(insertedLedgerEntries[0]).toMatchObject({
+                hoItemId: 101,
+                movementType: "OUT",
+                qty: "3.75",
+                price: "85.00",
+                remark: "Manual quantity adjustment",
+                createdBy: 11,
+            });
         });
 
         it("allows decimal OUT quantities that sum to exact available stock without float drift", async () => {
@@ -406,6 +499,295 @@ describe("HoItemsService & DTOs", () => {
                     7
                 )
             ).rejects.toThrow(BadRequestException);
+        });
+
+        it("creates an item with qty = 50 and records exactly 50.00 in ho_in_out", async () => {
+            selectQueue.push([
+                {
+                    id: 77,
+                    itemCode: "UPVC-SOCK-25",
+                    itemName: "UPVC Socket",
+                },
+            ]);
+
+            const created = await service.create(
+                {
+                    itemCode: 77,
+                    itemDescription: "UPVC Socket",
+                    warehouse: "HO",
+                    projectId: null,
+                    qty: 50,
+                    price: 120,
+                },
+                7
+            );
+
+            expect(created.qty).toBe(50);
+            expect(insertedHoItems).toHaveLength(1);
+            expect(insertedLedgerEntries).toHaveLength(1);
+            expect(insertedLedgerEntries[0]).toMatchObject({
+                hoItemId: 101,
+                movementType: "IN",
+                qty: "50.00",
+                price: "120.00",
+            });
+        });
+
+        it("records IN batch with qty = 50 without multiplying or duplicating ledger rows", async () => {
+            selectQueue.push(
+                [{ id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket" }], // inventoryItems lookup
+                [{ id: 205, itemCode: 77 }, { id: 310, itemCode: 77 }] // duplicate HO items -> picks earliest id (205)
+            );
+
+            const res = await service.recordInBatch(
+                {
+                    items: [{ inventoryItemId: 77, qty: 50, amount: 120 }],
+                },
+                7
+            );
+
+            expect(res).toEqual({ count: 1, hoItemIds: [205] });
+            expect(insertedLedgerEntries).toHaveLength(1);
+            expect(insertedLedgerEntries[0]).toMatchObject({
+                hoItemId: 205,
+                movementType: "IN",
+                qty: "50.00",
+                price: "120.00",
+            });
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    createdBy: 7,
+                    items: [
+                        expect.objectContaining({
+                            itemCodeLabel: "UPVC-SOCK-25",
+                            itemDescription: "UPVC Socket",
+                            warehouse: "HO",
+                            qty: 50,
+                            amount: 120,
+                        }),
+                    ],
+                })
+            );
+        });
+
+        it("sends one consolidated HOSTORE notification for multi-item IN batch and succeeds even if notification throws", async () => {
+            expect(GROUPS.HOSTORE).toBe("120363411666104303@g.us");
+
+            selectQueue.push(
+                [
+                    { id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket" },
+                    { id: 88, itemCode: "CPVC-PIPE-32", itemName: "CPVC Pipe" },
+                ],
+                [
+                    { id: 205, itemCode: 77 },
+                    { id: 206, itemCode: 88 },
+                ]
+            );
+
+            mockOperationNotification.notifyHoWarehouseIn.mockRejectedValueOnce(new Error("OpenWA timeout"));
+            const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+
+            const res = await service.recordInBatch(
+                {
+                    items: [
+                        { inventoryItemId: 77, qty: 10, amount: 1200, make: "Finolex", model: "S25" },
+                        { inventoryItemId: 88, qty: 5, amount: 2500 },
+                    ],
+                },
+                22
+            );
+
+            expect(res).toEqual({ count: 2, hoItemIds: [205, 206] });
+            expect(insertedLedgerEntries).toHaveLength(2);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    createdBy: 22,
+                    items: [
+                        expect.objectContaining({ itemCodeLabel: "UPVC-SOCK-25", qty: 10, amount: 1200, make: "Finolex", model: "S25" }),
+                        expect.objectContaining({ itemCodeLabel: "CPVC-PIPE-32", qty: 5, amount: 2500 }),
+                    ],
+                })
+            );
+            expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("OpenWA timeout"));
+            warnSpy.mockRestore();
+        });
+
+        it("returns today's IN/OUT movements in a single joined query with aggregated summary", async () => {
+            selectQueue.push(
+                [
+                    {
+                        totalMovements: 2,
+                        totalInQty: "50.00",
+                        totalOutQty: "12.50",
+                    },
+                ],
+                [
+                    {
+                        id: 501,
+                        hoItemId: 101,
+                        type: "IN",
+                        qty: "50.00",
+                        price: "120.00",
+                        itemCode: 77,
+                        itemCodeLabel: "UPVC-SOCK-25",
+                        itemName: "UPVC Socket",
+                        itemDescription: "UPVC Socket",
+                        warehouse: "HO",
+                        make: "Finolex",
+                        model: "S25",
+                        proof: null,
+                        remark: "Morning delivery",
+                        createdBy: 7,
+                        createdByName: "Rahul Sharma",
+                        createdAt: now,
+                    },
+                    {
+                        id: 502,
+                        hoItemId: 102,
+                        type: "OUT",
+                        qty: "12.50",
+                        price: "250.00",
+                        itemCode: 88,
+                        itemCodeLabel: "CPVC-PIPE-32",
+                        itemName: "CPVC Pipe",
+                        itemDescription: "CPVC Pipe 32mm",
+                        warehouse: "Project",
+                        make: null,
+                        model: null,
+                        proof: null,
+                        remark: "Issued to site",
+                        createdBy: 9,
+                        createdByName: "Amit Kumar",
+                        createdAt: now,
+                    },
+                ]
+            );
+
+            const res = await service.findTodayMovements({ page: 1, limit: 50, groupBy: "movement" });
+
+            expect(res.summary).toEqual({
+                totalInQty: 50,
+                totalOutQty: 12.5,
+                totalMovements: 2,
+            });
+            expect(res.meta).toEqual({
+                total: 2,
+                page: 1,
+                limit: 50,
+                totalPages: 1,
+            });
+            expect(res.data).toHaveLength(2);
+            expect(res.data[0]).toMatchObject({
+                id: 501,
+                type: "IN",
+                qty: 50,
+                itemCodeLabel: "UPVC-SOCK-25",
+                warehouse: "HO",
+                createdByName: "Rahul Sharma",
+            });
+            expect(res.data[1]).toMatchObject({
+                id: 502,
+                type: "OUT",
+                qty: 12.5,
+                itemCodeLabel: "CPVC-PIPE-32",
+                warehouse: "Project",
+                createdByName: "Amit Kumar",
+            });
+        });
+
+        it("groups multiple IN/OUT movements for the same item into one item-wise row in a single query", async () => {
+            const t1 = new Date("2026-12-28T05:17:00.000Z");
+            const t2 = new Date("2026-12-28T05:19:00.000Z");
+            const t3 = new Date("2026-12-28T05:20:00.000Z");
+
+            selectQueue.push([
+                {
+                    id: 83,
+                    hoItemId: 57,
+                    type: "IN",
+                    qty: "6.00",
+                    price: "380000.00",
+                    itemCode: 461,
+                    itemCodeLabel: "HO-LOCAL-461",
+                    itemName: "Split AC",
+                    itemDescription: "Split AC",
+                    warehouse: "HO",
+                    make: "Carrier",
+                    model: "CAI24XD5R36WO",
+                    proof: null,
+                    remark: null,
+                    createdBy: 22,
+                    createdByName: "Rahul Sharma",
+                    createdAt: t3,
+                },
+                {
+                    id: 82,
+                    hoItemId: 57,
+                    type: "OUT",
+                    qty: "42.00",
+                    price: "300000.00",
+                    itemCode: 461,
+                    itemCodeLabel: "HO-LOCAL-461",
+                    itemName: "Split AC",
+                    itemDescription: "Split AC",
+                    warehouse: "HO",
+                    make: null,
+                    model: null,
+                    proof: null,
+                    remark: "Out",
+                    createdBy: 22,
+                    createdByName: "Rahul Sharma",
+                    createdAt: t2,
+                },
+                {
+                    id: 81,
+                    hoItemId: 57,
+                    type: "IN",
+                    qty: "6.00",
+                    price: "300000.00",
+                    itemCode: 461,
+                    itemCodeLabel: "HO-LOCAL-461",
+                    itemName: "Split AC",
+                    itemDescription: "Split AC",
+                    warehouse: "HO",
+                    make: "Carrier",
+                    model: "CAI24XD5R36WO",
+                    proof: null,
+                    remark: null,
+                    createdBy: 22,
+                    createdByName: "Rahul Sharma",
+                    createdAt: t1,
+                },
+            ]);
+
+            const res = await service.findTodayMovements({ page: 1, limit: 50, groupBy: "item" });
+
+            expect(res.summary).toEqual({
+                totalInQty: 12,
+                totalOutQty: 42,
+                totalMovements: 3,
+                totalItems: 1,
+            });
+            expect(res.meta.total).toBe(1);
+            expect(res.groupedData).toHaveLength(1);
+            expect(res.groupedData?.[0]).toMatchObject({
+                hoItemId: 57,
+                itemCodeLabel: "HO-LOCAL-461",
+                warehouse: "HO",
+                totalInQty: 12,
+                totalOutQty: 42,
+                netQty: -30,
+                totalInAmount: 680000,
+                totalOutAmount: 300000,
+                movementCount: 3,
+                lastMovementAt: t3,
+                addedByNames: ["Rahul Sharma"],
+                makeModels: ["Carrier / CAI24XD5R36WO"],
+                remarks: ["Out"],
+            });
+            expect(res.groupedData?.[0].movements).toHaveLength(3);
         });
 
         it("throws NotFoundException when deleting a non-existent item", async () => {
