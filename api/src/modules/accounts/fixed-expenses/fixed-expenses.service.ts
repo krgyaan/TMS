@@ -435,6 +435,7 @@ export class FixedExpensesService {
                           requestNo: paymentRequests.requestNo,
                           status: paymentRequests.status,
                           rejectionReason: paymentRequests.rejectionReason,
+                          uploadInvoice: paymentRequests.uploadInvoice,
                           fixedExpenseHistoryId: paymentRequests.fixedExpenseHistoryId,
                       })
                       .from(paymentRequests)
@@ -451,6 +452,7 @@ export class FixedExpensesService {
                 requestNo: request.requestNo ?? null,
                 status: request.status ?? null,
                 rejectionReason: request.rejectionReason ?? null,
+                invoiceFiles: Array.isArray(request.uploadInvoice) ? request.uploadInvoice.filter((f): f is string => typeof f === "string") : [],
             });
             requestsByHistoryId.set(request.fixedExpenseHistoryId, list);
         }
@@ -465,6 +467,7 @@ export class FixedExpensesService {
                         requestNo: row.makerRequestNo ?? null,
                         status: row.makerRequestStatus ?? null,
                         rejectionReason: null,
+                        invoiceFiles: Array.isArray(row.makerRequestInvoiceFiles) ? row.makerRequestInvoiceFiles.filter((f): f is string => typeof f === "string") : [],
                     },
                 ];
             }

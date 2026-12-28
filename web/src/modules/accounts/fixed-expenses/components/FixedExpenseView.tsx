@@ -212,10 +212,9 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                 <TableHead>Amount</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead>Maker Request</TableHead>
-                                <TableHead>MR Status</TableHead>
-                                <TableHead>Last Activity</TableHead>
-                                <TableHead>Approved By</TableHead>
-                                <TableHead>Updated By</TableHead>
+                                <TableHead>Invoice</TableHead>
+                                <TableHead>UTR</TableHead>
+                                <TableHead>Action By</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -224,7 +223,23 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                 const isZeroVariable = row.amountType === 'variable' && Number(row.amount) === 0;
                                 const hasBreakdown =
                                     row.basicAmount != null || row.gstPercentage != null || row.gstAmount != null;
-                                const invoiceFiles = row.makerRequestInvoiceFiles ?? [];
+                                const linkedMakerRequests =
+                                    row.makerRequests && row.makerRequests.length > 0
+                                        ? row.makerRequests
+                                        : row.makerRequestNo
+                                          ? [
+                                                {
+                                                    id: row.makerId ?? 0,
+                                                    requestNo: row.makerRequestNo,
+                                                    status: row.makerRequestStatus,
+                                                    rejectionReason: null,
+                                                    invoiceFiles: row.makerRequestInvoiceFiles ?? [],
+                                                },
+                                            ]
+                                          : [];
+                                const hasAnyInvoice = linkedMakerRequests.some(
+                                    (mr) => (mr.invoiceFiles ?? []).length > 0
+                                );
 
                                 return (
                                     <TableRow key={row.id}>
@@ -243,21 +258,6 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                                         : ''}
                                                 </div>
                                             )}
-                                            {invoiceFiles.length > 0 && (
-                                                <div className="flex flex-wrap gap-2 text-xs">
-                                                    {invoiceFiles.map((file, index) => (
-                                                        <a
-                                                            key={`${file}-${index}`}
-                                                            href={fileUploadService.getFileUrl(file)}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="text-blue-600 underline"
-                                                        >
-                                                            Invoice{invoiceFiles.length > 1 ? ` ${index + 1}` : ''}
-                                                        </a>
-                                                    ))}
-                                                </div>
-                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <Badge variant="outline" className={`h-5 px-2 ${cycleStatus.className}`}>
@@ -265,51 +265,66 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                             </Badge>
                                         </TableCell>
                                         <TableCell className="text-sm font-mono whitespace-nowrap">
-                                            {(row.makerRequests && row.makerRequests.length > 0
-                                                ? row.makerRequests
-                                                : row.makerRequestNo
-                                                  ? [
-                                                        {
-                                                            id: row.makerId ?? 0,
-                                                            requestNo: row.makerRequestNo,
-                                                            status: row.makerRequestStatus,
-                                                            rejectionReason: null,
-                                                        },
-                                                    ]
-                                                  : []
-                                            ).map((mr) => (
-                                                <div key={mr.id} className="flex items-center gap-2">
-                                                    <span>{mr.requestNo ?? `#${mr.id}`}</span>
-                                                    {mr.status && (
-                                                        <span
-                                                            className={
-                                                                mr.status === 'rejected'
-                                                                    ? 'text-destructive'
-                                                                    : 'text-muted-foreground'
-                                                            }
-                                                        >
-                                                            — {mr.status.replaceAll('_', ' ')}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            ))}
-                                            {(!row.makerRequests || row.makerRequests.length === 0) &&
-                                                !row.makerRequestNo &&
-                                                '—'}
-                                        </TableCell>
-                                        <TableCell className="text-sm capitalize whitespace-nowrap">
-                                            {row.makerRequestStatus
-                                                ? row.makerRequestStatus.replaceAll('_', ' ')
+                                            {linkedMakerRequests.length > 0
+                                                ? linkedMakerRequests.map((mr) => (
+                                                      <div key={mr.id} className="flex items-center gap-2">
+                                                          <span>{mr.requestNo ?? `#${mr.id}`}</span>
+                                                          {mr.status && (
+                                                              <span
+                                                                  className={
+                                                                      mr.status === 'rejected'
+                                                                          ? 'text-destructive'
+                                                                          : 'text-muted-foreground'
+                                                                  }
+                                                              >
+                                                                  — {mr.status.replaceAll('_', ' ')}
+                                                              </span>
+                                                          )}
+                                                      </div>
+                                                  ))
                                                 : '—'}
                                         </TableCell>
-                                        <TableCell className="text-sm whitespace-nowrap">
-                                            {formatDateTime(row.updatedAt)}
+                                        <TableCell className="text-xs whitespace-nowrap">
+                                            {hasAnyInvoice ? (
+                                                <div className="space-y-1">
+                                                    {linkedMakerRequests.map((mr) => {
+                                                        const files = mr.invoiceFiles ?? [];
+                                                        if (files.length === 0) return null;
+                                                        return (
+                                                            <div
+                                                                key={mr.id}
+                                                                className="flex flex-wrap items-center gap-2"
+                                                            >
+                                                                {linkedMakerRequests.length > 1 && (
+                                                                    <span className="font-mono text-muted-foreground">
+                                                                        {mr.requestNo ?? `#${mr.id}`}:
+                                                                    </span>
+                                                                )}
+                                                                {files.map((file, index) => (
+                                                                    <a
+                                                                        key={`${mr.id}-${file}-${index}`}
+                                                                        href={fileUploadService.getFileUrl(file)}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="text-blue-600 underline"
+                                                                    >
+                                                                        Invoice
+                                                                        {files.length > 1 ? ` ${index + 1}` : ''}
+                                                                    </a>
+                                                                ))}
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            ) : (
+                                                '—'
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-sm font-mono whitespace-nowrap">
+                                            {row.utrNumber ?? '—'}
                                         </TableCell>
                                         <TableCell className="text-sm whitespace-nowrap">
                                             {row.approvedByName ?? (row.approvedBy ? `#${row.approvedBy}` : '—')}
-                                        </TableCell>
-                                        <TableCell className="text-sm whitespace-nowrap">
-                                            {row.updatedByName ?? (row.updatedBy ? `#${row.updatedBy}` : '—')}
                                         </TableCell>
                                     </TableRow>
                                 );

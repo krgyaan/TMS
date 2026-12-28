@@ -164,6 +164,7 @@ export interface FixedExpenseHistoryMakerRequest {
     requestNo: string | null;
     status: string | null;
     rejectionReason: string | null;
+    invoiceFiles: string[];
 }
 
 export interface FixedExpenseHistoryRow {
