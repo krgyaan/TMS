@@ -2,6 +2,7 @@ import { bigint, bigserial, boolean, date, index, integer, jsonb, numeric, pgTab
 import { purchaseOrderProducts } from "./purchase-order-products.schema";
 import { woBillingAddresses, woShippingAddresses } from "./work-order.schema";
 import { transporters } from "../master/transporters.schema";
+import { ActionLogEntry } from "./sale-invoices.schema";
 
 export const deliveryChallans = pgTable("delivery_challans", {
     id: bigserial("id", { mode: "number" }).primaryKey(),
@@ -145,10 +146,3 @@ export type DeliveryChallan = typeof deliveryChallans.$inferSelect;
 export type NewDeliveryChallan = typeof deliveryChallans.$inferInsert;
 export type DeliveryChallanItem = typeof deliveryChallanItems.$inferSelect;
 export type NewDeliveryChallanItem = typeof deliveryChallanItems.$inferInsert;
-
-export interface ActionLogEntry {
-    action: string;
-    data: Record<string, unknown>;
-    updatedBy: number;
-    updatedAt: string;
-}
