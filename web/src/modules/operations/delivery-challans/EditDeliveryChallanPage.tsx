@@ -7,9 +7,9 @@ import { AlertCircle } from "lucide-react";
 import { DeliveryChallanForm } from "./DeliveryChallanForm";
 
 export default function EditDeliveryChallanPage() {
-    const { siId } = useParams<{ siId: string }>();
+    const { dcId } = useParams<{ dcId: string }>();
     const navigate = useNavigate();
-    const deliveryChallanId = Number(siId);
+    const deliveryChallanId = Number(dcId);
     const { data: invoice, isLoading, error } = useDeliveryChallan(Number.isFinite(deliveryChallanId) ? deliveryChallanId : null);
 
     if (isLoading) {
@@ -27,7 +27,7 @@ export default function EditDeliveryChallanPage() {
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                        <span>{error instanceof Error ? error.message : "Sale invoice not found."}</span>
+                        <span>{error instanceof Error ? error.message : "Delivery challan not found."}</span>
                         <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
                             Go Back
                         </Button>

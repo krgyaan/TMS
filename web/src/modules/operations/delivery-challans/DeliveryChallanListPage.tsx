@@ -78,8 +78,12 @@ const DeliveryChallanListPage: React.FC = () => {
     }, [navigate]);
 
     const openApproval = useCallback((row: DeliveryChallanListRow) => {
-        navigate(`/operations/si/${row.id}/approval`);
-    }, [navigate]);
+        navigate(
+            isAccountsSection
+                ? `/accounts/delivery-challans/${row.id}/approval`
+                : `/operations/delivery-challans/${row.id}/approval`,
+        );
+    }, [navigate, isAccountsSection]);
 
     const openEdit = useCallback((row: DeliveryChallanListRow) => {
         navigate(`/operations/delivery-challans/${row.id}/edit`);
@@ -93,7 +97,7 @@ const DeliveryChallanListPage: React.FC = () => {
                 onClick: (row) => handleView(row),
             },
             {
-                label: "Edit Invoice",
+                label: "Edit Delivery Challan",
                 icon: <Pencil className="h-4 w-4" />,
                 onClick: (row) => openEdit(row),
                 visible: (row) => ["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(row.status),
@@ -120,10 +124,10 @@ const DeliveryChallanListPage: React.FC = () => {
         <Card>
             <CardHeader className="pb-4">
                 <div className="flex justify-between items-center gap-2">
-                    <CardTitle className="text-base font-semibold">Sale Invoices</CardTitle>
+                    <CardTitle className="text-base font-semibold">Delivery Challans</CardTitle>
                 </div>
                 <CardDescription>
-                    {deliveryChallans.length} invoice{deliveryChallans.length !== 1 ? "s" : ""} found
+                    {deliveryChallans.length} delivery challan{deliveryChallans.length !== 1 ? "s" : ""} found
                 </CardDescription>
                 <Tabs value={resolvedSubTab} onValueChange={(v) => setActiveSubTab(v as SubTabKey)}>
                     <TabsList className="m-auto mb-0">

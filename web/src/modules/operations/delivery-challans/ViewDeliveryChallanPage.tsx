@@ -27,8 +27,6 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
-import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
-
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
     tl_pending: { label: "Pending TL", variant: "outline" },
     changes_requested: { label: "Changes Requested", variant: "default" },
@@ -89,9 +87,9 @@ function SectionHeader({ title }: Readonly<{ title: string }>) {
 }
 
 const ViewDeliveryChallanPage = () => {
-    const { siId: siIdParam } = useParams<{ siId: string }>();
+    const { dcId } = useParams<{ dcId: string }>();
     const navigate = useNavigate();
-    const siId = Number(siIdParam);
+    const siId = Number(dcId);
     const { user, hasPermission } = useAuth();
     const canManagePdf =
         hasPermission("ops.delivery-challans", "update") || hasPermission("accounts.delivery-challans", "update");
@@ -144,9 +142,9 @@ const ViewDeliveryChallanPage = () => {
     const handleRetryPdf = async () => {
         try {
             const result = await retryPdfMutation.mutateAsync(siId);
-            toast.success(result.status === "generated" ? "Invoice PDF generated." : "The latest invoice PDF is already current.");
+            toast.success(result.status === "generated" ? "Delivery challan PDF generated." : "The latest delivery challan PDF is already current.");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to generate invoice PDF");
+            toast.error(err instanceof Error ? err.message : "Failed to generate delivery challan PDF");
         }
     };
 
@@ -184,7 +182,7 @@ const ViewDeliveryChallanPage = () => {
             <div className="p-6">
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{(error as any)?.message || 'Failed to load Sale Invoice'}</AlertDescription>
+                    <AlertDescription>{(error as any)?.message || 'Failed to load Delivery Challan'}</AlertDescription>
                 </Alert>
             </div>
         );
@@ -193,7 +191,7 @@ const ViewDeliveryChallanPage = () => {
     if (!si) {
         return (
             <div className="p-6">
-                <Alert><AlertDescription>Sale Invoice not found.</AlertDescription></Alert>
+                <Alert><AlertDescription>Delivery Challan not found.</AlertDescription></Alert>
             </div>
         );
     }
@@ -209,11 +207,11 @@ const ViewDeliveryChallanPage = () => {
     return (
         <Card>
             <CardHeader className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+                <Button variant="ghost" size="icon" aria-label="Go back" onClick={() => navigate(-1)}>
                     <ArrowLeft className="h-5 w-5" />
                 </Button>
                 <div className="flex gap-4 items-center">
-                    <h1 className="text-xl font-semibold">{si.invoiceNumber || `SI #${si.id}`}</h1>
+                    <h1 className="text-xl font-semibold">{si.invoiceNumber || `DC #${si.id}`}</h1>
                     <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
                 </div>
                 <div className="ml-auto flex items-center gap-2">
@@ -224,28 +222,22 @@ const ViewDeliveryChallanPage = () => {
                             onClick={() => navigate(`/operations/delivery-challans/${siId}/edit`)}
                         >
                             <Pencil className="mr-2 h-4 w-4" />
-                            Edit Invoice
+                            Edit Delivery Challan
                         </Button>
                     )}
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(`/operations/si/${siId}/approval`)}
-                    >
-                        <ShieldCheck className="mr-2 h-4 w-4" />
-                        Go to Approval
-                    </Button>
+                    {["tl_pending", "changes_requested", "rejected", "accounts_pending"].includes(si.status) && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/operations/delivery-challans/${siId}/approval`)}
+                        >
+                            <ShieldCheck className="mr-2 h-4 w-4" />
+                            Go to Approval
+                        </Button>
+                    )}
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
-                {["created"].includes(si.status) && (
-                    <VendorCopyPanel
-                        docType="si"
-                        id={si.id}
-                        emailOptions={[si.billingEmail]}
-                        numberOptions={[si.billingPhone]}
-                    />
-                )}
                 {/* Project & Work Order Details */}
                 {(projectDetails || workOrderDetails) && (
                     <Card>

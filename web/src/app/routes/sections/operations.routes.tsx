@@ -49,6 +49,7 @@ const Operations_RaiseDeliveryChallanFormPage = lazy(() => import("@/modules/ope
 const Operations_DeliveryChallanTabs = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanTabsPage"));
 const Operations_ViewDeliveryChallan = lazy(() => import("@/modules/operations/delivery-challans/ViewDeliveryChallanPage"));
 const Operations_EditDeliveryChallan = lazy(() => import("@/modules/operations/delivery-challans/EditDeliveryChallanPage"));
+const Operations_DeliveryChallanApproval = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanApprovalPage"));
 const Operations_DeliveryChallanPdfVersions = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanPdfVersionsPage"));
 
 const Operations_RaiseVendorWoFormPage = lazy(() => import("@/modules/operations/vendor-work-orders/CreateVendorWorkOrderPage"));
@@ -135,6 +136,7 @@ export default function OperationsRoutes() {
             <Route path="delivery-challans" element={<RouteWrapper><Operations_DeliveryChallanTabs /></RouteWrapper>} />
             <Route path="delivery-challans/:dcId" element={<RouteWrapper><Operations_ViewDeliveryChallan /></RouteWrapper>} />
             <Route path="delivery-challans/:dcId/edit" element={<RouteWrapper><Operations_EditDeliveryChallan /></RouteWrapper>} />
+            <Route path="delivery-challans/:dcId/approval" element={<RouteWrapper><Operations_DeliveryChallanApproval /></RouteWrapper>} />
             <Route path="delivery-challans/:dcId/pdf-versions" element={<RouteWrapper><Operations_DeliveryChallanPdfVersions /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_CreatePurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit" element={<RouteWrapper><Operations_EditPurchaseInvoice /></RouteWrapper>} />

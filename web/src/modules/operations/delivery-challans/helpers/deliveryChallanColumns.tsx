@@ -56,7 +56,7 @@ export function buildDeliveryChallanColumns({
     const columns: ColDef<any>[] = [
         {
             field: "invoiceNumber",
-            headerName: "Invoice Number",
+            headerName: "Delivery Challan No",
             sortable: true,
             filter: true,
             width: 150,
@@ -114,7 +114,7 @@ export function buildDeliveryChallanColumns({
     columns.push(
         {
             field: "grandTotal",
-            headerName: "Invoice Amount",
+            headerName: "Challan Amount",
             sortable: true,
             valueFormatter: (p: ValueFormatterParams) => formatINR(Number(p.value || 0)),
             getQuickFilterText: (params) => {
@@ -152,7 +152,7 @@ export function buildDeliveryChallanColumns({
                     <button
                         type="button"
                         className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
-                        onClick={() => navigate(paths.operations.siPdfVersions(p.data!.id))}
+                        onClick={() => navigate(paths.operations.dcPdfVersions(p.data!.id))}
                     >
                         <FileText className="h-4 w-4" />
                         PDF

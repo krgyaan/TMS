@@ -258,6 +258,9 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
     const [transporterQuery, setTransporterQuery] = useState("");
     const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
     const [qtyInputVersion, setQtyInputVersion] = useState<Record<number, number>>({});
+    const lastAppliedBillingRef = useRef("");
+    const lastAppliedShippingRef = useRef("");
+    const initializedChallanIdRef = useRef<number | null>(null);
 
     const form = useForm<DeliveryChallanFormValues>({
         resolver: zodResolver(deliveryChallanFormSchema) as any,
@@ -283,6 +286,8 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
 
     useEffect(() => {
         if (!isEdit || !existingInvoice) return;
+        if (initializedChallanIdRef.current === existingInvoice.id) return;
+        if (!woBillingData || isInventoryLoading) return;
         const si = existingInvoice;
         const matchedManager = activeTeamMembers.find(
             (member: User) =>
@@ -360,10 +365,24 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
             remarks: si.remarks || "",
             items: invoiceItems,
         });
-    }, [isEdit, existingInvoice, activeTeamMembers, inventoryData, woBillingData, form]);
+        lastAppliedBillingRef.current = si.billingAddressId != null ? `billing:${si.billingAddressId}` : "";
+        lastAppliedShippingRef.current = si.shippingAddressId != null ? `shipping:${si.shippingAddressId}` : "";
+        initializedChallanIdRef.current = existingInvoice.id;
+    }, [isEdit, existingInvoice, activeTeamMembers, inventoryData, isInventoryLoading, woBillingData, form]);
 
     const hasBoq = (woBillingData?.billingBoq?.length ?? 0) > 0;
     const boqRows = woBillingData?.billingBoq ?? [];
+
+    const ownReservedByInventory = useMemo(() => {
+        const reserved = new Map<number, number>();
+        if (!isEdit) return reserved;
+        for (const item of existingInvoice?.items ?? []) {
+            if (item?.inventoryId == null) continue;
+            const id = Number(item.inventoryId);
+            reserved.set(id, (reserved.get(id) ?? 0) + Number(item.inventoryQuantity ?? Number(item.quantity ?? 0) * Number(item.conversionFactor ?? 1)));
+        }
+        return reserved;
+    }, [isEdit, existingInvoice]);
 
     const inventoryItems = useMemo<ProjectInventoryItem[]>(
         () =>
@@ -383,10 +402,12 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                     qty: stock.qty,
                     rate: stock.price,
                     gstRate: Number(stock.gstRate ?? 0),
-                    remainingQty: stock.availableQty ?? Math.max(0, stock.remainingQty - Number(stock.reservedQty ?? 0)),
+                    remainingQty:
+                        (stock.availableQty ?? Math.max(0, stock.remainingQty - Number(stock.reservedQty ?? 0))) +
+                        (ownReservedByInventory.get(Number(stock.id)) ?? 0),
                 }))
                 .filter((stock) => stock.remainingQty > 0),
-        [inventoryData],
+        [inventoryData, ownReservedByInventory],
     );
 
     const usedProductIds = useMemo(() => {
@@ -403,7 +424,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
         [inventoryItems, usedProductIds],
     );
 
-    const calculations = calculateDeliveryChallan(items, boqRows);
+    const calculations = calculateDeliveryChallan(items, isEdit ? [] : boqRows);
     const totals = calculations.totals;
 
     const grandTotal =
@@ -479,7 +500,6 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
         form.setValue("projectManagerEmail", user.email || "");
     }, [activeTeamMembers, selectedProjectManagerId, form]);
 
-    const lastAppliedBillingRef = useRef("");
     useEffect(() => {
         if (!selectedBillingAddressId) {
             lastAppliedBillingRef.current = "";
@@ -499,7 +519,6 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
         prefillGstState("billing", addr.gst || "", true);
     }, [selectedBillingAddressId, woBillingData, form, prefillGstState]);
 
-    const lastAppliedShippingRef = useRef("");
     useEffect(() => {
         if (!selectedShippingAddressId) {
             lastAppliedShippingRef.current = "";
@@ -557,6 +576,27 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
             toRemove.forEach((i) => remove(i));
         }
         void form.trigger([...stepOneFields]);
+    };
+
+    const handleRemoveRow = (index: number) => {
+        const rows = (form.getValues("items") as any[]) ?? [];
+        const target = rows[index];
+        if (!target) {
+            remove(index);
+            return;
+        }
+        if (target.isBillable !== false) {
+            const replacement = rows.findIndex(
+                (row, rowIndex) => rowIndex !== index && Number(row?.lineItemSrNo) === Number(target.lineItemSrNo),
+            );
+            if (replacement >= 0) {
+                form.setValue(`items.${replacement}.isBillable` as any, true, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                });
+            }
+        }
+        remove(index);
     };
 
     const appendToLine = (srNo: number, item: ProjectInventoryItem) => {
@@ -683,18 +723,18 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                 ? await updateSIMutation.mutateAsync({ id: deliveryChallanId!, ...siData })
                 : await createSIMutation.mutateAsync(siData);
             if (result.pdfGeneration?.status === "failed") {
-                toast.error(`Sale Invoice #${result.invoiceNumber} was saved, but PDF generation failed: ${result.pdfGeneration.message}`);
+                toast.error(`Delivery Challan #${result.invoiceNumber} was saved, but PDF generation failed: ${result.pdfGeneration.message}`);
                 navigate(paths.operations.viewDeliveryChallan(result.id));
                 return;
             }
             toast.success(
                 isEdit
-                    ? `Sale Invoice #${result.invoiceNumber} updated and resubmitted for TL review.`
-                    : `Sale Invoice #${result.invoiceNumber} request created with a PDF version.`,
+                    ? `Delivery Challan #${result.invoiceNumber} updated and resubmitted for TL review.`
+                    : `Delivery Challan #${result.invoiceNumber} request created with a PDF version.`,
             );
             navigate(isEdit ? paths.operations.viewDeliveryChallan(result.id) : paths.operations.deliveryChallans);
         } catch (error: any) {
-            toast.error(error?.message || `Failed to ${isEdit ? "update" : "create"} sale invoice. Please try again.`);
+            toast.error(error?.message || `Failed to ${isEdit ? "update" : "create"} delivery challan. Please try again.`);
         }
     };
 
@@ -775,11 +815,11 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Edit Sale Invoice</CardTitle>
+                    <CardTitle>Edit Delivery Challan</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                     <p className="text-sm text-destructive">
-                        This sale invoice is in "{existingInvoice.status}" status and cannot be edited. Only pending or rejected invoices can be edited.
+                        This delivery challan is in "{existingInvoice.status}" status and cannot be edited. Only pending or rejected invoices can be edited.
                     </p>
                     <Button variant="outline" onClick={() => navigate(-1)}>
                         <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
@@ -794,7 +834,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>{isEdit ? "Edit Sale Invoice" : "Request for Sale Invoice"}</CardTitle>
+                        <CardTitle>{isEdit ? "Edit Delivery Challan" : "Request for Delivery Challan"}</CardTitle>
                         {overview?.project?.projectName && (
                             <p className="text-sm text-muted-foreground mt-1">{overview.project.projectName}</p>
                         )}
@@ -820,7 +860,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                             <div className="space-y-2">
                                 <p className="font-semibold">
                                     {readinessBlocked
-                                        ? "Sale invoice cannot be created yet"
+                                        ? "Delivery challan cannot be created yet"
                                         : "Warning: approved PO items are missing item code or HSN/SAC"}
                                 </p>
                                 {itemCodeReadiness.missingBoqItems.length > 0 && (
@@ -846,13 +886,13 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                 {itemCodeReadiness.missingPoItems.length > 0 && (
                                     <p>
                                         Warning: Some approved PO items are missing item code or HSN/SAC.
-                                        {!readinessBlocked && " You can still create the invoice."}
+                                        {!readinessBlocked && " You can still create the delivery challan."}
                                     </p>
                                 )}
                                 <p className="text-xs">
                                     {readinessBlocked
-                                        ? "Fix the missing WO BOQ details on the linked page, then refresh readiness here before creating the invoice."
-                                        : "You can still create the invoice. Update the PO details from the links above when convenient."}
+                                        ? "Fix the missing WO BOQ details on the linked page, then refresh readiness here before creating the delivery challan."
+                                        : "You can still create the delivery challan. Update the PO details from the links above when convenient."}
                                 </p>
                             </div>
                             <Button
@@ -989,9 +1029,9 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                             <TableHead className={hasBoq ? "w-[26%]" : "w-[44%]"}>Description</TableHead>
                                                             <TableHead className="w-[10%]">HSN/SAC</TableHead>
                                                             {/* <TableHead className="w-[7%] text-right">BOQ Qty</TableHead> */}
-                                                            <TableHead className="w-[8%] text-right">{hasBoq ? "Invoice Qty *" : "Qty *"}</TableHead>
-                                                            <TableHead className="w-[11%] text-right">Conversion</TableHead>
-                                                            <TableHead className="w-[9%] text-right">Issue Qty</TableHead>
+                                                            <TableHead className="w-[8%] text-right">{hasBoq ? "Challan Qty *" : "Qty *"}</TableHead>
+                                                            {hasBoq && <TableHead className="w-[11%] text-right">Conversion</TableHead>}
+                                                            {hasBoq && <TableHead className="w-[9%] text-right">Issue Qty</TableHead>}
                                                             <TableHead className="w-[9%] text-right">Rate (₹)</TableHead>
                                                             <TableHead className="w-[7%] text-right">GST %</TableHead>
                                                             {/* <TableHead className="w-[7%] text-right">Disc %</TableHead>
@@ -1005,7 +1045,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                         {g.indexes.length === 0 && (
                                                             <TableRow>
                                                                 <TableCell
-                                                                    colSpan={hasBoq ? 13 : 8}
+                                                                    colSpan={hasBoq ? 10 : 8}
                                                                     className="text-center py-6 text-sm text-muted-foreground"
                                                                 >
                                                                     No PO items mapped to this line yet.
@@ -1113,7 +1153,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                                                                             ? ` (max ${maxInvoiceQtyLabel}${invoiceUnit ? ` ${invoiceUnit}` : ""})`
                                                                                                             : "";
                                                                                                     const message = overBoq
-                                                                                                        ? `Invoice quantity cannot exceed BOQ quantity${maxLabel}`
+                                                                                                        ? `Challan quantity cannot exceed BOQ quantity${maxLabel}`
                                                                                                         : `Issue quantity cannot exceed available inventory (${linkedItem!.remainingQty} ${stockUnit})${maxLabel}`;
                                                                                                     setQtyErrors((prev) => ({ ...prev, [index]: message }));
                                                                                                     setQtyInputVersion((prev) => ({
@@ -1252,7 +1292,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                                             />
                                                                         )}
                                                                     </TableCell>
-                                                                    <TableCell colSpan={3} className="p-1 text-right align-top pt-4 font-medium">
+                                                                    <TableCell className="p-1 text-right align-top pt-4 font-medium">
                                                                         {hasBoq
                                                                             ? issueQty > 0 && poRate > 0
                                                                                 ? formatCurrency(poAmount)
@@ -1268,7 +1308,8 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                                                 variant="ghost"
                                                                                 size="icon"
                                                                                 className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100"
-                                                                                onClick={() => remove(index)}
+                                                                                aria-label={`Remove item ${item.itemDescription || linkedItem?.description || rowIndex + 1}`}
+                                                                                onClick={() => handleRemoveRow(index)}
                                                                             >
                                                                                 <Trash2 className="h-4 w-4" />
                                                                             </Button>
@@ -1311,7 +1352,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                     <FieldWrapper
                                         control={form.control}
                                         name="invoiceDate"
-                                        label={<>Invoice Date <span className="text-destructive">*</span></>}
+                                        label={<>Delivery Challan Date <span className="text-destructive">*</span></>}
                                     >
                                         {(field) => <DateInput value={field.value} onChange={field.onChange} />}
                                     </FieldWrapper>
@@ -1706,7 +1747,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                         Review & Totals
                                     </h4>
                                     <p className="text-sm text-muted-foreground">
-                                        Check the mapped lines, addresses and totals before creating the invoice request.
+                                        Check the mapped lines, addresses and totals before creating the delivery challan request.
                                     </p>
                                 </div>
 
@@ -1739,10 +1780,12 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                 <div className="space-y-4">
                                     {groups.map((g) => {
                                         const lineCalc = calculations.lines.get(g.srNo);
-                                        const groupQty = g.indexes.reduce(
-                                            (sum, i) => sum + Number(items[i]?.qty || 0),
-                                            0,
-                                        );
+                                        const groupQty =
+                                            lineCalc?.qty ??
+                                            g.indexes.reduce(
+                                                (sum, i) => sum + Number(items[i]?.qty || 0),
+                                                0,
+                                            );
                                         const groupIssueQty = g.indexes.reduce(
                                             (sum, i) =>
                                                 sum +
@@ -1773,7 +1816,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                         <TableHead className={hasBoq ? "w-[24%]" : "w-[44%]"}>Description</TableHead>
                                                         <TableHead className="w-[11%]">HSN/SAC</TableHead>
                                                         {hasBoq && <TableHead className="w-[8%] text-right">BOQ Qty (ref)</TableHead>}
-                                                        <TableHead className="w-[9%] text-right">{hasBoq ? "Invoice Qty" : "Qty"}</TableHead>
+                                                        <TableHead className="w-[9%] text-right">{hasBoq ? "Challan Qty" : "Qty"}</TableHead>
                                                         {hasBoq && <TableHead className="w-[9%] text-right">Issue Qty</TableHead>}
                                                         <TableHead className="w-[10%] text-right">Rate</TableHead>
                                                         <TableHead className="w-[7%] text-right">GST</TableHead>
@@ -1804,10 +1847,10 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                             <TableCell className="text-right">{groupQty}{invoiceUnit ? ` ${invoiceUnit}` : ""}</TableCell>
                                                             <TableCell className="text-right">{groupIssueQty}{inventoryUnit ? ` ${inventoryUnit}` : ""}</TableCell>
                                                             <TableCell className="text-right">
-                                                                {formatCurrency(Number(g.boq.rate || 0))}
+                                                                {formatCurrency(Number((isEdit ? lineCalc?.rate : g.boq.rate) || 0))}
                                                             </TableCell>
                                                             <TableCell className="text-right">
-                                                                {Number(g.boq.gstRate || 0)}%
+                                                                {Number((isEdit ? lineCalc?.gstRate : g.boq.gstRate) || 0)}%
                                                             </TableCell>
                                                             <TableCell className="text-right text-muted-foreground">
                                                                 {groupDiscount}%
@@ -1863,7 +1906,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                                     </TableCell>
                                                                 )}
                                                                 <TableCell className="text-right">
-                                                                    {formatCurrency(hasBoq ? poRate : rate)}
+                                                                    {formatCurrency(isEdit ? rate : hasBoq ? poRate : rate)}
                                                                 </TableCell>
                                                                 <TableCell className="text-right">
                                                                     {Number(item?.gstRate || 0)}%
@@ -1879,7 +1922,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                                                     </TableCell>
                                                                 )}
                                                                 <TableCell className="text-right font-medium">
-                                                                    {formatCurrency(hasBoq ? poAmount : (rowCalc?.taxable ?? 0))}
+                                                                    {formatCurrency(isEdit ? (rowCalc?.taxable ?? 0) : hasBoq ? poAmount : (rowCalc?.taxable ?? 0))}
                                                                 </TableCell>
                                                             </TableRow>
                                                         );
@@ -2013,7 +2056,7 @@ export function DeliveryChallanForm({ mode = "create", deliveryChallan }: Delive
                                         {(createSIMutation.isPending || updateSIMutation.isPending) && (
                                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                         )}
-                                        {isEdit ? "Update & Resubmit" : "Create Sale Invoice"}
+                                        {isEdit ? "Update & Resubmit" : "Create Delivery Challan"}
                                     </Button>
                                 )}
                             </div>
