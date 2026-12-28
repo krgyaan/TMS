@@ -1,0 +1,96 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    name: Branch policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR source and target
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [[ "$BASE" == "main" ]]; then
+            if [[ "$HEAD" != "develop" || "$HEAD_REPO" != "$BASE_REPO" ]]; then
+              echo "::error::Only the develop branch of this repository may target main."
+              exit 1
+            fi
+          elif [[ "$BASE" == "develop" ]]; then
+            # A reviewed main-to-develop synchronization PR preserves release ancestry.
+            if [[ "$HEAD" == "main" && "$HEAD_REPO" == "$BASE_REPO" ]]; then
+              echo "Release synchronization PR."
+              exit 0
+            fi
+            if [[ ! "$HEAD" =~ ^(feat|fix|refactor|docs|chore|test)/[a-zA-Z0-9][a-zA-Z0-9._/-]*$ ]]; then
+              echo "::error::Use feat/, fix/, refactor/, docs/, chore/ or test/ for work branches."
+              exit 1
+            fi
+          else
+            echo "::error::Unexpected PR target."
+            exit 1
+          fi
+
+  checks:
+    # Each matrix entry produces its own independently enforceable check.
+    # Do not cancel other checks when one fails or hide legacy failures.
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: API type check
+            app: api
+            command: type-check
+          - name: API build
+            app: api
+            command: build
+          - name: API unit tests
+            app: api
+            command: test --runInBand
+          - name: Web type check
+            app: web
+            command: type-check
+          - name: Web build
+            app: web
+            command: build
+          - name: Web unit tests
+            app: web
+            command: test:unit
+          - name: Web lint
+            app: web
+            command: lint
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: ${{ matrix.app }}/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run check
+        run: pnpm ${{ matrix.command }}
