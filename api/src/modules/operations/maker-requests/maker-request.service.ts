@@ -166,7 +166,7 @@ export class MakerRequestService {
         // Communication / Loan / Professional / Rent fixed-expense maker requests
         // capture the invoice breakdown on Maker Done (see PaymentRequestService).
         const linkedExpense = await this.db
-            .select({ type: fixedExpenses.type })
+            .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
             .from(fixedExpenses)
             .where(eq(fixedExpenses.makerId, id))
             .limit(1)
@@ -189,7 +189,24 @@ export class MakerRequestService {
             breakdown = parseMakerDoneBreakdown(body);
         }
 
-        const resolvedAmount = breakdown ? breakdown.totalAmount : hasAmount ? (parsedAmount as number).toFixed(2) : undefined;
+        // For fixed-amount breakdown expenses the request amount is locked to the
+        // existing fixed value, and the breakdown must reconcile to it.
+        const isFixedAmountBreakdown = breakdown != null && linkedExpense?.amountType === "fixed";
+        if (isFixedAmountBreakdown && breakdown) {
+            const breakdownTotalCents = Math.round((Number(breakdown.basicAmount) + Number(breakdown.gstAmount) - Number(breakdown.tdsAmount)) * 100);
+            const fixedTotalCents = Math.round(Number(existing.amount ?? 0) * 100);
+            if (breakdownTotalCents !== fixedTotalCents) {
+                throw new BadRequestException("Breakdown total does not match the fixed amount");
+            }
+        }
+
+        const resolvedAmount = breakdown
+            ? isFixedAmountBreakdown
+                ? Number(existing.amount ?? 0).toFixed(2)
+                : breakdown.totalAmount
+            : hasAmount
+              ? (parsedAmount as number).toFixed(2)
+              : undefined;
 
         const updated = await this.db.transaction(async tx => {
             const [row] = await tx

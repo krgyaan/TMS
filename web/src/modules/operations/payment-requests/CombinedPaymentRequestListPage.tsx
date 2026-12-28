@@ -213,7 +213,11 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const handleMakerDone = useCallback((row: PaymentRequestRow) => {
         setMakerDoneRow(row);
         setMakerDoneAmount("");
-        setMakerDoneBreakdown(EMPTY_BREAKDOWN_FORM);
+        setMakerDoneBreakdown(
+            needsMakerDoneBreakdown(row) && row.fixedExpenseAmountType === "fixed"
+                ? { ...EMPTY_BREAKDOWN_FORM, total: formatAmountInput(Number(row.amount ?? 0)) }
+                : EMPTY_BREAKDOWN_FORM
+        );
         setMakerDoneInvoiceFiles([]);
         setMakerDoneError("");
     }, []);
@@ -254,6 +258,9 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         }
     }, [uploadInvoiceRow, uploadInvoiceFiles, uploadInvoiceMutation]);
 
+    const makerDoneNeedsBreakdown = needsMakerDoneBreakdown(makerDoneRow);
+    const makerDoneFixedAmount = makerDoneNeedsBreakdown && makerDoneRow?.fixedExpenseAmountType === "fixed";
+
     const updateMakerDoneBreakdown = useCallback(
         (field: keyof MakerDoneBreakdownForm, value: string) => {
             setMakerDoneBreakdown((prev) => {
@@ -270,7 +277,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     const tdsPct = parseAmountInput(next.tdsPct);
                     if (tdsPct != null) next.tdsAmt = formatAmountInput((basicNum * tdsPct) / 100);
                 }
-                if (basic != null) {
+                if (basic != null && !makerDoneFixedAmount) {
                     const gstAmt = parseAmountInput(next.gstAmt) ?? 0;
                     const tdsAmt = parseAmountInput(next.tdsAmt) ?? 0;
                     next.total = formatAmountInput(basic + gstAmt - tdsAmt);
@@ -278,17 +285,29 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                 return next;
             });
         },
-        [],
+        [makerDoneFixedAmount],
     );
 
-    const makerDoneNeedsBreakdown = needsMakerDoneBreakdown(makerDoneRow);
+    const makerDoneBreakdownTotalsReady = (["basic", "gstAmt", "tdsAmt"] as const).every(
+        (key) => parseAmountInput(makerDoneBreakdown[key]) != null
+    );
+    const makerDoneBreakdownTotal =
+        (parseAmountInput(makerDoneBreakdown.basic) ?? 0) +
+        (parseAmountInput(makerDoneBreakdown.gstAmt) ?? 0) -
+        (parseAmountInput(makerDoneBreakdown.tdsAmt) ?? 0);
+    const makerDoneFixedTotalMismatch =
+        makerDoneFixedAmount &&
+        makerDoneBreakdownTotalsReady &&
+        Math.round(makerDoneBreakdownTotal * 100) !== Math.round(makerDoneFixedAmount ? Number(makerDoneRow?.amount ?? 0) * 100 : 0);
+
     const makerDoneBreakdownValid =
         !makerDoneNeedsBreakdown ||
         (makerDoneInvoiceFiles.length > 0 &&
             (["basic", "gstPct", "gstAmt", "tdsPct", "tdsAmt", "total"] as const).every((key) => {
                 const num = parseAmountInput(makerDoneBreakdown[key]);
                 return num != null && num >= 0;
-            }));
+            }) &&
+            !makerDoneFixedTotalMismatch);
 
     const confirmMakerDone = useCallback(async () => {
         if (!makerDoneRow) return;
@@ -774,9 +793,24 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                                 value={makerDoneBreakdown.total}
                                                 onChange={(e) => updateMakerDoneBreakdown("total", e.target.value)}
                                                 placeholder="Basic + GST − TDS"
+                                                readOnly={makerDoneFixedAmount}
+                                                className={makerDoneFixedAmount ? "bg-muted" : undefined}
                                             />
+                                            {makerDoneFixedAmount && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Fixed expense amount (locked).
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
+                                    {makerDoneFixedTotalMismatch && makerDoneRow && (
+                                        <p className="text-xs text-destructive">
+                                            <span className="mr-1 font-semibold">*</span>
+                                            Breakdown total {formatINR(makerDoneBreakdownTotal)} does not match the fixed amount{" "}
+                                            {formatINR(Number(makerDoneRow.amount ?? 0))}. Adjust Basic / GST / TDS so the
+                                            total matches.
+                                        </p>
+                                    )}
                                     {makerDoneError && (
                                         <p className="text-sm text-destructive">{makerDoneError}</p>
                                     )}
