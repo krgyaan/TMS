@@ -143,14 +143,14 @@ export function FileUploader({
                 >
                     <input {...getInputProps()} />
                     <Upload className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
-                    <p className="text-sm">
+                    <p className="text-sm whitespace-normal [overflow-wrap:anywhere]">
                         {isDragActive ? 'Drop here' : 'Drag & drop or click to upload'}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1 whitespace-normal [overflow-wrap:anywhere]">
                         {hint ? hint : `${effectiveExtensions.join(', ')} • Max ${effectiveConfig.maxSizeFormatted}`}
                     </p>
                     {effectiveMaxFiles > 1 && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground whitespace-normal [overflow-wrap:anywhere]">
                             {effectiveMaxFiles - value.length} of {effectiveMaxFiles} remaining
                         </p>
                     )}

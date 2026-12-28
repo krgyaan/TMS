@@ -556,8 +556,8 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                                 name="poReceivedStatus"
                                 label="SAP PO Received *"
                                 options={[
-                                    { value: "received", label: "Received" },
-                                    { value: "not_received", label: "Not Received" },
+                                    { value: "received", label: "Applicable & Received" },
+                                    { value: "not_received", label: "Applicable but not Received" },
                                     { value: "not_applicable", label: "Not Applicable" },
                                 ]}
                                 placeholder="Select SAP PO status"
@@ -598,7 +598,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                                 {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
                             </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name="woDraft" label="Upload LOA/GEM PO/LOI/Draft WO">
+                            <FieldWrapper control={form.control} name="woDraft" label="Upload LOA/GEM PO/LOI/WO Document">
                                 {field => (
                                     <FileUploader
                                         context="wo-draft"
