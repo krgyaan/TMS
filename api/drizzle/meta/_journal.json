@@ -127,6 +127,13 @@
       "when": 1798452000000,
       "tag": "0227_delivery_challan_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1798453000000,
+      "tag": "0228_sale_invoice_approved_status",
+      "breakpoints": true
     }
   ]
 }

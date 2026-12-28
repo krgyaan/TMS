@@ -194,7 +194,7 @@ const OrderTlApprovalPage: React.FC = () => {
                     total: Number(si.totalPreGst ?? 0),
                     totalWithGst: Number(si.grandTotal ?? 0),
                 },
-                approved: ["draft", "e_invoiced", "payment_received", "completed", "credit_note"].includes(status)
+                approved: ["approved", "e_invoiced", "payment_received", "completed", "credit_note"].includes(status)
                     ? true
                     : status === "rejected"
                       ? false
@@ -1153,7 +1153,7 @@ const OrderTlApprovalPage: React.FC = () => {
                     )}
 
                     {normalizedType === "si" &&
-                        ["draft", "e_invoiced", "payment_received", "completed", "credit_note"].includes(orderSummary.status ?? "") && (
+                        ["approved", "e_invoiced", "payment_received", "completed", "credit_note"].includes(orderSummary.status ?? "") && (
                             <EInvoiceCard
                                 saleInvoiceId={orderSummary.id}
                                 invoiceStatus={orderSummary.status ?? ""}
