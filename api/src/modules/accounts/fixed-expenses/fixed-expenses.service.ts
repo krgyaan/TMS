@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
@@ -15,6 +15,7 @@ import type {
     CreateFixedExpenseDto,
     FixedExpenseAmountType,
     FixedExpenseFrequency,
+    FixedExpenseHistoryMakerRequest,
     FixedExpenseHistoryRow,
     FixedExpensePaymentMode,
     FixedExpenseQuery,
@@ -425,32 +426,77 @@ export class FixedExpensesService {
             .where(eq(fixedExpensesHistory.expenseId, id))
             .orderBy(asc(fixedExpensesHistory.id));
 
-        return rows.map((row, index) => ({
-            id: row.id,
-            cycle: index + 1,
-            dueDate: row.dueDate,
-            amount: row.amount,
-            amountType: row.amountType as FixedExpenseAmountType,
-            paymentFrequency: row.paymentFrequency as FixedExpenseFrequency,
-            status: row.status,
-            makerId: row.makerId ?? null,
-            makerRequestNo: row.makerRequestNo ?? null,
-            makerRequestStatus: row.makerRequestStatus ?? null,
-            makerRequestAmount: row.makerRequestAmount ?? null,
-            makerRequestTdsPercentage: row.makerRequestTdsPercentage ?? null,
-            makerRequestTdsAmount: row.makerRequestTdsAmount ?? null,
-            makerRequestInvoiceFiles: Array.isArray(row.makerRequestInvoiceFiles) ? row.makerRequestInvoiceFiles.filter((f): f is string => typeof f === "string") : [],
-            utrNumber: row.utrNumber ?? null,
-            basicAmount: row.basicAmount ?? null,
-            gstPercentage: row.gstPercentage ?? null,
-            gstAmount: row.gstAmount ?? null,
-            updatedAt: row.updatedAt,
-            approvedBy: row.approvedBy ?? null,
-            approvedByName: row.approvedByName ?? null,
-            updatedBy: row.updatedBy ?? null,
-            updatedByName: row.updatedByName ?? null,
-            createdAt: row.createdAt,
-        }));
+        const historyIds = rows.map(row => row.id);
+        const linkedRequests =
+            historyIds.length > 0
+                ? await this.db
+                      .select({
+                          id: paymentRequests.id,
+                          requestNo: paymentRequests.requestNo,
+                          status: paymentRequests.status,
+                          rejectionReason: paymentRequests.rejectionReason,
+                          fixedExpenseHistoryId: paymentRequests.fixedExpenseHistoryId,
+                      })
+                      .from(paymentRequests)
+                      .where(inArray(paymentRequests.fixedExpenseHistoryId, historyIds))
+                      .orderBy(asc(paymentRequests.id))
+                : [];
+
+        const requestsByHistoryId = new Map<number, FixedExpenseHistoryMakerRequest[]>();
+        for (const request of linkedRequests) {
+            if (request.fixedExpenseHistoryId == null) continue;
+            const list = requestsByHistoryId.get(request.fixedExpenseHistoryId) ?? [];
+            list.push({
+                id: request.id,
+                requestNo: request.requestNo ?? null,
+                status: request.status ?? null,
+                rejectionReason: request.rejectionReason ?? null,
+            });
+            requestsByHistoryId.set(request.fixedExpenseHistoryId, list);
+        }
+
+        return rows.map((row, index) => {
+            let makerRequests = requestsByHistoryId.get(row.id) ?? [];
+            // Older cycles linked before the backfill fall back to the active MR.
+            if (makerRequests.length === 0 && row.makerId != null) {
+                makerRequests = [
+                    {
+                        id: row.makerId,
+                        requestNo: row.makerRequestNo ?? null,
+                        status: row.makerRequestStatus ?? null,
+                        rejectionReason: null,
+                    },
+                ];
+            }
+
+            return {
+                id: row.id,
+                cycle: index + 1,
+                dueDate: row.dueDate,
+                amount: row.amount,
+                amountType: row.amountType as FixedExpenseAmountType,
+                paymentFrequency: row.paymentFrequency as FixedExpenseFrequency,
+                status: row.status,
+                makerId: row.makerId ?? null,
+                makerRequestNo: row.makerRequestNo ?? null,
+                makerRequestStatus: row.makerRequestStatus ?? null,
+                makerRequestAmount: row.makerRequestAmount ?? null,
+                makerRequestTdsPercentage: row.makerRequestTdsPercentage ?? null,
+                makerRequestTdsAmount: row.makerRequestTdsAmount ?? null,
+                makerRequestInvoiceFiles: Array.isArray(row.makerRequestInvoiceFiles) ? row.makerRequestInvoiceFiles.filter((f): f is string => typeof f === "string") : [],
+                makerRequests,
+                utrNumber: row.utrNumber ?? null,
+                basicAmount: row.basicAmount ?? null,
+                gstPercentage: row.gstPercentage ?? null,
+                gstAmount: row.gstAmount ?? null,
+                updatedAt: row.updatedAt,
+                approvedBy: row.approvedBy ?? null,
+                approvedByName: row.approvedByName ?? null,
+                updatedBy: row.updatedBy ?? null,
+                updatedByName: row.updatedByName ?? null,
+                createdAt: row.createdAt,
+            };
+        });
     }
 
     async create(data: CreateFixedExpenseDto, createdBy: number): Promise<FixedExpenseResponse> {
@@ -663,6 +709,10 @@ export class FixedExpensesService {
 
         const now = new Date();
         await this.db.transaction(async tx => {
+            // Link the replacement request to the same cycle; the rejected
+            // request keeps its own fixed_expense_history_id link.
+            await tx.update(paymentRequests).set({ fixedExpenseHistoryId: cycle.id }).where(eq(paymentRequests.id, newRequest.id));
+
             const updated = await tx
                 .update(fixedExpensesHistory)
                 .set({ status: "Maker Created", makerId: newRequest.id, approvedBy: actorId, updatedAt: now })
@@ -718,6 +768,7 @@ export class FixedExpensesService {
                 type: fixedExpenses.type,
                 paymentMode: fixedExpenses.paymentMode,
                 dueDate: fixedExpensesHistory.dueDate,
+                historyId: fixedExpensesHistory.id,
                 createdBy: fixedExpenses.createdBy,
             })
             .from(fixedExpenses)
@@ -750,6 +801,8 @@ export class FixedExpensesService {
                     },
                     expense.createdBy
                 );
+
+                await this.db.update(paymentRequests).set({ fixedExpenseHistoryId: expense.historyId }).where(eq(paymentRequests.id, makerRequest.id));
 
                 await this.db.update(fixedExpenses).set({ makerId: makerRequest.id, updatedAt: new Date() }).where(eq(fixedExpenses.id, expense.id));
                 await this.db

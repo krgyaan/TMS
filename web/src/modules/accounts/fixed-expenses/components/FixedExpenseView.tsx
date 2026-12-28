@@ -265,7 +265,37 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                             </Badge>
                                         </TableCell>
                                         <TableCell className="text-sm font-mono whitespace-nowrap">
-                                            {row.makerRequestNo ?? '—'}
+                                            {(row.makerRequests && row.makerRequests.length > 0
+                                                ? row.makerRequests
+                                                : row.makerRequestNo
+                                                  ? [
+                                                        {
+                                                            id: row.makerId ?? 0,
+                                                            requestNo: row.makerRequestNo,
+                                                            status: row.makerRequestStatus,
+                                                            rejectionReason: null,
+                                                        },
+                                                    ]
+                                                  : []
+                                            ).map((mr) => (
+                                                <div key={mr.id} className="flex items-center gap-2">
+                                                    <span>{mr.requestNo ?? `#${mr.id}`}</span>
+                                                    {mr.status && (
+                                                        <span
+                                                            className={
+                                                                mr.status === 'rejected'
+                                                                    ? 'text-destructive'
+                                                                    : 'text-muted-foreground'
+                                                            }
+                                                        >
+                                                            — {mr.status.replaceAll('_', ' ')}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            ))}
+                                            {(!row.makerRequests || row.makerRequests.length === 0) &&
+                                                !row.makerRequestNo &&
+                                                '—'}
                                         </TableCell>
                                         <TableCell className="text-sm capitalize whitespace-nowrap">
                                             {row.makerRequestStatus
