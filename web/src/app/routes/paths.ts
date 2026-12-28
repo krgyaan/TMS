@@ -503,6 +503,8 @@ export const paths = {
         makerRequests: "/shared/maker-requests",
         makerRequestCreate: "/shared/maker-requests/create",
         itemEntry: "/shared/item-entry",
+        itemEntryIn: "/shared/item-entry/in",
+        itemEntryOut: "/shared/item-entry/out",
         itemEntryToday: "/shared/item-entry/today",
     },
 
