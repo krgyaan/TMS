@@ -67,8 +67,8 @@ export const useCreateHoItem = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoItemPayload) => hoItemsService.create(payload),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success("Item added successfully");
         },
         onError: error => {
@@ -83,11 +83,9 @@ export const useUpdateHoItem = () => {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: UpdateHoItemPayload }) =>
             hoItemsService.update(id, data),
-        onSuccess: async updated => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: hoItemsKeys.all }),
-                queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) }),
-            ]);
+        onSuccess: updated => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) });
             toast.success("Item updated successfully");
         },
         onError: error => {
@@ -101,8 +99,8 @@ export const useDeleteHoItem = () => {
 
     return useMutation({
         mutationFn: (id: number) => hoItemsService.remove(id),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success("Item deleted successfully");
         },
         onError: error => {
@@ -116,8 +114,8 @@ export const useRecordHoIn = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoInBatchPayload) => hoItemsService.recordIn(payload),
-        onSuccess: async result => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success(`Recorded IN for ${result.count} ${result.count === 1 ? "item" : "items"}`);
         },
         onError: error => {
@@ -131,8 +129,8 @@ export const useRecordHoOut = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoOutBatchPayload) => hoItemsService.recordOut(payload),
-        onSuccess: async result => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success(`Recorded OUT for ${result.count} ${result.count === 1 ? "item" : "items"}`);
         },
         onError: error => {

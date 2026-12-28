@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import type { ColDef, ValueFormatterParams } from "ag-grid-community";
+import type { ColDef, GridOptions, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Eye, FileX2, RefreshCw, Search } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -321,6 +321,21 @@ const TodayMovementsPage = () => {
         [],
     );
 
+    const gridOptions = useMemo<Partial<GridOptions<HoTodayItemGroupRow>>>(
+        () => ({
+            rowHeight: 44,
+            getRowId: params => String(params.data.hoItemId),
+            defaultColDef: {
+                editable: false,
+                filter: true,
+                sortable: true,
+                resizable: true,
+            },
+            overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No items found</span>',
+        }),
+        [],
+    );
+
     if (isLoading && !apiResponse) {
         return (
             <Card className="min-w-0 overflow-hidden">
@@ -481,17 +496,7 @@ const TodayMovementsPage = () => {
                             onPageSizeChange={handlePageSizeChange}
                             showTotalCount
                             showLengthChange
-                            gridOptions={{
-                                rowHeight: 44,
-                                getRowId: params => String(params.data.hoItemId),
-                                defaultColDef: {
-                                    editable: false,
-                                    filter: true,
-                                    sortable: true,
-                                    resizable: true,
-                                },
-                                overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No items found</span>',
-                            }}
+                            gridOptions={gridOptions}
                         />
                     )}
                 </CardContent>

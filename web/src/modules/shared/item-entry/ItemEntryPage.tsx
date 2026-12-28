@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { ColDef, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
+import type { ColDef, GridOptions, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -221,6 +221,22 @@ const ItemEntryPage = () => {
         [rowActions],
     );
 
+    const gridOptions = useMemo<Partial<GridOptions<HoItemRow>>>(
+        () => ({
+            rowHeight: 44,
+            getRowId: params => String(params.data.id),
+            defaultColDef: {
+                editable: false,
+                filter: true,
+                sortable: true,
+                resizable: true,
+            },
+            onSortChanged: handleSortChanged,
+            overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No items found</span>',
+        }),
+        [handleSortChanged],
+    );
+
     if (isLoading && !apiResponse) {
         return (
             <Card className="min-w-0 overflow-hidden">
@@ -369,19 +385,7 @@ const ItemEntryPage = () => {
                             onPageSizeChange={handlePageSizeChange}
                             showTotalCount
                             showLengthChange
-                            gridOptions={{
-                                rowHeight: 44,
-                                getRowId: params => String(params.data.id),
-                                defaultColDef: {
-                                    editable: false,
-                                    filter: true,
-                                    sortable: true,
-                                    resizable: true,
-                                },
-                                onSortChanged: handleSortChanged,
-                                overlayNoRowsTemplate:
-                                    '<span style="padding: 10px; text-align: center;">No items found</span>',
-                            }}
+                            gridOptions={gridOptions}
                         />
                     )}
                 </CardContent>
