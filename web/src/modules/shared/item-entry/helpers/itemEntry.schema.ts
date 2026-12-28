@@ -154,8 +154,8 @@ export const hoInRowSchema = z
 
 export const hoInFormSchema = z
     .object({
-        destinationWarehouse: z.enum(["HO", "Project"]),
-        partyType: z.enum(["VENDOR", "PROJECT"]),
+        destinationWarehouse: z.enum(["HO", "Project"]).nullable(),
+        partyType: z.enum(["VENDOR", "PROJECT"]).nullable(),
         vendorId: z.number().int().positive().nullable().optional(),
         projectId: z.number().int().positive().nullable().optional(),
         partyAddress: z.string().max(1000).optional(),
@@ -163,6 +163,20 @@ export const hoInFormSchema = z
         items: z.array(hoInRowSchema).min(1, "At least one item is required"),
     })
     .superRefine((values, ctx) => {
+        if (!values.destinationWarehouse) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["destinationWarehouse"],
+                message: "Destination Warehouse is required",
+            });
+        }
+        if (!values.partyType) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["partyType"],
+                message: "Source type is required",
+            });
+        }
         if (values.partyType === "VENDOR" && (!values.vendorId || values.vendorId <= 0)) {
             ctx.addIssue({
                 code: "custom",

@@ -520,8 +520,8 @@ describe("HO Warehouse OOP Module", () => {
                 service.recordOutBatch(
                     {
                         items: [
-                            { hoItemId: 101, qty: 3, amount: 0 },
-                            { hoItemId: 101, qty: 2.5, amount: 0 },
+                            { hoItemId: 101, qty: 3, gstPercent: 0, amount: 0 },
+                            { hoItemId: 101, qty: 2.5, gstPercent: 0, amount: 0 },
                         ],
                     },
                     7

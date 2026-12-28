@@ -10,10 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { Combobox, type SelectOption } from "@/components/form/SelectField";
 import { NumberInput } from "@/components/form/NumberInput";
@@ -25,7 +22,7 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { useRecordHoIn } from "@/hooks/api/useHoItems";
 import { useVendorOrganizations } from "@/hooks/api/useVendorOrganizations";
 import { useAllProjectMasters } from "@/hooks/api/useProjectMaster";
-import { HO_WAREHOUSE_LABELS, hoInFormSchema, type HoInFormValues, type HoInRowFormValues } from "./helpers/itemEntry.schema";
+import { HO_WAREHOUSE_LABELS, HO_WAREHOUSE_OPTIONS, hoInFormSchema, type HoInFormValues, type HoInRowFormValues } from "./helpers/itemEntry.schema";
 import type { CreateHoInBatchPayload, HoPartyType, HoWarehouse } from "./helpers/itemEntry.types";
 
 const EMPTY_ROW: HoInRowFormValues = {
@@ -53,8 +50,8 @@ const HoInPage = () => {
     const form = useForm<HoInFormValues>({
         resolver: zodResolver(hoInFormSchema),
         defaultValues: {
-            destinationWarehouse: "HO",
-            partyType: "VENDOR",
+            destinationWarehouse: null,
+            partyType: null,
             vendorId: null,
             projectId: null,
             partyAddress: "",
@@ -72,7 +69,8 @@ const HoInPage = () => {
     const partyType = useWatch({ control: form.control, name: "partyType" });
     const selectedVendorId = useWatch({ control: form.control, name: "vendorId" });
     const selectedProjectId = useWatch({ control: form.control, name: "projectId" });
-    const watchedItems = useWatch({ control: form.control, name: "items" }) ?? [];
+    const watchedItemsRaw = useWatch({ control: form.control, name: "items" });
+    const watchedItems = useMemo(() => watchedItemsRaw ?? [], [watchedItemsRaw]);
 
     const { data: vendors = [], isLoading: isVendorsLoading } = useVendorOrganizations(true);
     const { data: projects = [], isLoading: isProjectsLoading } = useAllProjectMasters(true);
@@ -101,14 +99,15 @@ const HoInPage = () => {
     useEffect(() => {
         if (partyType === "VENDOR") {
             const vendor = vendors.find(v => v.id === selectedVendorId);
-            const addr = vendor?.address?.trim() || "";
-            form.setValue("partyAddress", addr, { shouldValidate: false });
-        } else {
+            form.setValue("partyAddress", vendor?.address?.trim() || "", { shouldValidate: false });
+        } else if (partyType === "PROJECT") {
             const project = projects.find(p => p.id === selectedProjectId);
             const addr = project
                 ? [project.projectName, project.organizationName, project.locationName].filter(Boolean).join(", ")
                 : "";
             form.setValue("partyAddress", addr, { shouldValidate: false });
+        } else {
+            form.setValue("partyAddress", "", { shouldValidate: false });
         }
     }, [partyType, selectedVendorId, selectedProjectId, vendors, projects, form]);
 
@@ -134,6 +133,7 @@ const HoInPage = () => {
     const saving = recordInMutation.isPending;
 
     const handleSubmit = async (values: HoInFormValues) => {
+        if (!values.destinationWarehouse || !values.partyType) return;
         const batchProof = values.proof?.trim() || null;
         const payload: CreateHoInBatchPayload = {
             destinationWarehouse: values.destinationWarehouse,
@@ -175,7 +175,7 @@ const HoInPage = () => {
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6 min-w-0">
                 <Card className="min-w-0 overflow-hidden">
                     <CardHeader className="flex flex-col gap-3 px-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
                         <div className="space-y-1.5 min-w-0">
@@ -191,7 +191,7 @@ const HoInPage = () => {
                             </CardDescription>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" asChild disabled={saving}>
+                            <Button variant="outline" size="sm" className="h-10 sm:h-9 sm:px-4" asChild disabled={saving}>
                                 <Link to={paths.shared.itemEntry}>
                                     <ArrowLeft className="mr-1.5 h-4 w-4" />
                                     Back to HO Warehouse
@@ -200,7 +200,7 @@ const HoInPage = () => {
                         </div>
                     </CardHeader>
 
-                    <CardContent className="space-y-6 px-4 sm:px-6">
+                    <CardContent className="space-y-5 px-4 sm:px-6 min-w-0">
                         {recordInMutation.error && (
                             <Alert variant="destructive">
                                 <AlertCircle className="h-4 w-4" />
@@ -208,107 +208,127 @@ const HoInPage = () => {
                             </Alert>
                         )}
 
-                        {/* 1. Destination Warehouse Selector (Top) */}
-                        <div className="rounded-lg border bg-muted/15 p-4 space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div>
-                                    <h4 className="text-sm font-semibold">Destination Warehouse *</h4>
-                                    <p className="text-xs text-muted-foreground">Choose where this incoming stock will be stored</p>
-                                </div>
-                                <Tabs
-                                    value={destinationWarehouse}
-                                    onValueChange={val => {
-                                        const next = val as HoWarehouse;
-                                        form.setValue("destinationWarehouse", next, { shouldValidate: true });
-                                    }}
-                                >
-                                    <TabsList>
-                                        <TabsTrigger value="HO" disabled={saving}>
-                                            Central ({HO_WAREHOUSE_LABELS.HO})
-                                        </TabsTrigger>
-                                        <TabsTrigger value="Project" disabled={saving}>
-                                            Project ({HO_WAREHOUSE_LABELS.Project})
-                                        </TabsTrigger>
-                                    </TabsList>
-                                </Tabs>
+                        {/* 1. Destination Warehouse Dropdown (No Pre-selection) */}
+                        <div className="rounded-xl border bg-muted/15 p-4 md:p-5 space-y-4">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <FieldWrapper control={form.control} name="destinationWarehouse" label="Destination Warehouse *">
+                                    {field => (
+                                        <Select
+                                            value={field.value ?? ""}
+                                            onValueChange={val => field.onChange(val as HoWarehouse)}
+                                            disabled={saving}
+                                        >
+                                            <SelectTrigger className="min-h-[44px] md:min-h-[40px] md:h-10 w-full">
+                                                <SelectValue placeholder="Select destination warehouse" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {HO_WAREHOUSE_OPTIONS.map(opt => (
+                                                    <SelectItem key={opt.id} value={opt.id}>
+                                                        {opt.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    )}
+                                </FieldWrapper>
+
+                                {destinationWarehouse === "Project" && partyType !== "PROJECT" && (
+                                    <FieldWrapper control={form.control} name="projectId" label="Destination Project Code *">
+                                        {field => (
+                                            <Combobox
+                                                value={field.value ? String(field.value) : ""}
+                                                onChange={val => {
+                                                    const parsed = Number(val);
+                                                    field.onChange(Number.isInteger(parsed) && parsed > 0 ? parsed : null);
+                                                }}
+                                                options={projectOptions}
+                                                placeholder={isProjectsLoading ? "Loading projects..." : "Select destination project code"}
+                                                disabled={saving || isProjectsLoading}
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                )}
                             </div>
                         </div>
 
-                        {/* 2. FROM Section (Vendor | Project + Dropdown + Read-Only Address) */}
-                        <div className="rounded-lg border bg-muted/15 p-4 space-y-4">
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
-                                <div className="md:col-span-4 space-y-2">
-                                    <span className="text-sm font-semibold block">FROM *</span>
-                                    <Tabs
-                                        value={partyType}
-                                        onValueChange={val => {
-                                            const next = val as HoPartyType;
-                                            form.setValue("partyType", next, { shouldValidate: true });
-                                            form.clearErrors(["vendorId", "projectId"]);
-                                        }}
-                                    >
-                                        <TabsList className="w-full">
-                                            <TabsTrigger value="VENDOR" className="flex-1" disabled={saving}>
-                                                Vendor
-                                            </TabsTrigger>
-                                            <TabsTrigger value="PROJECT" className="flex-1" disabled={saving}>
-                                                Project
-                                            </TabsTrigger>
-                                        </TabsList>
-                                    </Tabs>
-                                </div>
+                        {/* 2. Upload Proof / Document (Invoice — Optional, directly below Destination Warehouse & above FROM) */}
+                        <div className="rounded-xl border bg-muted/15 p-4 md:p-5">
+                            <FieldWrapper
+                                control={form.control}
+                                name="proof"
+                                label="Upload Proof / Document (Invoice — Optional, applies to entire batch)"
+                                description="PDF, JPG, PNG, DOC, or XLS — max 10 MB"
+                            >
+                                {field => (
+                                    <CompactFileUploader
+                                        context="ho-in-out-proof"
+                                        value={field.value || undefined}
+                                        onChange={path => field.onChange(path ?? "")}
+                                        disabled={saving}
+                                    />
+                                )}
+                            </FieldWrapper>
+                        </div>
 
-                                <div className="md:col-span-8">
-                                    {partyType === "VENDOR" ? (
-                                        <FieldWrapper control={form.control} name="vendorId" label="Vendor Organization *">
-                                            {field => (
-                                                <Combobox
-                                                    value={field.value ? String(field.value) : ""}
-                                                    onChange={val => {
-                                                        const parsed = Number(val);
-                                                        field.onChange(Number.isInteger(parsed) && parsed > 0 ? parsed : null);
-                                                    }}
-                                                    options={vendorOptions}
-                                                    placeholder={isVendorsLoading ? "Loading vendors..." : "Select vendor organization"}
-                                                    disabled={saving || isVendorsLoading}
-                                                />
-                                            )}
-                                        </FieldWrapper>
-                                    ) : (
-                                        <FieldWrapper control={form.control} name="projectId" label="Project Code *">
-                                            {field => (
-                                                <Combobox
-                                                    value={field.value ? String(field.value) : ""}
-                                                    onChange={val => {
-                                                        const parsed = Number(val);
-                                                        field.onChange(Number.isInteger(parsed) && parsed > 0 ? parsed : null);
-                                                    }}
-                                                    options={projectOptions}
-                                                    placeholder={isProjectsLoading ? "Loading projects..." : "Select project code"}
-                                                    disabled={saving || isProjectsLoading}
-                                                />
-                                            )}
-                                        </FieldWrapper>
-                                    )}
-                                </div>
-                            </div>
-
-                            {destinationWarehouse === "Project" && partyType === "VENDOR" && (
-                                <FieldWrapper control={form.control} name="projectId" label="Destination Project Code *">
+                        {/* 3. FROM Section (Dropdown Source Type + Dynamic Vendor/Project Dropdown + Read-Only Address) */}
+                        <div className="rounded-xl border bg-muted/15 p-4 md:p-5 space-y-4">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                <FieldWrapper control={form.control} name="partyType" label="FROM *">
                                     {field => (
-                                        <Combobox
-                                            value={field.value ? String(field.value) : ""}
-                                            onChange={val => {
-                                                const parsed = Number(val);
-                                                field.onChange(Number.isInteger(parsed) && parsed > 0 ? parsed : null);
+                                        <Select
+                                            value={field.value ?? ""}
+                                            onValueChange={val => {
+                                                const next = val as HoPartyType;
+                                                field.onChange(next);
+                                                form.clearErrors(["vendorId", "projectId"]);
                                             }}
-                                            options={projectOptions}
-                                            placeholder={isProjectsLoading ? "Loading projects..." : "Select destination project code"}
-                                            disabled={saving || isProjectsLoading}
-                                        />
+                                            disabled={saving}
+                                        >
+                                            <SelectTrigger className="min-h-[44px] md:min-h-[40px] md:h-10 w-full">
+                                                <SelectValue placeholder="Select source type" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="VENDOR">Vendor</SelectItem>
+                                                <SelectItem value="PROJECT">Project</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     )}
                                 </FieldWrapper>
-                            )}
+
+                                {partyType === "VENDOR" && (
+                                    <FieldWrapper control={form.control} name="vendorId" label="Vendor Organization *">
+                                        {field => (
+                                            <Combobox
+                                                value={field.value ? String(field.value) : ""}
+                                                onChange={val => {
+                                                    const parsed = Number(val);
+                                                    field.onChange(Number.isInteger(parsed) && parsed > 0 ? parsed : null);
+                                                }}
+                                                options={vendorOptions}
+                                                placeholder={isVendorsLoading ? "Loading vendors..." : "Select vendor organization"}
+                                                disabled={saving || isVendorsLoading}
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                )}
+
+                                {partyType === "PROJECT" && (
+                                    <FieldWrapper control={form.control} name="projectId" label="Project Code *">
+                                        {field => (
+                                            <Combobox
+                                                value={field.value ? String(field.value) : ""}
+                                                onChange={val => {
+                                                    const parsed = Number(val);
+                                                    field.onChange(Number.isInteger(parsed) && parsed > 0 ? parsed : null);
+                                                }}
+                                                options={projectOptions}
+                                                placeholder={isProjectsLoading ? "Loading projects..." : "Select project code"}
+                                                disabled={saving || isProjectsLoading}
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                )}
+                            </div>
 
                             <FieldWrapper control={form.control} name="partyAddress" label="Address (Auto-filled)">
                                 {field => (
@@ -323,26 +343,7 @@ const HoInPage = () => {
                             </FieldWrapper>
                         </div>
 
-                        {/* 3. Upload Proof / Document (Invoice) — Strictly Above Items Table */}
-                        <div className="rounded-lg border bg-muted/20 p-4">
-                            <FieldWrapper
-                                control={form.control}
-                                name="proof"
-                                label="Upload Proof / Document (Invoice — Optional, applies to this entire batch)"
-                                description="PDF, JPG, PNG, DOC, or XLS — max 10 MB"
-                            >
-                                {field => (
-                                    <CompactFileUploader
-                                        context="ho-in-out-proof"
-                                        value={field.value || undefined}
-                                        onChange={path => field.onChange(path ?? "")}
-                                        disabled={saving}
-                                    />
-                                )}
-                            </FieldWrapper>
-                        </div>
-
-                        {/* 4. PO-Style Line-Item Table */}
+                        {/* 4. Mobile/PWA-Friendly Stacked Item Cards */}
                         <div className="space-y-4">
                             <div className="flex items-center justify-between flex-wrap gap-3">
                                 <h4 className="font-semibold text-base text-primary flex items-center gap-2">
@@ -352,249 +353,246 @@ const HoInPage = () => {
                                         {fields.length} {fields.length === 1 ? "item" : "items"}
                                     </Badge>
                                 </h4>
-                                <Button type="button" variant="outline" size="sm" onClick={() => append({ ...EMPTY_ROW })} disabled={saving}>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-10 sm:h-9"
+                                    onClick={() => append({ ...EMPTY_ROW })}
+                                    disabled={saving}
+                                >
                                     <Plus className="mr-1.5 h-4 w-4" />
                                     Add Item
                                 </Button>
                             </div>
 
-                            <div className="rounded-md border overflow-x-auto">
-                                <Table className="min-w-[1160px]">
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead className="w-[3%]">#</TableHead>
-                                            <TableHead className="w-[15%]">Item Code *</TableHead>
-                                            <TableHead className="w-[17%]">Description *</TableHead>
-                                            <TableHead className="w-[8%]">HSN/SAC</TableHead>
-                                            <TableHead className="w-[8%]">Qty *</TableHead>
-                                            <TableHead className="w-[7%]">Unit</TableHead>
-                                            <TableHead className="w-[9%]">Rate (₹) *</TableHead>
-                                            <TableHead className="w-[7%]">GST % *</TableHead>
-                                            <TableHead className="w-[8%] text-right">Taxable</TableHead>
-                                            <TableHead className="w-[7%] text-right">GST</TableHead>
-                                            <TableHead className="w-[8%] text-right">Total</TableHead>
-                                            <TableHead className="w-[3%]"></TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {fields.map((fieldItem, index) => {
-                                            const row = watchedItems[index];
-                                            const qty = row?.qty ?? 0;
-                                            const rate = row?.rate ?? 0;
-                                            const gstRate = row?.gstPercent ?? 0;
-                                            const lineTaxable = qty * rate;
-                                            const lineGst = (lineTaxable * gstRate) / 100;
-                                            const lineTotal = lineTaxable + lineGst;
+                            {fields.map((fieldItem, index) => {
+                                const row = watchedItems[index];
+                                const qty = row?.qty ?? 0;
+                                const rate = row?.rate ?? 0;
+                                const gstRate = row?.gstPercent ?? 0;
+                                const rowUom = row?.uom?.trim();
+                                const lineTaxable = qty * rate;
+                                const lineGst = (lineTaxable * gstRate) / 100;
+                                const lineTotal = lineTaxable + lineGst;
 
-                                            return (
-                                                <TableRow key={fieldItem.id} className="group">
-                                                    <TableCell className="text-muted-foreground font-medium align-top pt-4">
-                                                        {index + 1}
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <FieldWrapper control={form.control} name={`items.${index}.inventoryItemId`} label="">
-                                                            {field => (
-                                                                <ItemCodeCombobox
-                                                                    value={row?.itemLabel || null}
-                                                                    allowClear={false}
-                                                                    placeholder="Select item"
-                                                                    disabled={saving}
-                                                                    onSelect={selected => {
-                                                                        if (!selected) return;
-                                                                        field.onChange(selected.id);
-                                                                        form.setValue(`items.${index}.itemLabel`, selected.itemCode, { shouldDirty: true });
-                                                                        form.setValue(`items.${index}.hsnSac`, selected.hsnCode ?? "", { shouldDirty: true });
-                                                                        if (!form.getValues(`items.${index}.description`)?.trim()) {
-                                                                            form.setValue(`items.${index}.description`, selected.itemName, {
-                                                                                shouldDirty: true,
-                                                                                shouldValidate: true,
-                                                                            });
-                                                                        }
-                                                                        form.setValue(`items.${index}.uom`, (selected.unit || "NOS").toUpperCase(), {
-                                                                            shouldDirty: true,
-                                                                        });
-                                                                    }}
-                                                                />
-                                                            )}
-                                                        </FieldWrapper>
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <FieldWrapper control={form.control} name={`items.${index}.description`} label="">
-                                                            {fieldProps => (
-                                                                <Textarea
-                                                                    {...fieldProps}
-                                                                    value={fieldProps.value ?? ""}
-                                                                    placeholder="Enter description"
-                                                                    rows={2}
-                                                                    className="min-h-[36px]"
-                                                                    disabled={saving}
-                                                                />
-                                                            )}
-                                                        </FieldWrapper>
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <FieldWrapper control={form.control} name={`items.${index}.hsnSac`} label="">
-                                                            {fieldProps => (
-                                                                <Input
-                                                                    value={fieldProps.value ?? ""}
-                                                                    onChange={e => fieldProps.onChange(e.target.value)}
-                                                                    maxLength={100}
-                                                                    placeholder="HSN/SAC"
-                                                                    className="h-9 font-mono text-xs"
-                                                                    disabled={saving}
-                                                                />
-                                                            )}
-                                                        </FieldWrapper>
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <FieldWrapper control={form.control} name={`items.${index}.qty`} label="">
-                                                            {fieldProps => (
-                                                                <NumberInput
-                                                                    value={fieldProps.value}
-                                                                    onChange={fieldProps.onChange}
-                                                                    min={0.01}
-                                                                    step={0.01}
-                                                                    placeholder="0"
-                                                                    className="h-9 text-right"
-                                                                    disabled={saving}
-                                                                />
-                                                            )}
-                                                        </FieldWrapper>
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <FieldWrapper control={form.control} name={`items.${index}.uom`} label="">
-                                                            {fieldProps => (
-                                                                <Input
-                                                                    value={fieldProps.value ?? ""}
-                                                                    onChange={e => fieldProps.onChange(e.target.value.toUpperCase())}
-                                                                    maxLength={20}
-                                                                    placeholder="NOS"
-                                                                    className="h-9 text-right"
-                                                                    disabled={saving}
-                                                                />
-                                                            )}
-                                                        </FieldWrapper>
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <FieldWrapper control={form.control} name={`items.${index}.rate`} label="">
-                                                            {fieldProps => (
-                                                                <NumberInput
-                                                                    value={fieldProps.value}
-                                                                    onChange={fieldProps.onChange}
-                                                                    min={0}
-                                                                    step={0.01}
-                                                                    placeholder="0.00"
-                                                                    className="h-9 text-right"
-                                                                    disabled={saving}
-                                                                />
-                                                            )}
-                                                        </FieldWrapper>
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <FieldWrapper control={form.control} name={`items.${index}.gstPercent`} label="">
-                                                            {fieldProps => (
-                                                                <Select
-                                                                    value={String(fieldProps.value ?? 18)}
-                                                                    onValueChange={v => fieldProps.onChange(Number(v))}
-                                                                    disabled={saving}
-                                                                >
-                                                                    <SelectTrigger className="h-9">
-                                                                        <SelectValue />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        {GST_OPTIONS.map(opt => (
-                                                                            <SelectItem key={opt} value={opt}>
-                                                                                {opt}%
-                                                                            </SelectItem>
-                                                                        ))}
-                                                                    </SelectContent>
-                                                                </Select>
-                                                            )}
-                                                        </FieldWrapper>
-                                                    </TableCell>
-                                                    <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums">
-                                                        {qty > 0 && rate > 0 ? formatINR(lineTaxable) : "-"}
-                                                    </TableCell>
-                                                    <TableCell className="p-1 text-right align-top pt-4 font-medium tabular-nums text-blue-500">
-                                                        {qty > 0 && rate > 0 ? formatINR(lineGst) : "-"}
-                                                    </TableCell>
-                                                    <TableCell className="p-1 text-right align-top pt-4 font-semibold tabular-nums">
-                                                        {qty > 0 && rate > 0 ? formatINR(lineTotal) : "-"}
-                                                    </TableCell>
-                                                    <TableCell className="p-1 align-top pt-2">
-                                                        <div className="flex items-center gap-0.5">
-                                                            <TooltipProvider>
-                                                                <Tooltip>
-                                                                    <TooltipTrigger asChild>
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-8 w-8"
-                                                                            disabled={saving}
-                                                                            onClick={() => row && append({ ...row })}
-                                                                        >
-                                                                            <Copy className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent>Duplicate</TooltipContent>
-                                                                </Tooltip>
-                                                            </TooltipProvider>
-                                                            {fields.length > 1 && (
-                                                                <TooltipProvider>
-                                                                    <Tooltip>
-                                                                        <TooltipTrigger asChild>
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="ghost"
-                                                                                size="icon"
-                                                                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                                                                disabled={saving}
-                                                                                onClick={() => remove(index)}
-                                                                            >
-                                                                                <Trash2 className="h-4 w-4" />
-                                                                            </Button>
-                                                                        </TooltipTrigger>
-                                                                        <TooltipContent>Remove</TooltipContent>
-                                                                    </Tooltip>
-                                                                </TooltipProvider>
-                                                            )}
-                                                        </div>
-                                                    </TableCell>
-                                                </TableRow>
-                                            );
-                                        })}
-                                    </TableBody>
-                                    <TableFooter>
-                                        <TableRow>
-                                            <TableCell colSpan={8} className="text-right font-medium">
-                                                Subtotal
-                                            </TableCell>
-                                            <TableCell className="text-right font-medium tabular-nums">
-                                                {formatINR(totals.subtotal)}
-                                            </TableCell>
-                                            <TableCell className="text-right font-medium tabular-nums text-blue-500">
-                                                {formatINR(totals.totalGst)}
-                                            </TableCell>
-                                            <TableCell className="text-right font-bold tabular-nums">
-                                                {formatINR(totals.grandTotal)}
-                                            </TableCell>
-                                            <TableCell />
-                                        </TableRow>
-                                    </TableFooter>
-                                </Table>
-                            </div>
+                                return (
+                                    <div key={fieldItem.id} className="rounded-xl border bg-muted/15 p-4 space-y-4">
+                                        {/* Item Card Header */}
+                                        <div className="flex items-center justify-between gap-2 pb-2 border-b">
+                                            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                                Item #{index + 1}
+                                            </span>
+                                            <div className="flex items-center gap-1">
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-9 sm:h-8 px-2 text-xs"
+                                                    disabled={saving}
+                                                    onClick={() => row && append({ ...row })}
+                                                >
+                                                    <Copy className="mr-1 h-3.5 w-3.5" />
+                                                    Duplicate
+                                                </Button>
+                                                {fields.length > 1 && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-9 sm:h-8 px-2 text-xs text-destructive hover:text-destructive"
+                                                        disabled={saving}
+                                                        onClick={() => remove(index)}
+                                                    >
+                                                        <Trash2 className="mr-1 h-3.5 w-3.5" />
+                                                        Remove
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Item Code + Description */}
+                                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                            <FieldWrapper control={form.control} name={`items.${index}.inventoryItemId`} label="Item Code *">
+                                                {field => (
+                                                    <ItemCodeCombobox
+                                                        value={row?.itemLabel || null}
+                                                        allowClear={false}
+                                                        placeholder="Search & select item code or name"
+                                                        disabled={saving}
+                                                        onSelect={selected => {
+                                                            if (!selected) return;
+                                                            field.onChange(selected.id);
+                                                            form.setValue(`items.${index}.itemLabel`, selected.itemCode, { shouldDirty: true });
+                                                            form.setValue(`items.${index}.hsnSac`, selected.hsnCode ?? "", { shouldDirty: true });
+                                                            if (!form.getValues(`items.${index}.description`)?.trim()) {
+                                                                form.setValue(`items.${index}.description`, selected.itemName, {
+                                                                    shouldDirty: true,
+                                                                    shouldValidate: true,
+                                                                });
+                                                            }
+                                                            form.setValue(`items.${index}.uom`, (selected.unit || "NOS").toUpperCase(), {
+                                                                shouldDirty: true,
+                                                            });
+                                                        }}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+
+                                            <FieldWrapper control={form.control} name={`items.${index}.description`} label="Description *">
+                                                {fieldProps => (
+                                                    <Textarea
+                                                        {...fieldProps}
+                                                        value={fieldProps.value ?? ""}
+                                                        placeholder="Enter item description"
+                                                        rows={2}
+                                                        className="min-h-[44px] sm:min-h-[38px]"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+                                        </div>
+
+                                        {/* HSN / Qty / Unit / Rate / GST % */}
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                                            <FieldWrapper control={form.control} name={`items.${index}.hsnSac`} label="HSN/SAC">
+                                                {fieldProps => (
+                                                    <Input
+                                                        value={fieldProps.value ?? ""}
+                                                        onChange={e => fieldProps.onChange(e.target.value)}
+                                                        maxLength={100}
+                                                        placeholder="HSN/SAC"
+                                                        className="h-11 sm:h-10 font-mono text-xs"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+
+                                            <FieldWrapper
+                                                control={form.control}
+                                                name={`items.${index}.qty`}
+                                                label={rowUom ? `Qty (${rowUom}) *` : "Qty *"}
+                                            >
+                                                {fieldProps => (
+                                                    <div className="flex items-center gap-2">
+                                                        <NumberInput
+                                                            value={fieldProps.value}
+                                                            onChange={fieldProps.onChange}
+                                                            min={0.01}
+                                                            step={0.01}
+                                                            placeholder="0"
+                                                            className="h-11 sm:h-10"
+                                                            disabled={saving}
+                                                        />
+                                                        {rowUom && (
+                                                            <Badge variant="outline" className="shrink-0 font-mono text-xs">
+                                                                {rowUom}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </FieldWrapper>
+
+                                            <FieldWrapper control={form.control} name={`items.${index}.uom`} label="Unit">
+                                                {fieldProps => (
+                                                    <Input
+                                                        value={fieldProps.value ?? ""}
+                                                        onChange={e => fieldProps.onChange(e.target.value.toUpperCase())}
+                                                        maxLength={20}
+                                                        placeholder="NOS"
+                                                        className="h-11 sm:h-10"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+
+                                            <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹) *">
+                                                {fieldProps => (
+                                                    <NumberInput
+                                                        value={fieldProps.value}
+                                                        onChange={fieldProps.onChange}
+                                                        min={0}
+                                                        step={0.01}
+                                                        placeholder="0.00"
+                                                        className="h-11 sm:h-10"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+
+                                            <FieldWrapper control={form.control} name={`items.${index}.gstPercent`} label="GST % *">
+                                                {fieldProps => (
+                                                    <Select
+                                                        value={String(fieldProps.value ?? 18)}
+                                                        onValueChange={v => fieldProps.onChange(Number(v))}
+                                                        disabled={saving}
+                                                    >
+                                                        <SelectTrigger className="h-11 sm:h-10 w-full">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {GST_OPTIONS.map(opt => (
+                                                                <SelectItem key={opt} value={opt}>
+                                                                    {opt}%
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                )}
+                                            </FieldWrapper>
+                                        </div>
+
+                                        {/* Per-Item Live Totals Footer */}
+                                        <div className="grid grid-cols-3 gap-2 rounded-lg border bg-background/60 px-3 py-2 text-xs">
+                                            <div>
+                                                <span className="text-muted-foreground block">Taxable</span>
+                                                <span className="font-medium tabular-nums">
+                                                    {qty > 0 && rate > 0 ? formatINR(lineTaxable) : "—"}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="text-muted-foreground block">GST ({gstRate}%)</span>
+                                                <span className="font-medium tabular-nums text-blue-500">
+                                                    {qty > 0 && rate > 0 ? formatINR(lineGst) : "—"}
+                                                </span>
+                                            </div>
+                                            <div className="text-right">
+                                                <span className="text-muted-foreground block">Total</span>
+                                                <span className="font-semibold tabular-nums">
+                                                    {qty > 0 && rate > 0 ? formatINR(lineTotal) : "—"}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
 
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="w-full border-dashed"
+                                className="w-full h-11 sm:h-10 border-dashed"
                                 onClick={() => append({ ...EMPTY_ROW })}
                                 disabled={saving}
                             >
                                 <Plus className="mr-2 h-4 w-4" />
                                 Add Another Item
                             </Button>
+
+                            {/* Batch Summary Card */}
+                            <div className="rounded-xl border bg-muted/25 p-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div>
+                                    <span className="text-xs uppercase tracking-wide text-muted-foreground block">Subtotal (Taxable)</span>
+                                    <span className="text-base font-semibold tabular-nums">{formatINR(totals.subtotal)}</span>
+                                </div>
+                                <div>
+                                    <span className="text-xs uppercase tracking-wide text-muted-foreground block">Total GST</span>
+                                    <span className="text-base font-semibold tabular-nums text-blue-500">{formatINR(totals.totalGst)}</span>
+                                </div>
+                                <div className="sm:text-right">
+                                    <span className="text-xs uppercase tracking-wide text-muted-foreground block">Grand Total</span>
+                                    <span className="text-lg font-bold tabular-nums">{formatINR(totals.grandTotal)}</span>
+                                </div>
+                            </div>
                         </div>
                     </CardContent>
 
@@ -602,12 +600,13 @@ const HoInPage = () => {
                         <Button
                             type="button"
                             variant="outline"
+                            className="h-11 sm:h-10"
                             onClick={() => navigate(paths.shared.itemEntry)}
                             disabled={saving}
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={saving}>
+                        <Button type="submit" className="h-11 sm:h-10" disabled={saving}>
                             {saving ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
