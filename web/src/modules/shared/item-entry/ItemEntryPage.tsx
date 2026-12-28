@@ -126,8 +126,8 @@ const ItemEntryPage = () => {
                 field: "itemCodeLabel",
                 colId: "itemCode",
                 headerName: "Item Code",
-                flex: 1.25,
-                minWidth: 165,
+                flex: 1.1,
+                minWidth: 145,
                 sortable: true,
                 filter: true,
                 wrapText: true,
@@ -155,8 +155,8 @@ const ItemEntryPage = () => {
                 field: "itemDescription",
                 colId: "itemDescription",
                 headerName: "Item Description",
-                flex: 2.1,
-                minWidth: 230,
+                flex: 1.5,
+                minWidth: 160,
                 sortable: true,
                 filter: true,
                 wrapText: true,
@@ -172,22 +172,23 @@ const ItemEntryPage = () => {
                 field: "createdAt",
                 colId: "createdAt",
                 headerName: "Date Added",
-                width: 145,
-                minWidth: 130,
+                width: 120,
+                minWidth: 115,
                 sortable: true,
                 filter: false,
-                cellClass: "flex items-center",
+                cellClass: "flex items-center whitespace-nowrap",
                 valueFormatter: (params: ValueFormatterParams<HoItemRow, string>) => formatDate(params.value),
             },
             {
                 field: "qty",
                 colId: "qty",
                 headerName: "Quantity",
-                width: 135,
-                minWidth: 115,
+                width: 115,
+                minWidth: 105,
                 sortable: true,
                 filter: false,
-                cellClass: "flex items-center font-medium",
+                headerClass: "ag-right-aligned-header",
+                cellClass: "flex items-center justify-end font-medium whitespace-nowrap",
                 valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) =>
                     formatQtyWithUnit(params.value, params.data?.uom),
             },
@@ -195,11 +196,12 @@ const ItemEntryPage = () => {
                 field: "price",
                 colId: "price",
                 headerName: "Price",
-                width: 135,
-                minWidth: 115,
+                width: 120,
+                minWidth: 105,
                 sortable: true,
                 filter: false,
-                cellClass: "flex items-center",
+                headerClass: "ag-right-aligned-header",
+                cellClass: "flex items-center justify-end whitespace-nowrap",
                 valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) =>
                     formatINR(Number(params.value ?? 0)),
             },
@@ -207,9 +209,11 @@ const ItemEntryPage = () => {
                 headerName: "Actions",
                 filter: false,
                 sortable: false,
+                resizable: false,
                 pinned: "right",
-                width: 85,
-                minWidth: 80,
+                width: 72,
+                minWidth: 68,
+                maxWidth: 80,
                 cellClass: "flex items-center justify-center",
                 cellRenderer: createActionColumnRenderer(rowActions),
             },
@@ -219,7 +223,7 @@ const ItemEntryPage = () => {
 
     if (isLoading && !apiResponse) {
         return (
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <Skeleton className="h-8 w-64" />
                     <Skeleton className="h-4 w-80 mt-2" />
@@ -233,7 +237,7 @@ const ItemEntryPage = () => {
 
     if (error && !apiResponse) {
         return (
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <CardTitle>HO Warehouse</CardTitle>
                     <CardDescription>
@@ -257,7 +261,7 @@ const ItemEntryPage = () => {
 
     return (
         <>
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader className="flex flex-col gap-3 px-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
                     <div className="space-y-1.5 min-w-0">
                         <CardTitle className="flex flex-wrap items-center gap-2">
@@ -300,7 +304,7 @@ const ItemEntryPage = () => {
                     </div>
                 </CardHeader>
 
-                <CardContent className="px-0">
+                <CardContent className="px-0 min-w-0">
                     {error && (
                         <div className="px-6 pb-3">
                             <Alert variant="destructive">
@@ -366,6 +370,7 @@ const ItemEntryPage = () => {
                             showTotalCount
                             showLengthChange
                             gridOptions={{
+                                rowHeight: 44,
                                 getRowId: params => String(params.data.id),
                                 defaultColDef: {
                                     editable: false,

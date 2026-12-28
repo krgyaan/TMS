@@ -182,10 +182,10 @@ const DataTable = <T extends Record<string, any>>({
     }, [onSelectionChanged, enableRowSelection]);
 
     return (
-        <div className={`flex flex-col w-full h-full ${className}`}>
+        <div className={`flex flex-col w-full h-full min-w-0 ${className}`}>
 
             {/* Grid Container: Takes remaining height */}
-            <div className="relative w-full">
+            <div className="relative w-full min-w-0">
 
                 {loading && (
                     <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
@@ -193,7 +193,7 @@ const DataTable = <T extends Record<string, any>>({
                     </div>
                 )}
 
-                <div className="w-full bg-card">
+                <div className="w-full overflow-x-auto bg-card">
                     <AgGridReact
                         enableCellTextSelection={enableCellTextSelection}
                         rowData={data}
@@ -211,7 +211,7 @@ const DataTable = <T extends Record<string, any>>({
 
             {/* Pagination Footer: Fixed height at bottom */}
             {manualPagination && paginationState && onPaginationChange && (
-                <div className="flex items-center justify-between px-4 py-3 border-t bg-background shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-t bg-background shrink-0">
                     {/* Left: Total Count */}
                     {showTotalCount && (
                         <div className="text-sm text-muted-foreground">

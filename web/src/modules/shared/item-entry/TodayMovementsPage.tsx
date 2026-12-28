@@ -105,7 +105,7 @@ const TodayMovementsPage = () => {
                 colId: "itemCode",
                 headerName: "Item Code",
                 flex: 1.1,
-                minWidth: 155,
+                minWidth: 145,
                 sortable: true,
                 filter: true,
                 wrapText: true,
@@ -132,8 +132,8 @@ const TodayMovementsPage = () => {
                 field: "itemDescription",
                 colId: "itemDescription",
                 headerName: "Item Description",
-                flex: 1.6,
-                minWidth: 185,
+                flex: 1.5,
+                minWidth: 155,
                 sortable: true,
                 filter: true,
                 wrapText: true,
@@ -149,8 +149,8 @@ const TodayMovementsPage = () => {
                 field: "warehouse",
                 colId: "warehouse",
                 headerName: "Warehouse",
-                width: 195,
-                minWidth: 185,
+                width: 185,
+                minWidth: 175,
                 sortable: true,
                 filter: true,
                 cellClass: "flex items-center",
@@ -169,11 +169,11 @@ const TodayMovementsPage = () => {
                 field: "totalInQty",
                 colId: "totalInQty",
                 headerName: "Total IN",
-                width: 120,
+                width: 110,
                 minWidth: 100,
                 sortable: true,
                 filter: false,
-                cellClass: "flex items-center font-semibold text-emerald-600 dark:text-emerald-400",
+                cellClass: "flex items-center font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap",
                 valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) =>
                     formatQtyWithUnit(params.value, params.data?.uom),
             },
@@ -181,11 +181,11 @@ const TodayMovementsPage = () => {
                 field: "totalOutQty",
                 colId: "totalOutQty",
                 headerName: "Total OUT",
-                width: 120,
+                width: 110,
                 minWidth: 100,
                 sortable: true,
                 filter: false,
-                cellClass: "flex items-center font-semibold text-amber-600 dark:text-amber-400",
+                cellClass: "flex items-center font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap",
                 valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) =>
                     formatQtyWithUnit(params.value, params.data?.uom),
             },
@@ -193,11 +193,11 @@ const TodayMovementsPage = () => {
                 field: "netQty",
                 colId: "netQty",
                 headerName: "Net",
-                width: 115,
-                minWidth: 95,
+                width: 110,
+                minWidth: 100,
                 sortable: true,
                 filter: false,
-                cellClass: "flex items-center font-medium",
+                cellClass: "flex items-center font-medium whitespace-nowrap",
                 valueFormatter: (params: ValueFormatterParams<HoTodayItemGroupRow, number>) => {
                     const val = params.value ?? 0;
                     const text = formatQtyWithUnit(val, params.data?.uom);
@@ -208,8 +208,8 @@ const TodayMovementsPage = () => {
                 field: "lastMovementAt",
                 colId: "lastMovementAt",
                 headerName: "Last Time",
-                width: 165,
-                minWidth: 150,
+                width: 130,
+                minWidth: 120,
                 sortable: true,
                 filter: false,
                 cellClass: "flex items-center",
@@ -219,7 +219,7 @@ const TodayMovementsPage = () => {
                 colId: "makeModels",
                 headerName: "Make / Model",
                 flex: 1,
-                minWidth: 140,
+                minWidth: 135,
                 sortable: false,
                 filter: true,
                 wrapText: true,
@@ -238,7 +238,7 @@ const TodayMovementsPage = () => {
             {
                 colId: "remarks",
                 headerName: "Remarks",
-                flex: 1.1,
+                flex: 1,
                 minWidth: 140,
                 sortable: false,
                 filter: true,
@@ -258,8 +258,8 @@ const TodayMovementsPage = () => {
             {
                 colId: "addedByNames",
                 headerName: "Added By",
-                flex: 0.9,
-                minWidth: 125,
+                flex: 1,
+                minWidth: 120,
                 sortable: false,
                 filter: true,
                 wrapText: true,
@@ -280,8 +280,10 @@ const TodayMovementsPage = () => {
                 headerName: "View",
                 width: 72,
                 minWidth: 68,
+                maxWidth: 80,
                 sortable: false,
                 filter: false,
+                resizable: false,
                 pinned: "right",
                 cellClass: "flex items-center justify-center",
                 cellRenderer: (params: CustomCellRendererProps<HoTodayItemGroupRow>) => {
@@ -299,7 +301,7 @@ const TodayMovementsPage = () => {
                                             setDetailItem(row);
                                         }}
                                         className={cn(
-                                            "inline-flex items-center justify-center h-7 w-7 rounded transition-colors",
+                                            "inline-flex items-center justify-center h-9 w-9 sm:h-7 sm:w-7 rounded transition-colors",
                                             "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                                             "text-muted-foreground hover:bg-muted hover:text-foreground",
                                         )}
@@ -321,7 +323,7 @@ const TodayMovementsPage = () => {
 
     if (isLoading && !apiResponse) {
         return (
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <Skeleton className="h-8 w-64" />
                     <Skeleton className="h-4 w-80 mt-2" />
@@ -335,7 +337,7 @@ const TodayMovementsPage = () => {
 
     if (error && !apiResponse) {
         return (
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <CardTitle>Today's IN / OUT</CardTitle>
                     <CardDescription>
@@ -359,7 +361,7 @@ const TodayMovementsPage = () => {
 
     return (
         <>
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader className="flex flex-col gap-3 px-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
                     <div className="space-y-1.5 min-w-0">
                         <CardTitle className="flex flex-wrap items-center gap-2">
@@ -394,7 +396,7 @@ const TodayMovementsPage = () => {
                     </div>
                 </CardHeader>
 
-                <CardContent className="px-0">
+                <CardContent className="px-0 min-w-0">
                     {error && (
                         <div className="px-4 sm:px-6 pb-3">
                             <Alert variant="destructive">
@@ -480,6 +482,7 @@ const TodayMovementsPage = () => {
                             showTotalCount
                             showLengthChange
                             gridOptions={{
+                                rowHeight: 44,
                                 getRowId: params => String(params.data.hoItemId),
                                 defaultColDef: {
                                     editable: false,
