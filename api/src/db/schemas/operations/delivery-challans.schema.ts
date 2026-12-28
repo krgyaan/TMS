@@ -1,4 +1,4 @@
-import { bigint, bigserial, boolean, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, date, index, integer, jsonb, numeric, pgTable, smallint, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { purchaseOrderProducts } from "./purchase-order-products.schema";
 import { woBillingAddresses, woShippingAddresses } from "./work-order.schema";
 import { transporters } from "../master/transporters.schema";
@@ -106,7 +106,9 @@ export const deliveryChallans = pgTable("delivery_challans", {
 
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, table => [
+    uniqueIndex("idx_delivery_challans_invoice_number_unique").on(table.invoiceNumber),
+]);
 
 export const deliveryChallanItems = pgTable("delivery_challan_items", {
     id: bigserial("id", { mode: "number" }).primaryKey(),
@@ -126,6 +128,7 @@ export const deliveryChallanItems = pgTable("delivery_challan_items", {
     itemDescription: text("item_description"),
     quantity: numeric("quantity", { precision: 20, scale: 2 }),
     inventoryQuantity: numeric("inventory_quantity", { precision: 20, scale: 2 }),
+    reservationActive: boolean("reservation_active").notNull().default(true),
     rate: numeric("rate", { precision: 20, scale: 2 }),
     amount: numeric("amount", { precision: 20, scale: 2 }),
     discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
@@ -139,9 +142,15 @@ export const deliveryChallanItems = pgTable("delivery_challan_items", {
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 },
-(table) => ([{
-    dciPoProductIdx: index("idx_dci_purchase_order_product_id").on(table.purchaseOrderProductId),
-}]));
+(table) => [
+    index("idx_dci_purchase_order_product_id").on(table.purchaseOrderProductId),
+]);
+export const deliveryChallanNumberCounters = pgTable("delivery_challan_number_counters", {
+    financialYear: varchar("financial_year", { length: 10 }).primaryKey(),
+    lastNumber: integer("last_number").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type DeliveryChallan = typeof deliveryChallans.$inferSelect;
 export type NewDeliveryChallan = typeof deliveryChallans.$inferInsert;
 export type DeliveryChallanItem = typeof deliveryChallanItems.$inferSelect;
