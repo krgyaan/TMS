@@ -102,20 +102,21 @@ const HoInPage = () => {
 
     // Autofill read-only address whenever Vendor or Project changes
     useEffect(() => {
+        let addr = "";
         if (partyType === "VENDOR") {
             const vendor = vendors.find(v => Number(v.id) === Number(selectedVendorId));
-            form.setValue("partyAddress", vendor?.address?.trim() || "", { shouldValidate: false });
+            addr = vendor?.address?.trim() || "";
         } else if (partyType === "PROJECT") {
             const project = projects.find(p => Number(p.id) === Number(selectedProjectId));
-            const addr = project
+            addr = project
                 ? [project.projectName, project.organizationName, project.locationName]
                       .map(s => s?.trim())
                       .filter(Boolean)
                       .join(", ")
                 : "";
+        }
+        if (form.getValues("partyAddress") !== addr) {
             form.setValue("partyAddress", addr, { shouldValidate: false });
-        } else {
-            form.setValue("partyAddress", "", { shouldValidate: false });
         }
     }, [partyType, selectedVendorId, selectedProjectId, vendors, projects, form]);
 
@@ -300,6 +301,11 @@ const HoInPage = () => {
                                             onValueChange={val => {
                                                 const next = val as HoPartyType;
                                                 field.onChange(next);
+                                                if (next === "VENDOR") {
+                                                    form.setValue("projectId", null, { shouldValidate: false });
+                                                } else if (next === "PROJECT") {
+                                                    form.setValue("vendorId", null, { shouldValidate: false });
+                                                }
                                                 form.clearErrors(["vendorId", "projectId"]);
                                             }}
                                             disabled={saving}

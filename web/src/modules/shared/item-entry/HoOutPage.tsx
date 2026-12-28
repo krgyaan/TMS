@@ -112,7 +112,9 @@ const HoOutPage = () => {
                   .filter(Boolean)
                   .join(", ")
             : "";
-        form.setValue("partyAddress", addr, { shouldValidate: false });
+        if (form.getValues("partyAddress") !== addr) {
+            form.setValue("partyAddress", addr, { shouldValidate: false });
+        }
     }, [selectedProjectId, projects, form]);
 
     // Prefill description/unit/rate if opened with ?hoItemId=

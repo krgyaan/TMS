@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleQueryError } from "@/lib/react-query";
 import { hoItemsService } from "@/services/api/ho-items.service";
@@ -51,17 +51,7 @@ export const useHoItems = (
         queryKey: hoItemsKeys.list(queryParams),
         queryFn: () => hoItemsService.getAll(queryParams),
         staleTime: 0,
-        placeholderData: (previousData, previousQuery) => {
-            if (!previousData || typeof previousData !== "object" || !("data" in previousData) || !("meta" in previousData)) {
-                return undefined;
-            }
-            const prevKey = previousQuery?.queryKey as readonly [string, string, string, { filters?: HoItemListParams }] | undefined;
-            const prevFilters = prevKey?.[3]?.filters;
-            if (prevFilters?.warehouse !== queryParams.warehouse || prevFilters?.search !== queryParams.search) {
-                return undefined;
-            }
-            return previousData;
-        },
+        placeholderData: keepPreviousData,
     });
 };
 
@@ -169,23 +159,7 @@ export const useHoTodayMovements = (
         queryKey: hoItemsKeys.todayMovements(queryParams),
         queryFn: () => hoItemsService.getTodayMovements(queryParams),
         staleTime: 0,
-        placeholderData: (previousData, previousQuery) => {
-            if (!previousData || typeof previousData !== "object" || !("data" in previousData) || !("summary" in previousData)) {
-                return undefined;
-            }
-            const prevKey = previousQuery?.queryKey as readonly [string, string, string, { filters?: HoTodayMovementsParams }] | undefined;
-            const prevFilters = prevKey?.[3]?.filters;
-            if (
-                prevFilters?.groupBy !== queryParams.groupBy ||
-                prevFilters?.type !== queryParams.type ||
-                prevFilters?.warehouse !== queryParams.warehouse ||
-                prevFilters?.search !== queryParams.search ||
-                prevFilters?.date !== queryParams.date
-            ) {
-                return undefined;
-            }
-            return previousData;
-        },
+        placeholderData: keepPreviousData,
     });
 };
 
@@ -212,22 +186,7 @@ export const useHoPackagingLists = (
         queryKey: hoItemsKeys.packagingLists(queryParams),
         queryFn: () => hoItemsService.getPackagingLists(queryParams),
         staleTime: 0,
-        placeholderData: (previousData, previousQuery) => {
-            if (!previousData || typeof previousData !== "object" || !("data" in previousData) || !("summary" in previousData)) {
-                return undefined;
-            }
-            const prevKey = previousQuery?.queryKey as readonly [string, string, string, { filters?: HoPackagingListParams }] | undefined;
-            const prevFilters = prevKey?.[3]?.filters;
-            if (
-                prevFilters?.direction !== queryParams.direction ||
-                prevFilters?.warehouse !== queryParams.warehouse ||
-                prevFilters?.search !== queryParams.search ||
-                prevFilters?.date !== queryParams.date
-            ) {
-                return undefined;
-            }
-            return previousData;
-        },
+        placeholderData: keepPreviousData,
     });
 };
 

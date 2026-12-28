@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import html2pdf from "html2pdf.js";
+import { toast } from "sonner";
 import type { ColDef, GridOptions, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Download, ExternalLink, Eye, FileX2, Loader2, RefreshCw, Search } from "lucide-react";
@@ -45,7 +46,7 @@ const buildPackagingListPdfHtml = (batches: HoPackagingListBatchRow[], dateLabel
         .map(batch => {
             const whLabel = batch.destinationWarehouse ? getHoWarehouseLabel(batch.destinationWarehouse) : "—";
             const partyTitle = batch.direction === "IN" ? "From" : "To";
-            const rowsHtml = batch.items
+            const rowsHtml = (batch.items ?? [])
                 .map(
                     (item, idx) => `
                     <tr>
@@ -181,6 +182,8 @@ const TodayMovementsPage = () => {
                 })
                 .from(container)
                 .save();
+        } catch {
+            toast.error("Failed to generate Packaging List PDF. Please try again.");
         } finally {
             setExportingPdf(false);
         }
@@ -239,11 +242,12 @@ const TodayMovementsPage = () => {
                 autoHeight: true,
                 cellClass: "flex items-center",
                 valueGetter: params =>
-                    params.data?.items.map(i => i.itemDescription).join(", ") ?? "",
+                    (params.data?.items ?? []).map(i => i.itemDescription).join(", "),
                 cellRenderer: (params: CustomCellRendererProps<HoPackagingListBatchRow>) => {
                     const row = params.data;
-                    if (!row || row.items.length === 0) return <span className="text-muted-foreground">—</span>;
-                    const names = row.items.map(i => i.itemDescription).join(", ");
+                    const batchItems = row?.items ?? [];
+                    if (!row || batchItems.length === 0) return <span className="text-muted-foreground">—</span>;
+                    const names = batchItems.map(i => i.itemDescription).join(", ");
                     return (
                         <div className="py-1.5 leading-snug break-words whitespace-normal">
                             <span>{names}</span>
@@ -411,43 +415,7 @@ const TodayMovementsPage = () => {
         [],
     );
 
-    if (isLoading && !apiResponse) {
-        return (
-            <Card>
-                <CardHeader>
-                    <Skeleton className="h-8 w-64" />
-                    <Skeleton className="h-4 w-80 mt-2" />
-                </CardHeader>
-                <CardContent className="p-6">
-                    <Skeleton className="h-[440px] w-full" />
-                </CardContent>
-            </Card>
-        );
-    }
-
-    if (error && !apiResponse) {
-        return (
-            <Card>
-                <CardHeader>
-                    <CardTitle>Packaging List</CardTitle>
-                    <CardDescription>
-                        PLI / PLO stock batches across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="p-6">
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription className="flex items-center justify-between gap-4">
-                            <span>Failed to load packaging lists: {error.message}</span>
-                            <Button variant="outline" size="sm" onClick={() => void refetch()}>
-                                Retry
-                            </Button>
-                        </AlertDescription>
-                    </Alert>
-                </CardContent>
-            </Card>
-        );
-    }
+    const isInitialLoading = isLoading && !apiResponse;
 
     return (
         <>
@@ -501,7 +469,12 @@ const TodayMovementsPage = () => {
                         <div className="px-4 sm:px-6 pb-3">
                             <Alert variant="destructive">
                                 <AlertCircle className="h-4 w-4" />
-                                <AlertDescription>Unable to refresh packaging lists: {error.message}</AlertDescription>
+                                <AlertDescription className="flex items-center justify-between gap-4">
+                                    <span>Unable to load packaging lists: {error.message}</span>
+                                    <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                                        Retry
+                                    </Button>
+                                </AlertDescription>
                             </Alert>
                         </div>
                     )}
@@ -558,7 +531,11 @@ const TodayMovementsPage = () => {
                         </div>
                     </div>
 
-                    {rows.length === 0 ? (
+                    {isInitialLoading ? (
+                        <div className="px-4 sm:px-6 pb-6">
+                            <Skeleton className="h-[440px] w-full" />
+                        </div>
+                    ) : rows.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6 text-center">
                             <FileX2 className="h-12 w-12 mb-4" />
                             <p className="text-lg font-medium">No packaging lists found</p>
@@ -606,30 +583,32 @@ const TodayMovementsPage = () => {
                                 <Badge variant="secondary">{getHoWarehouseLabel(detailBatch.destinationWarehouse)}</Badge>
                             )}
                         </DialogTitle>
-                        <DialogDescription className="space-y-1 pt-1">
-                            <div>
-                                <strong>{detailBatch?.direction === "IN" ? "From" : "To"}:</strong> {detailBatch?.partyLabel}
-                                {detailBatch?.createdAt ? ` · ${formatDateTime(detailBatch.createdAt)}` : ""}
-                                {detailBatch?.createdByName ? ` · By ${detailBatch.createdByName}` : ""}
+                        <DialogDescription asChild>
+                            <div className="space-y-1 pt-1 text-sm text-muted-foreground">
+                                <div>
+                                    <strong>{detailBatch?.direction === "IN" ? "From" : "To"}:</strong> {detailBatch?.partyLabel}
+                                    {detailBatch?.createdAt ? ` · ${formatDateTime(detailBatch.createdAt)}` : ""}
+                                    {detailBatch?.createdByName ? ` · By ${detailBatch.createdByName}` : ""}
+                                </div>
+                                {detailBatch?.partyAddress && (
+                                    <div>
+                                        <strong>Address:</strong> {detailBatch.partyAddress}
+                                    </div>
+                                )}
+                                {detailBatch?.proofFileUrl && (
+                                    <div>
+                                        <a
+                                            href={fileUploadService.getFileUrl(detailBatch.proofFileUrl)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 text-primary underline text-xs"
+                                        >
+                                            <ExternalLink className="h-3.5 w-3.5" />
+                                            View Attached Invoice / Proof
+                                        </a>
+                                    </div>
+                                )}
                             </div>
-                            {detailBatch?.partyAddress && (
-                                <div>
-                                    <strong>Address:</strong> {detailBatch.partyAddress}
-                                </div>
-                            )}
-                            {detailBatch?.proofFileUrl && (
-                                <div>
-                                    <a
-                                        href={fileUploadService.getFileUrl(detailBatch.proofFileUrl)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1 text-primary underline text-xs"
-                                    >
-                                        <ExternalLink className="h-3.5 w-3.5" />
-                                        View Attached Invoice / Proof
-                                    </a>
-                                </div>
-                            )}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -650,7 +629,7 @@ const TodayMovementsPage = () => {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {detailBatch?.items.map((item, idx) => (
+                                {(detailBatch?.items ?? []).map((item, idx) => (
                                     <TableRow key={item.id}>
                                         <TableCell>{idx + 1}</TableCell>
                                         <TableCell className="font-mono text-xs">{item.itemCodeLabel}</TableCell>
