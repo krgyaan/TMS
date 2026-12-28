@@ -47,6 +47,14 @@ export interface FixedExpenseTabCounts {
     archived: number;
 }
 
+export interface FixedExpenseHistoryMakerRequest {
+    id: number;
+    requestNo: string | null;
+    status: string | null;
+    rejectionReason: string | null;
+    invoiceFiles?: string[];
+}
+
 export interface FixedExpenseHistoryRow {
     id: number;
     cycle: number;
@@ -59,7 +67,14 @@ export interface FixedExpenseHistoryRow {
     makerRequestNo: string | null;
     makerRequestStatus: string | null;
     makerRequestAmount: string | null;
+    makerRequestTdsPercentage: string | null;
+    makerRequestTdsAmount: string | null;
+    makerRequestInvoiceFiles: string[];
+    makerRequests?: FixedExpenseHistoryMakerRequest[];
     utrNumber: string | null;
+    basicAmount: string | null;
+    gstPercentage: string | null;
+    gstAmount: string | null;
     updatedAt: string;
     approvedBy: number | null;
     approvedByName: string | null;

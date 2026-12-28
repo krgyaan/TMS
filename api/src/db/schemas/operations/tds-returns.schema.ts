@@ -4,16 +4,16 @@ import { projects } from "@/db/schemas/master/projects.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema";
+import { fixedExpenses } from "@/db/schemas/accounts/fixed-expense.schema";
 
 export const tdsReturns = pgTable(
     "tds_returns",
     {
         id: bigserial("id", { mode: "number" }).primaryKey(),
-        projectId: bigint("project_id", { mode: "number" })
-            .notNull()
-            .references(() => projects.id),
+        projectId: bigint("project_id", { mode: "number" }).references(() => projects.id),
         poId: bigint("po_id", { mode: "number" }).references(() => purchaseOrders.id),
         vwoId: bigint("vwo_id", { mode: "number" }).references(() => vendorWorkOrders.id),
+        fixedExpenseId: bigint("fixed_expense_id", { mode: "number" }).references(() => fixedExpenses.id),
         prId: bigint("pr_id", { mode: "number" })
             .notNull()
             .references(() => paymentRequests.id),
@@ -29,8 +29,9 @@ export const tdsReturns = pgTable(
         index("idx_tr_pr_id").on(table.prId),
         index("idx_tr_return_date").on(table.tdsReturnDate),
         index("idx_tr_project_id").on(table.projectId),
+        index("idx_tr_fixed_expense_id").on(table.fixedExpenseId),
         uniqueIndex("uq_tr_pr_id").on(table.prId),
-        check("chk_tr_document", sql`(${table.poId} IS NOT NULL AND ${table.vwoId} IS NULL) OR (${table.poId} IS NULL AND ${table.vwoId} IS NOT NULL)`),
+        check("chk_tr_document", sql`((${table.poId} IS NOT NULL)::int + (${table.vwoId} IS NOT NULL)::int + (${table.fixedExpenseId} IS NOT NULL)::int) = 1`),
     ]
 );
 

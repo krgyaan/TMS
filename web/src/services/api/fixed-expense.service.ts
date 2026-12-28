@@ -60,6 +60,10 @@ class FixedExpenseApiService extends BaseApiService {
         return this.patch<FixedExpenseResponse>(`/${id}/archive`, { deleteStatus });
     }
 
+    async resubmit(id: number): Promise<FixedExpenseResponse> {
+        return this.post<FixedExpenseResponse>(`/${id}/resubmit`, {});
+    }
+
     async remove(id: number): Promise<void> {
         await this.delete<void>(`/${id}`);
     }

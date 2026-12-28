@@ -15,6 +15,7 @@ import { Logger } from "winston";
 import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.service";
 import { insurancePayloadSchema, insurancePolicySchema, type InsurancePayload } from "@/modules/insurance/zod/insurance-policy.schema";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
+import { isMakerDoneBreakdownType, parseMakerDoneBreakdown, type MakerDoneBreakdown } from "@/modules/accounts/fixed-expenses/helpers/maker-done-breakdown";
 
 const INSURANCE_CATEGORY = "insurance";
 
@@ -121,7 +122,23 @@ export class MakerRequestService {
         return parsed.data;
     }
 
-    async updateStatus(id: number, body: { status: string; utrNumber?: string; rejectionReason?: string; amount?: number | string }, updatedBy?: number) {
+    async updateStatus(
+        id: number,
+        body: {
+            status: string;
+            utrNumber?: string;
+            rejectionReason?: string;
+            amount?: number | string;
+            basicAmount?: number | string;
+            gstPercentage?: number | string;
+            gstAmount?: number | string;
+            tdsPercentage?: number | string;
+            tdsAmount?: number | string;
+            totalAmount?: number | string;
+            uploadInvoice?: string[];
+        },
+        updatedBy?: number
+    ) {
         const existing = await this.db
             .select()
             .from(paymentRequests)
@@ -146,6 +163,51 @@ export class MakerRequestService {
             throw new BadRequestException(`Cannot transition from "${existing.status}" to "${body.status}"`);
         }
 
+        // Communication / Loan / Professional / Rent fixed-expense maker requests
+        // capture the invoice breakdown on Maker Done (see PaymentRequestService).
+        const linkedExpense = await this.db
+            .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
+            .from(fixedExpenses)
+            .where(eq(fixedExpenses.makerId, id))
+            .limit(1)
+            .then(rows => rows[0]);
+        const useBreakdown =
+            body.status === "maker_done" &&
+            existing.projectId == null &&
+            existing.purchaseOrderId == null &&
+            existing.vendorWorkOrderId == null &&
+            linkedExpense != null &&
+            isMakerDoneBreakdownType(linkedExpense.type);
+
+        let breakdown: MakerDoneBreakdown | null = null;
+        let invoiceFiles: string[] = [];
+        if (useBreakdown) {
+            invoiceFiles = Array.isArray(body.uploadInvoice) ? body.uploadInvoice.filter((file): file is string => typeof file === "string" && file.trim() !== "") : [];
+            if (invoiceFiles.length === 0) {
+                throw new BadRequestException("Invoice upload is required");
+            }
+            breakdown = parseMakerDoneBreakdown(body);
+        }
+
+        // For fixed-amount breakdown expenses the request amount is locked to the
+        // existing fixed value, and the breakdown must reconcile to it.
+        const isFixedAmountBreakdown = breakdown != null && linkedExpense?.amountType === "fixed";
+        if (isFixedAmountBreakdown && breakdown) {
+            const breakdownTotalCents = Math.round((Number(breakdown.basicAmount) + Number(breakdown.gstAmount) - Number(breakdown.tdsAmount)) * 100);
+            const fixedTotalCents = Math.round(Number(existing.amount ?? 0) * 100);
+            if (breakdownTotalCents !== fixedTotalCents) {
+                throw new BadRequestException("Breakdown total does not match the fixed amount");
+            }
+        }
+
+        const resolvedAmount = breakdown
+            ? isFixedAmountBreakdown
+                ? Number(existing.amount ?? 0).toFixed(2)
+                : breakdown.totalAmount
+            : hasAmount
+              ? (parsedAmount as number).toFixed(2)
+              : undefined;
+
         const updated = await this.db.transaction(async tx => {
             const [row] = await tx
                 .update(paymentRequests)
@@ -154,7 +216,14 @@ export class MakerRequestService {
                     utrNumber: body.utrNumber || null,
                     rejectionReason: body.rejectionReason || null,
                     updatedAt: new Date(),
-                    ...(hasAmount ? { amount: (parsedAmount as number).toFixed(2) } : {}),
+                    ...(resolvedAmount ? { amount: resolvedAmount } : {}),
+                    ...(breakdown
+                        ? {
+                              tdsPercentage: breakdown.tdsPercentage,
+                              actualTdsDeducted: breakdown.tdsAmount,
+                              uploadInvoice: invoiceFiles,
+                          }
+                        : {}),
                 })
                 .where(and(eq(paymentRequests.id, id), sql`${paymentRequests.projectId} IS NULL`))
                 .returning();
@@ -166,16 +235,13 @@ export class MakerRequestService {
 
         this.logger.info(`Maker Request #${id} status updated to "${body.status}"`);
 
-        if (hasAmount) {
+        if (resolvedAmount) {
             // Variable fixed expenses start at 0; the maker fills the real amount
             // on confirmation. Mirror it onto the linked expense.
-            await this.db
-                .update(fixedExpenses)
-                .set({ amount: (parsedAmount as number).toFixed(2), updatedAt: new Date() })
-                .where(eq(fixedExpenses.makerId, id));
+            await this.db.update(fixedExpenses).set({ amount: resolvedAmount, updatedAt: new Date() }).where(eq(fixedExpenses.makerId, id));
         }
 
-        await this.syncFixedExpenseHistory(id, body.status, updatedBy, hasAmount ? (parsedAmount as number).toFixed(2) : undefined);
+        await this.syncFixedExpenseHistory(id, body.status, updatedBy, resolvedAmount, breakdown);
 
         if (body.status === "payment_done") {
             this.notifications
@@ -222,7 +288,7 @@ export class MakerRequestService {
     }
 
     /** Mirror a maker request status onto the linked fixed expense's workflow row. */
-    private async syncFixedExpenseHistory(makerRequestId: number, requestStatus: string, actorId?: number, amount?: string) {
+    private async syncFixedExpenseHistory(makerRequestId: number, requestStatus: string, actorId?: number, amount?: string, breakdown?: MakerDoneBreakdown | null) {
         const historyStatus = MR_STATUS_TO_HISTORY_STATUS[requestStatus];
         if (!historyStatus) return;
 
@@ -251,6 +317,13 @@ export class MakerRequestService {
                 approvedBy: actorId ?? null,
                 updatedAt: new Date(),
                 ...(amount ? { amount } : {}),
+                ...(breakdown
+                    ? {
+                          basicAmount: breakdown.basicAmount,
+                          gstPercentage: breakdown.gstPercentage,
+                          gstAmount: breakdown.gstAmount,
+                      }
+                    : {}),
             })
             .where(eq(fixedExpensesHistory.id, linked.id));
     }
@@ -306,6 +379,9 @@ export class MakerRequestService {
         poFile: paymentRequests.poFile,
         vendorWorkOrderId: paymentRequests.vendorWorkOrderId,
         fixedExpenseId: fixedExpenses.id,
+        fixedExpenseType: fixedExpenses.type,
+        tdsPercentage: paymentRequests.tdsPercentage,
+        actualTdsDeducted: paymentRequests.actualTdsDeducted,
     };
 
     async getById(id: number) {

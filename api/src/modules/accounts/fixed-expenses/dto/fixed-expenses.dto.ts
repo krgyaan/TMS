@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getIstDateKey } from "@/utils/ist-date";
 
 // ===================== COMMON VALIDATORS =====================
 
@@ -81,7 +82,18 @@ const requireBankDetailsWhenBankTransfer = (
     }
 };
 
-export const createFixedExpenseSchema = fixedExpenseBaseSchema.superRefine(requireBankDetailsWhenBankTransfer).superRefine(requireCategory);
+export const createFixedExpenseSchema = fixedExpenseBaseSchema
+    .superRefine(requireBankDetailsWhenBankTransfer)
+    .superRefine(requireCategory)
+    .superRefine((data, ctx) => {
+        if (data.dueDate < getIstDateKey()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["dueDate"],
+                message: "Due date cannot be in the past",
+            });
+        }
+    });
 
 export const updateFixedExpenseSchema = fixedExpenseBaseSchema.partial();
 
@@ -147,6 +159,14 @@ export interface FixedExpenseResponse {
     updatedAt: Date | string;
 }
 
+export interface FixedExpenseHistoryMakerRequest {
+    id: number;
+    requestNo: string | null;
+    status: string | null;
+    rejectionReason: string | null;
+    invoiceFiles: string[];
+}
+
 export interface FixedExpenseHistoryRow {
     id: number;
     cycle: number;
@@ -159,7 +179,15 @@ export interface FixedExpenseHistoryRow {
     makerRequestNo: string | null;
     makerRequestStatus: string | null;
     makerRequestAmount: string | null;
+    makerRequestTdsPercentage: string | null;
+    makerRequestTdsAmount: string | null;
+    makerRequestInvoiceFiles: string[];
+    /** All maker requests linked to this cycle, oldest first (rejected + resubmitted). */
+    makerRequests: FixedExpenseHistoryMakerRequest[];
     utrNumber: string | null;
+    basicAmount: string | null;
+    gstPercentage: string | null;
+    gstAmount: string | null;
     updatedAt: Date | string;
     approvedBy: number | null;
     approvedByName: string | null;

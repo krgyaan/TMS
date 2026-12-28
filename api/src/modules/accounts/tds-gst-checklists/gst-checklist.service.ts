@@ -7,6 +7,9 @@ import { projects } from "@/db/schemas/master/projects.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
+import { fixedExpenses } from "@/db/schemas/accounts/fixed-expense.schema";
+import { fixedExpensesHistory } from "@/db/schemas/accounts/fixed-expense-history.schema";
+import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import type { PaginatedResult } from "@/modules/tendering/types/shared.types";
 import { buildDateRange } from "@/modules/operations/helpers/checklist-shared";
@@ -44,6 +47,12 @@ export class GstChecklistService {
 
         const conditions: any[] = [];
 
+        // Fixed-expense rows have no purchase invoice; party/category/value come
+        // from the linked fixed expense and its cycle history instead.
+        const partyNameExpr = sql<string | null>`COALESCE(${purchaseInvoices.partyName}, ${paymentRequests.partyName})`;
+        const categoryExpr = sql<string | null>`COALESCE(${purchaseInvoices.category}, ${fixedExpenses.type})`;
+        const invoiceValueExpr = sql<string | null>`COALESCE(${purchaseInvoices.valuePreGst}, ${fixedExpensesHistory.basicAmount})`;
+
         if (filters.search) {
             const searchStr = `%${filters.search}%`;
             conditions.push(sql`
@@ -53,8 +62,11 @@ export class GstChecklistService {
                 ${vendorWorkOrders.woNumber} ILIKE ${searchStr} OR
                 ${purchaseInvoices.invoiceNo} ILIKE ${searchStr} OR
                 ${purchaseInvoices.partyName} ILIKE ${searchStr} OR
+                ${paymentRequests.partyName} ILIKE ${searchStr} OR
                 ${purchaseInvoices.category} ILIKE ${searchStr} OR
+                ${fixedExpenses.type} ILIKE ${searchStr} OR
                 ${purchaseInvoices.valuePreGst}::text ILIKE ${searchStr} OR
+                ${fixedExpensesHistory.basicAmount}::text ILIKE ${searchStr} OR
                 ${gst2bReco.gstAmount}::text ILIKE ${searchStr} OR
                 ${gst2bReco.invoiceDate}::text ILIKE ${searchStr}
             `);
@@ -70,7 +82,7 @@ export class GstChecklistService {
         const [aggregate] = await this.db
             .select({
                 count: sql<number>`count(*)`,
-                totalInvoiceValue: sql<number>`coalesce(sum(${purchaseInvoices.valuePreGst}), 0)`,
+                totalInvoiceValue: sql<number>`coalesce(sum(${invoiceValueExpr}), 0)`,
                 totalGstAmount: sql<number>`coalesce(sum(${gst2bReco.gstAmount}), 0)`,
             })
             .from(gst2bReco)
@@ -78,6 +90,9 @@ export class GstChecklistService {
             .leftJoin(purchaseOrders, eq(purchaseOrders.id, gst2bReco.poId))
             .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, gst2bReco.vwoId))
             .leftJoin(purchaseInvoices, eq(purchaseInvoices.id, gst2bReco.invoiceId))
+            .leftJoin(fixedExpensesHistory, eq(fixedExpensesHistory.id, gst2bReco.fixedExpenseHistoryId))
+            .leftJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+            .leftJoin(paymentRequests, eq(paymentRequests.id, fixedExpensesHistory.makerId))
             .where(whereClause);
         const total = Number(aggregate?.count ?? 0);
         const summary: GstChecklistSummary = {
@@ -98,13 +113,13 @@ export class GstChecklistService {
                 orderByClause = sortFn(purchaseInvoices.invoiceNo);
                 break;
             case "partyName":
-                orderByClause = sortFn(purchaseInvoices.partyName);
+                orderByClause = sortFn(partyNameExpr);
                 break;
             case "category":
-                orderByClause = sortFn(purchaseInvoices.category);
+                orderByClause = sortFn(categoryExpr);
                 break;
             case "invoiceValue":
-                orderByClause = sortFn(purchaseInvoices.valuePreGst);
+                orderByClause = sortFn(invoiceValueExpr);
                 break;
             case "gstAmount":
                 orderByClause = sortFn(gst2bReco.gstAmount);
@@ -120,9 +135,9 @@ export class GstChecklistService {
                 projectName: projects.projectName,
                 poNumber: sql<string | null>`COALESCE(${purchaseOrders.poNumber}, ${vendorWorkOrders.woNumber})`,
                 invoiceNo: purchaseInvoices.invoiceNo,
-                partyName: purchaseInvoices.partyName,
-                category: purchaseInvoices.category,
-                invoiceValue: purchaseInvoices.valuePreGst,
+                partyName: partyNameExpr,
+                category: categoryExpr,
+                invoiceValue: invoiceValueExpr,
                 gstAmount: gst2bReco.gstAmount,
                 invoiceDate: gst2bReco.invoiceDate,
             })
@@ -131,6 +146,9 @@ export class GstChecklistService {
             .leftJoin(purchaseOrders, eq(purchaseOrders.id, gst2bReco.poId))
             .leftJoin(vendorWorkOrders, eq(vendorWorkOrders.id, gst2bReco.vwoId))
             .leftJoin(purchaseInvoices, eq(purchaseInvoices.id, gst2bReco.invoiceId))
+            .leftJoin(fixedExpensesHistory, eq(fixedExpensesHistory.id, gst2bReco.fixedExpenseHistoryId))
+            .leftJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+            .leftJoin(paymentRequests, eq(paymentRequests.id, fixedExpensesHistory.makerId))
             .where(whereClause)
             .orderBy(orderByClause)
             .limit(limit)

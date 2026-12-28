@@ -1,5 +1,6 @@
 import { pgTable, bigserial, bigint, varchar, text, numeric, timestamp, jsonb, index, integer } from "drizzle-orm/pg-core";
 import { beneficiaries } from "./beneficiaries.schema";
+import { fixedExpensesHistory } from "../accounts/fixed-expense-history.schema";
 
 export const paymentRequests = pgTable(
     "project_payment_requests",
@@ -32,16 +33,20 @@ export const paymentRequests = pgTable(
         status: varchar("status", { length: 50 }).notNull().default("pending"),
         tdsPercentage: numeric("tds_percentage", { precision: 5, scale: 2 }),
         actualTdsDeducted: numeric("actual_tds_deducted", { precision: 14, scale: 2 }).default("0"),
+        // Fixed-expense payment cycle this maker request belongs to (rejected and
+        // resubmitted requests share the same cycle history row).
+        fixedExpenseHistoryId: bigint("fixed_expense_history_id", { mode: "number" }).references(() => fixedExpensesHistory.id),
         requestedBy: bigint("requested_by", { mode: "number" }),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    table => ([
+    table => [
         index("idx_pr_request_no").on(table.requestNo),
         index("idx_pr_project_id").on(table.projectId),
         index("idx_pr_status").on(table.status),
         index("idx_pr_actual_tds").on(table.actualTdsDeducted),
-    ])
+        index("idx_pr_fixed_expense_history_id").on(table.fixedExpenseHistoryId),
+    ]
 );
 
 export type PaymentRequest = typeof paymentRequests.$inferSelect;
