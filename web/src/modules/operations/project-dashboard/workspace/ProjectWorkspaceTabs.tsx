@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Banknote, ClipboardList, FileText, Folder, Hammer, LayoutDashboard, Package, Receipt, ShieldCheck, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, ClipboardList, Eye, FileText, Folder, Hammer, LayoutDashboard, Package, Receipt, ShieldCheck, ShoppingCart, Truck, Wallet, type LucideIcon } from "lucide-react";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -17,11 +17,14 @@ interface PrimaryTabMeta {
 
 const PRIMARY_TABS: PrimaryTabMeta[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "procurement", label: "Procurement", icon: ShoppingCart },
-    { id: "inventory", label: "Inventory", icon: Package },
+    { id: "po-wo", label: "PO/WO", icon: ShoppingCart },
+    { id: "sales-docs", label: "SI / DC / E-Way Bill", icon: Receipt },
     { id: "finance", label: "Finance", icon: Wallet },
+    { id: "inventory", label: "Inventory", icon: Package },
     { id: "insurance", label: "Insurance", icon: ShieldCheck },
     { id: "closure", label: "Closure", icon: Folder },
+    { id: "rfqs", label: "RFQs", icon: ClipboardList },
+    { id: "view-details", label: "View Details", icon: Eye },
 ];
 
 const SECTION_META: Record<
@@ -30,8 +33,9 @@ const SECTION_META: Record<
 > = {
     po: { label: "Purchase Orders", icon: FileText },
     vwo: { label: "Vendor Work Orders", icon: Hammer },
-    rfq: { label: "RFQs", icon: ClipboardList },
     "sale-invoices": { label: "Sale Invoices", icon: Receipt },
+    "delivery-challans": { label: "Delivery Challans", icon: Truck },
+    "eway-bills": { label: "E-Way Bills", icon: FileText },
     "purchase-invoices": { label: "Purchase Invoices", icon: FileText },
     payments: { label: "Payment Requests", icon: Wallet },
     "bi-requests": { label: "BI Requests", icon: ShieldCheck },
@@ -98,7 +102,9 @@ export function ProjectWorkspaceTabs({
                                 className="w-max min-w-full justify-start gap-1"
                                 aria-label="Project workspace sections"
                             >
-                                {PRIMARY_TABS.map(
+                                {PRIMARY_TABS.filter(
+                                    ({ id }) => id !== "rfqs" || canReadRfq,
+                                ).map(
                                     ({ id, label, icon: Icon }) => (
                                         <TabsTrigger
                                             key={id}

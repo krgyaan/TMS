@@ -44,6 +44,7 @@ const Accounts_PurchaseOrderTabs = lazy(() => import("@/modules/operations/purch
 const Accounts_PoClosure = lazy(() => import("@/modules/operations/purchase-orders/pages/PoClosurePage"));
 const Accounts_PaymentRequestTabs = lazy(() => import("@/modules/operations/payment-requests/PaymentRequestTabsPage"));
 const Accounts_SaleInvoiceTabs = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoiceTabsPage"));
+const Accounts_DeliveryChallanTabs = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanTabsPage"));
 const Accounts_VendorWorkOrderTabs = lazy(() => import("@/modules/operations/vendor-work-orders/VendorWorkOrderTabsPage"));
 const Accounts_VwoClosure = lazy(() => import("@/modules/operations/vendor-work-orders/pages/VwoClosurePage"));
 const Accounts_VendorMaster = lazy(() => import("@/modules/master/vendor-master/VendorListPage"));
@@ -103,6 +104,7 @@ export default function AccountsRoutes() {
             <Route path="vendor-master/:id" element={<RouteWrapper permission={{ module: "accounts.vendor-master", action: "read" }}><Accounts_VendorMaster_View /></RouteWrapper>}/>
             <Route path="parties" element={<RouteWrapper><Accounts_Parties /></RouteWrapper>} />
             <Route path="sale-invoices" element={<RouteWrapper><Accounts_SaleInvoiceTabs /></RouteWrapper>} />
+            <Route path="delivery-challans" element={<RouteWrapper><Accounts_DeliveryChallanTabs /></RouteWrapper>} />
             <Route path="vendor-work-orders" element={<RouteWrapper><Accounts_VendorWorkOrderTabs /></RouteWrapper>} />
             <Route path="vendor-work-orders/:id/closure" element={<RouteWrapper><Accounts_VwoClosure /></RouteWrapper>} />
             <Route path="payment-requests" element={<RouteWrapper><Accounts_PaymentRequestTabs /></RouteWrapper>} />

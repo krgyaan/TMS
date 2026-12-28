@@ -38,6 +38,11 @@ export const WoBasicDetailFormSchema = z.object({
   ),
   gemChargesPortalLink: z.string().default(""),
   gemChargesInvoice: z.array(z.string()).default([]),
+  boqBreakup: z.array(z.string()).default([]),
+  swotStrengths: z.string().optional(),
+  swotWeaknesses: z.string().optional(),
+  swotOpportunities: z.string().optional(),
+  swotThreats: z.string().optional(),
 
   projectCode: z.string().optional(),
   projectName: z.string().optional(),

@@ -18,6 +18,11 @@ export type OrderRow = {
     poReceivedStatus: "" | "received" | "not_received" | "not_applicable";
     sapPoUpload: string[];
     woDraft: string[];
+    boqBreakup: string[];
+    swotStrengths: string;
+    swotWeaknesses: string;
+    swotOpportunities: string;
+    swotThreats: string;
     budgetPreGst: string;
     receiptPreGst: string;
     finalPrice: string;

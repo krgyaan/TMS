@@ -99,6 +99,20 @@
       "when": 1798267272892,
       "tag": "0176_low_squadron_supreme",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1798435912322,
+      "tag": "0177_fixed_jean_grey",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1798450098912,
+      "tag": "0178_brown_supreme_intelligence",
+      "breakpoints": true
     }
   ]
 }
