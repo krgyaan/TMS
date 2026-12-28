@@ -17,6 +17,7 @@ export const inventory = pgTable(
         qty: numeric("qty", { precision: 20, scale: 2 }).notNull(),
         remainingQty: numeric("remaining_qty", { precision: 20, scale: 2 }).notNull(),
         reservedQty: numeric("reserved_qty", { precision: 20, scale: 2 }).notNull().default("0"),
+        dispatchedQty: numeric("dispatched_qty", { precision: 20, scale: 2 }).notNull().default("0"),
         sourcePoId: bigint("source_po_id", { mode: "number" }),
         sourcePoProductId: bigint("source_po_product_id", { mode: "number" }),
         sourcePurchaseInvoiceId: bigint("source_purchase_invoice_id", { mode: "number" }),
