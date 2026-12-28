@@ -57,12 +57,23 @@ type RawJoinedRow = {
 export class HoItemsService {
     constructor(@Inject(DRIZZLE) private readonly db: DbInstance) {}
 
-    private get qtySubquery() {
-        return sql<string>`COALESCE((
-            SELECT SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END)
-            FROM ${hoInOut}
-            WHERE ${hoInOut.hoItemId} = ${hoItem.id}
-        ), 0)`;
+    private qtyAggSubquery(dbOrTx: Pick<DbInstance, "select"> = this.db) {
+        return dbOrTx
+            .select({
+                hoItemId: hoInOut.hoItemId,
+                qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`.as("qty"),
+            })
+            .from(hoInOut)
+            .groupBy(hoInOut.hoItemId)
+            .as("ho_qty_agg");
+    }
+
+    private toStockUnits(value: number | string): number {
+        return Math.round(Number(value) * 100);
+    }
+
+    private roundQty(value: number | string): number {
+        return this.toStockUnits(value) / 100;
     }
 
     private mapRow(row: RawJoinedRow): HoItemRow {
@@ -76,7 +87,7 @@ export class HoItemsService {
             projectId: row.projectId !== null ? Number(row.projectId) : null,
             projectName: row.projectName ?? null,
             projectCode: row.projectCode ?? null,
-            qty: Number(row.qty),
+            qty: this.roundQty(row.qty),
             price: Number(row.price),
             createdBy: row.createdBy !== null ? Number(row.createdBy) : null,
             updatedBy: row.updatedBy !== null ? Number(row.updatedBy) : null,
@@ -139,14 +150,22 @@ export class HoItemsService {
 
         if (search) {
             const pattern = `%${search}%`;
-            const searchClause = or(
+            const lowerSearch = search.toLowerCase();
+            const searchTerms: SQL[] = [
                 ilike(inventoryItems.itemCode, pattern),
                 ilike(inventoryItems.itemName, pattern),
                 ilike(hoItem.itemDescription, pattern),
                 ilike(hoItem.warehouse, pattern),
                 ilike(projects.projectName, pattern),
-                ilike(projects.projectCode, pattern)
-            );
+                ilike(projects.projectCode, pattern),
+            ];
+            if ("central ho warehouse".includes(lowerSearch)) {
+                searchTerms.push(eq(hoItem.warehouse, "HO"));
+            }
+            if ("project ho warehouse".includes(lowerSearch)) {
+                searchTerms.push(eq(hoItem.warehouse, "Project"));
+            }
+            const searchClause = or(...searchTerms);
             if (searchClause) {
                 conditions.push(searchClause);
             }
@@ -154,7 +173,8 @@ export class HoItemsService {
 
         const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
         const orderFn = filters.sortOrder === "asc" ? asc : desc;
-        const qtyExpr = this.qtySubquery;
+        const qtyAgg = this.qtyAggSubquery(this.db);
+        const qtyExpr = sql<string>`COALESCE(${qtyAgg.qty}, 0)`;
 
         const orderColumn =
             filters.sortBy === "id"
@@ -203,6 +223,7 @@ export class HoItemsService {
                 .from(hoItem)
                 .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
                 .leftJoin(projects, eq(projects.id, hoItem.projectId))
+                .leftJoin(qtyAgg, eq(qtyAgg.hoItemId, hoItem.id))
                 .where(whereClause)
                 .orderBy(orderFn(orderColumn), desc(hoItem.id))
                 .limit(limit)
@@ -223,6 +244,7 @@ export class HoItemsService {
     }
 
     async findById(id: number): Promise<HoItemRow> {
+        const qtyAgg = this.qtyAggSubquery(this.db);
         const [row] = await this.db
             .select({
                 id: hoItem.id,
@@ -234,7 +256,7 @@ export class HoItemsService {
                 projectId: hoItem.projectId,
                 projectName: projects.projectName,
                 projectCode: projects.projectCode,
-                qty: this.qtySubquery,
+                qty: sql<string>`COALESCE(${qtyAgg.qty}, 0)`,
                 price: hoItem.price,
                 createdBy: hoItem.createdBy,
                 updatedBy: hoItem.updatedBy,
@@ -244,6 +266,7 @@ export class HoItemsService {
             .from(hoItem)
             .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
             .leftJoin(projects, eq(projects.id, hoItem.projectId))
+            .leftJoin(qtyAgg, eq(qtyAgg.hoItemId, hoItem.id))
             .where(eq(hoItem.id, id))
             .limit(1);
 
@@ -335,27 +358,41 @@ export class HoItemsService {
 
         const nextPrice = dto.price !== undefined ? dto.price.toFixed(2) : existing.price.toFixed(2);
 
-        const [updated] = await this.db
-            .update(hoItem)
-            .set({
-                itemCode: itemMeta.id,
-                itemDescription: dto.itemDescription !== undefined ? dto.itemDescription.trim() : existing.itemDescription,
-                warehouse: nextWarehouse,
-                projectId: nextProjectId,
-                price: nextPrice,
-                updatedBy: userId,
-                updatedAt: new Date(),
-            })
-            .where(eq(hoItem.id, id))
-            .returning();
+        const { updated, freshQty } = await this.db.transaction(async tx => {
+            const [updatedRow] = await tx
+                .update(hoItem)
+                .set({
+                    itemCode: itemMeta.id,
+                    itemDescription: dto.itemDescription !== undefined ? dto.itemDescription.trim() : existing.itemDescription,
+                    warehouse: nextWarehouse,
+                    projectId: nextProjectId,
+                    price: nextPrice,
+                    updatedBy: userId,
+                    updatedAt: new Date(),
+                })
+                .where(eq(hoItem.id, id))
+                .returning();
 
-        if (!updated) {
-            throw new NotFoundException(`Item entry with ID ${id} not found`);
-        }
+            if (!updatedRow) {
+                throw new NotFoundException(`Item entry with ID ${id} not found`);
+            }
+
+            const [qtyRow] = await tx
+                .select({
+                    qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`,
+                })
+                .from(hoInOut)
+                .where(eq(hoInOut.hoItemId, id));
+
+            return {
+                updated: updatedRow,
+                freshQty: qtyRow?.qty ?? existing.qty.toFixed(2),
+            };
+        });
 
         return this.mapRow({
             ...updated,
-            qty: existing.qty.toFixed(2),
+            qty: freshQty,
             itemCodeLabel: itemMeta.itemCode,
             itemName: itemMeta.itemName,
             projectName: projectMeta?.projectName ?? null,
@@ -467,35 +504,53 @@ export class HoItemsService {
     }
 
     async recordOutBatch(dto: CreateHoOutBatchDto, userId: number | null = null): Promise<{ count: number; hoItemIds: number[] }> {
-        const uniqueIds = [...new Set(dto.items.map(item => item.hoItemId))];
+        const uniqueIds = [...new Set(dto.items.map(item => item.hoItemId))].sort((a, b) => a - b);
 
         await this.db.transaction(async tx => {
-            const existingRows = await tx
+            const lockedRows = await tx
                 .select({
                     id: hoItem.id,
                     itemDescription: hoItem.itemDescription,
                     price: hoItem.price,
-                    qty: this.qtySubquery,
                 })
                 .from(hoItem)
-                .where(inArray(hoItem.id, uniqueIds));
+                .where(inArray(hoItem.id, uniqueIds))
+                .orderBy(asc(hoItem.id))
+                .for("update");
 
-            const rowMap = new Map(existingRows.map(row => [Number(row.id), row]));
+            const rowMap = new Map(lockedRows.map(row => [Number(row.id), row]));
             const missingId = uniqueIds.find(id => !rowMap.has(id));
             if (missingId !== undefined) {
                 throw new NotFoundException(`Item entry with ID ${missingId} not found`);
             }
 
-            const requestedTotals = new Map<number, number>();
+            const qtyRows = await tx
+                .select({
+                    hoItemId: hoInOut.hoItemId,
+                    qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`,
+                })
+                .from(hoInOut)
+                .where(inArray(hoInOut.hoItemId, uniqueIds))
+                .groupBy(hoInOut.hoItemId);
+
+            const qtyMap = new Map(qtyRows.map(row => [Number(row.hoItemId), this.toStockUnits(row.qty)]));
+
+            const requestedUnitsByItem = new Map<number, number>();
             for (const item of dto.items) {
-                requestedTotals.set(item.hoItemId, (requestedTotals.get(item.hoItemId) ?? 0) + item.qty);
+                const units = this.toStockUnits(item.qty);
+                if (units <= 0) {
+                    throw new BadRequestException("Quantity must be greater than 0");
+                }
+                requestedUnitsByItem.set(item.hoItemId, (requestedUnitsByItem.get(item.hoItemId) ?? 0) + units);
             }
 
-            for (const [hoItemId, totalOut] of requestedTotals.entries()) {
+            for (const [hoItemId, totalOutUnits] of requestedUnitsByItem.entries()) {
                 const row = rowMap.get(hoItemId)!;
-                const available = Number(row.qty);
-                if (totalOut > available) {
-                    throw new BadRequestException(`Insufficient stock for "${row.itemDescription}" (available: ${available}, requested: ${totalOut})`);
+                const availableUnits = qtyMap.get(hoItemId) ?? 0;
+                if (totalOutUnits > availableUnits) {
+                    throw new BadRequestException(
+                        `Insufficient stock for "${row.itemDescription}" (available: ${availableUnits / 100}, requested: ${totalOutUnits / 100})`
+                    );
                 }
             }
 
@@ -527,10 +582,12 @@ export class HoItemsService {
     }
 
     async remove(id: number): Promise<void> {
-        const [deleted] = await this.db.delete(hoItem).where(eq(hoItem.id, id)).returning({ id: hoItem.id });
+        await this.db.transaction(async tx => {
+            const [deleted] = await tx.delete(hoItem).where(eq(hoItem.id, id)).returning({ id: hoItem.id });
 
-        if (!deleted) {
-            throw new NotFoundException(`Item entry with ID ${id} not found`);
-        }
+            if (!deleted) {
+                throw new NotFoundException(`Item entry with ID ${id} not found`);
+            }
+        });
     }
 }

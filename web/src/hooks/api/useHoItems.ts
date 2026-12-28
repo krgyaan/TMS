@@ -43,11 +43,17 @@ export const useHoItems = (
     return useQuery<PaginatedResult<HoItemRow>>({
         queryKey: hoItemsKeys.list(queryParams),
         queryFn: () => hoItemsService.getAll(queryParams),
-        placeholderData: previousData => {
-            if (previousData && typeof previousData === "object" && "data" in previousData && "meta" in previousData) {
-                return previousData;
+        staleTime: 0,
+        placeholderData: (previousData, previousQuery) => {
+            if (!previousData || typeof previousData !== "object" || !("data" in previousData) || !("meta" in previousData)) {
+                return undefined;
             }
-            return undefined;
+            const prevKey = previousQuery?.queryKey as readonly [string, string, string, { filters?: HoItemListParams }] | undefined;
+            const prevFilters = prevKey?.[3]?.filters;
+            if (prevFilters?.warehouse !== queryParams.warehouse || prevFilters?.search !== queryParams.search) {
+                return undefined;
+            }
+            return previousData;
         },
     });
 };
@@ -57,8 +63,8 @@ export const useCreateHoItem = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoItemPayload) => hoItemsService.create(payload),
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success("Item added successfully");
         },
         onError: error => {
@@ -73,9 +79,11 @@ export const useUpdateHoItem = () => {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: UpdateHoItemPayload }) =>
             hoItemsService.update(id, data),
-        onSuccess: updated => {
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) });
+        onSuccess: async updated => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: hoItemsKeys.all }),
+                queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) }),
+            ]);
             toast.success("Item updated successfully");
         },
         onError: error => {
@@ -89,8 +97,8 @@ export const useDeleteHoItem = () => {
 
     return useMutation({
         mutationFn: (id: number) => hoItemsService.remove(id),
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.lists() });
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success("Item deleted successfully");
         },
         onError: error => {
@@ -104,8 +112,8 @@ export const useRecordHoIn = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoInBatchPayload) => hoItemsService.recordIn(payload),
-        onSuccess: result => {
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: async result => {
+            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success(`Recorded IN for ${result.count} ${result.count === 1 ? "item" : "items"}`);
         },
         onError: error => {
@@ -119,8 +127,8 @@ export const useRecordHoOut = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoOutBatchPayload) => hoItemsService.recordOut(payload),
-        onSuccess: result => {
-            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: async result => {
+            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success(`Recorded OUT for ${result.count} ${result.count === 1 ? "item" : "items"}`);
         },
         onError: error => {
@@ -137,7 +145,7 @@ export const useHoItemDropdownOptions = (enabled: boolean) => {
             return res.data;
         },
         enabled,
-        staleTime: 60_000,
+        staleTime: 0,
     });
 };
 

@@ -22,7 +22,7 @@ import { ItemCodeCombobox } from "@/components/inventory/ItemCodeCombobox";
 import { handleQueryError } from "@/lib/react-query";
 import { cn } from "@/lib/utils";
 import { useCreateHoItem, useHoProjectOptions, useUpdateHoItem } from "@/hooks/api/useHoItems";
-import { HO_WAREHOUSE_OPTIONS, buildHoItemFormSchema, type HoItemFormValues } from "../helpers/itemEntry.schema";
+import { HO_WAREHOUSE_LABELS, HO_WAREHOUSE_OPTIONS, buildHoItemFormSchema, type HoItemFormValues } from "../helpers/itemEntry.schema";
 import type { CreateHoItemPayload, HoItemRow, UpdateHoItemPayload } from "../helpers/itemEntry.types";
 import { AlertCircle, Loader2, Pencil, Plus } from "lucide-react";
 
@@ -176,7 +176,7 @@ export const ItemEntryModal = ({ open, onOpenChange, item, onSuccess }: ItemEntr
                             <DialogDescription className="text-sm">
                                 {isEdit
                                     ? "Update item details, warehouse assignment, or price."
-                                    : "Enter item details and assign stock to HO or a specific project."}
+                                    : `Enter item details and assign stock to ${HO_WAREHOUSE_LABELS.HO} or ${HO_WAREHOUSE_LABELS.Project}.`}
                             </DialogDescription>
                         </div>
                         {isEdit && item && (

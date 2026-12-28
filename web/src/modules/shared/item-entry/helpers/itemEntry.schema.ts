@@ -1,8 +1,18 @@
 import { z } from "zod";
+import type { HoWarehouse } from "./itemEntry.types";
+
+export const HO_WAREHOUSE_LABELS: Record<HoWarehouse, string> = {
+    HO: "Central HO Warehouse",
+    Project: "PROJECT HO Warehouse",
+};
+
+export function getHoWarehouseLabel(warehouse: HoWarehouse): string {
+    return HO_WAREHOUSE_LABELS[warehouse];
+}
 
 export const HO_WAREHOUSE_OPTIONS = [
-    { id: "HO", name: "HO" },
-    { id: "Project", name: "Project" },
+    { id: "HO", name: HO_WAREHOUSE_LABELS.HO },
+    { id: "Project", name: HO_WAREHOUSE_LABELS.Project },
 ] as const;
 
 export const buildHoItemFormSchema = (isEdit: boolean) =>
@@ -34,7 +44,7 @@ export const buildHoItemFormSchema = (isEdit: boolean) =>
                 ctx.addIssue({
                     code: "custom",
                     path: ["projectId"],
-                    message: "Project is required when Warehouse is Project",
+                    message: `Project is required when Warehouse is ${HO_WAREHOUSE_LABELS.Project}`,
                 });
             }
 
