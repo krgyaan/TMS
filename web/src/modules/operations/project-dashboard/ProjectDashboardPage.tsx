@@ -84,22 +84,31 @@ export default function ProjectDashboardPage() {
 
     if (wcBlocked || wcGateEvaluating) {
         return (
-            <div className="space-y-4">
-                <ProjectWorkspaceHeader
-                    projectId={projectId}
-                    showCreate={false}
-                />
-                {wcBlocked ? (
-                    <WCPolicyRequiredNotice
-                        projectId={projectId!}
-                        insuranceRequiredRemark={
-                            overview?.project?.insuranceRequiredRemark ?? ""
-                        }
-                    />
-                ) : (
-                    <WorkspaceSectionLoading rows={4} />
-                )}
-            </div>
+            <ProjectWorkspaceTabs
+                tab={tab}
+                section={section}
+                canReadRfq={canReadRfq}
+                onSelectTab={selectTab}
+                onSelectSection={selectSection}
+                header={<ProjectWorkspaceHeader projectId={projectId} showCreate={false} />}
+            >
+                <div className="space-y-4">
+                    {tab === "view-details" ? (
+                        <Suspense fallback={<WorkspaceSectionLoading rows={4} />}>
+                            <ProjectShowPage projectId={projectId ?? undefined} embedded />
+                        </Suspense>
+                    ) : wcBlocked ? (
+                        <WCPolicyRequiredNotice
+                            projectId={projectId!}
+                            insuranceRequiredRemark={
+                                overview?.project?.insuranceRequiredRemark ?? ""
+                            }
+                        />
+                    ) : (
+                        <WorkspaceSectionLoading rows={4} />
+                    )}
+                </div>
+            </ProjectWorkspaceTabs>
         );
     }
 

@@ -3,7 +3,7 @@ import { Form } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { TrendingUp } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
@@ -48,8 +48,10 @@ export function Page3Swot({
         return () => subscription.unsubscribe();
     }, [form, autoSave]);
 
+    const hasAppliedInitialData = useRef(false);
     useEffect(() => {
-        if (initialData) {
+        if (initialData && !hasAppliedInitialData.current) {
+            hasAppliedInitialData.current = true;
             form.reset({ ...defaultValues, ...initialData });
         }
     }, [initialData, form]);

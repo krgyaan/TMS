@@ -39,13 +39,17 @@ export class WoBasicDetailsService {
     }
 
     private parseUploadArray(value?: string | null): string[] | null {
-        if (!value) return null;
+        if (value == null || value === "") return null;
+        let parsed: unknown;
         try {
-            const parsed = JSON.parse(value);
-            return Array.isArray(parsed) ? parsed.filter(Boolean) : null;
+            parsed = JSON.parse(value);
         } catch {
-            return null;
+            throw new BadRequestException("Upload paths must be a valid JSON array of strings");
         }
+        if (!Array.isArray(parsed) || !parsed.every(entry => typeof entry === "string")) {
+            throw new BadRequestException("Upload paths must be an array of strings");
+        }
+        return parsed;
     }
 
     private mapCreateToDb(data: CreateWoBasicDetailDto) {

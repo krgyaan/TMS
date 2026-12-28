@@ -117,6 +117,20 @@
     {
       "idx": 179,
       "version": "7",
+      "when": 1798451000000,
+      "tag": "0178_delivery_challan_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1798452000000,
+      "tag": "0227_delivery_challan_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
       "when": 1798465904376,
       "tag": "0179_ho_packaging_list",
       "breakpoints": true

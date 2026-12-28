@@ -328,6 +328,58 @@ export interface SiUpdatedNotificationData {
   updatedBy: number;
 }
 
+export interface DcCreatedNotificationData {
+  deliveryChallanId?: number;
+  challanNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  projectName: string | null;
+  teamId?: number | null;
+  createdBy: number;
+}
+
+export interface DcTlDecisionNotificationData {
+  deliveryChallanId: number;
+  challanNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  projectName: string | null;
+  tlStatus: 1 | 2 | 3;
+  tlComment: string | null;
+  rejectionFields?: TlRejectFieldFeedback[];
+  editFields?: TlEditFieldFeedback[];
+  actedBy: number;
+  createdBy: number | null;
+  teamId: number | null;
+}
+
+export interface DcApprovalNotificationData {
+  deliveryChallanId?: number;
+  challanNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  approvedBy: number;
+}
+
+export interface DcRejectedNotificationData {
+  deliveryChallanId?: number;
+  challanNumber: string;
+  buyerName: string | null;
+  grandTotal: string | number;
+  remark: string | null;
+  rejectedBy: number;
+}
+
+export interface DcUpdatedNotificationData {
+  deliveryChallanId?: number;
+  challanNumber: string;
+  buyerName: string | null;
+  projectName?: string | null;
+  grandTotal?: string | number | null;
+  teamId?: number | null;
+  updatedBy: number;
+}
+
 export interface WoBasicDetailsCreatedData {
   woBasicDetailId: number;
   organizationName: string | null;
@@ -2207,6 +2259,210 @@ export class OperationNotificationSender {
       await this.sendToTargets(lines.join('\n'), { type: 'group', group: GROUPS.SI });
     } catch (err) {
       this.logger.warn(`Failed to send SI updated notification: ${err}`);
+    }
+  }
+
+  private async buildDirectDcAppUrl(deliveryChallanId?: number | null): Promise<string | null> {
+    if (!deliveryChallanId) return null;
+    const relativePath = `/operations/delivery-challans/${deliveryChallanId}`;
+    const baseUrl = (
+      process.env.PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const fallbackUrl = `${baseUrl}${relativePath}`;
+
+    if (typeof (this.publicLink as any)?.buildAppShortUrl === 'function') {
+      try {
+        const shortUrl = await this.publicLink.buildAppShortUrl(relativePath, 'dc-review');
+        if (shortUrl) return shortUrl;
+      } catch (err) {
+        this.logger.warn(`Failed to build short DC URL: ${err}`);
+      }
+    }
+    return fallbackUrl;
+  }
+
+  private async sendDcNotification(text: string, mentions?: string[]): Promise<void> {
+    const group = GROUPS.SI;
+    if (!group) {
+      this.logger.warn('Delivery challan notification group is not configured; skipping notification');
+      return;
+    }
+    await this.sendToTargets(text, { type: 'group', group }, mentions);
+  }
+
+  async notifyDcCreated(data: DcCreatedNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.createdBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const dcUrl = await this.buildDirectDcAppUrl(data.deliveryChallanId);
+      const lines: string[] = [
+        '*New Delivery Challan Raised — TL Approval Required*',
+        '',
+        `Delivery Challan No: ${data.challanNumber}`,
+        '',
+        `Project: ${data.projectName || 'N/A'}`,
+        `Customer: ${data.buyerName || 'N/A'}`,
+        '',
+        `Grand Total: ₹${data.grandTotal}`,
+        '',
+        `Raised By: ${userName}`,
+      ];
+      if (dcUrl) lines.push(`Review the delivery challan: ${dcUrl}`);
+      else lines.push('Kindly review and approve in TMS.');
+      await this.sendDcNotification(lines.join('\n'));
+    } catch (err) {
+      this.logger.warn(`Failed to send delivery challan created notification: ${err}`);
+    }
+  }
+
+  async notifyDcTlDecision(data: DcTlDecisionNotificationData): Promise<void> {
+    try {
+      const [actor] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.actedBy))
+        .limit(1);
+      const actorName = actor?.name ?? 'Team Leader';
+      const dcUrl = await this.buildDirectDcAppUrl(data.deliveryChallanId);
+
+      if (data.tlStatus === 1) {
+        const { tag, jid } = await this.resolveAccountsApproverMention();
+        const lines: string[] = [
+          `*Delivery Challan Approved by ${actorName}*`,
+          '',
+          `${tag} Accounts approval requested.`,
+          '',
+          `Delivery Challan No: ${data.challanNumber}`,
+          '',
+          `Amount: ₹${data.grandTotal}`,
+          `Customer: ${data.buyerName || 'N/A'}`,
+        ];
+        if (dcUrl) lines.push('', `View in TMS: ${dcUrl}`);
+        await this.sendDcNotification(lines.join('\n'), [jid]);
+      } else if (data.tlStatus === 3) {
+        const lines: string[] = [
+          `*Delivery Challan Edit Requested by Team Leader*`,
+          `Delivery Challan No: ${data.challanNumber}`,
+          `Project: ${data.projectName || 'N/A'}`,
+          `Customer: ${data.buyerName || 'N/A'}`,
+          `Grand Total: ₹${data.grandTotal}`,
+          `Requested By: ${actorName}`,
+        ];
+        if (data.editFields && data.editFields.length > 0) {
+          lines.push('Requested Changes:');
+          for (const ef of data.editFields) {
+            lines.push(`- ${ef.label || ef.field}: "${ef.oldValue || '—'}" → "${ef.newValue}"${ef.remark ? ` (${ef.remark})` : ''}`);
+          }
+        } else if (data.tlComment) {
+          lines.push(`Details: ${data.tlComment}`);
+        }
+        if (dcUrl) lines.push(`View in TMS: ${dcUrl}`);
+        await this.sendDcNotification(lines.join('\n'));
+      } else {
+        const lines: string[] = [
+          `*Delivery Challan Rejected by Team Leader*`,
+          '',
+          `Delivery Challan No: ${data.challanNumber}`,
+          '',
+          `Project: ${data.projectName || 'N/A'}`,
+          `Customer: ${data.buyerName || 'N/A'}`,
+          '',
+          `Grand Total: ₹${data.grandTotal}`,
+          `Rejected By: ${actorName}`,
+          `Reason: ${data.tlComment || 'N/A'}`,
+        ];
+        if (data.rejectionFields && data.rejectionFields.length > 0) {
+          lines.push('', 'Rejected Fields:');
+          for (const rf of data.rejectionFields) {
+            lines.push(`- ${rf.label || rf.field}: ${rf.remark}`);
+          }
+        }
+        if (dcUrl) lines.push('', `View in TMS: ${dcUrl}`);
+        await this.sendDcNotification(lines.join('\n'));
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to send delivery challan TL decision notification: ${err}`);
+    }
+  }
+
+  async notifyDcApproved(data: DcApprovalNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.approvedBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const dcUrl = await this.buildDirectDcAppUrl(data.deliveryChallanId);
+      const lines: string[] = [
+        `*Delivery Challan Approved by ${userName} (Accounts)*`,
+        '',
+        `Delivery Challan No: ${data.challanNumber}`,
+        '',
+        `Amount: ₹${data.grandTotal}`,
+        `Customer: ${data.buyerName || 'N/A'}`,
+      ];
+      if (dcUrl) lines.push('', `View in TMS: ${dcUrl}`);
+      await this.sendDcNotification(lines.join('\n'));
+    } catch (err) {
+      this.logger.warn(`Failed to send delivery challan approval notification: ${err}`);
+    }
+  }
+
+  async notifyDcRejected(data: DcRejectedNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.rejectedBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const dcUrl = await this.buildDirectDcAppUrl(data.deliveryChallanId);
+      const lines: string[] = [
+        `*Delivery Challan Rejected by ${userName}*`,
+        '',
+        `Delivery Challan No: ${data.challanNumber}`,
+        '',
+        `Amount: ₹${data.grandTotal}`,
+        `Customer: ${data.buyerName || 'N/A'}`,
+        '',
+        `Reason: ${data.remark || 'N/A'}`,
+      ];
+      if (dcUrl) lines.push('', `View in TMS: ${dcUrl}`);
+      await this.sendDcNotification(lines.join('\n'));
+    } catch (err) {
+      this.logger.warn(`Failed to send delivery challan rejected notification: ${err}`);
+    }
+  }
+
+  async notifyDcUpdated(data: DcUpdatedNotificationData): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, data.updatedBy))
+        .limit(1);
+      const userName = user?.name ?? 'Unknown';
+      const dcUrl = await this.buildDirectDcAppUrl(data.deliveryChallanId);
+      const lines: string[] = [
+        `*Delivery Challan Updated — TL Approval Required* @${userName}`,
+        '',
+        `Delivery Challan No: ${data.challanNumber}`,
+        '',
+        `Customer: ${data.buyerName || 'N/A'}`,
+      ];
+      if (data.projectName) lines.push(`Project: ${data.projectName}`);
+      if (data.grandTotal != null) lines.push('', `Grand Total: ₹${data.grandTotal}`);
+      if (dcUrl) lines.push('', `Review the delivery challan: ${dcUrl}`);
+      await this.sendDcNotification(lines.join('\n'));
+    } catch (err) {
+      this.logger.warn(`Failed to send delivery challan updated notification: ${err}`);
     }
   }
 

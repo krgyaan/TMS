@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const DELIVERY_CHALLAN_TABS = ["tlPending", "accountsPending", "draft", "e_invoiced", "rejected", "cancelled"] as const;
+export const DELIVERY_CHALLAN_TABS = ["tlPending", "accountsPending", "draft", "created", "rejected", "cancelled"] as const;
 
 export type DeliveryChallanTab = (typeof DELIVERY_CHALLAN_TABS)[number];
 
