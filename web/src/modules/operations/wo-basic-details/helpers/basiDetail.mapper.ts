@@ -29,6 +29,11 @@ export const buildDefaultValues = (): WoBasicDetailFormValues => ({
   projectCode: "",
   projectName: "",
   woDraft: [],
+  boqBreakup: [],
+  swotStrengths: "",
+  swotWeaknesses: "",
+  swotOpportunities: "",
+  swotThreats: "",
   teChecklistConfirmed: false,
   requestGemCharges: "false",
   gemChargesRequired: false,
@@ -89,6 +94,11 @@ export const mapResponseToForm = (data: WoBasicDetail): WoBasicDetailFormValues 
     projectCode: data.projectCode || "",
     projectName: data.projectName || "",
     woDraft: parseFileArray(data.woDraft),
+    boqBreakup: parseFileArray(data.boqBreakup),
+    swotStrengths: data.swotStrengths || "",
+    swotWeaknesses: data.swotWeaknesses || "",
+    swotOpportunities: data.swotOpportunities || "",
+    swotThreats: data.swotThreats || "",
     requestGemCharges:
       (data.gemChargesAmount != null && Number(data.gemChargesAmount) > 0) ||
       (data.budgetGemCharges != null && Number(data.budgetGemCharges) > 0)
@@ -152,6 +162,11 @@ export const mapFormToCreatePayload = (values: WoBasicDetailFormValues): CreateW
     payload.gemChargesAmount = 0;
   }
   if (values.woDraft && values.woDraft.length > 0) payload.woDraft = JSON.stringify(values.woDraft);
+  if (values.boqBreakup && values.boqBreakup.length > 0) payload.boqBreakup = JSON.stringify(values.boqBreakup);
+  if (values.swotStrengths?.trim()) payload.swotStrengths = values.swotStrengths.trim();
+  if (values.swotWeaknesses?.trim()) payload.swotWeaknesses = values.swotWeaknesses.trim();
+  if (values.swotOpportunities?.trim()) payload.swotOpportunities = values.swotOpportunities.trim();
+  if (values.swotThreats?.trim()) payload.swotThreats = values.swotThreats.trim();
 
   return payload;
 };
@@ -195,6 +210,11 @@ export const mapFormToUpdatePayload = (values: WoBasicDetailFormValues): UpdateW
     payload.gemChargesAmount = 0;
   }
   if (values.woDraft && values.woDraft.length > 0) payload.woDraft = JSON.stringify(values.woDraft);
+  payload.boqBreakup = JSON.stringify(values.boqBreakup ?? []);
+  payload.swotStrengths = values.swotStrengths?.trim() ?? "";
+  payload.swotWeaknesses = values.swotWeaknesses?.trim() ?? "";
+  payload.swotOpportunities = values.swotOpportunities?.trim() ?? "";
+  payload.swotThreats = values.swotThreats?.trim() ?? "";
 
   return payload;
 };

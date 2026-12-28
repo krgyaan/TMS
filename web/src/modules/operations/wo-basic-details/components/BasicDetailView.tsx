@@ -129,6 +129,7 @@ export function BasicDetailView({
 
     const grossMarginValue = data?.grossMargin ? parseFloat(String(data?.grossMargin)) : null;
     const woDraftFiles = parseFileArray(data?.woDraft);
+    const boqBreakupFiles = parseFileArray(data?.boqBreakup);
     const sapPoFiles = parseFileArray(data?.sapPoUpload);
     const orderNatureLabel =
         data.orderNature === "supply" ? "Supply" :
@@ -666,6 +667,44 @@ export function BasicDetailView({
                             </>
                         )}
 
+                        {/* SWOT Analysis */}
+                        <TableRow className="bg-muted/50">
+                            <TableCell colSpan={4} className="font-semibold text-sm">
+                                <div className="flex items-center gap-2">
+                                    <TrendingUp className="h-4 w-4" />
+                                    SWOT Analysis of the Tender
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">
+                                Strengths of VE
+                            </TableCell>
+                            <TableCell className="text-sm">
+                                <p className="whitespace-pre-wrap">{data.swotStrengths || '—'}</p>
+                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">
+                                Weaknesses of VE
+                            </TableCell>
+                            <TableCell className="text-sm">
+                                <p className="whitespace-pre-wrap">{data.swotWeaknesses || '—'}</p>
+                            </TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="text-sm font-medium text-muted-foreground">
+                                Opportunities for VE
+                            </TableCell>
+                            <TableCell className="text-sm">
+                                <p className="whitespace-pre-wrap">{data.swotOpportunities || '—'}</p>
+                            </TableCell>
+                            <TableCell className="text-sm font-medium text-muted-foreground">
+                                Threats/Risks in the Project
+                            </TableCell>
+                            <TableCell className="text-sm">
+                                <p className="whitespace-pre-wrap">{data.swotThreats || '—'}</p>
+                            </TableCell>
+                        </TableRow>
+
                         {/* Audit Information */}
                         <TableRow className="bg-muted/50">
                             <TableCell colSpan={4} className="font-semibold text-sm">
@@ -790,6 +829,64 @@ export function BasicDetailView({
                                                 .join(' • ')}
                                         </div>
                                     )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {/* BOQ Breakup Documents */}
+                {boqBreakupFiles.length > 0 && (
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-2 font-semibold text-sm">
+                            <FileText className="h-4 w-4" />
+                            BOQ Breakup (Budget Breakup)
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {boqBreakupFiles.map((filePath, idx) => (
+                                <div
+                                    key={idx}
+                                    className="flex flex-col border rounded-md p-4 bg-card shadow-sm gap-3"
+                                >
+                                    <div className="flex items-start gap-3 overflow-hidden">
+                                        <FileText className="h-8 w-8 text-muted-foreground shrink-0" />
+                                        <div className="flex flex-col overflow-hidden">
+                                            <span
+                                                className="font-medium text-sm truncate"
+                                                title={filePath.split('/').pop() || filePath}
+                                            >
+                                                {filePath.split('/').pop() || filePath}
+                                            </span>
+                                            <span className="text-xs text-muted-foreground truncate">
+                                                BOQ Breakup (Budget Breakup)
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="flex-1 h-9 text-sm gap-2"
+                                            onClick={() => window.open(resolveFileUrl(filePath, 'boq-breakup'), '_blank')}
+                                        >
+                                            <ExternalLink className="h-4 w-4" />
+                                            View
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="flex-1 h-9 text-sm gap-2"
+                                            onClick={() => {
+                                                const a = document.createElement('a');
+                                                a.href = resolveFileUrl(filePath, 'boq-breakup');
+                                                a.download = filePath.split('/').pop() || filePath;
+                                                a.click();
+                                            }}
+                                        >
+                                            <Download className="h-4 w-4" />
+                                            Download
+                                        </Button>
+                                    </div>
                                 </div>
                             ))}
                         </div>

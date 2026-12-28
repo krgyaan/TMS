@@ -54,7 +54,14 @@ export const woBasicDetails = pgTable("wo_basic_details", {
 
     // Document upload
     woDraft: varchar("wo_draft", { length: 255 }),
+    boqBreakup: jsonb("boq_breakup").$type<string[]>(),
     tmsDocuments: jsonb("tms_documents"),
+
+    // SWOT analysis
+    swotStrengths: text("swot_strengths"),
+    swotWeaknesses: text("swot_weaknesses"),
+    swotOpportunities: text("swot_opportunities"),
+    swotThreats: text("swot_threats"),
 
     // OE assignments
     oeFirst: bigint("oe_first", { mode: "number" }),
@@ -146,11 +153,7 @@ export const woDetails = pgTable("wo_details", {
     detailedPoApplicable: boolean("detailed_po_applicable").default(false),
     detailedPoFollowupId: bigint("detailed_po_followup_id", { mode: "number" }),
 
-    // PAGE 3: SWOT Analysis
-    swotStrengths: text("swot_strengths"),
-    swotWeaknesses: text("swot_weaknesses"),
-    swotOpportunities: text("swot_opportunities"),
-    swotThreats: text("swot_threats"),
+    // PAGE 3: SWOT completion metadata (content lives in wo_basic_details)
     swotCompletedAt: timestamp("swot_completed_at", { withTimezone: true }),
 
     // PAGE 4: Billing - BOQ in separate tables

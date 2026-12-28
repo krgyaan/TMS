@@ -72,6 +72,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     "emds-tenderfees": "EMD/Tender fees",
     "document-checklists": "Checklists",
     "sale-invoices": "Sale Invoices",
+    "delivery-challans": "Delivery Challans",
     "purchase-orders": "Purchase Orders",
     "vendor-work-orders": "Vendor Work Orders",
     "payment-requests": "Payment Requests",
