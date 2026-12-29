@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const invoiceItemFormSchema = z.object({
+    sourceLineId: z.number().optional(),
     description: z.string().min(1, "Description is required"),
     hsnSac: z.string().default(""),
     qty: z

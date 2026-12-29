@@ -49,7 +49,7 @@ export default function UploadPurchaseInvoice() {
         context: PurchaseInvoiceFormSubmitContext,
     ) => {
         try {
-            const dto = mapPurchaseInvoiceFormToCreateDTO(values, projectId, context.snapshot, {
+            const dto = mapPurchaseInvoiceFormToCreateDTO(values, projectId, {
                 itemsEdited: context.itemsEdited,
                 chargesEdited: context.chargesEdited,
             });
@@ -151,16 +151,17 @@ export default function UploadPurchaseInvoice() {
         invoiceNo: "",
         category: String(selectedDoc.category ?? ""),
         partyName: String(selectedDoc.sellerName ?? ""),
-        valuePreGst: 0,
-        gstAmount: 0,
+        valuePreGst: null,
+        gstAmount: null,
         invoiceDate: formatDateForInput(new Date()),
         invoiceFile: [],
         selectedPoId: linkedType === "po" ? String(linkedId) : "",
         selectedVwoId: linkedType === "vwo" ? String(linkedId) : "",
         items: products.map(p => ({
+            sourceLineId: p.id != null ? Number(p.id) : undefined,
             description: String(p.description ?? ""),
             hsnSac: p.hsnSac ? String(p.hsnSac) : "",
-            qty: Number(p.qty ?? 0),
+            qty: null,
             rate: Number(p.rate ?? 0),
             gstRate: Number(p.gstRate ?? 18),
             unit: String(p.unit ?? "NOS"),
