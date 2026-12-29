@@ -39,6 +39,8 @@ const fixedExpenseBaseSchema = z.object({
     categoryId: z.number().int().positive().optional().nullable(),
     type: z.string().trim().min(1).max(100).optional(),
     dueDate: dateString,
+    // Required for EMI category; must be on or after dueDate.
+    lastDate: dateString.optional().nullable(),
     paymentFrequency: z.enum(FIXED_EXPENSE_FREQUENCIES).default("monthly"),
     makerId: z.number().int().positive().optional().nullable(),
     deleteStatus: z.boolean().default(false),
@@ -163,6 +165,7 @@ export interface FixedExpenseResponse {
     categoryId: number | null;
     subCategory: string | null;
     dueDate: string;
+    lastDate: string | null;
     paymentFrequency: FixedExpenseFrequency;
     deleteStatus: boolean;
     makerId: number | null;

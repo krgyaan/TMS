@@ -571,6 +571,12 @@ const FixedExpenseListContent = () => {
                             <span className="text-muted-foreground">Due Date</span>
                             <span className="font-medium text-right">{formatDate(resubmitRow.dueDate)}</span>
                         </div>
+                        {resubmitRow.lastDate && (
+                            <div className="flex justify-between gap-4">
+                                <span className="text-muted-foreground">Last Date</span>
+                                <span className="font-medium text-right">{formatDate(resubmitRow.lastDate)}</span>
+                            </div>
+                        )}
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Frequency</span>
                             <span className="font-medium text-right">

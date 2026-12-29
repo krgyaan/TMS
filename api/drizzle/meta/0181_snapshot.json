@@ -716,6 +716,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "last_date": {
+          "name": "last_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "payment_frequency": {
           "name": "payment_frequency",
           "type": "varchar(20)",

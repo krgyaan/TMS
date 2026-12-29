@@ -24,6 +24,7 @@ export interface FixedExpenseResponse {
     categoryId: number | null;
     subCategory: string | null;
     dueDate: string;
+    lastDate: string | null;
     paymentFrequency: FixedExpenseFrequency;
     deleteStatus: boolean;
     makerId: number | null;
@@ -111,6 +112,7 @@ export interface CreateFixedExpenseDto {
     categoryId: number;
     type?: string;
     dueDate: string;
+    lastDate?: string | null;
     paymentFrequency: FixedExpenseFrequency;
     makerId?: number | null;
 }

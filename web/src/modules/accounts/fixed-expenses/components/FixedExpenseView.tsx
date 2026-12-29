@@ -108,6 +108,15 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                             </TableCell>
                         </TableRow>
 
+                        {(fixedExpense.lastDate || fixedExpense.type.trim().toLowerCase() === 'emi') && (
+                            <TableRow className="hover:bg-muted/30 transition-colors">
+                                <TableCell className={labelClass}>Last Date</TableCell>
+                                <TableCell className="text-sm" colSpan={3}>
+                                    {fixedExpense.lastDate ? formatDate(fixedExpense.lastDate) : '—'}
+                                </TableCell>
+                            </TableRow>
+                        )}
+
                         <TableRow className="hover:bg-muted/30 transition-colors">
                             <TableCell className={labelClass}>Maker Requests</TableCell>
                             <TableCell className="text-sm" colSpan={3}>

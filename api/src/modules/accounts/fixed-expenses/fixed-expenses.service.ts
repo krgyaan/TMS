@@ -78,6 +78,7 @@ const fixedExpenseSelection = {
     categoryId: fixedExpenses.categoryId,
     subCategory: fixedExpenses.subCategory,
     dueDate: fixedExpenses.dueDate,
+    lastDate: fixedExpenses.lastDate,
     paymentFrequency: fixedExpenses.paymentFrequency,
     deleteStatus: fixedExpenses.deleteStatus,
     makerId: fixedExpenses.makerId,
@@ -115,6 +116,7 @@ type FixedExpenseRow = {
     categoryId: number | null;
     subCategory: string | null;
     dueDate: string;
+    lastDate: string | null;
     paymentFrequency: string;
     deleteStatus: boolean;
     makerId: number | null;
@@ -155,6 +157,7 @@ export class FixedExpensesService {
             categoryId: row.categoryId ?? null,
             subCategory: row.subCategory ?? null,
             dueDate: row.dueDate ?? "",
+            lastDate: row.lastDate ?? null,
             paymentFrequency: row.paymentFrequency as FixedExpenseFrequency,
             deleteStatus: row.deleteStatus,
             makerId: row.makerId ?? null,
@@ -199,6 +202,25 @@ export class FixedExpensesService {
         if (!portalLink?.trim()) {
             throw new BadRequestException("Portal link is required for pay on portal");
         }
+    }
+
+    private isEmiType(type: string | null | undefined): boolean {
+        return (type ?? "").trim().toLowerCase() === "emi";
+    }
+
+    /**
+     * EMI expenses stop after their last date. Non-EMI expenses never carry a
+     * last date. Returns the normalized value to persist.
+     */
+    private normalizeLastDate(type: string, dueDate: string, lastDate: string | null | undefined): string | null {
+        if (!this.isEmiType(type)) return null;
+        if (!lastDate) {
+            throw new BadRequestException("Last date is required for EMI");
+        }
+        if (lastDate < dueDate) {
+            throw new BadRequestException("Last date cannot be before due date");
+        }
+        return lastDate;
     }
 
     /**
@@ -524,6 +546,7 @@ export class FixedExpensesService {
         }
 
         const { type, subCategory } = await this.resolveCategory(data.categoryId, data.type);
+        const lastDate = this.normalizeLastDate(type, data.dueDate, data.lastDate);
         const now = new Date();
 
         const snapshot = {
@@ -537,6 +560,7 @@ export class FixedExpensesService {
             portalLink: data.portalLink ?? null,
             categoryId: data.categoryId ?? null,
             dueDate: data.dueDate,
+            lastDate,
             paymentFrequency: data.paymentFrequency,
             deleteStatus: false,
             makerId: data.makerId ?? null,
@@ -604,6 +628,15 @@ export class FixedExpensesService {
             data.portalLink !== undefined ? data.portalLink : existing.portalLink
         );
 
+        const resolvedCategory = data.categoryId ? await this.resolveCategory(data.categoryId) : null;
+        const nextType = resolvedCategory?.type ?? data.type ?? existing.type;
+        const nextDueDate = data.dueDate ?? existing.dueDate;
+        const nextLastDate = this.normalizeLastDate(
+            nextType,
+            nextDueDate,
+            data.lastDate !== undefined ? data.lastDate : existing.lastDate
+        );
+
         const updateData: Partial<NewFixedExpense> = { updatedAt: new Date() };
 
         if (data.partyName !== undefined) updateData.partyName = data.partyName;
@@ -614,15 +647,15 @@ export class FixedExpensesService {
         if (data.accountNumber !== undefined) updateData.accountNumber = data.accountNumber;
         if (data.ifscCode !== undefined) updateData.ifscCode = data.ifscCode;
         if (data.portalLink !== undefined) updateData.portalLink = data.portalLink;
-        if (data.categoryId) {
-            const resolved = await this.resolveCategory(data.categoryId);
+        if (resolvedCategory) {
             updateData.categoryId = data.categoryId;
-            updateData.type = resolved.type;
-            updateData.subCategory = resolved.subCategory;
+            updateData.type = resolvedCategory.type;
+            updateData.subCategory = resolvedCategory.subCategory;
         } else if (data.type !== undefined) {
             updateData.type = data.type;
         }
         if (data.dueDate !== undefined) updateData.dueDate = data.dueDate;
+        updateData.lastDate = nextLastDate;
         if (data.paymentFrequency !== undefined) updateData.paymentFrequency = data.paymentFrequency;
         if (data.makerId !== undefined) updateData.makerId = data.makerId;
         if (data.deleteStatus !== undefined) updateData.deleteStatus = data.deleteStatus;
@@ -906,6 +939,7 @@ export class FixedExpensesService {
                 portalLink: fixedExpensesHistory.portalLink,
                 categoryId: fixedExpensesHistory.categoryId,
                 dueDate: fixedExpensesHistory.dueDate,
+                lastDate: fixedExpenses.lastDate,
                 paymentFrequency: fixedExpensesHistory.paymentFrequency,
             })
             .from(fixedExpensesHistory)
@@ -929,6 +963,13 @@ export class FixedExpensesService {
         for (const row of completedRows) {
             try {
                 const dueDate = this.nextDueDate(row.dueDate, row.paymentFrequency);
+
+                // EMI expenses stop after their last date: do not create a new
+                // cycle once the next due date would fall past it.
+                if (row.lastDate && dueDate > row.lastDate) {
+                    continue;
+                }
+
                 const now = new Date();
 
                 await this.db.transaction(async tx => {
