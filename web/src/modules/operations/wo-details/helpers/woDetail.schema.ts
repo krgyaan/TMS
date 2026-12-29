@@ -1,13 +1,22 @@
 import { z } from "zod";
 
+const optionalContactText = (max: number) =>
+  z.preprocess(
+    (value) => (value == null ? "" : typeof value === "string" ? value.trim() : value),
+    z.string().max(max)
+  ).optional();
+
 export const ContactSchema = z.object({
   id: z.number().optional(),
-  organization: z.string().max(100).optional(),
+  organization: optionalContactText(100),
   departments: z.enum(["EIC", "User", "C&P", "Finance"]).optional(),
-  name: z.string().max(255).optional(),
-  designation: z.string().max(50).optional(),
-  phone: z.string().max(20).optional(),
-  email: z.string().max(255).optional().or(z.literal("")),
+  name: optionalContactText(255),
+  designation: optionalContactText(50),
+  phone: optionalContactText(20),
+  email: z.preprocess(
+    (value) => (value == null ? "" : typeof value === "string" ? value.trim() : value),
+    z.union([z.literal(""), z.email("Enter a valid email address").max(255)])
+  ).optional(),
 });
 
 export const TenderChecklistSchema = z.object({
@@ -27,6 +36,28 @@ export const TenderChecklistSchema = z.object({
 export const Page1FormSchema = z.object({
   contacts: z.array(ContactSchema).optional().default([]),
   tenderDocumentsChecklist: TenderChecklistSchema.optional(),
+});
+
+export const Page1SubmitSchema = Page1FormSchema.superRefine((data, ctx) => {
+  const contacts = data.contacts ?? [];
+  if (contacts.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["contacts"],
+      message: "At least one contact is required",
+    });
+    return;
+  }
+
+  contacts.forEach((contact, index) => {
+    if (!contact.name?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["contacts", index, "name"],
+        message: "Name is required",
+      });
+    }
+  });
 });
 
 export const Page2FormSchema = z.object({
