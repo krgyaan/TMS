@@ -1,4 +1,4 @@
-import { pgTable, bigserial, bigint, boolean, varchar, numeric, date, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, boolean, varchar, numeric, date, timestamp, text, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { users } from "@db/schemas/auth";
 import { paymentCategory } from "@db/schemas/master/payment-category.schema";
@@ -17,13 +17,16 @@ export const fixedExpenses = pgTable(
         amountType: varchar("amount_type", { length: 20 }).notNull().default("fixed"),
         amount: numeric("amount", { precision: 15, scale: 2 }).notNull(),
 
-        // Payment: auto_debit | bank_transfer
+        // Payment: auto_debit | bank_transfer | pay_on_portal
         paymentMode: varchar("payment_mode", { length: 30 }).notNull().default("auto_debit"),
 
         // Bank account details (required when paymentMode = bank_transfer)
         accountName: varchar("account_name", { length: 255 }),
         accountNumber: varchar("account_number", { length: 100 }),
         ifscCode: varchar("ifsc_code", { length: 50 }),
+
+        // Portal payment link (required when paymentMode = pay_on_portal)
+        portalLink: text("portal_link"),
 
         // Classification & schedule
         type: varchar("type", { length: 100 }).notNull(),

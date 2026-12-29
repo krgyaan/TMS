@@ -33,6 +33,7 @@ export const buildFixedExpenseDefaultValues = (): FixedExpenseFormValues => ({
     accountName: '',
     accountNumber: '',
     ifscCode: '',
+    portalLink: '',
     categoryId: '',
     subCategoryId: '',
     dueDate: '',
@@ -50,6 +51,7 @@ export const mapFixedExpenseResponseToForm = (
     accountName: response.accountName ?? '',
     accountNumber: response.accountNumber ?? '',
     ifscCode: response.ifscCode ?? '',
+    portalLink: response.portalLink ?? '',
     categoryId: response.categoryId ? String(response.categoryId) : '',
     subCategoryId: '',
     dueDate: formatDateString(response.dueDate),
@@ -66,6 +68,7 @@ export const mapFixedExpenseFormToCreateDto = (
     accountName: emptyToNull(values.accountName),
     accountNumber: emptyToNull(values.accountNumber),
     ifscCode: emptyToNull(values.ifscCode),
+    portalLink: emptyToNull(values.portalLink),
     // The subtype row carries the same category, so either id resolves both
     // `type` and `sub_category` on the server.
     categoryId: Number(values.subCategoryId || values.categoryId),
