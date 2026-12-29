@@ -136,12 +136,6 @@ export function ProjectWorkspaceHeader({
                         resolvedProjectId,
                     ),
                 },
-                {
-                    label: "Upload Purchase Invoice",
-                    path: paths.operations.raiseProjectPurchaseInvoiceForm(
-                        resolvedProjectId,
-                    ),
-                }
             ],
         },
         {
