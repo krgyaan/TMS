@@ -15,6 +15,7 @@ import { projects } from "@/db/schemas/master/projects.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
+import { purchaseInvoiceItems } from "@/db/schemas/operations/purchase-invoice-items.schema";
 import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { paymentRequests } from "@/db/schemas/operations";
@@ -433,15 +434,36 @@ export class VendorWorkOrderService {
             extraChargesGst: extraChargesTotals.totalGst,
         };
 
+        const receivedByItem = new Map<number, number>();
+        if (items.length > 0) {
+            const receivedRows = await this.db
+                .select({
+                    sourceId: purchaseInvoiceItems.vendorWorkOrderItemId,
+                    receivedQty: sql<string>`COALESCE(SUM(${purchaseInvoiceItems.qtyReceived}::numeric), 0)`,
+                })
+                .from(purchaseInvoiceItems)
+                .where(inArray(purchaseInvoiceItems.vendorWorkOrderItemId, items.map(item => item.id)))
+                .groupBy(purchaseInvoiceItems.vendorWorkOrderItemId);
+            for (const row of receivedRows) {
+                if (row.sourceId != null) receivedByItem.set(Number(row.sourceId), Number(row.receivedQty ?? 0));
+            }
+        }
+
         const enrichedProducts = items.map(product => {
             const itemTotal = Number(product.rate) * Number(product.qty);
             const itemTotalGst = (itemTotal * Number(product.gstRate)) / 100;
             const itemTotalWithGst = itemTotal + itemTotalGst;
+            const orderedQty = Number(product.qty);
+            const receivedQty = receivedByItem.get(Number(product.id)) ?? 0;
+            const remainingQty = Math.max(0, orderedQty - receivedQty);
             return {
                 ...product,
                 itemTotal,
                 itemTotalGst,
                 itemTotalWithGst,
+                orderedQty,
+                receivedQty,
+                remainingQty,
             };
         });
 
