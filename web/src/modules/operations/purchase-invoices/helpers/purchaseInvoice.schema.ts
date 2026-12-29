@@ -29,8 +29,8 @@ export const extraChargeFormSchema = z.object({
 
 export const purchaseInvoiceFormSchema = z.object({
     invoiceNo: z.string().min(1, "Invoice number is required"),
-    category: z.string().min(1, "Category is required"),
-    partyName: z.string().min(1, "Party name is required"),
+    category: z.string().default(""),
+    partyName: z.string().default(""),
     valuePreGst: z
         .number()
         .nullable()

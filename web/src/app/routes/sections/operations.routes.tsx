@@ -60,8 +60,8 @@ const Operations_EditVendorWoPage = lazy(() => import("@/modules/operations/vend
 const Operations_VendorWorkOrderTabs = lazy(() => import("@/modules/operations/vendor-work-orders/VendorWorkOrderTabsPage"));
 const Operations_VendorWoPdfVersions = lazy(() => import("@/modules/operations/vendor-work-orders/VendorWoPdfVersionsPage"));
 
-const Operations_CreatePurchaseInvoice = lazy(() => import("@/modules/operations/purchase-invoices/CreatePurchaseInvoicePage"));
-const Operations_EditPurchaseInvoice = lazy(() => import("@/modules/operations/purchase-invoices/EditPurchaseInvoicePage"));
+const Operations_UploadPurchaseInvoice = lazy(() => import("@/modules/operations/purchase-invoices/UploadPurchaseInvoice"));
+const Operations_EditPurchaseInvoice = lazy(() => import("@/modules/operations/purchase-invoices/EditPurchaseInvoice"));
 const Operations_CreatePaymentRequest = lazy(() => import("@/modules/operations/payment-requests/CreatePaymentRequestPage"));
 const Operations_EditPaymentRequest = lazy(() => import("@/modules/operations/payment-requests/EditPaymentRequestPage"));
 const Operations_PaymentRequestTabs = lazy(() => import("@/modules/operations/payment-requests/PaymentRequestTabsPage"));
@@ -138,7 +138,7 @@ export default function OperationsRoutes() {
             <Route path="delivery-challans/:dcId/edit" element={<RouteWrapper><Operations_EditDeliveryChallan /></RouteWrapper>} />
             <Route path="delivery-challans/:dcId/approval" element={<RouteWrapper><Operations_DeliveryChallanApproval /></RouteWrapper>} />
             <Route path="delivery-challans/:dcId/pdf-versions" element={<RouteWrapper><Operations_DeliveryChallanPdfVersions /></RouteWrapper>} />
-            <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_CreatePurchaseInvoice /></RouteWrapper>} />
+            <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_UploadPurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit" element={<RouteWrapper><Operations_EditPurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-payment-request/create" element={<RouteWrapper><Operations_CreatePaymentRequest /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-payment-request/:prId/edit" element={<RouteWrapper><Operations_EditPaymentRequest /></RouteWrapper>} />
