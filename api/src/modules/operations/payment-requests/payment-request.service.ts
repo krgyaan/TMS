@@ -448,12 +448,13 @@ export class PaymentRequestService {
         }
 
         const validTransitions: Record<string, string[]> = {
+            // pending / maker_done / rejected can move back and forth; a paid
+            // request is final and cannot be reverted.
             pending: ["maker_done", "rejected"],
             po_approval_pending: ["pending", "rejected"],
-            maker_done: ["payment_done", "rejected"],
+            maker_done: ["pending", "payment_done", "rejected"],
             payment_done: ["payment_done"],
-            // A rejected request can be reopened so it can re-enter the workflow.
-            rejected: ["pending"],
+            rejected: ["pending", "maker_done"],
         };
 
         if (!validTransitions[existing.status]?.includes(body.status)) {
@@ -509,7 +510,7 @@ export class PaymentRequestService {
               ? (parsedAmount as number).toFixed(2)
               : undefined;
 
-        return await this.db.transaction(async tx => {
+        const persisted = await this.db.transaction(async tx => {
             const tdsCapSet: { actualTdsDeducted?: string } = {};
             let tdsReturn: DocumentTdsReturn | null = null;
 
@@ -722,89 +723,96 @@ export class PaymentRequestService {
 
             this.logger.info(`Payment Request #${id} status updated to "${body.status}"`);
 
-            if (body.status === "payment_done") {
-                this.notifications
-                    .notifyPaymentDone({
-                        requestNo: existing.requestNo ?? undefined,
-                        amount: updated.amount ?? 0,
-                        partyName: updated.partyName ?? null,
-                        portalLink: updated.portalLink ?? null,
-                        utrNumber: updated.utrNumber ?? null,
-                        requestedBy: existing.requestedBy ?? 0,
-                        category: existing.paymentAgainst ?? "",
-                    })
-                    .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
-
-                if (existing.projectId) {
-                    const tdsPct = existing.tdsPercentage ? Number(existing.tdsPercentage).toString() : undefined;
-                    const tdsAmt = existing.tdsPercentage ? (Number(existing.amount) * Number(existing.tdsPercentage)) / 100 : 0;
-                    await this.cashFlowService
-                        .createInTransaction(tx, {
-                            projectId: existing.projectId,
-                            eventType: "payment_paid",
-                            amount: Number(updated.amount).toString(),
-                            direction: "outflow",
-                            referenceType: "payment_request",
-                            referenceId: existing.id,
-                            referenceNo: existing.requestNo ?? `PR #${existing.id}`,
-                            tdsPercentage: tdsPct,
-                            tdsAmount: tdsAmt.toString(),
-                            remark: `Payment done. UTR: ${updated.utrNumber ?? "N/A"}`,
-                            createdBy: existing.requestedBy ?? 0,
-                        })
-                        .catch(err => this.logger.warn(`Cash flow creation failed for payment_paid PR #${existing.id}: ${err}`));
-                }
-            }
-
-            if (body.status === "rejected") {
-                this.notifications
-                    .notifyRejection({
-                        requestNo: existing.requestNo ?? undefined,
-                        amount: updated.amount ?? 0,
-                        partyName: updated.partyName ?? null,
-                        portalLink: updated.portalLink ?? null,
-                        rejectionReason: body.rejectionReason ?? null,
-                        requestedBy: existing.requestedBy ?? 0,
-                        category: existing.paymentAgainst ?? "",
-                    })
-                    .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
-            }
-
-            if (body.status === "maker_done") {
-                this.notifications
-                    .notifyMakerDone({
-                        requestNo: existing.requestNo ?? undefined,
-                        amount: updated.amount ?? 0,
-                        partyName: updated.partyName ?? null,
-                        portalLink: updated.portalLink ?? null,
-                        requestedBy: existing.requestedBy ?? 0,
-                        category: existing.paymentAgainst ?? "",
-                    })
-                    .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
-
-                if (existing.projectId) {
-                    const tdsPct = existing.tdsPercentage ? Number(existing.tdsPercentage).toString() : undefined;
-                    const tdsAmt = existing.tdsPercentage ? (Number(existing.amount) * Number(existing.tdsPercentage)) / 100 : 0;
-                    await this.cashFlowService
-                        .createInTransaction(tx, {
-                            projectId: existing.projectId,
-                            eventType: "payment_approved",
-                            amount: Number(updated.amount).toString(),
-                            direction: "outflow",
-                            referenceType: "payment_request",
-                            referenceId: existing.id,
-                            referenceNo: existing.requestNo ?? `PR #${existing.id}`,
-                            tdsPercentage: tdsPct,
-                            tdsAmount: tdsAmt.toString(),
-                            remark: `Payment approved by maker for ${existing.paymentAgainst}`,
-                            createdBy: existing.requestedBy ?? 0,
-                        })
-                        .catch(err => this.logger.warn(`Cash flow creation failed for payment_approved PR #${existing.id}: ${err}`));
-                }
-            }
-
             return withLegacyPaymentRequestLinks(updated);
         });
+
+        // Side effects run only after the transaction has committed. A failed
+        // cash-flow insert must not be able to poison the still-open transaction
+        // (Postgres aborts the whole transaction on any failed statement, even
+        // when the JS error is caught), and notifications must not fire for a
+        // rolled-back status change.
+        if (body.status === "payment_done") {
+            this.notifications
+                .notifyPaymentDone({
+                    requestNo: existing.requestNo ?? undefined,
+                    amount: persisted.amount ?? 0,
+                    partyName: persisted.partyName ?? null,
+                    portalLink: persisted.portalLink ?? null,
+                    utrNumber: persisted.utrNumber ?? null,
+                    requestedBy: existing.requestedBy ?? 0,
+                    category: existing.paymentAgainst ?? "",
+                })
+                .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
+
+            if (existing.projectId) {
+                const tdsPct = existing.tdsPercentage ? Number(existing.tdsPercentage).toString() : undefined;
+                const tdsAmt = existing.tdsPercentage ? (Number(existing.amount) * Number(existing.tdsPercentage)) / 100 : 0;
+                await this.cashFlowService
+                    .create({
+                        projectId: existing.projectId,
+                        eventType: "payment_paid",
+                        amount: Number(persisted.amount).toString(),
+                        direction: "outflow",
+                        referenceType: "payment_request",
+                        referenceId: existing.id,
+                        referenceNo: existing.requestNo ?? `PR #${existing.id}`,
+                        tdsPercentage: tdsPct,
+                        tdsAmount: tdsAmt.toString(),
+                        remark: `Payment done. UTR: ${persisted.utrNumber ?? "N/A"}`,
+                        createdBy: existing.requestedBy ?? 0,
+                    })
+                    .catch(err => this.logger.warn(`Cash flow creation failed for payment_paid PR #${existing.id}: ${err}`));
+            }
+        }
+
+        if (body.status === "rejected") {
+            this.notifications
+                .notifyRejection({
+                    requestNo: existing.requestNo ?? undefined,
+                    amount: persisted.amount ?? 0,
+                    partyName: persisted.partyName ?? null,
+                    portalLink: persisted.portalLink ?? null,
+                    rejectionReason: body.rejectionReason ?? null,
+                    requestedBy: existing.requestedBy ?? 0,
+                    category: existing.paymentAgainst ?? "",
+                })
+                .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
+        }
+
+        if (body.status === "maker_done") {
+            this.notifications
+                .notifyMakerDone({
+                    requestNo: existing.requestNo ?? undefined,
+                    amount: persisted.amount ?? 0,
+                    partyName: persisted.partyName ?? null,
+                    portalLink: persisted.portalLink ?? null,
+                    requestedBy: existing.requestedBy ?? 0,
+                    category: existing.paymentAgainst ?? "",
+                })
+                .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
+
+            if (existing.projectId) {
+                const tdsPct = existing.tdsPercentage ? Number(existing.tdsPercentage).toString() : undefined;
+                const tdsAmt = existing.tdsPercentage ? (Number(existing.amount) * Number(existing.tdsPercentage)) / 100 : 0;
+                await this.cashFlowService
+                    .create({
+                        projectId: existing.projectId,
+                        eventType: "payment_approved",
+                        amount: Number(persisted.amount).toString(),
+                        direction: "outflow",
+                        referenceType: "payment_request",
+                        referenceId: existing.id,
+                        referenceNo: existing.requestNo ?? `PR #${existing.id}`,
+                        tdsPercentage: tdsPct,
+                        tdsAmount: tdsAmt.toString(),
+                        remark: `Payment approved by maker for ${existing.paymentAgainst}`,
+                        createdBy: existing.requestedBy ?? 0,
+                    })
+                    .catch(err => this.logger.warn(`Cash flow creation failed for payment_approved PR #${existing.id}: ${err}`));
+            }
+        }
+
+        return persisted;
     }
 
     /**
@@ -862,9 +870,8 @@ export class PaymentRequestService {
      * forward jump that bypasses Maker Done / Payment Done.
      */
     private readonly revertTargets: Record<string, string[]> = {
-        payment_done: ["maker_done", "pending"],
-        maker_done: ["pending"],
-        rejected: ["pending"],
+        maker_done: ["pending", "rejected"],
+        rejected: ["pending", "maker_done"],
     };
 
     async revertStatus(id: number, body: { status: string; remark: string }, updatedBy?: number) {
@@ -877,7 +884,7 @@ export class PaymentRequestService {
 
         const allowedTargets = this.revertTargets[existing.status];
         if (!allowedTargets) {
-            throw new BadRequestException(`Cannot revert from "${existing.status}". Only rejected, payment_done, or maker_done can be reverted.`);
+            throw new BadRequestException(`Cannot revert from "${existing.status}". Only rejected or maker_done can be reverted.`);
         }
         if (!allowedTargets.includes(body.status)) {
             throw new BadRequestException(`Cannot revert from "${existing.status}" to "${body.status}". Allowed: ${allowedTargets.join(", ")}.`);
