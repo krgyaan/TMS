@@ -209,12 +209,6 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                 {formatDateTime(fixedExpense.createdAt)}
                             </TableCell>
                         </TableRow>
-                        <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className={labelClass}>Last Updated</TableCell>
-                            <TableCell className="text-sm" colSpan={3}>
-                                {formatDateTime(fixedExpense.updatedAt)}
-                            </TableCell>
-                        </TableRow>
                     </TableBody>
                 </Table>
             </CardContent>
