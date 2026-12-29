@@ -9,7 +9,7 @@ export const FIXED_EXPENSE_FREQUENCIES = [
     'annual',
 ] as const;
 
-export const FIXED_EXPENSE_PAYMENT_MODES = ['auto_debit', 'bank_transfer'] as const;
+export const FIXED_EXPENSE_PAYMENT_MODES = ['auto_debit', 'bank_transfer', 'pay_on_portal'] as const;
 
 export const FIXED_EXPENSE_AMOUNT_TYPES = ['fixed', 'variable'] as const;
 
@@ -24,6 +24,7 @@ const fixedExpenseFormBaseSchema = z.object({
     accountName: z.string().max(255).optional(),
     accountNumber: z.string().max(100).optional(),
     ifscCode: z.string().max(50).optional(),
+    portalLink: z.string().max(2048).default(''),
     categoryId: z.string().min(1, 'Type is required'),
     subCategoryId: z.string().optional(),
     dueDate: z.string().min(1, 'Due date is required'),
@@ -59,6 +60,14 @@ function refineFixedExpenseForm(
                 message: 'Invalid amount format (up to 2 decimals)',
             });
         }
+    }
+
+    if (data.paymentMode === 'pay_on_portal' && !data.portalLink.trim()) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['portalLink'],
+            message: 'Portal link is required for Pay on Portal',
+        });
     }
 
     if (data.paymentMode !== 'bank_transfer') return;

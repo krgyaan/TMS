@@ -4,7 +4,7 @@ import type { FixedExpenseFormValues } from './fixedExpense.schema';
 
 export type FixedExpenseFrequency = 'monthly' | 'quarterly' | 'half_yearly' | 'annual';
 
-export type FixedExpensePaymentMode = 'auto_debit' | 'bank_transfer';
+export type FixedExpensePaymentMode = 'auto_debit' | 'bank_transfer' | 'pay_on_portal';
 
 export type FixedExpenseAmountType = 'fixed' | 'variable';
 
@@ -19,6 +19,7 @@ export interface FixedExpenseResponse {
     accountName: string | null;
     accountNumber: string | null;
     ifscCode: string | null;
+    portalLink: string | null;
     type: string;
     categoryId: number | null;
     subCategory: string | null;
@@ -62,6 +63,7 @@ export interface FixedExpenseHistoryRow {
     amount: string;
     amountType: FixedExpenseAmountType;
     paymentFrequency: FixedExpenseFrequency;
+    portalLink: string | null;
     status: string;
     makerId: number | null;
     makerRequestNo: string | null;
@@ -105,6 +107,7 @@ export interface CreateFixedExpenseDto {
     accountName?: string | null;
     accountNumber?: string | null;
     ifscCode?: string | null;
+    portalLink?: string | null;
     categoryId: number;
     type?: string;
     dueDate: string;
@@ -130,6 +133,7 @@ export const FIXED_EXPENSE_FREQUENCY_OPTIONS: FixedExpenseSelectOption[] = [
 export const FIXED_EXPENSE_PAYMENT_MODE_OPTIONS: FixedExpenseSelectOption[] = [
     { value: 'auto_debit', label: 'Auto Debit' },
     { value: 'bank_transfer', label: 'Bank Transfer' },
+    { value: 'pay_on_portal', label: 'Pay on Portal' },
 ];
 
 export const FIXED_EXPENSE_AMOUNT_TYPE_OPTIONS: FixedExpenseSelectOption[] = [
@@ -166,6 +170,7 @@ export const FIXED_EXPENSE_FREQUENCY_LABELS: Record<FixedExpenseFrequency, strin
 export const FIXED_EXPENSE_PAYMENT_MODE_LABELS: Record<FixedExpensePaymentMode, string> = {
     auto_debit: 'Auto Debit',
     bank_transfer: 'Bank Transfer',
+    pay_on_portal: 'Pay on Portal',
 };
 
 export const FIXED_EXPENSE_AMOUNT_TYPE_LABELS: Record<FixedExpenseAmountType, string> = {

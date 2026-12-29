@@ -1,4 +1,4 @@
-import { pgTable, bigserial, bigint, varchar, numeric, date, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, varchar, numeric, date, timestamp, text, index } from "drizzle-orm/pg-core";
 import { users } from "@db/schemas/auth";
 import { fixedExpenses } from "./fixed-expense.schema";
 
@@ -35,6 +35,7 @@ export const fixedExpensesHistory = pgTable(
         accountName: varchar("account_name", { length: 255 }),
         accountNumber: varchar("account_number", { length: 100 }),
         ifscCode: varchar("ifsc_code", { length: 50 }),
+        portalLink: text("portal_link"),
         categoryId: bigint("category_id", { mode: "number" }),
         dueDate: date("due_date").notNull(),
         paymentFrequency: varchar("payment_frequency", { length: 20 }).notNull().default("monthly"),

@@ -464,6 +464,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "portal_link": {
+          "name": "portal_link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "category_id": {
           "name": "category_id",
           "type": "bigint",
@@ -677,6 +683,12 @@
         "ifsc_code": {
           "name": "ifsc_code",
           "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portal_link": {
+          "name": "portal_link",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
