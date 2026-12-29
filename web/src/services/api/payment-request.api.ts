@@ -77,7 +77,22 @@ class PaymentRequestApiService extends BaseApiService {
         return this.put<any>(`/beneficiaries/${id}`, data);
     }
 
-    async updateStatus(id: number, data: { status: string; utrNumber?: string; rejectionReason?: string; amount?: number | string }) {
+    async updateStatus(
+        id: number,
+        data: {
+            status: string;
+            utrNumber?: string;
+            rejectionReason?: string;
+            amount?: number | string;
+            basicAmount?: number | string;
+            gstPercentage?: number | string;
+            gstAmount?: number | string;
+            tdsPercentage?: number | string;
+            tdsAmount?: number | string;
+            totalAmount?: number | string;
+            uploadInvoice?: string[];
+        },
+    ) {
         return this.patch<any>(`/${id}/status`, data);
     }
 

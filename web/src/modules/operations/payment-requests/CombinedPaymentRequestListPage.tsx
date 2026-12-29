@@ -50,6 +50,39 @@ const PAYMENT_REQUEST_TABS: { key: PaymentRequestTab; label: string }[] = [
     { key: "rejected", label: "Rejected" },
 ];
 
+// Fixed-expense categories whose Maker Done requires the invoice breakdown.
+const BREAKDOWN_FIXED_EXPENSE_TYPES = ["communication", "loan", "professional", "rent"];
+
+const needsMakerDoneBreakdown = (row: PaymentRequestRow | null): boolean =>
+    !!row?.fixedExpenseType && BREAKDOWN_FIXED_EXPENSE_TYPES.includes(row.fixedExpenseType.trim().toLowerCase());
+
+interface MakerDoneBreakdownForm {
+    basic: string;
+    gstPct: string;
+    gstAmt: string;
+    tdsPct: string;
+    tdsAmt: string;
+    total: string;
+}
+
+const EMPTY_BREAKDOWN_FORM: MakerDoneBreakdownForm = {
+    basic: "",
+    gstPct: "",
+    gstAmt: "",
+    tdsPct: "",
+    tdsAmt: "",
+    total: "",
+};
+
+const parseAmountInput = (value: string): number | null => {
+    const trimmed = value.trim();
+    if (trimmed === "") return null;
+    const num = Number(trimmed);
+    return Number.isFinite(num) ? num : null;
+};
+
+const formatAmountInput = (value: number): string => (Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2);
+
 const SORTABLE_FIELDS: PaymentRequestListSortField[] = [
     "requestNo",
     "projectName",
@@ -61,11 +94,10 @@ const SORTABLE_FIELDS: PaymentRequestListSortField[] = [
     "createdAt",
 ];
 
-/** A revert may only go back to a status the request has already passed through. */
+/** Most statuses can move back and forth; payment_done is final and cannot be reverted. */
 const REVERT_TARGETS: Record<string, string[]> = {
-    payment_done: ["maker_done", "pending"],
-    maker_done: ["pending"],
-    rejected: ["pending"],
+    maker_done: ["pending", "rejected"],
+    rejected: ["pending", "maker_done"],
 };
 
 const CombinedPaymentRequestListPage: React.FC = () => {
@@ -133,6 +165,9 @@ const CombinedPaymentRequestListPage: React.FC = () => {
 
     const [makerDoneRow, setMakerDoneRow] = useState<PaymentRequestRow | null>(null);
     const [makerDoneAmount, setMakerDoneAmount] = useState("");
+    const [makerDoneBreakdown, setMakerDoneBreakdown] = useState<MakerDoneBreakdownForm>(EMPTY_BREAKDOWN_FORM);
+    const [makerDoneInvoiceFiles, setMakerDoneInvoiceFiles] = useState<string[]>([]);
+    const [makerDoneError, setMakerDoneError] = useState("");
     const [paymentDoneRow, setPaymentDoneRow] = useState<PaymentRequestRow | null>(null);
     const [paymentDetailsId, setPaymentDetailsId] = useState<number | null>(null);
     const [paymentDetailsFallback, setPaymentDetailsFallback] = useState<PaymentRequestRow | null>(null);
@@ -166,8 +201,26 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         [revertRow],
     );
 
+    const resetMakerDone = useCallback(() => {
+        setMakerDoneRow(null);
+        setMakerDoneAmount("");
+        setMakerDoneBreakdown(EMPTY_BREAKDOWN_FORM);
+        setMakerDoneInvoiceFiles([]);
+        setMakerDoneError("");
+    }, []);
+
     const handleView = useCallback((row: PaymentRequestRow) => setViewingId(row.id), []);
-    const handleMakerDone = useCallback((row: PaymentRequestRow) => { setMakerDoneRow(row); setMakerDoneAmount(""); }, []);
+    const handleMakerDone = useCallback((row: PaymentRequestRow) => {
+        setMakerDoneRow(row);
+        setMakerDoneAmount("");
+        setMakerDoneBreakdown(
+            needsMakerDoneBreakdown(row) && row.fixedExpenseAmountType === "fixed"
+                ? { ...EMPTY_BREAKDOWN_FORM, total: formatAmountInput(Number(row.amount ?? 0)) }
+                : EMPTY_BREAKDOWN_FORM
+        );
+        setMakerDoneInvoiceFiles([]);
+        setMakerDoneError("");
+    }, []);
     const handlePaymentDone = useCallback((row: PaymentRequestRow) => { setPaymentDoneRow(row); setUtrNumber(""); }, []);
     const handleReject = useCallback((row: PaymentRequestRow) => { setRejectRow(row); setRejectionReason(""); }, []);
 
@@ -205,8 +258,99 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         }
     }, [uploadInvoiceRow, uploadInvoiceFiles, uploadInvoiceMutation]);
 
+    const makerDoneNeedsBreakdown = needsMakerDoneBreakdown(makerDoneRow);
+    const makerDoneFixedAmount = makerDoneNeedsBreakdown && makerDoneRow?.fixedExpenseAmountType === "fixed";
+
+    const updateMakerDoneBreakdown = useCallback(
+        (field: keyof MakerDoneBreakdownForm, value: string) => {
+            setMakerDoneBreakdown((prev) => {
+                const next = { ...prev, [field]: value };
+                if (field === "total") return next;
+
+                const basic = parseAmountInput(next.basic);
+                const basicNum = basic ?? 0;
+                if (field === "basic" || field === "gstPct") {
+                    const gstPct = parseAmountInput(next.gstPct);
+                    if (gstPct != null) next.gstAmt = formatAmountInput((basicNum * gstPct) / 100);
+                }
+                if (field === "basic" || field === "tdsPct") {
+                    const tdsPct = parseAmountInput(next.tdsPct);
+                    if (tdsPct != null) next.tdsAmt = formatAmountInput((basicNum * tdsPct) / 100);
+                }
+                if (basic != null && !makerDoneFixedAmount) {
+                    const gstAmt = parseAmountInput(next.gstAmt) ?? 0;
+                    const tdsAmt = parseAmountInput(next.tdsAmt) ?? 0;
+                    next.total = formatAmountInput(basic + gstAmt - tdsAmt);
+                }
+                return next;
+            });
+        },
+        [makerDoneFixedAmount],
+    );
+
+    const makerDoneBreakdownTotalsReady = (["basic", "gstAmt", "tdsAmt"] as const).every(
+        (key) => parseAmountInput(makerDoneBreakdown[key]) != null
+    );
+    const makerDoneBreakdownTotal =
+        (parseAmountInput(makerDoneBreakdown.basic) ?? 0) +
+        (parseAmountInput(makerDoneBreakdown.gstAmt) ?? 0) -
+        (parseAmountInput(makerDoneBreakdown.tdsAmt) ?? 0);
+    const makerDoneFixedTotalMismatch =
+        makerDoneFixedAmount &&
+        makerDoneBreakdownTotalsReady &&
+        Math.round(makerDoneBreakdownTotal * 100) !== Math.round(makerDoneFixedAmount ? Number(makerDoneRow?.amount ?? 0) * 100 : 0);
+
+    const makerDoneBreakdownValid =
+        !makerDoneNeedsBreakdown ||
+        (makerDoneInvoiceFiles.length > 0 &&
+            (["basic", "gstPct", "gstAmt", "tdsPct", "tdsAmt", "total"] as const).every((key) => {
+                const num = parseAmountInput(makerDoneBreakdown[key]);
+                return num != null && num >= 0;
+            }) &&
+            !makerDoneFixedTotalMismatch);
+
     const confirmMakerDone = useCallback(async () => {
         if (!makerDoneRow) return;
+        const isBreakdown = needsMakerDoneBreakdown(makerDoneRow);
+
+        if (isBreakdown) {
+            if (makerDoneInvoiceFiles.length === 0) {
+                setMakerDoneError("Please upload the invoice");
+                return;
+            }
+            const parsed = {
+                basicAmount: parseAmountInput(makerDoneBreakdown.basic),
+                gstPercentage: parseAmountInput(makerDoneBreakdown.gstPct),
+                gstAmount: parseAmountInput(makerDoneBreakdown.gstAmt),
+                tdsPercentage: parseAmountInput(makerDoneBreakdown.tdsPct),
+                tdsAmount: parseAmountInput(makerDoneBreakdown.tdsAmt),
+                totalAmount: parseAmountInput(makerDoneBreakdown.total),
+            };
+            if (Object.values(parsed).some((v) => v == null || v < 0)) {
+                setMakerDoneError("Please fill all amount fields with non-negative numbers");
+                return;
+            }
+            try {
+                await updateStatusMutation.mutateAsync({
+                    id: makerDoneRow.id,
+                    data: {
+                        status: "maker_done",
+                        basicAmount: parsed.basicAmount as number,
+                        gstPercentage: parsed.gstPercentage as number,
+                        gstAmount: parsed.gstAmount as number,
+                        tdsPercentage: parsed.tdsPercentage as number,
+                        tdsAmount: parsed.tdsAmount as number,
+                        totalAmount: parsed.totalAmount as number,
+                        uploadInvoice: makerDoneInvoiceFiles,
+                    },
+                });
+                resetMakerDone();
+            } catch (err) {
+                toast.error(handleQueryError(err));
+            }
+            return;
+        }
+
         const isVariableAmount = makerDoneRow.fixedExpenseAmountType === "variable";
         const amountValue = makerDoneAmount.trim();
         if (isVariableAmount && (!amountValue || Number(amountValue) <= 0)) return;
@@ -219,12 +363,18 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                     ...(isVariableAmount ? { amount: Number(amountValue) } : {}),
                 },
             });
-            setMakerDoneRow(null);
-            setMakerDoneAmount("");
+            resetMakerDone();
         } catch (err) {
             toast.error(handleQueryError(err));
         }
-    }, [makerDoneRow, makerDoneAmount, updateStatusMutation]);
+    }, [
+        makerDoneRow,
+        makerDoneAmount,
+        makerDoneBreakdown,
+        makerDoneInvoiceFiles,
+        updateStatusMutation,
+        resetMakerDone,
+    ]);
 
     const confirmPaymentDone = useCallback(async () => {
         if (!paymentDoneRow || !utrNumber.trim()) return;
@@ -323,7 +473,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                 label: "Revert",
                 icon: <RotateCcw className="h-4 w-4" />,
                 onClick: handleRevert,
-                visible: (row) => canAct(row) && !isOperationsSection && ["rejected", "payment_done", "maker_done"].includes(row.status),
+                visible: (row) => canAct(row) && !isOperationsSection && ["rejected", "maker_done"].includes(row.status),
             },
         ];
     }, [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleReopen, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]);
@@ -401,7 +551,12 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             field: "netPayable" as keyof PaymentRequestRow,
             headerName: "Net Payable",
             sortable: false,
-            valueGetter: (p) => (p.data ? computeRowTdsDisplay(p.data).netPayable : 0),
+            valueGetter: (p) =>
+                p.data
+                    ? needsMakerDoneBreakdown(p.data)
+                        ? Number(p.data.amount ?? 0)
+                        : computeRowTdsDisplay(p.data).netPayable
+                    : 0,
             valueFormatter: (p: ValueFormatterParams) => formatINR(p.value),
         },
         {
@@ -528,18 +683,144 @@ const CombinedPaymentRequestListPage: React.FC = () => {
 
 
             {/* Maker Done Dialog */}
-            <Dialog open={makerDoneRow !== null} onOpenChange={(open) => { if (!open) { setMakerDoneRow(null); setMakerDoneAmount(""); } }}>
-                <DialogContent className="sm:max-w-md">
+            <Dialog open={makerDoneRow !== null} onOpenChange={(open) => { if (!open) resetMakerDone(); }}>
+                <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Confirm Maker Done</DialogTitle>
                         <DialogDescription>Mark this request as "Maker Done"?</DialogDescription>
                     </DialogHeader>
                     {makerDoneRow &&
-                        <div className="space-y-2 py-2">
+                        <div className="space-y-3 py-2">
                             <p><strong>Request No:</strong> {makerDoneRow.requestNo}</p>
                             <p><strong>Party:</strong> {makerDoneRow.partyName}</p>
                             <p><strong>Amount:</strong> {formatINR(makerDoneRow.amount)}</p>
-                            {makerDoneRow.fixedExpenseAmountType === "variable" && (
+                            {makerDoneNeedsBreakdown ? (
+                                <div className="space-y-3 pt-1">
+                                    <div className="space-y-1">
+                                        <Label>
+                                            Upload Invoice <span className="text-destructive">*</span>
+                                        </Label>
+                                        <FileUploader
+                                            label="Invoice"
+                                            context="tender-documents"
+                                            value={makerDoneInvoiceFiles}
+                                            onChange={(files) => {
+                                                setMakerDoneInvoiceFiles(files);
+                                                setMakerDoneError("");
+                                            }}
+                                        />
+                                        {makerDoneInvoiceFiles.length === 0 && (
+                                            <p className="text-xs text-muted-foreground">
+                                                At least one invoice file is required.
+                                            </p>
+                                        )}
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-basic">
+                                                Basic Amount (₹) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-basic"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneBreakdown.basic}
+                                                onChange={(e) => updateMakerDoneBreakdown("basic", e.target.value)}
+                                                placeholder="0.00"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-gst-pct">
+                                                GST % <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-gst-pct"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneBreakdown.gstPct}
+                                                onChange={(e) => updateMakerDoneBreakdown("gstPct", e.target.value)}
+                                                placeholder="e.g. 18"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-gst-amt">
+                                                GST Amount (₹) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-gst-amt"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneBreakdown.gstAmt}
+                                                onChange={(e) => updateMakerDoneBreakdown("gstAmt", e.target.value)}
+                                                placeholder="Auto-calculated"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-tds-pct">
+                                                TDS % <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-tds-pct"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneBreakdown.tdsPct}
+                                                onChange={(e) => updateMakerDoneBreakdown("tdsPct", e.target.value)}
+                                                placeholder="e.g. 10"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-tds-amt">
+                                                TDS Amount (₹) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-tds-amt"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneBreakdown.tdsAmt}
+                                                onChange={(e) => updateMakerDoneBreakdown("tdsAmt", e.target.value)}
+                                                placeholder="Auto-calculated"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-total">
+                                                Total (₹) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-total"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneBreakdown.total}
+                                                onChange={(e) => updateMakerDoneBreakdown("total", e.target.value)}
+                                                placeholder="Basic + GST − TDS"
+                                                readOnly={makerDoneFixedAmount}
+                                                className={makerDoneFixedAmount ? "bg-muted" : undefined}
+                                            />
+                                            {makerDoneFixedAmount && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Fixed expense amount (locked).
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {makerDoneFixedTotalMismatch && makerDoneRow && (
+                                        <p className="text-xs text-destructive">
+                                            <span className="mr-1 font-semibold">*</span>
+                                            Breakdown total {formatINR(makerDoneBreakdownTotal)} does not match the fixed amount{" "}
+                                            {formatINR(Number(makerDoneRow.amount ?? 0))}. Adjust Basic / GST / TDS so the
+                                            total matches.
+                                        </p>
+                                    )}
+                                    {makerDoneError && (
+                                        <p className="text-sm text-destructive">{makerDoneError}</p>
+                                    )}
+                                </div>
+                            ) : makerDoneRow.fixedExpenseAmountType === "variable" && (
                                 <div className="space-y-1 pt-2">
                                     <Label htmlFor="maker-done-amount">
                                         Amount (₹) <span className="text-destructive">*</span>
@@ -561,13 +842,15 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                         </div>
                     }
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => { setMakerDoneRow(null); setMakerDoneAmount(""); }}>Cancel</Button>
+                        <Button variant="outline" onClick={resetMakerDone}>Cancel</Button>
                         <Button
                             onClick={confirmMakerDone}
                             disabled={
                                 updateStatusMutation.isPending ||
-                                (makerDoneRow?.fixedExpenseAmountType === "variable" &&
-                                    (!makerDoneAmount.trim() || Number(makerDoneAmount) <= 0))
+                                (makerDoneNeedsBreakdown
+                                    ? !makerDoneBreakdownValid
+                                    : makerDoneRow?.fixedExpenseAmountType === "variable" &&
+                                      (!makerDoneAmount.trim() || Number(makerDoneAmount) <= 0))
                             }
                         >
                             {updateStatusMutation.isPending ? "Updating..." : "Confirm"}

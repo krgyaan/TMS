@@ -18,11 +18,20 @@ import {
 const optionLabel = (options: Array<{ value: string; label: string }>, value?: string | null) =>
     options.find((option) => option.value === value)?.label ?? value ?? "—";
 
+// Fixed-expense categories whose Maker Done captured the Basic / GST / TDS breakdown.
+const BREAKDOWN_FIXED_EXPENSE_TYPES = ["communication", "loan", "professional", "rent"];
+
 interface PaymentRequestDetailFieldsProps {
     detail: PaymentRequestRow;
 }
 
-export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProps> = ({ detail }) => (
+export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProps> = ({ detail }) => {
+    const hasMakerDoneBreakdown =
+        !!detail.fixedExpenseType &&
+        BREAKDOWN_FIXED_EXPENSE_TYPES.includes(detail.fixedExpenseType.trim().toLowerCase()) &&
+        detail.basicAmount != null;
+
+    return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-4">
         <div className="col-span-2">
             <Label className="text-muted-foreground text-xs">Request No</Label>
@@ -44,7 +53,39 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
             <Label className="text-muted-foreground text-xs">Amount</Label>
             <p className="font-medium">{formatINR(detail.amount)}</p>
         </div>
-        {(() => {
+        {hasMakerDoneBreakdown && (
+            <div className="col-span-2 space-y-2">
+                <Label className="text-muted-foreground text-xs">Amount Breakdown</Label>
+                <div className="bg-muted/50 rounded-lg p-3 space-y-1.5 text-sm">
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Basic Amount:</span>
+                        <span>{formatINR(detail.basicAmount || 0)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">
+                            GST{detail.gstPercentage != null ? ` @ ${Number(detail.gstPercentage)}%` : ""}:
+                        </span>
+                        <span>{formatINR(detail.gstAmount || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-destructive">
+                        <span className="text-muted-foreground">
+                            TDS{detail.tdsPercentage != null ? ` @ ${Number(detail.tdsPercentage)}%` : ""}:
+                        </span>
+                        <span>-{formatINR(detail.actualTdsDeducted || 0)}</span>
+                    </div>
+                    <div className="border-t my-1.5" />
+                    <div className="flex justify-between font-medium">
+                        <span>Total:</span>
+                        <span>{formatINR(detail.amount)}</span>
+                    </div>
+                    <div className="flex justify-between font-semibold">
+                        <span>Net Payable:</span>
+                        <span className="text-green-500">{formatINR(detail.amount)}</span>
+                    </div>
+                </div>
+            </div>
+        )}
+        {!hasMakerDoneBreakdown && (() => {
             const actualTds = Number(detail.actualTdsDeducted ?? 0);
             const prTdsPct = Number(detail.tdsPercentage ?? 0);
             if (prTdsPct <= 0 && actualTds <= 0) return null;
@@ -444,4 +485,5 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
             </div>
         )}
     </div>
-);
+    );
+};

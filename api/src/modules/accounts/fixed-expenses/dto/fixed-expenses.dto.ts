@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getIstDateKey } from "@/utils/ist-date";
 
 // ===================== COMMON VALIDATORS =====================
 
@@ -18,7 +19,7 @@ const optionalString = (max: number) => z.string().trim().max(max).optional().nu
 
 export const FIXED_EXPENSE_FREQUENCIES = ["monthly", "quarterly", "half_yearly", "annual"] as const;
 
-export const FIXED_EXPENSE_PAYMENT_MODES = ["auto_debit", "bank_transfer"] as const;
+export const FIXED_EXPENSE_PAYMENT_MODES = ["auto_debit", "bank_transfer", "pay_on_portal"] as const;
 
 export const FIXED_EXPENSE_AMOUNT_TYPES = ["fixed", "variable"] as const;
 
@@ -32,6 +33,7 @@ const fixedExpenseBaseSchema = z.object({
     accountName: optionalString(255),
     accountNumber: optionalString(100),
     ifscCode: optionalString(50),
+    portalLink: optionalString(2048),
     // Preferred: payment_category row (purpose = 'fixed'). The server derives `type`
     // from it. `type` is kept as a transitional fallback for older clients.
     categoryId: z.number().int().positive().optional().nullable(),
@@ -81,7 +83,36 @@ const requireBankDetailsWhenBankTransfer = (
     }
 };
 
-export const createFixedExpenseSchema = fixedExpenseBaseSchema.superRefine(requireBankDetailsWhenBankTransfer).superRefine(requireCategory);
+const requirePortalLinkWhenPayOnPortal = (
+    data: {
+        paymentMode?: (typeof FIXED_EXPENSE_PAYMENT_MODES)[number];
+        portalLink?: string | null;
+    },
+    ctx: z.RefinementCtx
+) => {
+    if (data.paymentMode !== "pay_on_portal") return;
+    if (!data.portalLink || data.portalLink.trim() === "") {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Portal link is required for pay on portal",
+            path: ["portalLink"],
+        });
+    }
+};
+
+export const createFixedExpenseSchema = fixedExpenseBaseSchema
+    .superRefine(requireBankDetailsWhenBankTransfer)
+    .superRefine(requirePortalLinkWhenPayOnPortal)
+    .superRefine(requireCategory)
+    .superRefine((data, ctx) => {
+        if (data.dueDate < getIstDateKey()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["dueDate"],
+                message: "Due date cannot be in the past",
+            });
+        }
+    });
 
 export const updateFixedExpenseSchema = fixedExpenseBaseSchema.partial();
 
@@ -127,6 +158,7 @@ export interface FixedExpenseResponse {
     accountName: string | null;
     accountNumber: string | null;
     ifscCode: string | null;
+    portalLink: string | null;
     type: string;
     categoryId: number | null;
     subCategory: string | null;
@@ -147,6 +179,14 @@ export interface FixedExpenseResponse {
     updatedAt: Date | string;
 }
 
+export interface FixedExpenseHistoryMakerRequest {
+    id: number;
+    requestNo: string | null;
+    status: string | null;
+    rejectionReason: string | null;
+    invoiceFiles: string[];
+}
+
 export interface FixedExpenseHistoryRow {
     id: number;
     cycle: number;
@@ -154,12 +194,21 @@ export interface FixedExpenseHistoryRow {
     amount: string;
     amountType: FixedExpenseAmountType;
     paymentFrequency: FixedExpenseFrequency;
+    portalLink: string | null;
     status: string;
     makerId: number | null;
     makerRequestNo: string | null;
     makerRequestStatus: string | null;
     makerRequestAmount: string | null;
+    makerRequestTdsPercentage: string | null;
+    makerRequestTdsAmount: string | null;
+    makerRequestInvoiceFiles: string[];
+    /** All maker requests linked to this cycle, oldest first (rejected + resubmitted). */
+    makerRequests: FixedExpenseHistoryMakerRequest[];
     utrNumber: string | null;
+    basicAmount: string | null;
+    gstPercentage: string | null;
+    gstAmount: string | null;
     updatedAt: Date | string;
     approvedBy: number | null;
     approvedByName: string | null;

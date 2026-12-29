@@ -12,10 +12,11 @@ import { FileText } from "lucide-react";
 import type { NavigateFunction } from "react-router-dom";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
+    draft: { label: "Draft", variant: "outline" },
     tl_pending: { label: "Pending TL", variant: "outline" },
     changes_requested: { label: "Changes Requested", variant: "default" },
     accounts_pending: { label: "Account Pending", variant: "secondary" },
-    draft: { label: "Draft", variant: "secondary" },
+    approved: { label: "Approved", variant: "secondary" },
     e_invoiced: { label: "E-Invoiced", variant: "success" },
     cancelled: { label: "Cancelled", variant: "destructive" },
     credit_note: { label: "Credit Note", variant: "default" },

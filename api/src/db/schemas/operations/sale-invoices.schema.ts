@@ -66,7 +66,7 @@ export const saleInvoices = pgTable("sale_invoices", {
     invoiceTotal: numeric("invoice_total", { precision: 20, scale: 2 }),
     invoiceDocPaths: jsonb("invoice_doc_paths").$type<string[]>().default([]),
 
-    // Status flow: tl_pending -> accounts_pending -> draft -> e_invoiced
+    // Status flow: draft (pre-plan, no item mapping) -> tl_pending -> accounts_pending -> approved -> e_invoiced
     // (plus changes_requested, rejected, cancelled, credit_note, payment_received, completed).
     status: varchar("status", { length: 50 }).default("tl_pending"),
 

@@ -111,13 +111,13 @@ describe("SaleInvoiceService.setAccountsApproval", () => {
         );
     });
 
-    it("approves an accounts_pending invoice and moves it to draft", async () => {
+    it("approves an accounts_pending invoice and moves it to approved", async () => {
         const tlApproved = { ...baseInvoice, status: "accounts_pending", tlStatus: 1 };
         const { service, updates } = buildService([[tlApproved], []], tlApproved);
 
         await service.setAccountsApproval(50, { approve: true, remark: "Approved" }, makeUser({ role: "Admin", roleId: 2 }));
 
-        expect(updates[0].payload).toMatchObject({ status: "draft", approvedBy: 10, accountsApprovalRemark: "Approved" });
+        expect(updates[0].payload).toMatchObject({ status: "approved", approvedBy: 10, accountsApprovalRemark: "Approved" });
     });
 
     it("requires a remark when Accounts rejects", async () => {

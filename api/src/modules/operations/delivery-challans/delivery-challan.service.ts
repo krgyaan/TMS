@@ -644,7 +644,7 @@ export class DeliveryChallanService {
                         SELECT SUM(sii.quantity::numeric) FROM delivery_challan_items sii
                         JOIN delivery_challans si ON si.id = sii.delivery_challan_id
                         WHERE sii.purchase_order_product_id = ${purchaseOrderProducts.id}
-                          AND si.status IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed', 'cancelled')
+                          AND si.status IN ('tl_pending', 'accounts_pending', 'changes_requested', 'approved', 'e_invoiced', 'payment_received', 'completed', 'cancelled')
                     ), 0)
                     -
                     COALESCE((

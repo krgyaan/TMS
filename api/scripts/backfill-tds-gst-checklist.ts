@@ -38,8 +38,8 @@ interface TdsRow {
     amount: string | null;
     actual_tds_deducted: string | null;
     paid_date: string;
-    purchase_order_id: number | null;
-    vendor_work_order_id: number | null;
+    source: "po" | "vwo";
+    source_id: number;
     doc_tds_pct: string | null;
     doc_tds_amt: string | null;
 }
@@ -55,15 +55,15 @@ const TDS_SELECT = sql`
            pr.amount,
            pr.actual_tds_deducted,
            COALESCE(TO_CHAR(pr.updated_at, 'YYYY-MM-DD'), TO_CHAR(pr.created_at, 'YYYY-MM-DD')) AS paid_date,
-           pr.purchase_order_id,
-           pr.vendor_work_order_id,
+           pr.source,
+           pr.source_id,
            COALESCE(po.tds_percentage, vwo.tds_percentage) AS doc_tds_pct,
            COALESCE(po.tds_amount, vwo.tds_amount)         AS doc_tds_amt
       FROM project_payment_requests pr
-      LEFT JOIN purchase_orders po  ON po.id  = pr.purchase_order_id
-      LEFT JOIN vendor_work_orders vwo ON vwo.id = pr.vendor_work_order_id
+      LEFT JOIN purchase_orders po  ON pr.source = 'po'  AND po.id  = pr.source_id
+      LEFT JOIN vendor_work_orders vwo ON pr.source = 'vwo' AND vwo.id = pr.source_id
      WHERE pr.status = 'payment_done'
-       AND (pr.purchase_order_id IS NOT NULL OR pr.vendor_work_order_id IS NOT NULL)
+       AND pr.source IN ('po', 'vwo')
      ORDER BY pr.created_at NULLS FIRST, pr.id
 `;
 
@@ -80,10 +80,10 @@ const GST_SELECT_COUNT = sql`
 `;
 
 const GST_INSERT = sql`
-    INSERT INTO gst2b_reco (project_id, po_id, vwo_id, invoice_id, invoice_date, invoice_uploaded_at, gst_amount)
+    INSERT INTO gst2b_reco (project_id, source, source_id, invoice_id, invoice_date, invoice_uploaded_at, gst_amount)
     SELECT pi.project_id,
-           pi.purchase_order_id,
-           pi.vendor_work_order_id,
+           CASE WHEN pi.purchase_order_id IS NOT NULL THEN 'po' ELSE 'vwo' END,
+           COALESCE(pi.purchase_order_id, pi.vendor_work_order_id),
            pi.id,
            pi.invoice_date,
            pi.created_at,
@@ -98,8 +98,7 @@ const GST_INSERT = sql`
 `;
 
 function groupKey(row: TdsRow): string | null {
-    if (row.purchase_order_id != null) return `po:${row.purchase_order_id}`;
-    if (row.vendor_work_order_id != null) return `vwo:${row.vendor_work_order_id}`;
+    if (row.source && row.source_id != null) return `${row.source}:${row.source_id}`;
     return null;
 }
 
@@ -151,8 +150,8 @@ async function backfillTds(db: ReturnType<typeof createDb>) {
             writes.push({
                 description: `tds_returns pr_id=${row.id} (existing ${existing.toFixed(2)})`,
                 statement: sql`
-                    INSERT INTO tds_returns (project_id, po_id, vwo_id, pr_id, tds_amount, tds_return_date)
-                    VALUES (${row.project_id}, ${row.purchase_order_id}, ${row.vendor_work_order_id}, ${row.id},
+                    INSERT INTO tds_returns (project_id, source, source_id, pr_id, tds_amount, tds_return_date)
+                    VALUES (${row.project_id}, ${row.source}, ${row.source_id}, ${row.id},
                             ${existing.toFixed(2)}, ${row.paid_date})
                     ON CONFLICT (pr_id) DO NOTHING
                 `,
@@ -194,8 +193,8 @@ async function backfillTds(db: ReturnType<typeof createDb>) {
             writes.push({
                 description: `tds_returns pr_id=${row.id} (${actual.toFixed(2)})`,
                 statement: sql`
-                    INSERT INTO tds_returns (project_id, po_id, vwo_id, pr_id, tds_amount, tds_return_date)
-                    VALUES (${row.project_id}, ${row.purchase_order_id}, ${row.vendor_work_order_id}, ${row.id},
+                    INSERT INTO tds_returns (project_id, source, source_id, pr_id, tds_amount, tds_return_date)
+                    VALUES (${row.project_id}, ${row.source}, ${row.source_id}, ${row.id},
                             ${actual.toFixed(2)}, ${row.paid_date})
                     ON CONFLICT (pr_id) DO NOTHING
                 `,
@@ -273,7 +272,7 @@ async function main() {
     }
 }
 
-main().catch((err) => {
+main().catch(err => {
     console.error(err);
     process.exit(1);
 });

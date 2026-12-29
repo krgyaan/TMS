@@ -150,8 +150,8 @@ export async function getPaymentDoneBreakdown(db: DbInstance, projectId: number)
             SELECT id,
                    amount,
                    lower(btrim(payment_against)) AS payment_against,
-                   purchase_order_id,
-                   vendor_work_order_id,
+                   CASE WHEN source = 'po' THEN source_id END AS purchase_order_id,
+                   CASE WHEN source = 'vwo' THEN source_id END AS vendor_work_order_id,
                    purchase_invoice_id
             FROM project_payment_requests
             WHERE project_id = ${projectId}

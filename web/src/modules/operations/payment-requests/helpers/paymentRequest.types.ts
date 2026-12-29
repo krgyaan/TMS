@@ -89,6 +89,10 @@ export interface PaymentRequestRow {
     vwoNumber?: string;
     fixedExpenseId?: number | null;
     fixedExpenseAmountType?: string | null;
+    fixedExpenseType?: string | null;
+    basicAmount?: string | null;
+    gstPercentage?: string | null;
+    gstAmount?: string | null;
     createdAt: string;
     piCategory?: string;
     piPartyName?: string;

@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tax Invoice - {{invoice_number}}</title>
+    <title>{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}} - {{invoice_number}}</title>
     <style>
         @page {
             size: A4 portrait;
@@ -127,7 +127,7 @@
     <div class="page">
 
         <div style="position:relative;min-height:30mm;">
-            <div style="text-align:center;font-size:12px;font-weight:bold;padding-bottom:5mm;">Tax Invoice</div>
+            <div style="text-align:center;font-size:12px;font-weight:bold;padding-bottom:5mm;">{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}}</div>
 
             {{#if qr_code_base64}}
             <div style="position:absolute;top:0;right:0;width:28mm;height:28mm;">

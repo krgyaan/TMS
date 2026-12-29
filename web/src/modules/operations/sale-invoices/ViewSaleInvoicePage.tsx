@@ -31,10 +31,11 @@ import EInvoiceCard from "./components/EInvoiceCard";
 import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
+    draft: { label: "Draft", variant: "outline" },
     tl_pending: { label: "Pending TL", variant: "outline" },
     changes_requested: { label: "Changes Requested", variant: "default" },
     accounts_pending: { label: "Account Pending", variant: "secondary" },
-    draft: { label: "Draft", variant: "secondary" },
+    approved: { label: "Approved", variant: "secondary" },
     e_invoiced: { label: "E-Invoiced", variant: "success" },
     cancelled: { label: "Cancelled", variant: "destructive" },
     credit_note: { label: "Credit Note", variant: "default" },
@@ -221,7 +222,7 @@ const ViewSaleInvoicePage = () => {
                     <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
                 </div>
                 <div className="ml-auto flex items-center gap-2">
-                    {["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(si.status) && (
+                    {["draft", "tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(si.status) && (
                         <Button
                             size="sm"
                             variant="outline"
@@ -231,14 +232,16 @@ const ViewSaleInvoicePage = () => {
                             Edit Invoice
                         </Button>
                     )}
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(`/operations/si/${siId}/approval`)}
-                    >
-                        <ShieldCheck className="mr-2 h-4 w-4" />
-                        Go to Approval
-                    </Button>
+                    {si.status !== "draft" && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/operations/si/${siId}/approval`)}
+                        >
+                            <ShieldCheck className="mr-2 h-4 w-4" />
+                            Go to Approval
+                        </Button>
+                    )}
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
