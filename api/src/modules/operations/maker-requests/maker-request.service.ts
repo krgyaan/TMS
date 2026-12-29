@@ -156,10 +156,12 @@ export class MakerRequestService {
         }
 
         const validTransitions: Record<string, string[]> = {
+            // pending / maker_done / rejected can move back and forth; a paid
+            // request is final and cannot be reverted.
             pending: ["maker_done", "rejected"],
-            maker_done: ["payment_done", "rejected"],
-            // A rejected maker request can be reopened so it can re-enter the workflow.
-            rejected: ["pending"],
+            maker_done: ["pending", "payment_done", "rejected"],
+            payment_done: ["payment_done"],
+            rejected: ["pending", "maker_done"],
         };
 
         if (!validTransitions[existing.status]?.includes(body.status)) {

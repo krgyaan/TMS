@@ -94,11 +94,10 @@ const SORTABLE_FIELDS: PaymentRequestListSortField[] = [
     "createdAt",
 ];
 
-/** A revert may only go back to a status the request has already passed through. */
+/** Most statuses can move back and forth; payment_done is final and cannot be reverted. */
 const REVERT_TARGETS: Record<string, string[]> = {
-    payment_done: ["maker_done", "pending"],
-    maker_done: ["pending"],
-    rejected: ["pending"],
+    maker_done: ["pending", "rejected"],
+    rejected: ["pending", "maker_done"],
 };
 
 const CombinedPaymentRequestListPage: React.FC = () => {
@@ -474,7 +473,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                 label: "Revert",
                 icon: <RotateCcw className="h-4 w-4" />,
                 onClick: handleRevert,
-                visible: (row) => canAct(row) && !isOperationsSection && ["rejected", "payment_done", "maker_done"].includes(row.status),
+                visible: (row) => canAct(row) && !isOperationsSection && ["rejected", "maker_done"].includes(row.status),
             },
         ];
     }, [handleView, handleMakerDone, handlePaymentDone, handleUploadInvoice, handleReject, handleReopen, handleRevert, CATEGORIES_NEED_INVOICE_AFTER_PAYMENT, isOperationsSection]);
