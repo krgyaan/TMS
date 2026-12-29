@@ -37,6 +37,7 @@ export const buildFixedExpenseDefaultValues = (): FixedExpenseFormValues => ({
     categoryId: '',
     subCategoryId: '',
     dueDate: '',
+    lastDate: '',
     paymentFrequency: 'monthly',
 });
 
@@ -55,6 +56,7 @@ export const mapFixedExpenseResponseToForm = (
     categoryId: response.categoryId ? String(response.categoryId) : '',
     subCategoryId: '',
     dueDate: formatDateString(response.dueDate),
+    lastDate: formatDateString(response.lastDate),
     paymentFrequency: response.paymentFrequency ?? 'monthly',
 });
 
@@ -73,6 +75,7 @@ export const mapFixedExpenseFormToCreateDto = (
     // `type` and `sub_category` on the server.
     categoryId: Number(values.subCategoryId || values.categoryId),
     dueDate: values.dueDate,
+    lastDate: emptyToNull(values.lastDate),
     paymentFrequency: values.paymentFrequency,
 });
 

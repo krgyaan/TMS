@@ -56,6 +56,13 @@ const BREAKDOWN_FIXED_EXPENSE_TYPES = ["communication", "loan", "professional", 
 const needsMakerDoneBreakdown = (row: PaymentRequestRow | null): boolean =>
     !!row?.fixedExpenseType && BREAKDOWN_FIXED_EXPENSE_TYPES.includes(row.fixedExpenseType.trim().toLowerCase());
 
+// Loan still requires the amount breakdown, but not the invoice upload.
+const isLoanMakerDoneType = (row: PaymentRequestRow | null): boolean =>
+    row?.fixedExpenseType?.trim().toLowerCase() === "loan";
+
+const needsEmiMakerDoneBreakdown = (row: PaymentRequestRow | null): boolean =>
+    row?.fixedExpenseType?.trim().toLowerCase() === "emi";
+
 interface MakerDoneBreakdownForm {
     basic: string;
     gstPct: string;
@@ -74,6 +81,18 @@ const EMPTY_BREAKDOWN_FORM: MakerDoneBreakdownForm = {
     total: "",
 };
 
+interface MakerDoneEmiForm {
+    principal: string;
+    interest: string;
+    tdsPct: string;
+}
+
+const EMPTY_EMI_FORM: MakerDoneEmiForm = {
+    principal: "",
+    interest: "",
+    tdsPct: "",
+};
+
 const parseAmountInput = (value: string): number | null => {
     const trimmed = value.trim();
     if (trimmed === "") return null;
@@ -82,6 +101,12 @@ const parseAmountInput = (value: string): number | null => {
 };
 
 const formatAmountInput = (value: number): string => (Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2);
+
+const toCents = (value: number): number => Math.round((value + Number.EPSILON) * 100);
+
+/** EMI TDS is always calculated on the Interest component. */
+const calculateEmiTdsAmount = (interest: number, tdsPct: number): number =>
+    Math.round((toCents(interest) * tdsPct) / 100) / 100;
 
 const SORTABLE_FIELDS: PaymentRequestListSortField[] = [
     "requestNo",
@@ -166,6 +191,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     const [makerDoneRow, setMakerDoneRow] = useState<PaymentRequestRow | null>(null);
     const [makerDoneAmount, setMakerDoneAmount] = useState("");
     const [makerDoneBreakdown, setMakerDoneBreakdown] = useState<MakerDoneBreakdownForm>(EMPTY_BREAKDOWN_FORM);
+    const [makerDoneEmi, setMakerDoneEmi] = useState<MakerDoneEmiForm>(EMPTY_EMI_FORM);
     const [makerDoneInvoiceFiles, setMakerDoneInvoiceFiles] = useState<string[]>([]);
     const [makerDoneError, setMakerDoneError] = useState("");
     const [paymentDoneRow, setPaymentDoneRow] = useState<PaymentRequestRow | null>(null);
@@ -205,6 +231,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         setMakerDoneRow(null);
         setMakerDoneAmount("");
         setMakerDoneBreakdown(EMPTY_BREAKDOWN_FORM);
+        setMakerDoneEmi(EMPTY_EMI_FORM);
         setMakerDoneInvoiceFiles([]);
         setMakerDoneError("");
     }, []);
@@ -218,6 +245,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                 ? { ...EMPTY_BREAKDOWN_FORM, total: formatAmountInput(Number(row.amount ?? 0)) }
                 : EMPTY_BREAKDOWN_FORM
         );
+        setMakerDoneEmi(EMPTY_EMI_FORM);
         setMakerDoneInvoiceFiles([]);
         setMakerDoneError("");
     }, []);
@@ -259,7 +287,9 @@ const CombinedPaymentRequestListPage: React.FC = () => {
     }, [uploadInvoiceRow, uploadInvoiceFiles, uploadInvoiceMutation]);
 
     const makerDoneNeedsBreakdown = needsMakerDoneBreakdown(makerDoneRow);
+    const makerDoneNeedsEmi = needsEmiMakerDoneBreakdown(makerDoneRow);
     const makerDoneFixedAmount = makerDoneNeedsBreakdown && makerDoneRow?.fixedExpenseAmountType === "fixed";
+    const makerDoneEmiFixedAmount = makerDoneNeedsEmi && makerDoneRow?.fixedExpenseAmountType === "fixed";
 
     const updateMakerDoneBreakdown = useCallback(
         (field: keyof MakerDoneBreakdownForm, value: string) => {
@@ -300,21 +330,58 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         makerDoneBreakdownTotalsReady &&
         Math.round(makerDoneBreakdownTotal * 100) !== Math.round(makerDoneFixedAmount ? Number(makerDoneRow?.amount ?? 0) * 100 : 0);
 
+    const makerDoneInvoiceRequired = makerDoneNeedsBreakdown && !isLoanMakerDoneType(makerDoneRow);
     const makerDoneBreakdownValid =
         !makerDoneNeedsBreakdown ||
-        (makerDoneInvoiceFiles.length > 0 &&
+        ((!makerDoneInvoiceRequired || makerDoneInvoiceFiles.length > 0) &&
             (["basic", "gstPct", "gstAmt", "tdsPct", "tdsAmt", "total"] as const).every((key) => {
                 const num = parseAmountInput(makerDoneBreakdown[key]);
                 return num != null && num >= 0;
             }) &&
             !makerDoneFixedTotalMismatch);
 
+    const makerDoneEmiPrincipal = parseAmountInput(makerDoneEmi.principal);
+    const makerDoneEmiInterest = parseAmountInput(makerDoneEmi.interest);
+    const makerDoneEmiTdsPct = parseAmountInput(makerDoneEmi.tdsPct);
+    const makerDoneEmiTdsAmount =
+        makerDoneEmiInterest != null &&
+        makerDoneEmiInterest >= 0 &&
+        makerDoneEmiTdsPct != null &&
+        makerDoneEmiTdsPct >= 0
+            ? calculateEmiTdsAmount(makerDoneEmiInterest, makerDoneEmiTdsPct)
+            : null;
+    const makerDoneEmiTotal =
+        makerDoneEmiPrincipal != null &&
+        makerDoneEmiPrincipal >= 0 &&
+        makerDoneEmiInterest != null &&
+        makerDoneEmiInterest >= 0 &&
+        makerDoneEmiTdsAmount != null
+            ? makerDoneEmiPrincipal + makerDoneEmiInterest - makerDoneEmiTdsAmount
+            : null;
+    const makerDoneEmiFixedTotalMismatch =
+        makerDoneEmiFixedAmount &&
+        makerDoneEmiTotal != null &&
+        toCents(makerDoneEmiTotal) !== toCents(Number(makerDoneRow?.amount ?? 0));
+    const makerDoneEmiValid =
+        !makerDoneNeedsEmi ||
+        (makerDoneEmiPrincipal != null &&
+            makerDoneEmiPrincipal >= 0 &&
+            makerDoneEmiInterest != null &&
+            makerDoneEmiInterest >= 0 &&
+            makerDoneEmiTdsPct != null &&
+            makerDoneEmiTdsPct >= 0 &&
+            makerDoneEmiTdsAmount != null &&
+            makerDoneEmiTotal != null &&
+            makerDoneEmiTotal >= 0 &&
+            !makerDoneEmiFixedTotalMismatch);
+
     const confirmMakerDone = useCallback(async () => {
         if (!makerDoneRow) return;
         const isBreakdown = needsMakerDoneBreakdown(makerDoneRow);
+        const isEmiBreakdown = needsEmiMakerDoneBreakdown(makerDoneRow);
 
         if (isBreakdown) {
-            if (makerDoneInvoiceFiles.length === 0) {
+            if (!isLoanMakerDoneType(makerDoneRow) && makerDoneInvoiceFiles.length === 0) {
                 setMakerDoneError("Please upload the invoice");
                 return;
             }
@@ -351,6 +418,39 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             return;
         }
 
+        if (isEmiBreakdown) {
+            const principal = parseAmountInput(makerDoneEmi.principal);
+            const interest = parseAmountInput(makerDoneEmi.interest);
+            const tdsPct = parseAmountInput(makerDoneEmi.tdsPct);
+            if (principal == null || principal < 0 || interest == null || interest < 0 || tdsPct == null || tdsPct < 0) {
+                setMakerDoneError("Please fill Principal, Interest and TDS % with non-negative numbers");
+                return;
+            }
+            const tdsAmount = calculateEmiTdsAmount(interest, tdsPct);
+            const totalAmount = Math.round((toCents(principal) + toCents(interest) - toCents(tdsAmount))) / 100;
+            if (totalAmount < 0) {
+                setMakerDoneError("EMI total cannot be negative");
+                return;
+            }
+            try {
+                await updateStatusMutation.mutateAsync({
+                    id: makerDoneRow.id,
+                    data: {
+                        status: "maker_done",
+                        principalAmount: principal,
+                        interestAmount: interest,
+                        tdsPercentage: tdsPct,
+                        tdsAmount,
+                        totalAmount,
+                    },
+                });
+                resetMakerDone();
+            } catch (err) {
+                toast.error(handleQueryError(err));
+            }
+            return;
+        }
+
         const isVariableAmount = makerDoneRow.fixedExpenseAmountType === "variable";
         const amountValue = makerDoneAmount.trim();
         if (isVariableAmount && (!amountValue || Number(amountValue) <= 0)) return;
@@ -371,6 +471,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         makerDoneRow,
         makerDoneAmount,
         makerDoneBreakdown,
+        makerDoneEmi,
         makerDoneInvoiceFiles,
         updateStatusMutation,
         resetMakerDone,
@@ -553,7 +654,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
             sortable: false,
             valueGetter: (p) =>
                 p.data
-                    ? needsMakerDoneBreakdown(p.data)
+                    ? needsMakerDoneBreakdown(p.data) || needsEmiMakerDoneBreakdown(p.data)
                         ? Number(p.data.amount ?? 0)
                         : computeRowTdsDisplay(p.data).netPayable
                     : 0,
@@ -698,7 +799,10 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                 <div className="space-y-3 pt-1">
                                     <div className="space-y-1">
                                         <Label>
-                                            Upload Invoice <span className="text-destructive">*</span>
+                                            Upload Invoice
+                                            {makerDoneInvoiceRequired && (
+                                                <span className="text-destructive"> *</span>
+                                            )}
                                         </Label>
                                         <FileUploader
                                             label="Invoice"
@@ -709,7 +813,12 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                                 setMakerDoneError("");
                                             }}
                                         />
-                                        {makerDoneInvoiceFiles.length === 0 && (
+                                        {!makerDoneInvoiceRequired && (
+                                            <p className="text-xs text-muted-foreground">
+                                                Optional for Loan.
+                                            </p>
+                                        )}
+                                        {makerDoneInvoiceRequired && makerDoneInvoiceFiles.length === 0 && (
                                             <p className="text-xs text-muted-foreground">
                                                 At least one invoice file is required.
                                             </p>
@@ -820,6 +929,112 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                         <p className="text-sm text-destructive">{makerDoneError}</p>
                                     )}
                                 </div>
+                            ) : makerDoneNeedsEmi ? (
+                                <div className="space-y-3 pt-1">
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-emi-principal">
+                                                Principal (₹) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-emi-principal"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneEmi.principal}
+                                                onChange={(e) => {
+                                                    setMakerDoneEmi((prev) => ({ ...prev, principal: e.target.value }));
+                                                    setMakerDoneError("");
+                                                }}
+                                                placeholder="0.00"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-emi-interest">
+                                                Interest (₹) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-emi-interest"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneEmi.interest}
+                                                onChange={(e) => {
+                                                    setMakerDoneEmi((prev) => ({ ...prev, interest: e.target.value }));
+                                                    setMakerDoneError("");
+                                                }}
+                                                placeholder="0.00"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-emi-tds-pct">
+                                                TDS % <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="maker-emi-tds-pct"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={makerDoneEmi.tdsPct}
+                                                onChange={(e) => {
+                                                    setMakerDoneEmi((prev) => ({ ...prev, tdsPct: e.target.value }));
+                                                    setMakerDoneError("");
+                                                }}
+                                                placeholder="e.g. 10"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="maker-emi-tds-amt">
+                                                TDS Amount (₹)
+                                            </Label>
+                                            <Input
+                                                id="maker-emi-tds-amt"
+                                                type="number"
+                                                value={
+                                                    makerDoneEmiTdsAmount != null
+                                                        ? formatAmountInput(makerDoneEmiTdsAmount)
+                                                        : ""
+                                                }
+                                                placeholder="Interest × TDS %"
+                                                readOnly
+                                                className="bg-muted"
+                                            />
+                                        </div>
+                                        <div className="space-y-1 col-span-2">
+                                            <Label htmlFor="maker-emi-total">
+                                                Total (₹)
+                                            </Label>
+                                            <Input
+                                                id="maker-emi-total"
+                                                type="number"
+                                                value={
+                                                    makerDoneEmiTotal != null
+                                                        ? formatAmountInput(makerDoneEmiTotal)
+                                                        : ""
+                                                }
+                                                placeholder="Principal + Interest − TDS"
+                                                readOnly
+                                                className="bg-muted"
+                                            />
+                                            {makerDoneEmiFixedAmount && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Fixed expense amount (locked).
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {makerDoneEmiFixedTotalMismatch && makerDoneRow && makerDoneEmiTotal != null && (
+                                        <p className="text-xs text-destructive">
+                                            <span className="mr-1 font-semibold">*</span>
+                                            EMI total {formatINR(makerDoneEmiTotal)} does not match the fixed amount{" "}
+                                            {formatINR(Number(makerDoneRow.amount ?? 0))}. Adjust Principal / Interest / TDS so the
+                                            total matches.
+                                        </p>
+                                    )}
+                                    {makerDoneError && (
+                                        <p className="text-sm text-destructive">{makerDoneError}</p>
+                                    )}
+                                </div>
                             ) : makerDoneRow.fixedExpenseAmountType === "variable" && (
                                 <div className="space-y-1 pt-2">
                                     <Label htmlFor="maker-done-amount">
@@ -849,8 +1064,10 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                 updateStatusMutation.isPending ||
                                 (makerDoneNeedsBreakdown
                                     ? !makerDoneBreakdownValid
-                                    : makerDoneRow?.fixedExpenseAmountType === "variable" &&
-                                      (!makerDoneAmount.trim() || Number(makerDoneAmount) <= 0))
+                                    : makerDoneNeedsEmi
+                                      ? !makerDoneEmiValid
+                                      : makerDoneRow?.fixedExpenseAmountType === "variable" &&
+                                        (!makerDoneAmount.trim() || Number(makerDoneAmount) <= 0))
                             }
                         >
                             {updateStatusMutation.isPending ? "Updating..." : "Confirm"}

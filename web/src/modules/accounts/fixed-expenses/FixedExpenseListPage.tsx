@@ -14,13 +14,24 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { useArchiveFixedExpense, useFixedExpenses, useFixedExpenseTabCounts, useResubmitFixedExpense } from '@/hooks/api/useFixedExpense';
+import {
+    useArchiveFixedExpense,
+    useFixedExpenses,
+    useFixedExpenseHistory,
+    useFixedExpenseTabCounts,
+    useRejectedFixedExpenses,
+    useResubmitFixedExpense,
+} from '@/hooks/api/useFixedExpense';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatDate } from '@/hooks/useFormatedDate';
 import { useAuth } from '@/contexts/AuthContext';
 import { currencyCol, dateCol } from '@/components/data-grid'; 
 import { formatINR } from '@/hooks/useINRFormatter';
-import type { FixedExpenseListParams, FixedExpenseListRow } from './helpers/fixedExpense.types';
+import type {
+    FixedExpenseListParams,
+    FixedExpenseListRow,
+    FixedExpenseRejectedCycleRow,
+} from './helpers/fixedExpense.types';
 import {
     FIXED_EXPENSE_TYPE_LABELS,
     FIXED_EXPENSE_FREQUENCY_LABELS,
@@ -40,6 +51,7 @@ const SORTABLE_FIELDS: FixedExpenseListParams['sortBy'][] = [
 const STATUS_TAB_OPTIONS = [
     { label: 'Pending', value: 'pending' },
     { label: 'Done', value: 'done' },
+    { label: 'Rejected', value: 'rejected' },
     { label: 'Archived', value: 'archived' },
 ];
 
@@ -74,7 +86,7 @@ const FixedExpenseListContent = () => {
         sortModel,
         handleSortChanged,
         handlePageSizeChange,
-    } = usePersistentTableState<'pending' | 'done' | 'archived'>({
+    } = usePersistentTableState<'pending' | 'done' | 'rejected' | 'archived'>({
         storageKey: 'accounts-fixed-expenses',
         defaultTab: 'pending',
     });
@@ -84,26 +96,65 @@ const FixedExpenseListContent = () => {
     const archiveMutation = useArchiveFixedExpense();
     const resubmitMutation = useResubmitFixedExpense();
     const [resubmitRow, setResubmitRow] = useState<FixedExpenseListRow | null>(null);
+    const [resubmitCycleRow, setResubmitCycleRow] = useState<FixedExpenseRejectedCycleRow | null>(null);
+    const { data: resubmitHistory = [], isLoading: resubmitHistoryLoading } = useFixedExpenseHistory(
+        resubmitRow?.id ?? null
+    );
+    const rejectedCycle = useMemo(() => {
+        if (!resubmitRow) return null;
+        const rejected = resubmitHistory.filter((h) => h.status === 'Maker Rejected');
+        return rejected.length > 0 ? rejected[rejected.length - 1] : null;
+    }, [resubmitHistory, resubmitRow]);
 
     const sort = sortModel[0];
     const sortBy = sort && SORTABLE_FIELDS.includes(sort.colId as FixedExpenseListParams['sortBy'])
         ? (sort.colId as FixedExpenseListParams['sortBy'])
         : undefined;
 
-    const statusTab = activeTab === 'done' ? 'done' : activeTab === 'archived' ? 'archived' : 'pending';
+    const statusTab =
+        activeTab === 'done'
+            ? 'done'
+            : activeTab === 'rejected'
+              ? 'rejected'
+              : activeTab === 'archived'
+                ? 'archived'
+                : 'pending';
 
-    const { data: apiResponse, isLoading: loading, error } = useFixedExpenses({
-        page: pagination.pageIndex + 1,
-        limit: pagination.pageSize,
-        search: debouncedSearch || undefined,
-        ...(statusTab === 'archived'
-            ? { deleteStatus: true }
-            : { status: statusTab === 'done' ? 'Done' : 'Pending', deleteStatus: false }),
-        ...(sortBy && sort ? { sortBy, sortOrder: sort.sort } : {}),
-    });
+    const { data: apiResponse, isLoading: loading, error } = useFixedExpenses(
+        {
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch || undefined,
+            ...(statusTab === 'archived'
+                ? { deleteStatus: true }
+                : {
+                      status: statusTab === 'done' ? 'Done' : 'Pending',
+                      deleteStatus: false,
+                  }),
+            ...(sortBy && sort ? { sortBy, sortOrder: sort.sort } : {}),
+        },
+        { enabled: statusTab !== 'rejected' }
+    );
+
+    const {
+        data: rejectedResponse,
+        isLoading: rejectedLoading,
+        error: rejectedError,
+    } = useRejectedFixedExpenses(
+        {
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch || undefined,
+            ...(sortBy && sort ? { sortBy, sortOrder: sort.sort } : {}),
+        },
+        statusTab === 'rejected'
+    );
 
     const rows = apiResponse?.data ?? [];
-    const totalRows = apiResponse?.meta?.total ?? 0;
+    const rejectedRows = rejectedResponse?.data ?? [];
+    const totalRows = statusTab === 'rejected' ? (rejectedResponse?.meta?.total ?? 0) : (apiResponse?.meta?.total ?? 0);
+    const effectiveLoading = statusTab === 'rejected' ? rejectedLoading : loading;
+    const effectiveError = statusTab === 'rejected' ? rejectedError : error;
 
     const { data: tabCounts } = useFixedExpenseTabCounts(debouncedSearch || undefined);
 
@@ -135,7 +186,7 @@ const FixedExpenseListContent = () => {
                 visible: (row) =>
                     statusTab !== 'archived' &&
                     canUpdate('accounts.fixed-expenses') &&
-                    row.status === 'Maker Rejected',
+                    (row.status === 'Maker Rejected' || row.hasRejectedCycle),
                 onClick: (row) => setResubmitRow(row),
             },
             {
@@ -352,17 +403,216 @@ const FixedExpenseListContent = () => {
         [fixedExpenseActions, statusTab]
     );
 
+    const rejectedCycleActions: ActionItem<FixedExpenseRejectedCycleRow>[] = useMemo(
+        () => [
+            {
+                label: 'View',
+                onClick: (row) => navigate(paths.accounts.fixedExpenseView(row.expenseId)),
+                icon: <Eye className="h-4 w-4" />,
+            },
+            {
+                label: 'Resubmit',
+                icon: <RotateCcw className="h-4 w-4" />,
+                visible: () => canUpdate('accounts.fixed-expenses'),
+                onClick: (row) => setResubmitCycleRow(row),
+            },
+        ],
+        [canUpdate, navigate]
+    );
+
+    const rejectedColDefs = useMemo<ColDef<FixedExpenseRejectedCycleRow>[]>(
+        () => [
+            {
+                field: 'partyName',
+                colId: 'partyName',
+                headerName: 'Party Name',
+                flex: 1.5,
+                minWidth: 160,
+                valueGetter: (params) => params.data?.partyName ?? '—',
+                sortable: true,
+                filter: true,
+            },
+            {
+                field: 'type',
+                colId: 'type',
+                headerName: 'Type',
+                flex: 1,
+                minWidth: 130,
+                cellRenderer: (params: { data?: FixedExpenseRejectedCycleRow }) => {
+                    const type = params.data?.type;
+                    if (!type) return '—';
+                    const subCategory = params.data?.subCategory;
+                    return (
+                        <span>
+                            <Badge variant="secondary" className="h-5 px-2">
+                                {FIXED_EXPENSE_TYPE_LABELS[type] ?? type}
+                            </Badge>
+                            {subCategory ? <span className="ml-1 text-xs text-muted-foreground">{subCategory}</span> : null}
+                        </span>
+                    );
+                },
+                sortable: true,
+                filter: true,
+            },
+            dateCol<FixedExpenseRejectedCycleRow>('dueDate', { includeTime: false }, {
+                field: 'dueDate',
+                colId: 'dueDate',
+                headerName: 'Due Date',
+                flex: 1,
+                minWidth: 120,
+                sortable: true,
+                filter: true,
+                valueGetter: (params) => {
+                    const value = params.data?.dueDate;
+                    if (!value) return null;
+                    const date = new Date(value);
+                    return isNaN(date.getTime()) ? null : date;
+                },
+            }),
+            currencyCol<FixedExpenseRejectedCycleRow>('amount', {
+                field: 'amount',
+                colId: 'amount',
+                headerName: 'Amount',
+                flex: 1,
+                minWidth: 130,
+                sortable: true,
+                filter: true,
+                valueFormatter: (params) => {
+                    const isZeroVariable =
+                        params.data?.amountType === 'variable' && Number(params.data?.amount ?? 0) === 0;
+                    if (isZeroVariable) return '—';
+                    if (params.value === null || params.value === undefined) return '—';
+                    return formatINR(params.value);
+                },
+            }),
+            {
+                field: 'makerRequestNo',
+                colId: 'makerRequestNo',
+                headerName: 'Maker Request',
+                flex: 1,
+                minWidth: 140,
+                cellRenderer: (params: { data?: FixedExpenseRejectedCycleRow }) =>
+                    params.data?.makerRequestNo ?? '—',
+                sortable: false,
+                filter: true,
+            },
+            {
+                field: 'rejectionReason',
+                colId: 'rejectionReason',
+                headerName: 'Rejection Reason',
+                flex: 1.5,
+                minWidth: 180,
+                valueGetter: (params) => params.data?.rejectionReason ?? '—',
+                sortable: false,
+                filter: true,
+            },
+            {
+                field: 'paymentFrequency',
+                colId: 'paymentFrequency',
+                headerName: 'Frequency',
+                flex: 0.9,
+                minWidth: 110,
+                cellRenderer: (params: { data?: FixedExpenseRejectedCycleRow }) => {
+                    const frequency = params.data?.paymentFrequency;
+                    if (!frequency) return '—';
+                    return (
+                        <Badge variant="secondary" className="h-5 px-2">
+                            {FIXED_EXPENSE_FREQUENCY_LABELS[frequency] ?? frequency}
+                        </Badge>
+                    );
+                },
+                sortable: false,
+                filter: true,
+            },
+            {
+                field: 'status',
+                colId: 'status',
+                headerName: 'Status',
+                flex: 0.8,
+                minWidth: 130,
+                cellRenderer: () => {
+                    const display = getFixedExpenseDisplayStatus({ status: 'Maker Rejected' });
+                    return (
+                        <Badge variant="outline" className={`h-5 px-2 ${display.className}`}>
+                            {display.label}
+                        </Badge>
+                    );
+                },
+                sortable: false,
+                filter: false,
+            },
+            {
+                headerName: 'Actions',
+                filter: false,
+                cellRenderer: createActionColumnRenderer(rejectedCycleActions),
+                sortable: false,
+                pinned: 'right',
+                width: 80,
+            },
+        ],
+        [rejectedCycleActions]
+    );
+
+    const resubmitTarget = resubmitCycleRow
+        ? {
+              expenseId: resubmitCycleRow.expenseId,
+              cycleId: resubmitCycleRow.historyId,
+              partyName: resubmitCycleRow.partyName,
+              type: resubmitCycleRow.type,
+              subCategory: resubmitCycleRow.subCategory,
+              amountType: resubmitCycleRow.amountType,
+              amount: resubmitCycleRow.amount,
+              paymentMode: resubmitCycleRow.paymentMode,
+              accountName: resubmitCycleRow.accountName,
+              accountNumber: resubmitCycleRow.accountNumber,
+              ifscCode: resubmitCycleRow.ifscCode,
+              portalLink: resubmitCycleRow.portalLink,
+              dueDate: resubmitCycleRow.dueDate,
+              lastDate: resubmitCycleRow.lastDate,
+              paymentFrequency: resubmitCycleRow.paymentFrequency,
+              makerRequestNo: resubmitCycleRow.makerRequestNo,
+          }
+        : resubmitRow
+          ? {
+                expenseId: resubmitRow.id,
+                cycleId: rejectedCycle?.id,
+                partyName: resubmitRow.partyName,
+                type: resubmitRow.type,
+                subCategory: resubmitRow.subCategory,
+                amountType: rejectedCycle?.amountType ?? resubmitRow.amountType,
+                amount: rejectedCycle?.amount ?? resubmitRow.amount,
+                paymentMode: resubmitRow.paymentMode,
+                accountName: resubmitRow.accountName,
+                accountNumber: resubmitRow.accountNumber,
+                ifscCode: resubmitRow.ifscCode,
+                portalLink: rejectedCycle?.portalLink ?? resubmitRow.portalLink,
+                dueDate: rejectedCycle?.dueDate ?? resubmitRow.dueDate,
+                lastDate: resubmitRow.lastDate,
+                paymentFrequency: rejectedCycle?.paymentFrequency ?? resubmitRow.paymentFrequency,
+                makerRequestNo: rejectedCycle?.makerRequestNo ?? resubmitRow.makerRequestNo ?? null,
+            }
+          : null;
+
+    const resubmitLoading = resubmitRow != null && resubmitHistoryLoading;
+    const canResubmitTarget = resubmitCycleRow != null || rejectedCycle != null;
+
     const handleResubmit = () => {
-        if (!resubmitRow) return;
-        resubmitMutation.mutate(resubmitRow.id, {
-            onSuccess: () => setResubmitRow(null),
-        });
+        if (!resubmitTarget) return;
+        resubmitMutation.mutate(
+            { id: resubmitTarget.expenseId, cycleId: resubmitTarget.cycleId },
+            {
+                onSuccess: () => {
+                    setResubmitRow(null);
+                    setResubmitCycleRow(null);
+                },
+            }
+        );
     };
 
-    const resubmitAmount = resubmitRow
-        ? resubmitRow.amountType === 'variable' && Number(resubmitRow.amount ?? 0) === 0
+    const resubmitAmount = resubmitTarget
+        ? resubmitTarget.amountType === 'variable' && Number(resubmitTarget.amount ?? 0) === 0
             ? '—'
-            : formatINR(resubmitRow.amount)
+            : formatINR(resubmitTarget.amount)
         : '';
 
     if (!canRead('accounts.fixed-expenses')) {
@@ -379,11 +629,11 @@ const FixedExpenseListContent = () => {
         );
     }
 
-    if (loading) {
+    if (effectiveLoading) {
         return <FixedExpenseListSkeleton />;
     }
 
-    if (error) {
+    if (effectiveError) {
         return (
             <Card>
                 <CardHeader>
@@ -425,7 +675,7 @@ const FixedExpenseListContent = () => {
             </CardHeader>
             <CardContent className="px-0">
                 <div className="flex items-center gap-4 px-6 pb-4">
-                    <Tabs value={statusTab} onValueChange={(value) => setActiveTab(value as 'pending' | 'done' | 'archived')}>
+                    <Tabs value={statusTab} onValueChange={(value) => setActiveTab(value as 'pending' | 'done' | 'rejected' | 'archived')}>
                         <TabsList>
                             {tabOptions.map((tab) => (
                                 <TabsTrigger key={tab.value} value={tab.value} className="flex items-center gap-1">
@@ -452,23 +702,49 @@ const FixedExpenseListContent = () => {
                         </div>
                     </div>
                 </div>
-                {rows.length === 0 ? (
+                {(statusTab === 'rejected' ? rejectedRows.length === 0 : rows.length === 0) ? (
                     <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6">
                         <FileX2 className="h-12 w-12 mb-4" />
                         <p className="text-lg font-medium">No Fixed Expenses found</p>
                         <p className="text-sm mt-2">
                             {statusTab === 'done'
                                 ? 'No completed expenses found. Switch to the Pending tab to see open items.'
-                                : statusTab === 'archived'
-                                  ? 'No archived expenses found.'
-                                  : 'No pending expenses found. Create a new fixed expense using the "Add Fixed Expense" button above.'}
+                                : statusTab === 'rejected'
+                                  ? 'No rejected expenses found.'
+                                  : statusTab === 'archived'
+                                    ? 'No archived expenses found.'
+                                    : 'No pending expenses found. Create a new fixed expense using the "Add Fixed Expense" button above.'}
                         </p>
                     </div>
+                ) : statusTab === 'rejected' ? (
+                    <DataTable
+                        data={rejectedRows}
+                        columnDefs={rejectedColDefs}
+                        loading={effectiveLoading}
+                        manualPagination
+                        rowCount={totalRows}
+                        paginationState={pagination}
+                        onPaginationChange={setPagination}
+                        onPageSizeChange={handlePageSizeChange}
+                        showTotalCount
+                        showLengthChange
+                        gridOptions={{
+                            defaultColDef: {
+                                editable: false,
+                                filter: true,
+                                sortable: true,
+                                resizable: true,
+                            },
+                            onSortChanged: handleSortChanged,
+                            overlayNoRowsTemplate:
+                                '<span style="padding: 10px; text-align: center;">No rejected expenses found</span>',
+                        }}
+                    />
                 ) : (
                     <DataTable
                         data={rows}
                         columnDefs={colDefs as ColDef<FixedExpenseListRow>[]}
-                        loading={loading}
+                        loading={effectiveLoading}
                         manualPagination
                         rowCount={totalRows}
                         paginationState={pagination}
@@ -493,9 +769,12 @@ const FixedExpenseListContent = () => {
             </CardContent>
         </Card>
         <Dialog
-            open={!!resubmitRow}
+            open={!!resubmitTarget}
             onOpenChange={(open) => {
-                if (!open && !resubmitMutation.isPending) setResubmitRow(null);
+                if (!open && !resubmitMutation.isPending) {
+                    setResubmitRow(null);
+                    setResubmitCycleRow(null);
+                }
             }}
         >
             <DialogContent>
@@ -503,21 +782,22 @@ const FixedExpenseListContent = () => {
                     <DialogTitle>Resubmit Maker Request</DialogTitle>
                     <DialogDescription>
                         A new maker request will be created for the same due date with these details. The
-                        rejected request{resubmitRow?.makerRequestNo ? ` ${resubmitRow.makerRequestNo}` : ''} will
+                        rejected request
+                        {resubmitTarget?.makerRequestNo ? ` ${resubmitTarget.makerRequestNo}` : ''} will
                         remain as rejected.
                     </DialogDescription>
                 </DialogHeader>
-                {resubmitRow && (
+                {resubmitTarget && (
                     <div className="grid gap-2.5 text-sm">
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Party Name</span>
-                            <span className="font-medium text-right">{resubmitRow.partyName}</span>
+                            <span className="font-medium text-right">{resubmitTarget.partyName}</span>
                         </div>
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Type</span>
                             <span className="font-medium text-right">
-                                {FIXED_EXPENSE_TYPE_LABELS[resubmitRow.type] ?? resubmitRow.type}
-                                {resubmitRow.subCategory ? ` — ${resubmitRow.subCategory}` : ''}
+                                {FIXED_EXPENSE_TYPE_LABELS[resubmitTarget.type] ?? resubmitTarget.type}
+                                {resubmitTarget.subCategory ? ` — ${resubmitTarget.subCategory}` : ''}
                             </span>
                         </div>
                         <div className="flex justify-between gap-4">
@@ -527,39 +807,42 @@ const FixedExpenseListContent = () => {
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Payment Mode</span>
                             <span className="font-medium text-right">
-                                {FIXED_EXPENSE_PAYMENT_MODE_LABELS[resubmitRow.paymentMode] ?? resubmitRow.paymentMode}
+                                {FIXED_EXPENSE_PAYMENT_MODE_LABELS[resubmitTarget.paymentMode] ??
+                                    resubmitTarget.paymentMode}
                             </span>
                         </div>
-                        {resubmitRow.paymentMode === 'bank_transfer' && (
+                        {resubmitTarget.paymentMode === 'bank_transfer' && (
                             <>
                                 <div className="flex justify-between gap-4">
                                     <span className="text-muted-foreground">Account Name</span>
-                                    <span className="font-medium text-right">{resubmitRow.accountName ?? '—'}</span>
+                                    <span className="font-medium text-right">{resubmitTarget.accountName ?? '—'}</span>
                                 </div>
                                 <div className="flex justify-between gap-4">
                                     <span className="text-muted-foreground">Account Number</span>
                                     <span className="font-medium text-right font-mono">
-                                        {resubmitRow.accountNumber ?? '—'}
+                                        {resubmitTarget.accountNumber ?? '—'}
                                     </span>
                                 </div>
                                 <div className="flex justify-between gap-4">
                                     <span className="text-muted-foreground">IFSC Code</span>
-                                    <span className="font-medium text-right font-mono">{resubmitRow.ifscCode ?? '—'}</span>
+                                    <span className="font-medium text-right font-mono">
+                                        {resubmitTarget.ifscCode ?? '—'}
+                                    </span>
                                 </div>
                             </>
                         )}
-                        {resubmitRow.paymentMode === 'pay_on_portal' && (
+                        {resubmitTarget.paymentMode === 'pay_on_portal' && (
                             <div className="flex justify-between gap-4">
                                 <span className="text-muted-foreground">Portal Link</span>
                                 <span className="font-medium text-right break-all">
-                                    {resubmitRow.portalLink ? (
+                                    {resubmitTarget.portalLink ? (
                                         <a
-                                            href={resubmitRow.portalLink}
+                                            href={resubmitTarget.portalLink}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="text-blue-600 underline"
                                         >
-                                            {resubmitRow.portalLink}
+                                            {resubmitTarget.portalLink}
                                         </a>
                                     ) : (
                                         '—'
@@ -569,26 +852,50 @@ const FixedExpenseListContent = () => {
                         )}
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Due Date</span>
-                            <span className="font-medium text-right">{formatDate(resubmitRow.dueDate)}</span>
+                            <span className="font-medium text-right">
+                                {canResubmitTarget ? formatDate(resubmitTarget.dueDate) : resubmitLoading ? '…' : '—'}
+                            </span>
                         </div>
+                        {resubmitTarget.lastDate && (
+                            <div className="flex justify-between gap-4">
+                                <span className="text-muted-foreground">Last Date</span>
+                                <span className="font-medium text-right">{formatDate(resubmitTarget.lastDate)}</span>
+                            </div>
+                        )}
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Frequency</span>
                             <span className="font-medium text-right">
-                                {FIXED_EXPENSE_FREQUENCY_LABELS[resubmitRow.paymentFrequency] ?? resubmitRow.paymentFrequency}
+                                {FIXED_EXPENSE_FREQUENCY_LABELS[resubmitTarget.paymentFrequency] ??
+                                    resubmitTarget.paymentFrequency}
                             </span>
                         </div>
+                        {!resubmitLoading && !canResubmitTarget && (
+                            <p className="text-sm text-destructive">
+                                No rejected maker request found to resubmit.
+                            </p>
+                        )}
                     </div>
                 )}
                 <DialogFooter>
                     <Button
                         variant="outline"
-                        onClick={() => setResubmitRow(null)}
+                        onClick={() => {
+                            setResubmitRow(null);
+                            setResubmitCycleRow(null);
+                        }}
                         disabled={resubmitMutation.isPending}
                     >
                         Cancel
                     </Button>
-                    <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
-                        {resubmitMutation.isPending ? 'Resubmitting...' : 'Resubmit'}
+                    <Button
+                        onClick={handleResubmit}
+                        disabled={resubmitMutation.isPending || resubmitLoading || !canResubmitTarget}
+                    >
+                        {resubmitMutation.isPending
+                            ? 'Resubmitting...'
+                            : resubmitLoading
+                              ? 'Loading...'
+                              : 'Resubmit'}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -598,7 +905,7 @@ const FixedExpenseListContent = () => {
 };
 
 
-const VALID_TABS = new Set(['pending', 'done', 'archived']);
+const VALID_TABS = new Set(['pending', 'done', 'rejected', 'archived']);
 
 const FixedExpenseListPage = () => {
     const [searchParams, setSearchParams] = useSearchParams();
