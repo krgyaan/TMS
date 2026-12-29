@@ -142,8 +142,12 @@ export const useSavePageDraft = () => {
       woDetailId: number;
       pageNum: number;
       data: any;
+      invalidate?: boolean;
     }) => woDetailsService.savePageDraft(woDetailId, pageNum, data),
-    onSuccess: (_, { woDetailId, pageNum, data }) => {
+    onSuccess: (_, { woDetailId, pageNum, data, invalidate = true }) => {
+      // Background autosaves must not refetch page/related data while the user is editing.
+      if (!invalidate) return;
+
       queryClient.invalidateQueries({
         queryKey: woDetailsKeys.pageData(woDetailId, pageNum),
         exact: true,
@@ -319,7 +323,7 @@ export const useAutoSave = (
     if (dataString === lastSavedRef.current) return;
 
     saveDraft(
-      { woDetailId, pageNum, data: mappedData },
+      { woDetailId, pageNum, data: mappedData, invalidate: false },
       {
         onSuccess: () => {
           lastSavedRef.current = dataString;
@@ -332,7 +336,7 @@ export const useAutoSave = (
     (data: any) => {
       if (!woDetailId || woDetailId <= 0) return;
       const mappedData = mapper ? mapper(data) : data;
-      saveDraft({ woDetailId, pageNum, data: mappedData });
+      saveDraft({ woDetailId, pageNum, data: mappedData, invalidate: false });
     },
     [woDetailId, pageNum, saveDraft, mapper]
   );
