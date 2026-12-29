@@ -69,6 +69,9 @@ export interface PoProduct {
     itemTotal: number;
     itemTotalGst: number;
     itemTotalWithGst: number;
+    orderedQty?: number;
+    receivedQty?: number;
+    remainingQty?: number;
 }
 
 export interface PoExtraCharge {

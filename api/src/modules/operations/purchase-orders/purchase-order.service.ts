@@ -22,6 +22,7 @@ import { vendorGsts } from "@/db/schemas/vendors/vendor-gsts.schema";
 import { normalizeVendorName, isUniqueViolation } from "@/modules/master/vendor-master/vendor-name.util";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
+import { purchaseInvoiceItems } from "@/db/schemas/operations/purchase-invoice-items.schema";
 import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { tryMaterializePoInventory, assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
@@ -722,16 +723,37 @@ export class PurchaseOrderService {
             extraChargesGst: extraChargesTotals.totalGst,
         };
 
+        const receivedByProduct = new Map<number, number>();
+        if (poProducts.length > 0) {
+            const receivedRows = await this.db
+                .select({
+                    sourceId: purchaseInvoiceItems.purchaseOrderProductId,
+                    receivedQty: sql<string>`COALESCE(SUM(${purchaseInvoiceItems.qtyReceived}::numeric), 0)`,
+                })
+                .from(purchaseInvoiceItems)
+                .where(inArray(purchaseInvoiceItems.purchaseOrderProductId, poProducts.map(product => product.id)))
+                .groupBy(purchaseInvoiceItems.purchaseOrderProductId);
+            for (const row of receivedRows) {
+                if (row.sourceId != null) receivedByProduct.set(Number(row.sourceId), Number(row.receivedQty ?? 0));
+            }
+        }
+
         const enrichedProducts = poProducts.map(product => {
             const itemTotal = Number(product.rate) * Number(product.qty);
             const itemTotalGst = (itemTotal * Number(product.gstRate)) / 100;
             const itemTotalWithGst = itemTotal + itemTotalGst;
+            const orderedQty = Number(product.qty);
+            const receivedQty = receivedByProduct.get(Number(product.id)) ?? 0;
+            const remainingQty = Math.max(0, orderedQty - receivedQty);
 
             return {
                 ...product,
                 itemTotal,
                 itemTotalGst,
                 itemTotalWithGst,
+                orderedQty,
+                receivedQty,
+                remainingQty,
             };
         });
 
