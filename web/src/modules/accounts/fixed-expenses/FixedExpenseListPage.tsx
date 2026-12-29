@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
-import { useArchiveFixedExpense, useFixedExpenses, useFixedExpenseTabCounts, useResubmitFixedExpense } from '@/hooks/api/useFixedExpense';
+import { useArchiveFixedExpense, useFixedExpenses, useFixedExpenseHistory, useFixedExpenseTabCounts, useResubmitFixedExpense } from '@/hooks/api/useFixedExpense';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatDate } from '@/hooks/useFormatedDate';
 import { useAuth } from '@/contexts/AuthContext';
@@ -84,6 +84,14 @@ const FixedExpenseListContent = () => {
     const archiveMutation = useArchiveFixedExpense();
     const resubmitMutation = useResubmitFixedExpense();
     const [resubmitRow, setResubmitRow] = useState<FixedExpenseListRow | null>(null);
+    const { data: resubmitHistory = [], isLoading: resubmitHistoryLoading } = useFixedExpenseHistory(
+        resubmitRow?.id ?? null
+    );
+    const rejectedCycle = useMemo(() => {
+        if (!resubmitRow) return null;
+        const rejected = resubmitHistory.filter((h) => h.status === 'Maker Rejected');
+        return rejected.length > 0 ? rejected[rejected.length - 1] : null;
+    }, [resubmitHistory, resubmitRow]);
 
     const sort = sortModel[0];
     const sortBy = sort && SORTABLE_FIELDS.includes(sort.colId as FixedExpenseListParams['sortBy'])
@@ -135,7 +143,7 @@ const FixedExpenseListContent = () => {
                 visible: (row) =>
                     statusTab !== 'archived' &&
                     canUpdate('accounts.fixed-expenses') &&
-                    row.status === 'Maker Rejected',
+                    (row.status === 'Maker Rejected' || row.hasRejectedCycle),
                 onClick: (row) => setResubmitRow(row),
             },
             {
@@ -359,11 +367,15 @@ const FixedExpenseListContent = () => {
         });
     };
 
-    const resubmitAmount = resubmitRow
-        ? resubmitRow.amountType === 'variable' && Number(resubmitRow.amount ?? 0) === 0
+    const resubmitAmount = rejectedCycle
+        ? rejectedCycle.amountType === 'variable' && Number(rejectedCycle.amount ?? 0) === 0
             ? '—'
-            : formatINR(resubmitRow.amount)
-        : '';
+            : formatINR(rejectedCycle.amount)
+        : resubmitRow
+          ? resubmitRow.amountType === 'variable' && Number(resubmitRow.amount ?? 0) === 0
+              ? '—'
+              : formatINR(resubmitRow.amount)
+          : '';
 
     if (!canRead('accounts.fixed-expenses')) {
         return (
@@ -503,8 +515,11 @@ const FixedExpenseListContent = () => {
                     <DialogTitle>Resubmit Maker Request</DialogTitle>
                     <DialogDescription>
                         A new maker request will be created for the same due date with these details. The
-                        rejected request{resubmitRow?.makerRequestNo ? ` ${resubmitRow.makerRequestNo}` : ''} will
-                        remain as rejected.
+                        rejected request
+                        {(rejectedCycle?.makerRequestNo ?? resubmitRow?.makerRequestNo)
+                            ? ` ${rejectedCycle?.makerRequestNo ?? resubmitRow?.makerRequestNo}`
+                            : ''}{' '}
+                        will remain as rejected.
                     </DialogDescription>
                 </DialogHeader>
                 {resubmitRow && (
@@ -552,14 +567,14 @@ const FixedExpenseListContent = () => {
                             <div className="flex justify-between gap-4">
                                 <span className="text-muted-foreground">Portal Link</span>
                                 <span className="font-medium text-right break-all">
-                                    {resubmitRow.portalLink ? (
+                                    {(rejectedCycle?.portalLink ?? resubmitRow.portalLink) ? (
                                         <a
-                                            href={resubmitRow.portalLink}
+                                            href={rejectedCycle?.portalLink ?? resubmitRow.portalLink ?? undefined}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="text-blue-600 underline"
                                         >
-                                            {resubmitRow.portalLink}
+                                            {rejectedCycle?.portalLink ?? resubmitRow.portalLink}
                                         </a>
                                     ) : (
                                         '—'
@@ -569,7 +584,9 @@ const FixedExpenseListContent = () => {
                         )}
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Due Date</span>
-                            <span className="font-medium text-right">{formatDate(resubmitRow.dueDate)}</span>
+                            <span className="font-medium text-right">
+                                {rejectedCycle ? formatDate(rejectedCycle.dueDate) : resubmitHistoryLoading ? '…' : '—'}
+                            </span>
                         </div>
                         {resubmitRow.lastDate && (
                             <div className="flex justify-between gap-4">
@@ -580,9 +597,18 @@ const FixedExpenseListContent = () => {
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Frequency</span>
                             <span className="font-medium text-right">
-                                {FIXED_EXPENSE_FREQUENCY_LABELS[resubmitRow.paymentFrequency] ?? resubmitRow.paymentFrequency}
+                                {(() => {
+                                    const frequency =
+                                        rejectedCycle?.paymentFrequency ?? resubmitRow.paymentFrequency;
+                                    return FIXED_EXPENSE_FREQUENCY_LABELS[frequency] ?? frequency;
+                                })()}
                             </span>
                         </div>
+                        {!resubmitHistoryLoading && !rejectedCycle && (
+                            <p className="text-sm text-destructive">
+                                No rejected maker request found to resubmit.
+                            </p>
+                        )}
                     </div>
                 )}
                 <DialogFooter>
@@ -593,8 +619,15 @@ const FixedExpenseListContent = () => {
                     >
                         Cancel
                     </Button>
-                    <Button onClick={handleResubmit} disabled={resubmitMutation.isPending}>
-                        {resubmitMutation.isPending ? 'Resubmitting...' : 'Resubmit'}
+                    <Button
+                        onClick={handleResubmit}
+                        disabled={resubmitMutation.isPending || resubmitHistoryLoading || !rejectedCycle}
+                    >
+                        {resubmitMutation.isPending
+                            ? 'Resubmitting...'
+                            : resubmitHistoryLoading
+                              ? 'Loading...'
+                              : 'Resubmit'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -175,6 +175,7 @@ export interface FixedExpenseResponse {
     cyclesTotal: number;
     cyclesPaid: number;
     cycleRequestNos: string[];
+    hasRejectedCycle: boolean;
     lastPaymentDoneAt?: Date | string | null;
     createdBy: number;
     createdByName?: string | null;

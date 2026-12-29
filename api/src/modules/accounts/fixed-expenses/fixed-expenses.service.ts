@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
@@ -96,6 +96,11 @@ const fixedExpenseSelection = {
     ), ARRAY[]::varchar[])`,
     // When the latest cycle's payment was completed.
     lastPaymentDoneAt: sql<Date | null>`(SELECT max(h.updated_at) FROM fixed_expenses_history h WHERE h.expense_id = ${fixedExpenses.id} AND h.status = 'Payment Done')`,
+    // Any rejected cycle (current or rolled over) keeps Resubmit available.
+    hasRejectedCycle: sql<boolean>`EXISTS (
+        SELECT 1 FROM fixed_expenses_history h_rejected
+        WHERE h_rejected.expense_id = ${fixedExpenses.id} AND h_rejected.status = 'Maker Rejected'
+    )`,
     createdBy: fixedExpenses.createdBy,
     createdByName: creatorUser.name,
     createdAt: fixedExpenses.createdAt,
@@ -126,6 +131,7 @@ type FixedExpenseRow = {
     cyclesTotal: number;
     cyclesPaid: number;
     cycleRequestNos: string[];
+    hasRejectedCycle: boolean;
     lastPaymentDoneAt: Date | null;
     createdBy: number;
     createdByName: string | null;
@@ -167,6 +173,7 @@ export class FixedExpensesService {
             cyclesTotal: Number(row.cyclesTotal ?? 0),
             cyclesPaid: Number(row.cyclesPaid ?? 0),
             cycleRequestNos: row.cycleRequestNos ?? [],
+            hasRejectedCycle: Boolean(row.hasRejectedCycle),
             lastPaymentDoneAt: row.lastPaymentDoneAt ?? null,
             createdBy: row.createdBy,
             createdByName: row.createdByName ?? null,
@@ -718,10 +725,11 @@ export class FixedExpensesService {
     }
 
     /**
-     * Re-creates the maker request for a rejected cycle, for the same due date
-     * and with the same details as the rejected request (new MR number). The
-     * rejected request stays as rejected for audit; the current cycle row is
-     * linked to the new request and returns to "Maker Created".
+     * Re-creates the maker request for the latest rejected cycle, for the same
+     * due date and with the same details as the rejected request (new MR
+     * number). The rejected request stays as rejected for audit; that cycle row
+     * is linked to the new request and returns to "Maker Created". Works even
+     * after the rejected cycle rolled over and newer cycles exist.
      */
     async resubmit(id: number, actorId: number): Promise<FixedExpenseResponse> {
         const [expense] = await this.db
@@ -737,6 +745,8 @@ export class FixedExpensesService {
             throw new BadRequestException("Archived fixed expenses cannot be resubmitted");
         }
 
+        // Resubmit the latest rejected cycle, even if a newer cycle has already
+        // rolled over (Resubmit stays available for any Maker Rejected cycle).
         const [cycle] = await this.db
             .select({
                 id: fixedExpensesHistory.id,
@@ -746,15 +756,24 @@ export class FixedExpensesService {
                 portalLink: fixedExpensesHistory.portalLink,
             })
             .from(fixedExpensesHistory)
-            .where(and(eq(fixedExpensesHistory.expenseId, id), currentHistoryForExpense(id)))
+            .where(and(eq(fixedExpensesHistory.expenseId, id), eq(fixedExpensesHistory.status, "Maker Rejected")))
+            .orderBy(desc(fixedExpensesHistory.id))
             .limit(1);
 
-        if (!cycle || cycle.status !== "Maker Rejected") {
+        if (!cycle) {
             throw new BadRequestException("Only a rejected maker request can be resubmitted");
         }
         if (!cycle.makerId) {
             throw new BadRequestException("Rejected maker request is not linked to this cycle");
         }
+
+        // Only update fixed_expenses.maker_id when this rejected cycle is still
+        // the current one; an older cycle must not overwrite the newer cycle's link.
+        const [newerCycle] = await this.db
+            .select({ id: fixedExpensesHistory.id })
+            .from(fixedExpensesHistory)
+            .where(and(eq(fixedExpensesHistory.expenseId, id), gt(fixedExpensesHistory.id, cycle.id)))
+            .limit(1);
 
         const [rejected] = await this.db.select().from(paymentRequests).where(eq(paymentRequests.id, cycle.makerId)).limit(1);
 
@@ -798,7 +817,9 @@ export class FixedExpensesService {
                 throw new BadRequestException("This maker request was already resubmitted or the cycle changed");
             }
 
-            await tx.update(fixedExpenses).set({ makerId: newRequest.id, updatedAt: now }).where(eq(fixedExpenses.id, expense.id));
+            if (!newerCycle) {
+                await tx.update(fixedExpenses).set({ makerId: newRequest.id, updatedAt: now }).where(eq(fixedExpenses.id, expense.id));
+            }
         });
 
         return this.findById(id);
