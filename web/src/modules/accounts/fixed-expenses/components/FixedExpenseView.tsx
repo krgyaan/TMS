@@ -28,6 +28,7 @@ const valueClass = 'text-sm w-1/4';
 const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: FixedExpenseViewProps) => {
     const navigate = useNavigate();
     const isBankTransfer = fixedExpense.paymentMode === 'bank_transfer';
+    const isPayOnPortal = fixedExpense.paymentMode === 'pay_on_portal';
     const statusDisplay = getFixedExpenseDisplayStatus(fixedExpense);
 
     return (
@@ -151,6 +152,25 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                 </>
                             )}
                         </TableRow>
+                        {(isPayOnPortal || fixedExpense.portalLink) && (
+                            <TableRow className="hover:bg-muted/30 transition-colors">
+                                <TableCell className={labelClass}>Portal Link</TableCell>
+                                <TableCell className="text-sm break-all" colSpan={3}>
+                                    {fixedExpense.portalLink ? (
+                                        <a
+                                            href={fixedExpense.portalLink}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-blue-600 underline"
+                                        >
+                                            {fixedExpense.portalLink}
+                                        </a>
+                                    ) : (
+                                        '—'
+                                    )}
+                                </TableCell>
+                            </TableRow>
+                        )}
                         {isBankTransfer && (
                             <TableRow className="hover:bg-muted/30 transition-colors">
                                 <TableCell className={labelClass}>Account Number</TableCell>

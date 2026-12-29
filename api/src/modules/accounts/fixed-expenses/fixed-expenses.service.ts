@@ -55,6 +55,7 @@ const FREQUENCY_MONTHS: Record<string, number> = {
 const FIXED_EXPENSE_PAYMENT_MODE_TO_MR: Record<string, string> = {
     auto_debit: "AUTO_DEBIT",
     bank_transfer: "BANK_TRANSFER",
+    pay_on_portal: "PORTAL",
 };
 
 /** Payment cycles that actually got a maker request. */
@@ -72,6 +73,7 @@ const fixedExpenseSelection = {
     accountName: fixedExpenses.accountName,
     accountNumber: fixedExpenses.accountNumber,
     ifscCode: fixedExpenses.ifscCode,
+    portalLink: fixedExpenses.portalLink,
     type: fixedExpenses.type,
     categoryId: fixedExpenses.categoryId,
     subCategory: fixedExpenses.subCategory,
@@ -108,6 +110,7 @@ type FixedExpenseRow = {
     accountName: string | null;
     accountNumber: string | null;
     ifscCode: string | null;
+    portalLink: string | null;
     type: string;
     categoryId: number | null;
     subCategory: string | null;
@@ -147,6 +150,7 @@ export class FixedExpensesService {
             accountName: row.accountName ?? null,
             accountNumber: row.accountNumber ?? null,
             ifscCode: row.ifscCode ?? null,
+            portalLink: row.portalLink ?? null,
             type: row.type,
             categoryId: row.categoryId ?? null,
             subCategory: row.subCategory ?? null,
@@ -186,6 +190,14 @@ export class FixedExpensesService {
 
         if (missing.length > 0) {
             throw new BadRequestException(`${missing.join(", ")} ${missing.length > 1 ? "are" : "is"} required for bank transfer`);
+        }
+    }
+
+    /** Portal link is mandatory when the payment mode is pay on portal. */
+    private assertPortalLink(paymentMode: string | null | undefined, portalLink: string | null | undefined): void {
+        if (paymentMode !== "pay_on_portal") return;
+        if (!portalLink?.trim()) {
+            throw new BadRequestException("Portal link is required for pay on portal");
         }
     }
 
@@ -400,6 +412,7 @@ export class FixedExpensesService {
                 amount: fixedExpensesHistory.amount,
                 amountType: fixedExpensesHistory.amountType,
                 paymentFrequency: fixedExpensesHistory.paymentFrequency,
+                portalLink: fixedExpensesHistory.portalLink,
                 status: fixedExpensesHistory.status,
                 makerId: fixedExpensesHistory.makerId,
                 makerRequestNo: historyMakerRequest.requestNo,
@@ -479,6 +492,7 @@ export class FixedExpensesService {
                 amount: row.amount,
                 amountType: row.amountType as FixedExpenseAmountType,
                 paymentFrequency: row.paymentFrequency as FixedExpenseFrequency,
+                portalLink: row.portalLink ?? null,
                 status: row.status,
                 makerId: row.makerId ?? null,
                 makerRequestNo: row.makerRequestNo ?? null,
@@ -504,6 +518,7 @@ export class FixedExpensesService {
 
     async create(data: CreateFixedExpenseDto, createdBy: number): Promise<FixedExpenseResponse> {
         this.assertBankDetails(data.paymentMode, data.accountName, data.accountNumber, data.ifscCode);
+        this.assertPortalLink(data.paymentMode, data.portalLink);
         if (data.dueDate < getIstDateKey()) {
             throw new BadRequestException("Due date cannot be in the past");
         }
@@ -519,6 +534,7 @@ export class FixedExpensesService {
             accountName: data.accountName ?? null,
             accountNumber: data.accountNumber ?? null,
             ifscCode: data.ifscCode ?? null,
+            portalLink: data.portalLink ?? null,
             categoryId: data.categoryId ?? null,
             dueDate: data.dueDate,
             paymentFrequency: data.paymentFrequency,
@@ -549,6 +565,7 @@ export class FixedExpensesService {
                 accountName: snapshot.accountName,
                 accountNumber: snapshot.accountNumber,
                 ifscCode: snapshot.ifscCode,
+                portalLink: snapshot.portalLink,
                 categoryId: snapshot.categoryId,
                 dueDate: snapshot.dueDate,
                 paymentFrequency: snapshot.paymentFrequency,
@@ -582,6 +599,10 @@ export class FixedExpensesService {
             data.accountNumber !== undefined ? data.accountNumber : existing.accountNumber,
             data.ifscCode !== undefined ? data.ifscCode : existing.ifscCode
         );
+        this.assertPortalLink(
+            paymentMode,
+            data.portalLink !== undefined ? data.portalLink : existing.portalLink
+        );
 
         const updateData: Partial<NewFixedExpense> = { updatedAt: new Date() };
 
@@ -592,6 +613,7 @@ export class FixedExpensesService {
         if (data.accountName !== undefined) updateData.accountName = data.accountName;
         if (data.accountNumber !== undefined) updateData.accountNumber = data.accountNumber;
         if (data.ifscCode !== undefined) updateData.ifscCode = data.ifscCode;
+        if (data.portalLink !== undefined) updateData.portalLink = data.portalLink;
         if (data.categoryId) {
             const resolved = await this.resolveCategory(data.categoryId);
             updateData.categoryId = data.categoryId;
@@ -617,6 +639,7 @@ export class FixedExpensesService {
         if (data.accountName !== undefined) historyUpdate.accountName = data.accountName;
         if (data.accountNumber !== undefined) historyUpdate.accountNumber = data.accountNumber;
         if (data.ifscCode !== undefined) historyUpdate.ifscCode = data.ifscCode;
+        if (data.portalLink !== undefined) historyUpdate.portalLink = data.portalLink;
         if (data.categoryId) historyUpdate.categoryId = data.categoryId;
         if (data.dueDate !== undefined) historyUpdate.dueDate = data.dueDate;
         if (data.paymentFrequency !== undefined) historyUpdate.paymentFrequency = data.paymentFrequency;
@@ -672,6 +695,7 @@ export class FixedExpensesService {
                 status: fixedExpensesHistory.status,
                 makerId: fixedExpensesHistory.makerId,
                 dueDate: fixedExpensesHistory.dueDate,
+                portalLink: fixedExpensesHistory.portalLink,
             })
             .from(fixedExpensesHistory)
             .where(and(eq(fixedExpensesHistory.expenseId, id), currentHistoryForExpense(id)))
@@ -700,7 +724,7 @@ export class FixedExpensesService {
                 amount: rejected.amount ?? undefined,
                 category: rejected.paymentAgainst ?? "",
                 paymentMode: rejected.paymentMode ?? "BANK_TRANSFER",
-                portalLink: rejected.portalLink ?? undefined,
+                portalLink: rejected.portalLink ?? cycle.portalLink ?? undefined,
                 billFiles: rejected.billFiles ?? [],
                 uploadInvoice: rejected.uploadInvoice ?? [],
                 uploadPI: rejected.uploadPI ?? [],
@@ -768,6 +792,7 @@ export class FixedExpensesService {
                 amount: fixedExpenses.amount,
                 accountNumber: fixedExpenses.accountNumber,
                 ifscCode: fixedExpenses.ifscCode,
+                portalLink: fixedExpenses.portalLink,
                 type: fixedExpenses.type,
                 paymentMode: fixedExpenses.paymentMode,
                 dueDate: fixedExpensesHistory.dueDate,
@@ -800,6 +825,7 @@ export class FixedExpensesService {
                         amount: expense.amount,
                         category: this.slugifyCategory(expense.type),
                         paymentMode: FIXED_EXPENSE_PAYMENT_MODE_TO_MR[expense.paymentMode] ?? "BANK_TRANSFER",
+                        portalLink: expense.portalLink ?? undefined,
                         remark: `Auto-created from fixed expense #${expense.id}, due ${expense.dueDate}`,
                     },
                     expense.createdBy
@@ -877,6 +903,7 @@ export class FixedExpensesService {
                 accountName: fixedExpensesHistory.accountName,
                 accountNumber: fixedExpensesHistory.accountNumber,
                 ifscCode: fixedExpensesHistory.ifscCode,
+                portalLink: fixedExpensesHistory.portalLink,
                 categoryId: fixedExpensesHistory.categoryId,
                 dueDate: fixedExpensesHistory.dueDate,
                 paymentFrequency: fixedExpensesHistory.paymentFrequency,
@@ -914,6 +941,7 @@ export class FixedExpensesService {
                         accountName: row.accountName,
                         accountNumber: row.accountNumber,
                         ifscCode: row.ifscCode,
+                        portalLink: row.portalLink,
                         categoryId: row.categoryId,
                         dueDate,
                         paymentFrequency: row.paymentFrequency,

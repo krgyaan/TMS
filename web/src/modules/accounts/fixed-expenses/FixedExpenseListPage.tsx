@@ -548,6 +548,25 @@ const FixedExpenseListContent = () => {
                                 </div>
                             </>
                         )}
+                        {resubmitRow.paymentMode === 'pay_on_portal' && (
+                            <div className="flex justify-between gap-4">
+                                <span className="text-muted-foreground">Portal Link</span>
+                                <span className="font-medium text-right break-all">
+                                    {resubmitRow.portalLink ? (
+                                        <a
+                                            href={resubmitRow.portalLink}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-blue-600 underline"
+                                        >
+                                            {resubmitRow.portalLink}
+                                        </a>
+                                    ) : (
+                                        '—'
+                                    )}
+                                </span>
+                            </div>
+                        )}
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">Due Date</span>
                             <span className="font-medium text-right">{formatDate(resubmitRow.dueDate)}</span>
