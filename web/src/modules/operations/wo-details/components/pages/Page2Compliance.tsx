@@ -55,6 +55,7 @@ export function Page2Compliance({
 
     const { data: infoSheet } = useInfoSheet(tenderId ?? null);
     const seededRef = useRef(false);
+    const hasInitializedRef = useRef(Boolean(initialData));
     const lastLdStartRef = useRef<string | null>(null);
 
     const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 2, true, 4000, formToApi.page2);
@@ -74,9 +75,9 @@ export function Page2Compliance({
     }, [form, autoSave]);
 
     useEffect(() => {
-        if (initialData) {
-            form.reset({ ...defaultValues, ...initialData });
-        }
+        if (!initialData || hasInitializedRef.current) return;
+        hasInitializedRef.current = true;
+        form.reset({ ...defaultValues, ...initialData });
     }, [initialData, form]);
 
     useEffect(() => {
@@ -298,7 +299,8 @@ export function Page2Compliance({
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

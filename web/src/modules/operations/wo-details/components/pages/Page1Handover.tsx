@@ -8,16 +8,19 @@ import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { infoSheetsService } from "@/services/api/info-sheet.service";
 import { WizardNavigation } from "@/modules/operations/wo-details/components/WizardNavigation";
 import { DEPARTMENT_OPTIONS, TENDER_CHECKLIST_ITEMS, WIZARD_CONFIG, YES_NO_OPTIONS } from "@/modules/operations/wo-details/helpers/constants";
-import { Page1FormSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
+import { formToApi, normalizeContact, normalizeContacts } from "@/modules/operations/wo-details/helpers/woDetail.mapper";
+import { Page1FormSchema, Page1SubmitSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FileCheck, Plus, Trash2, Users } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 import type {
     Contact,
     Page1FormValues,
     PageFormProps,
+    ServerFieldError,
 } from "@/modules/operations/wo-details/helpers/woDetail.types";
 
 interface Page1HandoverProps extends PageFormProps {
@@ -31,6 +34,11 @@ const defaultContact: Contact = {
     email: "",
     organization: "",
     departments: undefined,
+};
+
+const contactsOrDefault = (contacts: unknown): Contact[] => {
+    const normalized = normalizeContacts(contacts);
+    return normalized.length ? normalized : [{ ...defaultContact }];
 };
 
 const defaultChecklist: Page1FormValues["tenderDocumentsChecklist"] = {
@@ -57,10 +65,11 @@ export function Page1Handover({
     onBack,
     isSaving,
 }: Page1HandoverProps) {
+    const hasInitializedRef = useRef(Boolean(initialData));
     const form = useForm<Page1FormValues>({
         resolver: zodResolver(Page1FormSchema) as any,
         defaultValues: {
-            contacts: initialData?.contacts?.length ? initialData.contacts : [defaultContact],
+            contacts: contactsOrDefault(initialData?.contacts),
             tenderDocumentsChecklist: initialData?.tenderDocumentsChecklist || defaultChecklist,
         },
     });
@@ -74,7 +83,13 @@ export function Page1Handover({
         name: "contacts",
     });
 
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 1);
+    const { autoSave, isSaving: isAutoSaving } = useAutoSave(
+        woDetailId,
+        1,
+        true,
+        4000,
+        (data) => formToApi.page1(data as Page1FormValues),
+    );
 
     useEffect(() => {
         if (!tenderId) return;
@@ -85,13 +100,10 @@ export function Page1Handover({
             try {
                 const result = await infoSheetsService.getTenderContacts(tenderId);
                 if (result?.contacts?.length > 0) {
-                    form.setValue("contacts", result.contacts.map((c) => ({
-                        name: c.name,
+                    form.setValue("contacts", result.contacts.map((c) => normalizeContact({
+                        ...c,
                         designation: "",
-                        phone: c.phone ?? "",
-                        email: c.email ?? "",
                         organization: result.organisationName,
-                        departments: undefined,
                     })), { shouldValidate: false });
                 } else if (result?.organisationName) {
                     form.setValue("contacts.0.organization", result.organisationName, { shouldValidate: false });
@@ -103,38 +115,57 @@ export function Page1Handover({
     }, [tenderId, form]);
 
     useEffect(() => {
-        const subscription = form.watch((values) => {
+        const subscription = form.watch((values, { name }) => {
+            if (name) form.clearErrors(name as any);
             if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
     }, [form, autoSave]);
 
     useEffect(() => {
-        if (initialData) {
-            form.reset({
-                contacts: initialData.contacts?.length ? initialData.contacts : [defaultContact],
-                tenderDocumentsChecklist: initialData.tenderDocumentsChecklist || defaultChecklist,
-            });
-        }
+        if (!initialData || hasInitializedRef.current) return;
+        hasInitializedRef.current = true;
+        form.reset({
+            contacts: contactsOrDefault(initialData.contacts),
+            tenderDocumentsChecklist: initialData.tenderDocumentsChecklist || defaultChecklist,
+        });
     }, [initialData, form]);
 
-    const handleSaveAndContinue = useCallback(async () => {
-        const errors = await onSaveDraft(form.getValues());
-        if (errors?.length) {
-            for (const err of errors) {
+    const applyServerErrors = useCallback((errors: ServerFieldError[]) => {
+        for (const err of errors) {
+            if (/^contacts\.\d+\.(name|email)$/.test(err.field)) {
                 form.setError(err.field as any, { message: err.message });
+            } else {
+                toast.error(err.message);
             }
         }
-    }, [onSaveDraft, form]);
+    }, [form]);
+
+    const handleSaveAndContinue = useCallback(async () => {
+        const parsed = Page1SubmitSchema.safeParse(form.getValues());
+        form.clearErrors();
+
+        if (!parsed.success) {
+            for (const issue of parsed.error.issues) {
+                const field = issue.path.map(String).join(".");
+                if (/^contacts\.\d+\.(name|email)$/.test(field)) {
+                    form.setError(field as any, { message: issue.message });
+                } else {
+                    toast.error(issue.message);
+                }
+            }
+            return;
+        }
+
+        const errors = await onSaveDraft(parsed.data);
+        if (errors?.length) applyServerErrors(errors);
+    }, [onSaveDraft, form, applyServerErrors]);
 
     const handleSaveDraftOnly = useCallback(async () => {
+        form.clearErrors();
         const errors = await onSaveDraftOnly(form.getValues());
-        if (errors?.length) {
-            for (const err of errors) {
-                form.setError(err.field as any, { message: err.message });
-            }
-        }
-    }, [onSaveDraftOnly, form]);
+        if (errors?.length) applyServerErrors(errors);
+    }, [onSaveDraftOnly, form, applyServerErrors]);
 
     return (
         <Form {...form}>
@@ -305,7 +336,8 @@ export function Page1Handover({
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertTriangle, CheckCircle2, FileEdit, Info, Pen, Plus, Trash2, Truck } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useFieldArray, useForm, type Resolver } from "react-hook-form";
 import { ConditionalSection } from "@/components/form/ConditionalSection";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
@@ -43,6 +43,7 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
         resolver: zodResolver(Page7FormSchema) as Resolver<Page7FormValues>,
         defaultValues: { ...defaultValues, ...initialData },
     });
+    const hasInitializedRef = useRef(Boolean(initialData));
 
     const {
         fields: amendmentFields,
@@ -62,9 +63,9 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
     }, [form, autoSave]);
 
     useEffect(() => {
-        if (initialData) {
-            form.reset({ ...defaultValues, ...initialData });
-        }
+        if (!initialData || hasInitializedRef.current) return;
+        hasInitializedRef.current = true;
+        form.reset({ ...defaultValues, ...initialData });
     }, [initialData, form]);
 
     useEffect(() => {
@@ -238,7 +239,8 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

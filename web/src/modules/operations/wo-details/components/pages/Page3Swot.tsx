@@ -48,12 +48,11 @@ export function Page3Swot({
         return () => subscription.unsubscribe();
     }, [form, autoSave]);
 
-    const hasAppliedInitialData = useRef(false);
+    const hasAppliedInitialData = useRef(Boolean(initialData));
     useEffect(() => {
-        if (initialData && !hasAppliedInitialData.current) {
-            hasAppliedInitialData.current = true;
-            form.reset({ ...defaultValues, ...initialData });
-        }
+        if (!initialData || hasAppliedInitialData.current) return;
+        hasAppliedInitialData.current = true;
+        form.reset({ ...defaultValues, ...initialData });
     }, [initialData, form]);
 
     const handleSaveAndContinue = useCallback(async () => {
@@ -142,7 +141,8 @@ export function Page3Swot({
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

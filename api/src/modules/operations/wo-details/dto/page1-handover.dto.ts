@@ -18,7 +18,8 @@ export const Page1ContactSchema = z.object({
   name: z.string().max(255).nullable().optional(),
   designation: z.string().max(50).nullable().optional(),
   phone: z.string().max(20).nullable().optional(),
-  email: z.string().email().max(255).nullable().optional().or(z.literal("")),
+  // Drafts may contain legacy/incomplete email values; submit validates the format.
+  email: z.string().max(255).nullable().optional().or(z.literal("")),
 });
 
 export type Page1ContactDto = z.infer<typeof Page1ContactSchema>;
@@ -40,7 +41,15 @@ export const SubmitPage1Schema = z.object({
   contacts: z
     .array(
       Page1ContactSchema.extend({
-        name: z.string().min(1, "Name is required").max(255),
+        name: z.string().trim().min(1, "Name is required").max(255),
+        email: z
+          .string()
+          .trim()
+          .email("Enter a valid email address")
+          .max(255)
+          .nullable()
+          .optional()
+          .or(z.literal("")),
       })
     )
     .min(1, "At least one contact is required"),
