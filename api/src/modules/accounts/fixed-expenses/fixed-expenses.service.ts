@@ -436,10 +436,10 @@ export class FixedExpensesService {
                           status: paymentRequests.status,
                           rejectionReason: paymentRequests.rejectionReason,
                           uploadInvoice: paymentRequests.uploadInvoice,
-                          fixedExpenseHistoryId: paymentRequests.fixedExpenseHistoryId,
+                          fixedExpenseHistoryId: paymentRequests.sourceId,
                       })
                       .from(paymentRequests)
-                      .where(inArray(paymentRequests.fixedExpenseHistoryId, historyIds))
+                      .where(and(eq(paymentRequests.source, "fixed_expense_history"), inArray(paymentRequests.sourceId, historyIds)))
                       .orderBy(asc(paymentRequests.id))
                 : [];
 
@@ -714,7 +714,7 @@ export class FixedExpensesService {
         await this.db.transaction(async tx => {
             // Link the replacement request to the same cycle; the rejected
             // request keeps its own fixed_expense_history_id link.
-            await tx.update(paymentRequests).set({ fixedExpenseHistoryId: cycle.id }).where(eq(paymentRequests.id, newRequest.id));
+            await tx.update(paymentRequests).set({ source: "fixed_expense_history", sourceId: cycle.id }).where(eq(paymentRequests.id, newRequest.id));
 
             const updated = await tx
                 .update(fixedExpensesHistory)
@@ -805,7 +805,7 @@ export class FixedExpensesService {
                     expense.createdBy
                 );
 
-                await this.db.update(paymentRequests).set({ fixedExpenseHistoryId: expense.historyId }).where(eq(paymentRequests.id, makerRequest.id));
+                await this.db.update(paymentRequests).set({ source: "fixed_expense_history", sourceId: expense.historyId }).where(eq(paymentRequests.id, makerRequest.id));
 
                 await this.db.update(fixedExpenses).set({ makerId: makerRequest.id, updatedAt: new Date() }).where(eq(fixedExpenses.id, expense.id));
                 await this.db

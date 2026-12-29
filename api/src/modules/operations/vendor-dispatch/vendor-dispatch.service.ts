@@ -395,7 +395,7 @@ export class VendorDispatchService {
         const copyEventType = `${prefix}.copy_sent`;
         const eventTypes = [copyEventType, `${prefix}.payment_sent`];
         const paymentDocFilter =
-            docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
+            docType === "po" ? and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, id)) : and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, id));
         const invoiceDocFilter =
             docType === "po" ? eq(purchaseInvoices.purchaseOrderId, id) : eq(purchaseInvoices.vendorWorkOrderId, id);
 
@@ -786,7 +786,7 @@ export class VendorDispatchService {
             throw new BadRequestException("paymentRequestId must be an integer");
         }
         const documentFilter =
-            docType === "po" ? eq(paymentRequests.purchaseOrderId, id) : eq(paymentRequests.vendorWorkOrderId, id);
+            docType === "po" ? and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, id)) : and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, id));
         const [payment] = await this.db
             .select()
             .from(paymentRequests)

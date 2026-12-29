@@ -225,12 +225,12 @@ export class PurchaseInvoiceService {
                         .insert(gst2bReco)
                         .values({
                             projectId: row.projectId,
-                            poId: isPoInvoice ? Number(body.purchaseOrderId) : null,
-                            vwoId: isVwoInvoice ? Number(body.vendorWorkOrderId) : null,
+                            source: isPoInvoice ? "po" : "vwo",
+                            sourceId: isPoInvoice ? Number(body.purchaseOrderId) : Number(body.vendorWorkOrderId),
                             invoiceId: row.id,
                             invoiceDate: body.invoiceDate,
                             invoiceUploadedAt: new Date(),
-gstAmount: gstAmount.toFixed(2),
+                            gstAmount: gstAmount.toFixed(2),
                         })
                         .catch(err => this.logger.warn(`GST 2B reconciliation creation failed for invoice #${row.id}: ${err}`));
                 }
@@ -350,6 +350,8 @@ gstAmount: gstAmount.toFixed(2),
             const formattedGstAmount = gstAmountNumeric.toFixed(2);
             const poId = row.purchaseOrderId;
             const vwoId = row.vendorWorkOrderId;
+            const source = vwoId != null ? "vwo" : "po";
+            const sourceId = vwoId ?? poId;
 
             // Always check for existing gst2b_reco record
             const existingGst2b = await tx
@@ -361,19 +363,18 @@ gstAmount: gstAmount.toFixed(2),
 
             if (gstAmountNumeric > 0) {
                 if (existingGst2b) {
-                    // Update existing record if poId/vwoId or gstAmount/invoiceDate changed
-                    const poChanged = existingGst2b.poId !== poId;
-                    const vwoChanged = existingGst2b.vwoId !== vwoId;
+                    // Update existing record if the linked document or gstAmount/invoiceDate changed
+                    const sourceChanged = existingGst2b.source !== source || existingGst2b.sourceId !== sourceId;
                     const gstChanged = existingGst2b.gstAmount !== row.gstAmount;
                     // Check if invoiceDate actually changed from original
                     const dateChanged = existing.invoiceDate !== row.invoiceDate;
 
-                    if (poChanged || vwoChanged || gstChanged || dateChanged) {
+                    if (sourceChanged || gstChanged || dateChanged) {
                         await tx
                             .update(gst2bReco)
                             .set({
-                                poId: poId as number,
-                                vwoId: vwoId as number,
+                                source,
+                                sourceId: sourceId as number,
                                 gstAmount: formattedGstAmount,
                                 invoiceUploadedAt: new Date(), // set to new timestamp on update
                             })
@@ -385,8 +386,8 @@ gstAmount: gstAmount.toFixed(2),
                         .insert(gst2bReco)
                         .values({
                             projectId: row.projectId,
-                            poId,
-                            vwoId,
+                            source,
+                            sourceId: sourceId as number,
                             invoiceId: row.id,
                             invoiceDate: String(row.invoiceDate),
                             invoiceUploadedAt: new Date(),

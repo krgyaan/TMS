@@ -167,13 +167,13 @@ export class PoApprovalService {
                         requestedBy: paymentRequests.requestedBy,
                     })
                     .from(paymentRequests)
-                    .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
+                    .where(and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "po_approval_pending")));
 
                 if (pendingPrs.length > 0) {
                     await tx
                         .update(paymentRequests)
                         .set({ status: "pending", tdsPercentage: approvedTdsPercentage.toString(), updatedAt: new Date() })
-                        .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
+                        .where(and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "po_approval_pending")));
                 }
 
                 return {
@@ -196,7 +196,7 @@ export class PoApprovalService {
             const [paid] = await tx
                 .select({ id: paymentRequests.id })
                 .from(paymentRequests)
-                .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "payment_done")))
+                .where(and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
             const [paidCheque] = await tx
                 .select({ id: paymentInstruments.id })
@@ -248,7 +248,7 @@ export class PoApprovalService {
             const rejectedCount = await tx
                 .update(paymentRequests)
                 .set({ status: "rejected", rejectionReason: remark || "PO Rejected", updatedAt: new Date() })
-                .where(and(eq(paymentRequests.purchaseOrderId, id), eq(paymentRequests.status, "po_approval_pending")))
+                .where(and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "po_approval_pending")))
                 .returning({ id: paymentRequests.id });
 
             const rejectProducts = await tx
@@ -632,7 +632,7 @@ export class PoApprovalService {
                 })
                 .where(
                     and(
-                        eq(paymentRequests.purchaseOrderId, id),
+                        eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, id),
                         eq(paymentRequests.status, "po_approval_pending")
                     )
                 );
