@@ -30,6 +30,7 @@ import { OperationNotificationService } from "@/modules/operations/operation-not
 import { computeTdsDeducted } from "./helpers/tds-calculator";
 import { getIstDateKey } from "@/utils/ist-date";
 import { syncLinkedInstruments } from "./helpers/payment-instrument-sync.helper";
+import { resolvePaymentRequestLinkFromBody, withLegacyPaymentRequestLinks, withLegacyPaymentRequestLinksList } from "./helpers/payment-request-link";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
 import type { PaymentRequestCountsQuery, PaymentRequestListQuery, PaymentRequestTab } from "./dto/payment-request-query.dto";
 
@@ -57,8 +58,8 @@ const CHEQUE_EXCLUDED_STATUSES = [CHEQUE_STATUSES.ACCOUNTS_FORM_REJECTED, CHEQUE
 
 export type DocumentTdsReturn = {
     projectId: number;
-    poId: number | null;
-    vwoId: number | null;
+    source: "po" | "vwo";
+    sourceId: number;
     prId: number;
     tdsAmount: string;
 };
@@ -160,7 +161,7 @@ export class PaymentRequestService {
             const [opsSumRow] = await this.db
                 .select({ total: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
                 .from(paymentRequests)
-                .where(and(eq(paymentRequests.purchaseOrderId, purchaseOrderId), ne(paymentRequests.status, "rejected")));
+                .where(and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrderId), ne(paymentRequests.status, "rejected")));
             const existingSum = Number(opsSumRow?.total ?? 0) + (await this.sumActiveBiChequesForOrder({ purchaseOrderId }));
             const requestedAmount = Number(amount ?? 0);
 
@@ -209,7 +210,7 @@ export class PaymentRequestService {
             const [opsSumRow] = await this.db
                 .select({ total: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
                 .from(paymentRequests)
-                .where(and(eq(paymentRequests.vendorWorkOrderId, vendorWorkOrderId), ne(paymentRequests.status, "rejected")));
+                .where(and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrderId), ne(paymentRequests.status, "rejected")));
             const existingSum = Number(opsSumRow?.total ?? 0) + (await this.sumActiveBiChequesForOrder({ vendorWorkOrderId }));
             const requestedAmount = Number(amount ?? 0);
 
@@ -259,6 +260,7 @@ export class PaymentRequestService {
             throw new BadRequestException("Payment Cheque requests must be created through the BI Payment Request endpoint, not Operations payment requests.");
         }
         const requestNo = body.requestNo || (await this.generateNumber(body.projectName));
+        const link = resolvePaymentRequestLinkFromBody(body);
 
         const { orderApproved, tdsPercentage } = await this.validatePaymentRequestConstraints({
             projectId: body.projectId,
@@ -288,8 +290,8 @@ export class PaymentRequestService {
                     fromAccount: body.fromAccount || (body.projectId && (body.paymentMode === "BANK_TRANSFER" || !body.paymentMode) ? "AU_8316" : null),
                     paymentAgainst: body.paymentAgainst,
                     purchaseInvoiceId: body.purchaseInvoiceId,
-                    purchaseOrderId: body.purchaseOrderId,
-                    vendorWorkOrderId: body.vendorWorkOrderId,
+                    source: link?.source ?? null,
+                    sourceId: link?.sourceId ?? null,
                     uploadedInvoiceFile: body.uploadedInvoiceFile,
                     poFile: body.poFile,
                     paymentMode: body.paymentMode || "BANK_TRANSFER",
@@ -352,7 +354,7 @@ export class PaymentRequestService {
                 .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
         }
 
-        return pr;
+        return withLegacyPaymentRequestLinks(pr);
     }
 
     private parseInsurancePayload(raw?: unknown): InsurancePayload | null {
@@ -382,6 +384,8 @@ export class PaymentRequestService {
             throw new BadRequestException(`This payment request is "${existing.status}". Revert it to Pending before editing it.`);
         }
 
+        const link = resolvePaymentRequestLinkFromBody(body);
+
         const updated = (
             await this.db
                 .update(paymentRequests)
@@ -397,8 +401,7 @@ export class PaymentRequestService {
                     ...(body.fromAccount !== undefined ? { fromAccount: body.fromAccount || null } : {}),
                     paymentAgainst: body.paymentAgainst,
                     purchaseInvoiceId: body.purchaseInvoiceId,
-                    purchaseOrderId: body.purchaseOrderId,
-                    vendorWorkOrderId: body.vendorWorkOrderId,
+                    ...(link !== undefined ? link : {}),
                     uploadedInvoiceFile: body.uploadedInvoiceFile,
                     poFile: body.poFile,
                     paymentMode: body.paymentMode,
@@ -411,7 +414,7 @@ export class PaymentRequestService {
                 .returning()
         )[0];
 
-        return updated;
+        return withLegacyPaymentRequestLinks(updated);
     }
 
     async updateStatus(
@@ -469,8 +472,8 @@ export class PaymentRequestService {
         const useBreakdown =
             body.status === "maker_done" &&
             existing.projectId == null &&
-            existing.purchaseOrderId == null &&
-            existing.vendorWorkOrderId == null &&
+            existing.source !== "po" &&
+            existing.source !== "vwo" &&
             linkedExpense != null &&
             isMakerDoneBreakdownType(linkedExpense.type);
 
@@ -514,8 +517,8 @@ export class PaymentRequestService {
                 tdsPercentage: string | null,
                 tdsAmount: string | null,
                 usedFilter: SQL,
-                poId: number | null,
-                vwoId: number | null
+                source: "po" | "vwo",
+                sourceId: number
             ): Promise<{ actualTdsDeducted?: string; tdsReturn?: DocumentTdsReturn }> => {
                 if (tdsAmount == null) return {};
 
@@ -540,8 +543,8 @@ export class PaymentRequestService {
                 if (actualTds > 0 && existing.projectId != null) {
                     result.tdsReturn = {
                         projectId: existing.projectId,
-                        poId,
-                        vwoId,
+                        source,
+                        sourceId,
                         prId: existing.id,
                         tdsAmount: actualTds.toFixed(2),
                     };
@@ -549,30 +552,30 @@ export class PaymentRequestService {
                 return result;
             };
 
-            if (body.status === "payment_done" && existing.purchaseOrderId != null) {
-                const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, existing.purchaseOrderId)).for("update");
+            if (body.status === "payment_done" && existing.source === "po" && existing.sourceId != null) {
+                const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, existing.sourceId)).for("update");
 
                 if (po) {
                     const result = await computeDocumentTds(
                         po.tdsPercentage,
                         po.tdsAmount,
-                        eq(paymentRequests.purchaseOrderId, existing.purchaseOrderId),
-                        existing.purchaseOrderId,
-                        null
+                        sql`${paymentRequests.source} = 'po' AND ${paymentRequests.sourceId} = ${existing.sourceId}`,
+                        "po",
+                        existing.sourceId
                     );
                     if (result.actualTdsDeducted !== undefined) tdsCapSet.actualTdsDeducted = result.actualTdsDeducted;
                     if (result.tdsReturn) tdsReturn = result.tdsReturn;
                 }
-            } else if (body.status === "payment_done" && existing.vendorWorkOrderId != null) {
-                const [wo] = await tx.select().from(vendorWorkOrders).where(eq(vendorWorkOrders.id, existing.vendorWorkOrderId)).for("update");
+            } else if (body.status === "payment_done" && existing.source === "vwo" && existing.sourceId != null) {
+                const [wo] = await tx.select().from(vendorWorkOrders).where(eq(vendorWorkOrders.id, existing.sourceId)).for("update");
 
                 if (wo) {
                     const result = await computeDocumentTds(
                         wo.tdsPercentage,
                         wo.tdsAmount,
-                        eq(paymentRequests.vendorWorkOrderId, existing.vendorWorkOrderId),
-                        null,
-                        existing.vendorWorkOrderId
+                        sql`${paymentRequests.source} = 'vwo' AND ${paymentRequests.sourceId} = ${existing.sourceId}`,
+                        "vwo",
+                        existing.sourceId
                     );
                     if (result.actualTdsDeducted !== undefined) tdsCapSet.actualTdsDeducted = result.actualTdsDeducted;
                     if (result.tdsReturn) tdsReturn = result.tdsReturn;
@@ -622,8 +625,8 @@ export class PaymentRequestService {
                         target: tdsReturns.prId,
                         set: {
                             projectId: tdsReturn.projectId,
-                            poId: tdsReturn.poId,
-                            vwoId: tdsReturn.vwoId,
+                            source: tdsReturn.source,
+                            sourceId: tdsReturn.sourceId,
                             tdsAmount: tdsReturn.tdsAmount,
                             tdsReturnDate,
                         },
@@ -635,8 +638,8 @@ export class PaymentRequestService {
             if (
                 body.status === "payment_done" &&
                 existing.projectId == null &&
-                existing.purchaseOrderId == null &&
-                existing.vendorWorkOrderId == null &&
+                existing.source !== "po" &&
+                existing.source !== "vwo" &&
                 linkedExpense != null &&
                 isMakerDoneBreakdownType(linkedExpense.type)
             ) {
@@ -655,26 +658,32 @@ export class PaymentRequestService {
                     const now = new Date();
 
                     if (linkedHistory.gstAmount != null && Number(linkedHistory.gstAmount) > 0) {
-                        await tx
-                            .insert(gst2bReco)
-                            .values({
+                        const [existingGst] = await tx
+                            .select({ id: gst2bReco.id })
+                            .from(gst2bReco)
+                            .where(and(eq(gst2bReco.source, "fixed_expense_history"), eq(gst2bReco.sourceId, linkedHistory.id)))
+                            .limit(1);
+
+                        if (existingGst) {
+                            await tx
+                                .update(gst2bReco)
+                                .set({
+                                    invoiceDate: paymentDate,
+                                    invoiceUploadedAt: now,
+                                    gstAmount: linkedHistory.gstAmount,
+                                })
+                                .where(eq(gst2bReco.id, existingGst.id));
+                        } else {
+                            await tx.insert(gst2bReco).values({
                                 projectId: null,
-                                poId: null,
-                                vwoId: null,
-                                fixedExpenseHistoryId: linkedHistory.id,
+                                source: "fixed_expense_history",
+                                sourceId: linkedHistory.id,
                                 invoiceId: null,
                                 invoiceDate: paymentDate,
                                 invoiceUploadedAt: now,
                                 gstAmount: linkedHistory.gstAmount,
-                            })
-                            .onConflictDoUpdate({
-                                target: gst2bReco.fixedExpenseHistoryId,
-                                set: {
-                                    invoiceDate: paymentDate,
-                                    invoiceUploadedAt: now,
-                                    gstAmount: linkedHistory.gstAmount,
-                                },
                             });
+                        }
                     }
 
                     const tdsAmount = updated.actualTdsDeducted;
@@ -683,9 +692,8 @@ export class PaymentRequestService {
                             .insert(tdsReturns)
                             .values({
                                 projectId: null,
-                                poId: null,
-                                vwoId: null,
-                                fixedExpenseId: linkedHistory.expenseId,
+                                source: "fixed_expense",
+                                sourceId: linkedHistory.expenseId,
                                 prId: id,
                                 tdsAmount,
                                 tdsReturnDate: paymentDate,
@@ -696,9 +704,8 @@ export class PaymentRequestService {
                                 target: tdsReturns.prId,
                                 set: {
                                     projectId: null,
-                                    poId: null,
-                                    vwoId: null,
-                                    fixedExpenseId: linkedHistory.expenseId,
+                                    source: "fixed_expense",
+                                    sourceId: linkedHistory.expenseId,
                                     tdsAmount,
                                     tdsReturnDate: paymentDate,
                                     invoiceDate: paymentDate,
@@ -796,7 +803,7 @@ export class PaymentRequestService {
                 }
             }
 
-            return updated;
+            return withLegacyPaymentRequestLinks(updated);
         });
     }
 
@@ -887,8 +894,7 @@ export class PaymentRequestService {
                         rejectionReason: existing.status === "rejected" ? null : existing.rejectionReason,
                         // Only PO/VWO requests accrue TDS through the payment flow; a
                         // fixed-expense maker request keeps the TDS captured at Maker Done.
-                        actualTdsDeducted:
-                            existing.status === "payment_done" && (existing.purchaseOrderId != null || existing.vendorWorkOrderId != null) ? "0.00" : existing.actualTdsDeducted,
+                        actualTdsDeducted: existing.status === "payment_done" && (existing.source === "po" || existing.source === "vwo") ? "0.00" : existing.actualTdsDeducted,
                         updatedAt: new Date(),
                     })
                     .where(eq(paymentRequests.id, id))
@@ -903,16 +909,16 @@ export class PaymentRequestService {
                 await tx.delete(tdsReturns).where(eq(tdsReturns.prId, id));
 
                 // Fixed-expense GST reco rows are keyed by the cycle history row;
-                // PO/VWO rows have no fixed_expense_history_id and stay untouched.
+                // PO/VWO rows have a different source and stay untouched.
                 const [linkedHistory] = await tx.select({ id: fixedExpensesHistory.id }).from(fixedExpensesHistory).where(eq(fixedExpensesHistory.makerId, id)).limit(1);
                 if (linkedHistory) {
-                    await tx.delete(gst2bReco).where(eq(gst2bReco.fixedExpenseHistoryId, linkedHistory.id));
+                    await tx.delete(gst2bReco).where(and(eq(gst2bReco.source, "fixed_expense_history"), eq(gst2bReco.sourceId, linkedHistory.id)));
                 }
             }
 
             await this.syncFixedExpenseHistory(tx, id, body.status, updatedBy);
 
-            return updated;
+            return withLegacyPaymentRequestLinks(updated);
         });
     }
 
@@ -980,7 +986,7 @@ export class PaymentRequestService {
         )[0];
 
         this.logger.info(`Invoice after payment uploaded for Request #${id}`);
-        return updated;
+        return withLegacyPaymentRequestLinks(updated);
     }
 
     private readonly prFields = {
@@ -996,8 +1002,8 @@ export class PaymentRequestService {
         fromAccount: paymentRequests.fromAccount,
         paymentAgainst: paymentRequests.paymentAgainst,
         purchaseInvoiceId: paymentRequests.purchaseInvoiceId,
-        purchaseOrderId: paymentRequests.purchaseOrderId,
-        vendorWorkOrderId: paymentRequests.vendorWorkOrderId,
+        source: paymentRequests.source,
+        sourceId: paymentRequests.sourceId,
         uploadedInvoiceFile: paymentRequests.uploadedInvoiceFile,
         poFile: paymentRequests.poFile,
         paymentMode: paymentRequests.paymentMode,
@@ -1037,22 +1043,22 @@ export class PaymentRequestService {
                 poTdsPercentage: purchaseOrders.tdsPercentage,
                 poTdsAmount: purchaseOrders.tdsAmount,
                 poAmountAfterTds: purchaseOrders.amountAfterTds,
-                poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                poTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
-                poTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'maker_done'), 0)`,
-                poTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'po' AND pr_other.source_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'po' AND pr_other.source_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                poTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                poTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status = 'maker_done'), 0)`,
+                poTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 vwoTotalAmount: sql<number>`COALESCE((SELECT SUM(taxable_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0) + COALESCE((SELECT SUM(taxable_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 vwoTotalGstAmt: sql<number>`COALESCE((SELECT SUM(gst_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0) + COALESCE((SELECT SUM(gst_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 vwoGrandTotal: sql<number>`COALESCE((SELECT SUM(total_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 vwoTdsPercentage: vendorWorkOrders.tdsPercentage,
                 vwoTdsAmount: vendorWorkOrders.tdsAmount,
                 vwoAmountAfterTds: vendorWorkOrders.amountAfterTds,
-                vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                vwoTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
-                vwoTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'maker_done'), 0)`,
-                vwoTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'vwo' AND pr_other.source_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'vwo' AND pr_other.source_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                vwoTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                vwoTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status = 'maker_done'), 0)`,
+                vwoTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 fixedExpenseId: fixedExpenses.id,
                 fixedExpenseAmountType: fixedExpenses.amountType,
                 fixedExpenseType: fixedExpenses.type,
@@ -1069,8 +1075,8 @@ export class PaymentRequestService {
             .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
             .leftJoin(projects, eq(paymentRequests.projectId, projects.id))
             .leftJoin(woBasicDetails, eq(projects.woBasicDetailId, woBasicDetails.id))
-            .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-            .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+            .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+            .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
             .leftJoin(purchaseInvoices, eq(paymentRequests.purchaseInvoiceId, purchaseInvoices.id))
             .leftJoin(fixedExpenses, eq(fixedExpenses.makerId, paymentRequests.id))
             .leftJoin(fixedExpensesHistory, eq(fixedExpensesHistory.makerId, paymentRequests.id))
@@ -1078,7 +1084,7 @@ export class PaymentRequestService {
 
         const pr = rows[0];
         if (!pr) throw new NotFoundException("Payment Request not found");
-        return pr;
+        return withLegacyPaymentRequestLinks(pr);
     }
 
     /**
@@ -1202,8 +1208,8 @@ export class PaymentRequestService {
                 .from(paymentRequests)
                 .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
                 .leftJoin(projects, eq(paymentRequests.projectId, projects.id))
-                .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-                .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+                .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+                .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
                 .where(whereClause)
                 .then(([row]) => Number(row?.count ?? 0)),
             this.db
@@ -1215,12 +1221,12 @@ export class PaymentRequestService {
                     vwoNumber: vendorWorkOrders.woNumber,
                     poTdsPercentage: purchaseOrders.tdsPercentage,
                     poTdsAmount: purchaseOrders.tdsAmount,
-                    poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                    poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                    poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'po' AND pr_other.source_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                    poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'po' AND pr_other.source_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                     vwoTdsPercentage: vendorWorkOrders.tdsPercentage,
                     vwoTdsAmount: vendorWorkOrders.tdsAmount,
-                    vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                    vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                    vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'vwo' AND pr_other.source_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                    vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'vwo' AND pr_other.source_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                     fixedExpenseId: fixedExpenses.id,
                     fixedExpenseAmountType: fixedExpenses.amountType,
                     fixedExpenseType: fixedExpenses.type,
@@ -1228,8 +1234,8 @@ export class PaymentRequestService {
                 .from(paymentRequests)
                 .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
                 .leftJoin(projects, eq(paymentRequests.projectId, projects.id))
-                .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-                .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+                .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+                .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
                 .leftJoin(purchaseInvoices, eq(paymentRequests.purchaseInvoiceId, purchaseInvoices.id))
                 .leftJoin(fixedExpenses, eq(fixedExpenses.makerId, paymentRequests.id))
                 .where(whereClause)
@@ -1238,7 +1244,7 @@ export class PaymentRequestService {
                 .offset(offset),
         ]);
 
-        return wrapPaginatedResponse(rows, countRow, page, limit);
+        return wrapPaginatedResponse(withLegacyPaymentRequestLinksList(rows), countRow, page, limit);
     }
 
     async getTabCounts(filters: PaymentRequestCountsQuery, user?: PaymentRequestViewer) {
@@ -1250,8 +1256,8 @@ export class PaymentRequestService {
                 .from(paymentRequests)
                 .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
                 .leftJoin(projects, eq(paymentRequests.projectId, projects.id))
-                .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-                .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+                .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+                .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
                 .where(and(...baseConditions, statusCondition));
             return Number(row?.count ?? 0);
         };
@@ -1274,7 +1280,7 @@ export class PaymentRequestService {
     }
 
     async getByProject(projectId: number) {
-        return this.db
+        const rows = await this.db
             .select({
                 ...this.prFields,
                 requestedByName: users.name,
@@ -1283,21 +1289,22 @@ export class PaymentRequestService {
                 vwoNumber: vendorWorkOrders.woNumber,
                 poTdsPercentage: purchaseOrders.tdsPercentage,
                 poTdsAmount: purchaseOrders.tdsAmount,
-                poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.purchase_order_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                poTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'po' AND pr_other.source_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                poOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'po' AND pr_other.source_id = ${purchaseOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
                 vwoTdsPercentage: vendorWorkOrders.tdsPercentage,
                 vwoTdsAmount: vendorWorkOrders.tdsAmount,
-                vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
-                vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.vendor_work_order_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                vwoTdsAlreadyDeducted: sql<number>`COALESCE((SELECT SUM(pr_other.actual_tds_deducted::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'vwo' AND pr_other.source_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
+                vwoOtherPaidAmount: sql<number>`COALESCE((SELECT SUM(pr_other.amount::numeric) FROM project_payment_requests pr_other WHERE pr_other.source = 'vwo' AND pr_other.source_id = ${vendorWorkOrders.id} AND pr_other.status = 'payment_done' AND pr_other.id != ${paymentRequests.id}), 0)`,
             })
             .from(paymentRequests)
             .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
             .leftJoin(projects, eq(paymentRequests.projectId, projects.id))
-            .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-            .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+            .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+            .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
             .leftJoin(purchaseInvoices, eq(paymentRequests.purchaseInvoiceId, purchaseInvoices.id))
             .where(eq(paymentRequests.projectId, projectId))
             .orderBy(desc(paymentRequests.id));
+        return withLegacyPaymentRequestLinksList(rows);
     }
 
     // ── Beneficiary CRUD ──

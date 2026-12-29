@@ -37,6 +37,8 @@ describe("PaymentRequestService status rules", () => {
             paymentAgainst: options.paymentAgainst ?? "po",
             purchaseOrderId: options.purchaseOrderId ?? null,
             vendorWorkOrderId: null,
+            source: options.purchaseOrderId != null ? "po" : null,
+            sourceId: options.purchaseOrderId ?? null,
             beneficiaryId: 5,
         };
 
