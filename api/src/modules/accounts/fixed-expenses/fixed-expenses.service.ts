@@ -19,13 +19,16 @@ import type {
     FixedExpenseHistoryRow,
     FixedExpensePaymentMode,
     FixedExpenseQuery,
+    FixedExpenseRejectedCycleRow,
     FixedExpenseResponse,
+    RejectedFixedExpenseQuery,
     UpdateFixedExpenseDto,
 } from "./dto/fixed-expenses.dto";
 
 const creatorUser = alias(users, "fixed_expense_creator");
 const fixedExpenseMakerRequest = alias(paymentRequests, "fixed_expense_maker_request");
 const historyMakerRequest = alias(paymentRequests, "history_maker_request");
+const rejectedCycleRequest = alias(paymentRequests, "rejected_cycle_request");
 const historyUpdatedByUser = alias(users, "history_updated_by_user");
 const historyApprovedByUser = alias(users, "history_approved_by_user");
 
@@ -325,7 +328,14 @@ export class FixedExpensesService {
             conditions.push(eq(fixedExpenses.amountType, filters.amountType));
         }
 
-        if (filters?.status) {
+        if (filters?.status === "Rejected") {
+            // Any cycle in Maker Rejected keeps the expense in the Rejected tab,
+            // even after newer cycles have rolled over.
+            conditions.push(sql`EXISTS (
+                SELECT 1 FROM fixed_expenses_history h_rejected
+                WHERE h_rejected.expense_id = ${fixedExpenses.id} AND h_rejected.status = 'Maker Rejected'
+            )`);
+        } else if (filters?.status) {
             // Done = at least one payment has happened AND either the current
             // cycle is paid or its due date is more than 30 days away (nothing
             // to act on soon). Everything else stays in Pending, including
@@ -391,8 +401,122 @@ export class FixedExpensesService {
         return wrapPaginatedResponse(data, countResult, page, limit);
     }
 
-    /** Counts for the Pending / Done / Archived tabs (optionally filtered by search). */
-    async getTabCounts(search?: string): Promise<{ pending: number; done: number; archived: number }> {
+    /** WHERE conditions for the Rejected tab (one row per Maker Rejected cycle). */
+    private buildRejectedCycleWhere(search?: string): SQL<unknown> {
+        const conditions: (SQL<unknown> | undefined)[] = [
+            eq(fixedExpensesHistory.status, "Maker Rejected"),
+            eq(fixedExpenses.deleteStatus, false),
+        ];
+
+        const term = search?.trim() ? `%${search.trim()}%` : undefined;
+        if (term) {
+            conditions.push(
+                or(
+                    ilike(fixedExpenses.partyName, term),
+                    ilike(fixedExpenses.type, term),
+                    ilike(fixedExpenses.subCategory, term),
+                    ilike(rejectedCycleRequest.requestNo, term),
+                    ilike(rejectedCycleRequest.rejectionReason, term),
+                    ilike(fixedExpenses.amountType, term),
+                    ilike(fixedExpenses.paymentMode, term),
+                    ilike(fixedExpensesHistory.paymentFrequency, term),
+                    sql`${fixedExpensesHistory.amount}::text ilike ${term}`,
+                    sql`${fixedExpensesHistory.dueDate}::text ilike ${term}`
+                )
+            );
+        }
+
+        return and(...conditions.filter(Boolean))!;
+    }
+
+    /** Rejected history cycles for the Rejected tab, newest first by default. */
+    async findRejectedCycles(filters: RejectedFixedExpenseQuery) {
+        const page = filters.page;
+        const limit = filters.limit;
+        const offset = (page - 1) * limit;
+        const sortOrder = filters.sortOrder;
+        const sortBy = filters.sortBy;
+
+        const whereClause = this.buildRejectedCycleWhere(filters.search);
+
+        const sortColumnMap: Record<string, AnyColumn> = {
+            partyName: fixedExpenses.partyName,
+            amount: fixedExpensesHistory.amount,
+            type: fixedExpenses.type,
+            dueDate: fixedExpensesHistory.dueDate,
+            createdAt: fixedExpensesHistory.createdAt,
+        };
+        const orderColumn = sortColumnMap[sortBy] ?? fixedExpensesHistory.createdAt;
+        const orderFn = sortOrder === "asc" ? asc : desc;
+
+        const [countRow, rows] = await Promise.all([
+            this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(fixedExpensesHistory)
+                .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+                .leftJoin(rejectedCycleRequest, eq(rejectedCycleRequest.id, fixedExpensesHistory.makerId))
+                .where(whereClause)
+                .then(([row]) => Number(row?.count ?? 0)),
+            this.db
+                .select({
+                    historyId: fixedExpensesHistory.id,
+                    expenseId: fixedExpenses.id,
+                    partyName: fixedExpenses.partyName,
+                    type: fixedExpenses.type,
+                    subCategory: fixedExpenses.subCategory,
+                    amountType: fixedExpensesHistory.amountType,
+                    amount: fixedExpensesHistory.amount,
+                    dueDate: fixedExpensesHistory.dueDate,
+                    lastDate: fixedExpenses.lastDate,
+                    paymentFrequency: fixedExpensesHistory.paymentFrequency,
+                    paymentMode: fixedExpenses.paymentMode,
+                    accountName: fixedExpenses.accountName,
+                    accountNumber: fixedExpenses.accountNumber,
+                    ifscCode: fixedExpenses.ifscCode,
+                    portalLink: fixedExpenses.portalLink,
+                    makerRequestId: fixedExpensesHistory.makerId,
+                    makerRequestNo: rejectedCycleRequest.requestNo,
+                    rejectionReason: rejectedCycleRequest.rejectionReason,
+                    createdAt: fixedExpensesHistory.createdAt,
+                    updatedAt: fixedExpensesHistory.updatedAt,
+                })
+                .from(fixedExpensesHistory)
+                .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+                .leftJoin(rejectedCycleRequest, eq(rejectedCycleRequest.id, fixedExpensesHistory.makerId))
+                .where(whereClause)
+                .orderBy(orderFn(orderColumn), desc(fixedExpensesHistory.id))
+                .limit(limit)
+                .offset(offset),
+        ]);
+
+        const data: FixedExpenseRejectedCycleRow[] = rows.map(row => ({
+            historyId: row.historyId,
+            expenseId: row.expenseId,
+            partyName: row.partyName,
+            type: row.type,
+            subCategory: row.subCategory ?? null,
+            amountType: row.amountType as FixedExpenseAmountType,
+            amount: row.amount,
+            dueDate: row.dueDate,
+            lastDate: row.lastDate ?? null,
+            paymentFrequency: row.paymentFrequency as FixedExpenseFrequency,
+            paymentMode: row.paymentMode as FixedExpensePaymentMode,
+            accountName: row.accountName ?? null,
+            accountNumber: row.accountNumber ?? null,
+            ifscCode: row.ifscCode ?? null,
+            portalLink: row.portalLink ?? null,
+            makerRequestId: row.makerRequestId ?? null,
+            makerRequestNo: row.makerRequestNo ?? null,
+            rejectionReason: row.rejectionReason ?? null,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+        }));
+
+        return wrapPaginatedResponse(data, countRow, page, limit);
+    }
+
+    /** Counts for the Pending / Done / Rejected / Archived tabs (optionally filtered by search). */
+    async getTabCounts(search?: string): Promise<{ pending: number; done: number; rejected: number; archived: number }> {
         const countFor = (filters: Partial<FixedExpenseQuery>) =>
             this.db
                 .select({ count: sql<number>`count(*)::int` })
@@ -403,13 +527,23 @@ export class FixedExpensesService {
                 .where(this.buildWhereClause({ search, ...filters }))
                 .then(([row]) => Number(row?.count ?? 0));
 
-        const [pending, done, archived] = await Promise.all([
+        const countRejectedCycles = () =>
+            this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(fixedExpensesHistory)
+                .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+                .leftJoin(rejectedCycleRequest, eq(rejectedCycleRequest.id, fixedExpensesHistory.makerId))
+                .where(this.buildRejectedCycleWhere(search))
+                .then(([row]) => Number(row?.count ?? 0));
+
+        const [pending, done, rejected, archived] = await Promise.all([
             countFor({ status: "Pending", deleteStatus: false }),
             countFor({ status: "Done", deleteStatus: false }),
+            countRejectedCycles(),
             countFor({ deleteStatus: true }),
         ]);
 
-        return { pending, done, archived };
+        return { pending, done, rejected, archived };
     }
 
     async findById(id: number): Promise<FixedExpenseResponse> {
@@ -731,7 +865,7 @@ export class FixedExpensesService {
      * is linked to the new request and returns to "Maker Created". Works even
      * after the rejected cycle rolled over and newer cycles exist.
      */
-    async resubmit(id: number, actorId: number): Promise<FixedExpenseResponse> {
+    async resubmit(id: number, actorId: number, cycleId?: number): Promise<FixedExpenseResponse> {
         const [expense] = await this.db
             .select({ id: fixedExpenses.id, deleteStatus: fixedExpenses.deleteStatus, createdBy: fixedExpenses.createdBy })
             .from(fixedExpenses)
@@ -745,8 +879,9 @@ export class FixedExpensesService {
             throw new BadRequestException("Archived fixed expenses cannot be resubmitted");
         }
 
-        // Resubmit the latest rejected cycle, even if a newer cycle has already
-        // rolled over (Resubmit stays available for any Maker Rejected cycle).
+        // Resubmit a specific rejected cycle when cycleId is supplied (Rejected
+        // tab), otherwise the latest rejected cycle (list action on other tabs).
+        // Works even after newer cycles have rolled over.
         const [cycle] = await this.db
             .select({
                 id: fixedExpensesHistory.id,
@@ -756,7 +891,13 @@ export class FixedExpensesService {
                 portalLink: fixedExpensesHistory.portalLink,
             })
             .from(fixedExpensesHistory)
-            .where(and(eq(fixedExpensesHistory.expenseId, id), eq(fixedExpensesHistory.status, "Maker Rejected")))
+            .where(
+                and(
+                    eq(fixedExpensesHistory.expenseId, id),
+                    eq(fixedExpensesHistory.status, "Maker Rejected"),
+                    cycleId != null ? eq(fixedExpensesHistory.id, cycleId) : undefined
+                )
+            )
             .orderBy(desc(fixedExpensesHistory.id))
             .limit(1);
 

@@ -122,6 +122,18 @@ export const archiveFixedExpenseSchema = z.object({
     deleteStatus: z.boolean(),
 });
 
+export const resubmitFixedExpenseSchema = z.object({
+    cycleId: z.number().int().positive().optional(),
+});
+
+export const rejectedFixedExpenseQuerySchema = z.object({
+    page: z.coerce.number().min(1).default(1),
+    limit: z.coerce.number().min(1).max(100).default(10),
+    search: z.string().optional(),
+    sortBy: z.enum(["partyName", "amount", "type", "dueDate", "createdAt"]).default("createdAt"),
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+});
+
 export const fixedExpenseQuerySchema = z.object({
     page: z.coerce.number().min(1).default(1),
     limit: z.coerce.number().min(1).max(100).default(10),
@@ -131,7 +143,7 @@ export const fixedExpenseQuerySchema = z.object({
     paymentMode: z.enum(FIXED_EXPENSE_PAYMENT_MODES).optional(),
     amountType: z.enum(FIXED_EXPENSE_AMOUNT_TYPES).optional(),
     // Tab selector: Pending groups every open request, Done is payment_done.
-    status: z.enum(["Pending", "Done"]).optional(),
+    status: z.enum(["Pending", "Done", "Rejected"]).optional(),
     deleteStatus: z
         .union([z.boolean(), z.enum(["true", "false"])])
         .transform(value => value === true || value === "true")
@@ -145,7 +157,9 @@ export const fixedExpenseQuerySchema = z.object({
 export type CreateFixedExpenseDto = z.infer<typeof createFixedExpenseSchema>;
 export type UpdateFixedExpenseDto = z.infer<typeof updateFixedExpenseSchema>;
 export type ArchiveFixedExpenseDto = z.infer<typeof archiveFixedExpenseSchema>;
+export type ResubmitFixedExpenseDto = z.infer<typeof resubmitFixedExpenseSchema>;
 export type FixedExpenseQuery = z.infer<typeof fixedExpenseQuerySchema>;
+export type RejectedFixedExpenseQuery = z.infer<typeof rejectedFixedExpenseQuerySchema>;
 
 export type FixedExpenseFrequency = (typeof FIXED_EXPENSE_FREQUENCIES)[number];
 export type FixedExpensePaymentMode = (typeof FIXED_EXPENSE_PAYMENT_MODES)[number];
@@ -179,6 +193,29 @@ export interface FixedExpenseResponse {
     lastPaymentDoneAt?: Date | string | null;
     createdBy: number;
     createdByName?: string | null;
+    createdAt: Date | string;
+    updatedAt: Date | string;
+}
+
+export interface FixedExpenseRejectedCycleRow {
+    historyId: number;
+    expenseId: number;
+    partyName: string;
+    type: string;
+    subCategory: string | null;
+    amountType: FixedExpenseAmountType;
+    amount: string;
+    dueDate: string;
+    lastDate: string | null;
+    paymentFrequency: FixedExpenseFrequency;
+    paymentMode: FixedExpensePaymentMode;
+    accountName: string | null;
+    accountNumber: string | null;
+    ifscCode: string | null;
+    portalLink: string | null;
+    makerRequestId: number | null;
+    makerRequestNo: string | null;
+    rejectionReason: string | null;
     createdAt: Date | string;
     updatedAt: Date | string;
 }
