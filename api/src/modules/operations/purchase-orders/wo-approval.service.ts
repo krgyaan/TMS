@@ -142,13 +142,13 @@ export class WoApprovalService {
                         requestedBy: paymentRequests.requestedBy,
                     })
                     .from(paymentRequests)
-                    .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
+                    .where(and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "po_approval_pending")));
 
                 if (pendingPrs.length > 0) {
                     await tx
                         .update(paymentRequests)
                         .set({ status: "pending", tdsPercentage: approvedTdsPercentage.toString(), updatedAt: new Date() })
-                        .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")));
+                        .where(and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "po_approval_pending")));
                 }
 
                 return {
@@ -171,7 +171,7 @@ export class WoApprovalService {
             const [paid] = await tx
                 .select({ id: paymentRequests.id })
                 .from(paymentRequests)
-                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "payment_done")))
+                .where(and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "payment_done")))
                 .limit(1);
             const [paidCheque] = await tx
                 .select({ id: paymentInstruments.id })
@@ -220,7 +220,7 @@ export class WoApprovalService {
             const rejectedCount = await tx
                 .update(paymentRequests)
                 .set({ status: "rejected", rejectionReason: remark || "VWO Rejected", updatedAt: new Date() })
-                .where(and(eq(paymentRequests.vendorWorkOrderId, id), eq(paymentRequests.status, "po_approval_pending")))
+                .where(and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, id), eq(paymentRequests.status, "po_approval_pending")))
                 .returning({ id: paymentRequests.id });
 
             const rejectItems = await tx
@@ -607,7 +607,7 @@ export class WoApprovalService {
                 })
                 .where(
                     and(
-                        eq(paymentRequests.vendorWorkOrderId, id),
+                        eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, id),
                         eq(paymentRequests.status, "po_approval_pending")
                     )
                 );

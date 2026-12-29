@@ -21,7 +21,7 @@ import {
 import { ArrowLeft, Save, Receipt, Landmark, UserPlus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { paths } from '@/app/routes/paths';
-import { FixedExpenseFormSchema } from '../helpers/fixedExpense.schema';
+import { createFixedExpenseFormSchema } from '../helpers/fixedExpense.schema';
 import {
     type FixedExpenseFormValues,
     type FixedExpenseResponse,
@@ -54,6 +54,12 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
     const createMutation = useCreateFixedExpense();
     const updateMutation = useUpdateFixedExpense();
 
+    // Today in IST as YYYY-MM-DD so the due date cannot be set in the past.
+    const today = useMemo(() => {
+        const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+        return ist.toISOString().slice(0, 10);
+    }, []);
+
     // Compute initial values based on mode
     const initialValues = useMemo(() => {
         if (mode === 'edit' && existingData) {
@@ -62,8 +68,13 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
         return buildFixedExpenseDefaultValues();
     }, [mode, existingData]);
 
+    const formSchema = useMemo(
+        () => createFixedExpenseFormSchema(today, mode === 'edit' ? existingData?.dueDate : undefined),
+        [today, mode, existingData?.dueDate]
+    );
+
     const form = useForm<FixedExpenseFormValues>({
-        resolver: zodResolver(FixedExpenseFormSchema) as Resolver<FixedExpenseFormValues>,
+        resolver: zodResolver(formSchema) as Resolver<FixedExpenseFormValues>,
         defaultValues: initialValues,
     });
 
@@ -398,6 +409,7 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
                                             onChange={field.onChange}
                                             onBlur={field.onBlur}
                                             name={field.name}
+                                            min={mode === 'create' ? today : undefined}
                                         />
                                     )}
                                 </FieldWrapper>

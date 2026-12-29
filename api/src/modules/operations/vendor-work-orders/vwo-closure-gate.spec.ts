@@ -22,7 +22,7 @@ describeDb("VWO closure equality gate", () => {
     };
 
     const cleanFixture = async (vwoId: number, projectId: number) => {
-        await command(`DELETE FROM project_payment_requests WHERE vendor_work_order_id = ${vwoId}`);
+        await command(`DELETE FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vwoId}`);
         await command(`DELETE FROM project_purchase_invoices WHERE vendor_work_order_id = ${vwoId}`);
         await command(`DELETE FROM vendor_work_order_items WHERE vendor_work_order_id = ${vwoId}`);
         await command(`DELETE FROM vendor_work_orders WHERE id = ${vwoId}`);
@@ -63,13 +63,13 @@ describeDb("VWO closure equality gate", () => {
         for (const pr of cfg.paymentDone ?? []) {
             const tds = pr.tds ?? 0;
             await command(`
-        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, vendor_work_order_id, status, tds_percentage, requested_by, actual_tds_deducted)
-        VALUES (${projectId}, 'GPR', 'Vendor', '123456789', 'TEST000123', ${pr.amount}, 'material', ${vwoId}, 'payment_done', 2, 1, ${tds})`);
+        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, source, source_id, status, tds_percentage, requested_by, actual_tds_deducted)
+        VALUES (${projectId}, 'GPR', 'Vendor', '123456789', 'TEST000123', ${pr.amount}, 'material', 'vwo', ${vwoId}, 'payment_done', 2, 1, ${tds})`);
         }
         for (let i = 0; i < (cfg.pending ?? 0); i++) {
             await command(`
-        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, vendor_work_order_id, status, tds_percentage, requested_by)
-        VALUES (${projectId}, 'GPRP', 'Vendor', '123456789', 'TEST000123', 500, 'material', ${vwoId}, 'pending', 2, 1)`);
+        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, source, source_id, status, tds_percentage, requested_by)
+        VALUES (${projectId}, 'GPRP', 'Vendor', '123456789', 'TEST000123', 500, 'material', 'vwo', ${vwoId}, 'pending', 2, 1)`);
         }
     };
 

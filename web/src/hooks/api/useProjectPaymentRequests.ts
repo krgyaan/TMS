@@ -104,8 +104,25 @@ export function useUpdateBeneficiary() {
 export function useUpdatePaymentRequestStatus() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, data }: { id: number; data: { status: string; utrNumber?: string; rejectionReason?: string; amount?: number | string } }) =>
-            paymentRequestApi.updateStatus(id, data),
+        mutationFn: ({
+            id,
+            data,
+        }: {
+            id: number;
+            data: {
+                status: string;
+                utrNumber?: string;
+                rejectionReason?: string;
+                amount?: number | string;
+                basicAmount?: number | string;
+                gstPercentage?: number | string;
+                gstAmount?: number | string;
+                tdsPercentage?: number | string;
+                tdsAmount?: number | string;
+                totalAmount?: number | string;
+                uploadInvoice?: string[];
+            };
+        }) => paymentRequestApi.updateStatus(id, data),
         onSuccess: () => {
             invalidatePaymentRequestViews(queryClient);
         },

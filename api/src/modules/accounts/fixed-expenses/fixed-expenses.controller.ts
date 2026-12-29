@@ -71,6 +71,13 @@ export class FixedExpensesController {
         return this.fixedExpensesService.create(parsed, userId);
     }
 
+    @Post(":id/resubmit")
+    @CanUpdate(PERMISSION_MODULE)
+    @HttpCode(HttpStatus.CREATED)
+    async resubmit(@Param("id", ParseIntPipe) id: number, @CurrentUser("id") userId: number) {
+        return this.fixedExpensesService.resubmit(id, userId);
+    }
+
     @Patch(":id")
     @CanUpdate(PERMISSION_MODULE)
     async update(@Param("id", ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser("id") userId: number) {

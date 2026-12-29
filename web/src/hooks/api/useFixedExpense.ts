@@ -108,6 +108,26 @@ export const useUpdateFixedExpense = () => {
 };
 
 /**
+ * Hook to resubmit a rejected maker request for a fixed expense (new MR, same due date)
+ */
+export const useResubmitFixedExpense = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (id: number) => fixedExpenseService.resubmit(id),
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.lists() });
+            queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.detail(data.id) });
+            queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.history(data.id) });
+            toast.success('Maker request resubmitted successfully');
+        },
+        onError: (error) => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+/**
  * Hook to archive / restore a fixed expense (soft delete)
  */
 export const useArchiveFixedExpense = () => {

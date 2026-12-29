@@ -33,8 +33,8 @@ describeDb("PO lifecycle amount tracking", () => {
     it("tracks every amount from PO creation through PO closure", async () => {
         // ── Pre‑clean leftover fixture rows (idempotent across test runs) ──
         // Delete in FK-reverse order for the IDs this test uses
-        await command(`DELETE FROM gst2b_reco WHERE po_id = 1`);
-        await command(`DELETE FROM project_payment_requests WHERE purchase_order_id = 1`);
+        await command(`DELETE FROM gst2b_reco WHERE source = 'po' AND source_id = 1`);
+        await command(`DELETE FROM project_payment_requests WHERE source = 'po' AND source_id = 1`);
         await command(`DELETE FROM project_purchase_invoices WHERE purchase_order_id = 1`);
         await command(`DELETE FROM purchase_order_products WHERE purchase_order_id = 1`);
         await command(`DELETE FROM purchase_orders WHERE id = 1`);
@@ -63,14 +63,14 @@ describeDb("PO lifecycle amount tracking", () => {
 
         // gst2b_reco row (project_id, po_id, invoice_id, invoice_date, invoice_uploaded_at, gst_amount)
         await command(`
-      INSERT INTO gst2b_reco (project_id, po_id, invoice_id, invoice_date, invoice_uploaded_at, gst_amount)
-      VALUES (99, 1, ${invoiceId}, '2026-09-15', '2026-09-15', 300)`);
+      INSERT INTO gst2b_reco (project_id, source, source_id, invoice_id, invoice_date, invoice_uploaded_at, gst_amount)
+      VALUES (99, 'po', 1, ${invoiceId}, '2026-09-15', '2026-09-15', 300)`);
 
         // 5. Insert payment requests: PR1 1500, PR2 800 (sum 2300 = gross value)
         await command(`
-      INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, purchase_order_id, status, tds_percentage, requested_by)
-      VALUES (99, 'PR001', 'Vendor A', '123456789', 'TEST000123', 1500, 'material', 1, 'po_approval_pending', 2, 1),
-             (99, 'PR002', 'Vendor B', '987654321', 'TEST000123', 800, 'material', 1, 'po_approval_pending', 2, 1)`);
+      INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, source, source_id, status, tds_percentage, requested_by)
+      VALUES (99, 'PR001', 'Vendor A', '123456789', 'TEST000123', 1500, 'material', 'po', 1, 'po_approval_pending', 2, 1),
+             (99, 'PR002', 'Vendor B', '987654321', 'TEST000123', 800, 'material', 'po', 1, 'po_approval_pending', 2, 1)`);
 
         // 6. Approve PO: set tdsPercentage 2%, tdsAmount 40, amountAfterTds 2260 (2300 − 40), poApproved true
         await command(`
@@ -78,18 +78,18 @@ describeDb("PO lifecycle amount tracking", () => {
 
         // PRs flipped to pending with tdsPercentage copied
         await command(`
-      UPDATE project_payment_requests SET status = 'pending', tds_percentage = '2.00' WHERE purchase_order_id = 1 AND status = 'po_approval_pending'`);
+      UPDATE project_payment_requests SET status = 'pending', tds_percentage = '2.00' WHERE source = 'po' AND source_id = 1 AND status = 'po_approval_pending'`);
 
         // 7. maker_done → payment_done for both PRs
         await command(`
-      UPDATE project_payment_requests SET status = 'payment_done', utr_number = 'UTR123ABC' WHERE purchase_order_id = 1`);
+      UPDATE project_payment_requests SET status = 'payment_done', utr_number = 'UTR123ABC' WHERE source = 'po' AND source_id = 1`);
 
         // 8. checkClosure concept (symmetric gross settlement):
         //    grandTotal = products 1180 + 1120 = 2300
         //    paid = 1500 + 800 = 2300 → remainingToPay = 0
         //    invoiced = 2000 + 300 = 2300 → remainingInvoice = 0
         //    canClose = (open PRs = 0) && (|0| < 10) && (|0| < 10) = true
-        const allPrs = await query<{ status: string }>(`SELECT status FROM project_payment_requests WHERE purchase_order_id = 1`);
+        const allPrs = await query<{ status: string }>(`SELECT status FROM project_payment_requests WHERE source = 'po' AND source_id = 1`);
         const openPRs = allPrs.filter(r => r.status !== "payment_done").length;
         expect(openPRs).toBe(0);
 
@@ -98,7 +98,7 @@ describeDb("PO lifecycle amount tracking", () => {
         expect(Number(po.amount_after_tds)).toBe(2260);
         expect(Number(po.tds_amount)).toBe(40);
         const [{ paid }] = await query<{ paid: string }>(
-            `SELECT COALESCE(SUM(amount), 0) AS paid FROM project_payment_requests WHERE purchase_order_id = 1 AND status = 'payment_done'`
+            `SELECT COALESCE(SUM(amount), 0) AS paid FROM project_payment_requests WHERE source = 'po' AND source_id = 1 AND status = 'payment_done'`
         );
         expect(Number(paid)).toBe(2300);
         const [{ invoiced }] = await query<{ invoiced: string }>(
@@ -115,8 +115,8 @@ describeDb("PO lifecycle amount tracking", () => {
         expect(alreadyClosed).toBe(0);
 
         // ── Cleanup ──
-        await command(`DELETE FROM gst2b_reco WHERE po_id = 1`);
-        await command(`DELETE FROM project_payment_requests WHERE purchase_order_id = 1`);
+        await command(`DELETE FROM gst2b_reco WHERE source = 'po' AND source_id = 1`);
+        await command(`DELETE FROM project_payment_requests WHERE source = 'po' AND source_id = 1`);
         await command(`DELETE FROM project_purchase_invoices WHERE purchase_order_id = 1`);
         await command(`DELETE FROM purchase_order_products WHERE purchase_order_id = 1`);
         await command(`DELETE FROM purchase_orders WHERE id = 1`);
@@ -127,7 +127,7 @@ describeDb("PO lifecycle amount tracking", () => {
     it("rejects closure when under‑paid or when open payment requests exist", async () => {
         // ── Pre‑clean leftover fixture rows ──
         await command(`DELETE FROM projects WHERE id = 1000002`);
-        await command(`DELETE FROM project_payment_requests WHERE purchase_order_id = 1000002`);
+        await command(`DELETE FROM project_payment_requests WHERE source = 'po' AND source_id = 1000002`);
         await command(`DELETE FROM project_purchase_invoices WHERE purchase_order_id = 1000002`);
         await command(`DELETE FROM purchase_order_products WHERE purchase_order_id = 1000002`);
         await command(`DELETE FROM purchase_orders WHERE id = 1000002`);
@@ -151,11 +151,11 @@ describeDb("PO lifecycle amount tracking", () => {
 
         // Insert one PR of 500 → paid 500; effective 1000 → remainingToPay = 500 ≥ 10 → cannot close
         await command(`
-      INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, purchase_order_id, status, tds_percentage, requested_by)
-      VALUES (1000002, 'PR003', 'Vendor', '123456789', 'TEST000123', 500, 'material', 1000002, 'payment_done', 2, 1)`);
+      INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, source, source_id, status, tds_percentage, requested_by)
+      VALUES (1000002, 'PR003', 'Vendor', '123456789', 'TEST000123', 500, 'material', 'po', 1000002, 'payment_done', 2, 1)`);
 
         // Set the one PR to payment_done (already done above), compute remainingToPay
-        const prRows = await query<{ status: string; amount: string }>(`SELECT status, amount FROM project_payment_requests WHERE purchase_order_id = 1000002`);
+        const prRows = await query<{ status: string; amount: string }>(`SELECT status, amount FROM project_payment_requests WHERE source = 'po' AND source_id = 1000002`);
         const paidAmount = prRows.reduce((sum, r) => (r.status === "payment_done" ? sum + Number(r.amount) : sum), 0);
         const remainingToPay = 1000 - paidAmount; // = 500
 
@@ -168,7 +168,7 @@ describeDb("PO lifecycle amount tracking", () => {
         expect(typeof rowCount).toBe("number");
 
         // ── Cleanup ──
-        await command(`DELETE FROM project_payment_requests WHERE purchase_order_id = 1000002`);
+        await command(`DELETE FROM project_payment_requests WHERE source = 'po' AND source_id = 1000002`);
         await command(`DELETE FROM project_purchase_invoices WHERE purchase_order_id = 1000002`);
         await command(`DELETE FROM purchase_order_products WHERE purchase_order_id = 1000002`);
         await command(`DELETE FROM purchase_orders WHERE id = 1000002`);
