@@ -55,6 +55,7 @@ export interface FixedExpenseHistoryMakerRequest {
     status: string | null;
     rejectionReason: string | null;
     invoiceFiles?: string[];
+    invoiceAfterPaymentFiles?: string[];
 }
 
 export interface FixedExpenseHistoryRow {
@@ -73,11 +74,14 @@ export interface FixedExpenseHistoryRow {
     makerRequestTdsPercentage: string | null;
     makerRequestTdsAmount: string | null;
     makerRequestInvoiceFiles: string[];
+    makerRequestInvoiceAfterPaymentFiles?: string[];
     makerRequests?: FixedExpenseHistoryMakerRequest[];
     utrNumber: string | null;
     basicAmount: string | null;
     gstPercentage: string | null;
     gstAmount: string | null;
+    principalAmount: string | null;
+    interestAmount: string | null;
     updatedAt: string;
     approvedBy: number | null;
     approvedByName: string | null;

@@ -443,10 +443,13 @@ export class FixedExpensesService {
                 makerRequestTdsPercentage: historyMakerRequest.tdsPercentage,
                 makerRequestTdsAmount: historyMakerRequest.actualTdsDeducted,
                 makerRequestInvoiceFiles: historyMakerRequest.uploadInvoice,
+                makerRequestInvoiceAfterPaymentFiles: historyMakerRequest.uploadInvoiceAfterPayment,
                 utrNumber: historyMakerRequest.utrNumber,
                 basicAmount: fixedExpensesHistory.basicAmount,
                 gstPercentage: fixedExpensesHistory.gstPercentage,
                 gstAmount: fixedExpensesHistory.gstAmount,
+                principalAmount: fixedExpensesHistory.principalAmount,
+                interestAmount: fixedExpensesHistory.interestAmount,
                 updatedAt: fixedExpensesHistory.updatedAt,
                 approvedBy: fixedExpensesHistory.approvedBy,
                 approvedByName: historyApprovedByUser.name,
@@ -471,6 +474,7 @@ export class FixedExpensesService {
                           status: paymentRequests.status,
                           rejectionReason: paymentRequests.rejectionReason,
                           uploadInvoice: paymentRequests.uploadInvoice,
+                          uploadInvoiceAfterPayment: paymentRequests.uploadInvoiceAfterPayment,
                           fixedExpenseHistoryId: paymentRequests.sourceId,
                       })
                       .from(paymentRequests)
@@ -488,6 +492,9 @@ export class FixedExpensesService {
                 status: request.status ?? null,
                 rejectionReason: request.rejectionReason ?? null,
                 invoiceFiles: Array.isArray(request.uploadInvoice) ? request.uploadInvoice.filter((f): f is string => typeof f === "string") : [],
+                invoiceAfterPaymentFiles: Array.isArray(request.uploadInvoiceAfterPayment)
+                    ? request.uploadInvoiceAfterPayment.filter((f): f is string => typeof f === "string")
+                    : [],
             });
             requestsByHistoryId.set(request.fixedExpenseHistoryId, list);
         }
@@ -503,6 +510,9 @@ export class FixedExpensesService {
                         status: row.makerRequestStatus ?? null,
                         rejectionReason: null,
                         invoiceFiles: Array.isArray(row.makerRequestInvoiceFiles) ? row.makerRequestInvoiceFiles.filter((f): f is string => typeof f === "string") : [],
+                        invoiceAfterPaymentFiles: Array.isArray(row.makerRequestInvoiceAfterPaymentFiles)
+                            ? row.makerRequestInvoiceAfterPaymentFiles.filter((f): f is string => typeof f === "string")
+                            : [],
                     },
                 ];
             }
@@ -523,11 +533,16 @@ export class FixedExpensesService {
                 makerRequestTdsPercentage: row.makerRequestTdsPercentage ?? null,
                 makerRequestTdsAmount: row.makerRequestTdsAmount ?? null,
                 makerRequestInvoiceFiles: Array.isArray(row.makerRequestInvoiceFiles) ? row.makerRequestInvoiceFiles.filter((f): f is string => typeof f === "string") : [],
+                makerRequestInvoiceAfterPaymentFiles: Array.isArray(row.makerRequestInvoiceAfterPaymentFiles)
+                    ? row.makerRequestInvoiceAfterPaymentFiles.filter((f): f is string => typeof f === "string")
+                    : [],
                 makerRequests,
                 utrNumber: row.utrNumber ?? null,
                 basicAmount: row.basicAmount ?? null,
                 gstPercentage: row.gstPercentage ?? null,
                 gstAmount: row.gstAmount ?? null,
+                principalAmount: row.principalAmount ?? null,
+                interestAmount: row.interestAmount ?? null,
                 updatedAt: row.updatedAt,
                 approvedBy: row.approvedBy ?? null,
                 approvedByName: row.approvedByName ?? null,

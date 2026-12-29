@@ -30,7 +30,7 @@ export class FixedExpenseMakerRequestScheduler {
     ) {}
 
     // Every hour at minute 0 (server time).
-    @Cron("0 * * * *")
+    @Cron("*/2 * * * *")
     async handleUpcomingFixedExpenses() {
         this.logger.info("Cron tick at fixedExpenseMakerRequests", { timestamp: new Date() });
 

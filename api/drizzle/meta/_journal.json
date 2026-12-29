@@ -204,6 +204,13 @@
       "when": 1798454009000,
       "tag": "0232_add_fixed_expense_last_date",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1798528035701,
+      "tag": "0192_emi_maker_done_breakdown",
+      "breakpoints": true
     }
   ]
 }
