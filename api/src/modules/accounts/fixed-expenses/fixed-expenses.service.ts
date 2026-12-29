@@ -924,18 +924,20 @@ export class FixedExpensesService {
     }
 
     /**
-     * Daily cron: for every expense whose current workflow row is "Payment
-     * Done" (or "Maker Rejected" and past its due date), start the next cycle
-     * by inserting a new history row with the same snapshot, the next due date
-     * derived from payment_frequency, and status "Awaited Maker". The
-     * maker-request cron then picks the new row up and creates its request.
+     * Cron (every 30 minutes): start the next cycle for every expense whose
+     * current workflow row is "Maker Created", "Maker Done", "Maker Rejected"
+     * or "Payment Done" AND whose due date has passed. Inserts a new history
+     * row with the same snapshot, the next due date derived from
+     * payment_frequency (stepping forward to at least today), and status
+     * "Awaited Maker". The maker-request cron then picks the new row up and
+     * creates its request.
      *
-     * A rejected cycle stays current until its due date passes so it can be
-     * resubmitted; after the due date it is skipped entirely and the rejected
-     * row stays in history as-is for audit.
+     * Earlier cycles stay in history with their original status and linked
+     * maker request, so an unpaid cycle can still be completed later.
+     * "Awaited Maker" is excluded because no maker request exists yet.
      *
      * Idempotent: after the insert the latest row is "Awaited Maker", so the
-     * next run no longer sees the completed row as current.
+     * next run no longer sees the rolled row as current.
      */
     async rolloverPaidFixedExpenses(): Promise<{
         rolled: number[];
@@ -961,12 +963,18 @@ export class FixedExpensesService {
             .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
             .where(
                 and(
-                    or(
-                        eq(fixedExpensesHistory.status, "Payment Done"),
-                        // A rejected cycle is skippable only once its due date has
-                        // passed; until then it stays current and can be resubmitted.
-                        and(eq(fixedExpensesHistory.status, "Maker Rejected"), sql`${fixedExpensesHistory.dueDate} < CURRENT_DATE`)
-                    ),
+                    // Every cycle waits until its due date has passed before the
+                    // next one opens, regardless of whether it was paid. Unfinished
+                    // cycles roll too so missed payments do not block future cycles.
+                    // "Awaited Maker" is excluded because no maker request exists
+                    // yet; the maker-request cron still owns that row.
+                    inArray(fixedExpensesHistory.status, [
+                        "Maker Created",
+                        "Maker Done",
+                        "Maker Rejected",
+                        "Payment Done",
+                    ]),
+                    sql`${fixedExpensesHistory.dueDate} < CURRENT_DATE`,
                     eq(fixedExpenses.deleteStatus, false),
                     currentHistoryJoin
                 )

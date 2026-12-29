@@ -473,12 +473,25 @@ export class PaymentRequestService {
         // - Communication / Loan / Professional / Rent: invoice + Basic/GST/TDS
         // - EMI: Principal/Interest/TDS (no invoice upload)
         // Only fixed-expense requests (no project/PO/VWO) can match.
-        const linkedExpense = await this.db
-            .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
-            .from(fixedExpenses)
-            .where(eq(fixedExpenses.makerId, id))
-            .limit(1)
-            .then(rows => rows[0]);
+        // Resolve through the cycle's history row first: after a rollover
+        // fixed_expenses.maker_id points at the newer cycle's request, while an
+        // older unfinished cycle can still be completed later.
+        const [cycleLink] = await this.db
+            .select({ expenseId: fixedExpensesHistory.expenseId })
+            .from(fixedExpensesHistory)
+            .where(eq(fixedExpensesHistory.makerId, id))
+            .limit(1);
+        const [linkedExpense] = cycleLink
+            ? await this.db
+                  .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
+                  .from(fixedExpenses)
+                  .where(eq(fixedExpenses.id, cycleLink.expenseId))
+                  .limit(1)
+            : await this.db
+                  .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
+                  .from(fixedExpenses)
+                  .where(eq(fixedExpenses.makerId, id))
+                  .limit(1);
         const isFixedExpenseMakerRequest =
             existing.projectId == null && existing.source !== "po" && existing.source !== "vwo";
         const breakdownKind =
@@ -628,8 +641,29 @@ export class PaymentRequestService {
 
             if (resolvedAmount) {
                 // Fixed expenses are created with amount 0 when variable; the amount
-                // is filled in when the maker confirms. Keep the expense in sync.
-                await tx.update(fixedExpenses).set({ amount: resolvedAmount, updatedAt: new Date() }).where(eq(fixedExpenses.makerId, id));
+                // is filled in when the maker confirms. Keep the expense in sync,
+                // but never let a rolled-over (older) cycle overwrite the template
+                // amount owned by the current cycle.
+                const [cycle] = await tx
+                    .select({ id: fixedExpensesHistory.id, expenseId: fixedExpensesHistory.expenseId })
+                    .from(fixedExpensesHistory)
+                    .where(eq(fixedExpensesHistory.makerId, id))
+                    .limit(1);
+                if (cycle) {
+                    const [newer] = await tx
+                        .select({ id: fixedExpensesHistory.id })
+                        .from(fixedExpensesHistory)
+                        .where(and(eq(fixedExpensesHistory.expenseId, cycle.expenseId), gt(fixedExpensesHistory.id, cycle.id)))
+                        .limit(1);
+                    if (!newer) {
+                        await tx
+                            .update(fixedExpenses)
+                            .set({ amount: resolvedAmount, updatedAt: new Date() })
+                            .where(eq(fixedExpenses.id, cycle.expenseId));
+                    }
+                } else {
+                    await tx.update(fixedExpenses).set({ amount: resolvedAmount, updatedAt: new Date() }).where(eq(fixedExpenses.makerId, id));
+                }
             }
 
             await this.syncFixedExpenseHistory(tx, id, body.status, updatedBy, resolvedAmount, breakdown, emiBreakdown);
@@ -960,20 +994,27 @@ export class PaymentRequestService {
 
         // The request is linked to the workflow row of its own payment cycle.
         const [linked] = await tx
-            .select({ id: fixedExpensesHistory.id, expenseId: fixedExpensesHistory.expenseId })
+            .select({
+                id: fixedExpensesHistory.id,
+                expenseId: fixedExpensesHistory.expenseId,
+                status: fixedExpensesHistory.status,
+            })
             .from(fixedExpensesHistory)
             .where(eq(fixedExpensesHistory.makerId, makerRequestId))
             .limit(1);
         if (!linked) return;
 
-        // Completed cycles are immutable once the rollover cron has opened a
-        // newer one, so a late edit/revert cannot reopen them.
-        const [newer] = await tx
-            .select({ id: fixedExpensesHistory.id })
-            .from(fixedExpensesHistory)
-            .where(and(eq(fixedExpensesHistory.expenseId, linked.expenseId), gt(fixedExpensesHistory.id, linked.id)))
-            .limit(1);
-        if (newer) return;
+        // Completed and skipped-rejected cycles are immutable once the rollover
+        // cron has opened a newer one. Unfinished cycles (Maker Created / Maker
+        // Done) that rolled after their due date must still be completable.
+        if (linked.status === "Payment Done" || linked.status === "Maker Rejected") {
+            const [newer] = await tx
+                .select({ id: fixedExpensesHistory.id })
+                .from(fixedExpensesHistory)
+                .where(and(eq(fixedExpensesHistory.expenseId, linked.expenseId), gt(fixedExpensesHistory.id, linked.id)))
+                .limit(1);
+            if (newer) return;
+        }
 
         await tx
             .update(fixedExpensesHistory)
