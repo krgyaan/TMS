@@ -56,6 +56,10 @@ const BREAKDOWN_FIXED_EXPENSE_TYPES = ["communication", "loan", "professional", 
 const needsMakerDoneBreakdown = (row: PaymentRequestRow | null): boolean =>
     !!row?.fixedExpenseType && BREAKDOWN_FIXED_EXPENSE_TYPES.includes(row.fixedExpenseType.trim().toLowerCase());
 
+// Loan still requires the amount breakdown, but not the invoice upload.
+const isLoanMakerDoneType = (row: PaymentRequestRow | null): boolean =>
+    row?.fixedExpenseType?.trim().toLowerCase() === "loan";
+
 const needsEmiMakerDoneBreakdown = (row: PaymentRequestRow | null): boolean =>
     row?.fixedExpenseType?.trim().toLowerCase() === "emi";
 
@@ -327,9 +331,10 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         makerDoneBreakdownTotalsReady &&
         Math.round(makerDoneBreakdownTotal * 100) !== Math.round(makerDoneFixedAmount ? Number(makerDoneRow?.amount ?? 0) * 100 : 0);
 
+    const makerDoneInvoiceRequired = makerDoneNeedsBreakdown && !isLoanMakerDoneType(makerDoneRow);
     const makerDoneBreakdownValid =
         !makerDoneNeedsBreakdown ||
-        (makerDoneInvoiceFiles.length > 0 &&
+        ((!makerDoneInvoiceRequired || makerDoneInvoiceFiles.length > 0) &&
             (["basic", "gstPct", "gstAmt", "tdsPct", "tdsAmt", "total"] as const).every((key) => {
                 const num = parseAmountInput(makerDoneBreakdown[key]);
                 return num != null && num >= 0;
@@ -377,7 +382,7 @@ const CombinedPaymentRequestListPage: React.FC = () => {
         const isEmiBreakdown = needsEmiMakerDoneBreakdown(makerDoneRow);
 
         if (isBreakdown) {
-            if (makerDoneInvoiceFiles.length === 0) {
+            if (!isLoanMakerDoneType(makerDoneRow) && makerDoneInvoiceFiles.length === 0) {
                 setMakerDoneError("Please upload the invoice");
                 return;
             }
@@ -795,7 +800,10 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                 <div className="space-y-3 pt-1">
                                     <div className="space-y-1">
                                         <Label>
-                                            Upload Invoice <span className="text-destructive">*</span>
+                                            Upload Invoice
+                                            {makerDoneInvoiceRequired && (
+                                                <span className="text-destructive"> *</span>
+                                            )}
                                         </Label>
                                         <FileUploader
                                             label="Invoice"
@@ -806,7 +814,12 @@ const CombinedPaymentRequestListPage: React.FC = () => {
                                                 setMakerDoneError("");
                                             }}
                                         />
-                                        {makerDoneInvoiceFiles.length === 0 && (
+                                        {!makerDoneInvoiceRequired && (
+                                            <p className="text-xs text-muted-foreground">
+                                                Optional for Loan.
+                                            </p>
+                                        )}
+                                        {makerDoneInvoiceRequired && makerDoneInvoiceFiles.length === 0 && (
                                             <p className="text-xs text-muted-foreground">
                                                 At least one invoice file is required.
                                             </p>

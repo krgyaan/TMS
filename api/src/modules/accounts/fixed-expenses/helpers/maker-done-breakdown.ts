@@ -29,6 +29,16 @@ export function isEmiMakerDoneBreakdownType(type?: string | null): boolean {
     return getMakerDoneBreakdownKind(type) === "emi";
 }
 
+/** Loan captures the breakdown but does not require an invoice upload. */
+export function isLoanMakerDoneBreakdownType(type?: string | null): boolean {
+    return type?.trim().toLowerCase() === "loan";
+}
+
+/** Whether Maker Done must have at least one invoice file uploaded. */
+export function isMakerDoneInvoiceRequired(type?: string | null): boolean {
+    return getMakerDoneBreakdownKind(type) === "invoice" && !isLoanMakerDoneBreakdownType(type);
+}
+
 export function hasMakerDoneBreakdown(type?: string | null): boolean {
     return getMakerDoneBreakdownKind(type) != null;
 }

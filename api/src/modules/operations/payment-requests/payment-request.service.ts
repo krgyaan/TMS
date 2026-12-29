@@ -23,6 +23,7 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNull, like, ne, notInArray, o
 import {
     getMakerDoneBreakdownKind,
     hasMakerDoneBreakdown,
+    isMakerDoneInvoiceRequired,
     parseEmiMakerDoneBreakdown,
     parseMakerDoneBreakdown,
     type EmiMakerDoneBreakdown,
@@ -504,7 +505,7 @@ export class PaymentRequestService {
         let invoiceFiles: string[] = [];
         if (breakdownKind === "invoice") {
             invoiceFiles = Array.isArray(body.uploadInvoice) ? body.uploadInvoice.filter((file): file is string => typeof file === "string" && file.trim() !== "") : [];
-            if (invoiceFiles.length === 0) {
+            if (invoiceFiles.length === 0 && linkedExpense != null && isMakerDoneInvoiceRequired(linkedExpense.type)) {
                 throw new BadRequestException("Invoice upload is required");
             }
             breakdown = parseMakerDoneBreakdown(body);
