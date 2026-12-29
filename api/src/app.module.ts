@@ -133,6 +133,7 @@ import { PurchaseInvoiceModule } from "./modules/operations/purchase-invoices/pu
 import { PurchaseOrderModule } from "./modules/operations/purchase-orders/purchase-order.module";
 import { InventoryModule } from "./modules/operations/inventory/inventory.module";
 import { SaleInvoiceModule } from "./modules/operations/sale-invoices/sale-invoice.module";
+import { DeliveryChallanModule } from "./modules/operations/delivery-challans/delivery-challan.module";
 import { VendorWorkOrderModule } from "./modules/operations/vendor-work-orders/vendor-work-order.module";
 import { WoAmendmentsModule } from "./modules/operations/wo-amendments/wo-amendments.module";
 import { WoContactsModule } from "./modules/operations/wo-contacts/wo-contacts.module";
@@ -288,6 +289,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         ContractAgreementModule,
         VendorWorkOrderModule,
         SaleInvoiceModule,
+        DeliveryChallanModule,
         PurchaseOrderModule,
         PurchaseInvoiceModule,
         InventoryModule,

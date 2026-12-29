@@ -91,18 +91,28 @@ export function WoDetailsWizard({
     };
 
     const pageInitialData = useMemo(() => {
+        if (wizardState.currentPage === 3) {
+            if (!existingData && !basicDetail) return undefined;
+            const stored = existingData ? (apiToForm.page3(existingData) as Record<string, unknown>) : {};
+            return {
+                ...stored,
+                swotStrengths: (basicDetail as any)?.swotStrengths ?? stored.swotStrengths ?? "",
+                swotWeaknesses: (basicDetail as any)?.swotWeaknesses ?? stored.swotWeaknesses ?? "",
+                swotOpportunities: (basicDetail as any)?.swotOpportunities ?? stored.swotOpportunities ?? "",
+                swotThreats: (basicDetail as any)?.swotThreats ?? stored.swotThreats ?? "",
+            };
+        }
         if (!existingData) return undefined;
         switch (wizardState.currentPage) {
             case 1: return apiToForm.page1(existingData) as Record<string, unknown>;
             case 2: return apiToForm.page2(existingData) as Record<string, unknown>;
-            case 3: return apiToForm.page3(existingData) as Record<string, unknown>;
             case 4: return apiToForm.page4(existingData) as Record<string, unknown>;
             case 5: return apiToForm.page5(existingData) as Record<string, unknown>;
             case 6: return apiToForm.page6(existingData) as Record<string, unknown>;
             case 7: return apiToForm.page7(existingData) as Record<string, unknown>;
             default: return undefined;
         }
-    }, [existingData, wizardState.currentPage]);
+    }, [existingData, wizardState.currentPage, basicDetail]);
 
     const handleSaveAndContinue = async (data: Record<string, unknown>) => {
         const id = await ensureWoDetailCreated();

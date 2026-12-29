@@ -14,10 +14,15 @@ import { PoDashboardSection } from "@/modules/operations/purchase-orders/compone
 import { CashFlowSection } from "@/modules/operations/project-dashboard/sections/CashFlowSection";
 import { paths } from "@/app/routes/paths";
 
-export default function ProjectShowPage() {
+interface ProjectShowPageProps {
+    projectId?: number;
+    embedded?: boolean;
+}
+
+export default function ProjectShowPage({ projectId: projectIdProp, embedded = false }: ProjectShowPageProps = {}) {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const projectId = parseInt(id || "0");
+    const projectId = projectIdProp ?? parseInt(id || "0");
 
     const { data: overview } = useProjectOverview(projectId);
 
@@ -81,8 +86,8 @@ export default function ProjectShowPage() {
                         onToggleSection={toggleSection}
                         onExpandAll={expandAll}
                         onCollapseAll={collapseAll}
-                        onBack={() => navigate(paths.operations.projectDashboard(projectId))}
-                        backLabel="Back to Dashboard"
+                        onBack={embedded ? undefined : () => navigate(paths.operations.projectDashboard(projectId))}
+                        backLabel={embedded ? undefined : "Back to Dashboard"}
                         renderSectionContent={renderSectionContent}
                     />
                 ) : (
@@ -98,8 +103,8 @@ export default function ProjectShowPage() {
                 {activeTab === "tendering" && tenderId ? (
                     <TenderViewPage
                         tenderId={tenderId}
-                        onBack={() => navigate(paths.operations.projectDashboard(projectId))}
-                        backLabel="Back to Dashboard"
+                        onBack={embedded ? undefined : () => navigate(paths.operations.projectDashboard(projectId))}
+                        backLabel={embedded ? undefined : "Back to Dashboard"}
                     />
                 ) : (
                     <Card>

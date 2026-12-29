@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tax Invoice - {{invoice_number}}</title>
+    <title>{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}} - {{invoice_number}}</title>
     <style>
         .cancelled-wm {
             position: fixed;
@@ -28,7 +28,7 @@
     {{/if}}
     <div
         style="width:281mm;margin:0 auto;padding:8mm 8mm 0;box-sizing:border-box;position:relative;">
-        <div style="text-align:center;font-size:11px;font-weight:bold;height:25mm;">Tax Invoice</div>
+        <div style="text-align:center;font-size:11px;font-weight:bold;height:25mm;">{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}}</div>
         {{#if qr_code_base64}}
         <div style="position:absolute;top:12mm;right:8mm;width:34mm;height:34mm;">
             <img alt="Invoice QR code" src="data:image/png;base64,{{qr_code_base64}}" style="width:100%;height:100%;object-fit:contain;">

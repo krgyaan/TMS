@@ -17,6 +17,12 @@ export const operationsConfigs: Record<string, FileConfig> = {
         allowedMimeTypes: [...DOCS, ...OFFICE],
         allowedExtensions: [".pdf", ".doc", ".docx", ".xls", ".xlsx"],
     },
+    "boq-breakup": {
+        maxFiles: 2,
+        maxSizeBytes: MB(10),
+        allowedMimeTypes: [...DOCS, ...OFFICE],
+        allowedExtensions: [".pdf", ".doc", ".docx", ".xls", ".xlsx"],
+    },
     "sap-po": {
         maxFiles: 10,
         maxSizeBytes: MB(25),

@@ -6,8 +6,7 @@ import { myAgTheme } from '@/components/data-grid/theme';
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-// import "ag-grid-community/styles/ag-grid.css";
-import "ag-grid-community/styles/ag-theme-quartz.css";
+// AG Grid v33+ uses the JS Theming API (`themeQuartz`); legacy CSS is not needed.
 
 export interface DataTableProps<T = any> {
     data: T[];
@@ -151,7 +150,7 @@ const DataTable = <T extends Record<string, any>>({
 
         rowHeight: 40,
         headerHeight: 45,
-        animateRows: true,
+        animateRows: false,
         noRowsOverlayComponent: () => (
             <div className="flex items-center justify-center h-full text-muted-foreground">
                 No data available
@@ -183,18 +182,18 @@ const DataTable = <T extends Record<string, any>>({
     }, [onSelectionChanged, enableRowSelection]);
 
     return (
-        <div className={`flex flex-col w-full h-full ${className}`}>
+        <div className={`flex flex-col w-full h-full min-w-0 ${className}`}>
 
             {/* Grid Container: Takes remaining height */}
-            <div className="relative w-full">
+            <div className="relative w-full min-w-0">
 
                 {loading && (
-                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                 )}
 
-                <div style={{ width: '100%' }}>
+                <div className="w-full overflow-x-auto bg-card">
                     <AgGridReact
                         enableCellTextSelection={enableCellTextSelection}
                         rowData={data}
@@ -212,7 +211,7 @@ const DataTable = <T extends Record<string, any>>({
 
             {/* Pagination Footer: Fixed height at bottom */}
             {manualPagination && paginationState && onPaginationChange && (
-                <div className="flex items-center justify-between px-4 py-3 border-t bg-background shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-t bg-background shrink-0">
                     {/* Left: Total Count */}
                     {showTotalCount && (
                         <div className="text-sm text-muted-foreground">

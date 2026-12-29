@@ -22,6 +22,17 @@ const FinanceTab = lazy(() =>
         default: module.FinanceTab,
     })),
 );
+const SalesDocsTab = lazy(() =>
+    import("./workspace/SalesDocsTab").then(module => ({
+        default: module.SalesDocsTab,
+    })),
+);
+const ProjectRfqSection = lazy(() =>
+    import("./sections/ProjectRfqSection").then(module => ({
+        default: module.ProjectRfqSection,
+    })),
+);
+const ProjectShowPage = lazy(() => import("./ProjectShowPage"));
 const InventorySection = lazy(() =>
     import("@/modules/operations/inventory/components/InventorySection").then(
         module => ({ default: module.InventorySection }),
@@ -73,22 +84,31 @@ export default function ProjectDashboardPage() {
 
     if (wcBlocked || wcGateEvaluating) {
         return (
-            <div className="space-y-4">
-                <ProjectWorkspaceHeader
-                    projectId={projectId}
-                    showCreate={false}
-                />
-                {wcBlocked ? (
-                    <WCPolicyRequiredNotice
-                        projectId={projectId!}
-                        insuranceRequiredRemark={
-                            overview?.project?.insuranceRequiredRemark ?? ""
-                        }
-                    />
-                ) : (
-                    <WorkspaceSectionLoading rows={4} />
-                )}
-            </div>
+            <ProjectWorkspaceTabs
+                tab={tab}
+                section={section}
+                canReadRfq={canReadRfq}
+                onSelectTab={selectTab}
+                onSelectSection={selectSection}
+                header={<ProjectWorkspaceHeader projectId={projectId} showCreate={false} />}
+            >
+                <div className="space-y-4">
+                    {tab === "view-details" ? (
+                        <Suspense fallback={<WorkspaceSectionLoading rows={4} />}>
+                            <ProjectShowPage projectId={projectId ?? undefined} embedded />
+                        </Suspense>
+                    ) : wcBlocked ? (
+                        <WCPolicyRequiredNotice
+                            projectId={projectId!}
+                            insuranceRequiredRemark={
+                                overview?.project?.insuranceRequiredRemark ?? ""
+                            }
+                        />
+                    ) : (
+                        <WorkspaceSectionLoading rows={4} />
+                    )}
+                </div>
+            </ProjectWorkspaceTabs>
         );
     }
 
@@ -116,12 +136,15 @@ export default function ProjectDashboardPage() {
                         </>
                     )}
 
-                    {tab === "procurement" && (
+                    {tab === "po-wo" && (
                         <ProcurementTab
                             projectId={projectId}
                             section={section}
-                            canReadRfq={canReadRfq}
                         />
+                    )}
+
+                    {tab === "sales-docs" && (
+                        <SalesDocsTab projectId={projectId} section={section} />
                     )}
 
                     {tab === "inventory" && (
@@ -130,6 +153,14 @@ export default function ProjectDashboardPage() {
 
                     {tab === "finance" && (
                         <FinanceTab projectId={projectId} section={section} />
+                    )}
+
+                    {tab === "rfqs" && canReadRfq && (
+                        <ProjectRfqSection projectId={projectId} />
+                    )}
+
+                    {tab === "view-details" && (
+                        <ProjectShowPage projectId={projectId ?? undefined} embedded />
                     )}
 
                     {tab === "insurance" && (

@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import type { ColDef, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
+import { Link, useNavigate } from "react-router-dom";
+import type { ColDef, GridOptions, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { AlertCircle, ArrowDownLeft, ArrowUpRight, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -15,13 +16,13 @@ import { ConfirmDeleteModal } from "@/components/ui/ConfirmDeleteModal";
 import type { ActionItem } from "@/components/ui/ActionMenu";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import { useAuth } from "@/contexts/AuthContext";
+import { paths } from "@/app/routes/paths";
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
+import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useDeleteHoItem, useHoItems } from "@/hooks/api/useHoItems";
 import { ItemEntryModal } from "./components/ItemEntryModal";
-import { HoInModal } from "./components/HoInModal";
-import { HoOutModal } from "./components/HoOutModal";
-import { HO_WAREHOUSE_LABELS, getHoWarehouseLabel } from "./helpers/itemEntry.schema";
+import { HO_WAREHOUSE_LABELS, formatQtyWithUnit } from "./helpers/itemEntry.schema";
 import type { HoItemRow, HoWarehouse } from "./helpers/itemEntry.types";
 
 const PERMISSION_MODULE = "shared.item-entry";
@@ -29,6 +30,7 @@ const PERMISSION_MODULE = "shared.item-entry";
 type WarehouseFilterTab = "all" | HoWarehouse;
 
 const ItemEntryPage = () => {
+    const navigate = useNavigate();
     const { canCreate, canUpdate, canDelete } = useAuth();
     const deleteMutation = useDeleteHoItem();
 
@@ -87,11 +89,6 @@ const ItemEntryPage = () => {
         open: false,
         item: null,
     });
-    const [inModalOpen, setInModalOpen] = useState(false);
-    const [outModalState, setOutModalState] = useState<{ open: boolean; hoItemId: number | null }>({
-        open: false,
-        hoItemId: null,
-    });
 
     const [deleteState, setDeleteState] = useState<{ open: boolean; item: HoItemRow | null }>({
         open: false,
@@ -110,7 +107,7 @@ const ItemEntryPage = () => {
                 label: "Out",
                 icon: <ArrowUpRight className="h-4 w-4" />,
                 visible: () => canCreate(PERMISSION_MODULE),
-                onClick: row => setOutModalState({ open: true, hoItemId: row.id }),
+                onClick: row => navigate(`${paths.shared.itemEntryOut}?hoItemId=${row.id}`),
             },
             {
                 label: "Delete",
@@ -120,7 +117,7 @@ const ItemEntryPage = () => {
                 onClick: row => setDeleteState({ open: true, item: row }),
             },
         ],
-        [canCreate, canUpdate, canDelete],
+        [canCreate, canUpdate, canDelete, navigate],
     );
 
     const columnDefs = useMemo<ColDef<HoItemRow>[]>(
@@ -129,16 +126,19 @@ const ItemEntryPage = () => {
                 field: "itemCodeLabel",
                 colId: "itemCode",
                 headerName: "Item Code",
-                width: 170,
-                minWidth: 140,
+                flex: 1.1,
+                minWidth: 145,
                 sortable: true,
                 filter: true,
+                wrapText: true,
+                autoHeight: true,
+                cellClass: "flex items-center",
                 valueGetter: params => params.data?.itemCodeLabel ?? "",
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
                     <TooltipProvider delayDuration={150}>
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <span className="font-mono text-xs font-semibold truncate block">
+                                <span className="font-mono text-xs font-semibold leading-snug break-words whitespace-normal py-1.5 block">
                                     {params.data?.itemCodeLabel ?? "—"}
                                 </span>
                             </TooltipTrigger>
@@ -155,12 +155,13 @@ const ItemEntryPage = () => {
                 field: "itemDescription",
                 colId: "itemDescription",
                 headerName: "Item Description",
-                flex: 1.8,
-                minWidth: 220,
+                flex: 1.5,
+                minWidth: 160,
                 sortable: true,
                 filter: true,
                 wrapText: true,
                 autoHeight: true,
+                cellClass: "flex items-center",
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
                     <div className="py-1.5 leading-snug break-words whitespace-normal">
                         {params.data?.itemDescription ?? "—"}
@@ -168,85 +169,39 @@ const ItemEntryPage = () => {
                 ),
             },
             {
-                field: "warehouse",
-                colId: "warehouse",
-                headerName: "Warehouse",
-                width: 195,
-                minWidth: 170,
+                field: "createdAt",
+                colId: "createdAt",
+                headerName: "Date Added",
+                width: 120,
+                minWidth: 115,
                 sortable: true,
-                filter: true,
-                valueFormatter: params => (params.value ? getHoWarehouseLabel(params.value as HoWarehouse) : ""),
-                cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => {
-                    const wh = params.data?.warehouse;
-                    if (!wh) return <span className="text-muted-foreground">—</span>;
-                    return (
-                        <Badge variant={wh === "HO" ? "secondary" : "outline"}>
-                            {getHoWarehouseLabel(wh)}
-                        </Badge>
-                    );
-                },
-            },
-            {
-                colId: "projectName",
-                headerName: "Project (Name / Code)",
-                flex: 1.6,
-                minWidth: 220,
-                sortable: true,
-                filter: true,
-                valueGetter: params => {
-                    const row = params.data;
-                    if (!row || row.warehouse !== "Project") return "";
-                    return [row.projectName, row.projectCode].filter(Boolean).join(" / ");
-                },
-                cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => {
-                    const row = params.data;
-                    if (!row || row.warehouse !== "Project" || (!row.projectName && !row.projectCode)) {
-                        return <span className="text-muted-foreground">—</span>;
-                    }
-                    const fullLabel = [row.projectName, row.projectCode].filter(Boolean).join(" — ");
-                    return (
-                        <TooltipProvider delayDuration={150}>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <div className="min-w-0 py-1 leading-tight truncate">
-                                        <span className="font-medium">{row.projectName ?? "—"}</span>
-                                        {row.projectCode && (
-                                            <span className="ml-1.5 font-mono text-xs text-muted-foreground">
-                                                ({row.projectCode})
-                                            </span>
-                                        )}
-                                    </div>
-                                </TooltipTrigger>
-                                <TooltipContent side="top" className="max-w-sm break-words text-xs">
-                                    {fullLabel}
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    );
-                },
+                filter: false,
+                cellClass: "flex items-center whitespace-nowrap",
+                valueFormatter: (params: ValueFormatterParams<HoItemRow, string>) => formatDate(params.value),
             },
             {
                 field: "qty",
                 colId: "qty",
                 headerName: "Quantity",
-                width: 120,
+                width: 115,
                 minWidth: 105,
                 sortable: true,
                 filter: false,
-                valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) => {
-                    const val = params.value;
-                    if (val === null || val === undefined) return "—";
-                    return Number(val).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-                },
+                headerClass: "ag-right-aligned-header",
+                cellClass: "flex items-center justify-end font-medium whitespace-nowrap",
+                valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) =>
+                    formatQtyWithUnit(params.value, params.data?.uom),
             },
             {
                 field: "price",
                 colId: "price",
                 headerName: "Price",
-                width: 140,
-                minWidth: 120,
+                width: 120,
+                minWidth: 105,
                 sortable: true,
                 filter: false,
+                headerClass: "ag-right-aligned-header",
+                cellClass: "flex items-center justify-end whitespace-nowrap",
                 valueFormatter: (params: ValueFormatterParams<HoItemRow, number>) =>
                     formatINR(Number(params.value ?? 0)),
             },
@@ -254,18 +209,37 @@ const ItemEntryPage = () => {
                 headerName: "Actions",
                 filter: false,
                 sortable: false,
+                resizable: false,
                 pinned: "right",
-                width: 90,
-                minWidth: 85,
+                width: 72,
+                minWidth: 68,
+                maxWidth: 80,
+                cellClass: "flex items-center justify-center",
                 cellRenderer: createActionColumnRenderer(rowActions),
             },
         ],
         [rowActions],
     );
 
+    const gridOptions = useMemo<Partial<GridOptions<HoItemRow>>>(
+        () => ({
+            rowHeight: 44,
+            getRowId: params => String(params.data.id),
+            defaultColDef: {
+                editable: false,
+                filter: true,
+                sortable: true,
+                resizable: true,
+            },
+            onSortChanged: handleSortChanged,
+            overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No items found</span>',
+        }),
+        [handleSortChanged],
+    );
+
     if (isLoading && !apiResponse) {
         return (
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <Skeleton className="h-8 w-64" />
                     <Skeleton className="h-4 w-80 mt-2" />
@@ -279,7 +253,7 @@ const ItemEntryPage = () => {
 
     if (error && !apiResponse) {
         return (
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
                 <CardHeader>
                     <CardTitle>HO Warehouse</CardTitle>
                     <CardDescription>
@@ -303,43 +277,50 @@ const ItemEntryPage = () => {
 
     return (
         <>
-            <Card>
-                <CardHeader className="gap-3 px-4 sm:px-6">
-                    <CardTitle className="flex flex-wrap items-center gap-2">
-                        HO Warehouse
-                        <Badge variant="secondary">
-                            {totalRows} {totalRows === 1 ? "item" : "items"}
-                        </Badge>
-                    </CardTitle>
-                    <CardDescription>
-                        Add and manage stock items across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
-                    </CardDescription>
-                    {canCreate(PERMISSION_MODULE) && (
-                        <CardAction className="col-span-full justify-self-start sm:col-span-1 sm:justify-self-end">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" onClick={() => setInModalOpen(true)}>
-                                    <ArrowDownLeft className="mr-1.5 h-4 w-4" />
-                                    IN
+            <Card className="min-w-0 overflow-hidden">
+                <CardHeader className="flex flex-col gap-3 px-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+                    <div className="space-y-1.5 min-w-0">
+                        <CardTitle className="flex flex-wrap items-center gap-2">
+                            HO Warehouse
+                            <Badge variant="secondary">
+                                {totalRows} {totalRows === 1 ? "item" : "items"}
+                            </Badge>
+                        </CardTitle>
+                        <CardDescription>
+                            Add and manage stock items across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
+                        </CardDescription>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" asChild>
+                            <Link to={paths.shared.itemEntryToday}>
+                                <CalendarClock className="mr-1.5 h-4 w-4" />
+                                Today's IN / OUT
+                            </Link>
+                        </Button>
+                        {canCreate(PERMISSION_MODULE) && (
+                            <>
+                                <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" asChild>
+                                    <Link to={paths.shared.itemEntryIn}>
+                                        <ArrowDownLeft className="mr-1.5 h-4 w-4" />
+                                        IN
+                                    </Link>
                                 </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="sm:h-9 sm:px-4"
-                                    onClick={() => setOutModalState({ open: true, hoItemId: null })}
-                                >
-                                    <ArrowUpRight className="mr-1.5 h-4 w-4" />
-                                    OUT
+                                <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" asChild>
+                                    <Link to={paths.shared.itemEntryOut}>
+                                        <ArrowUpRight className="mr-1.5 h-4 w-4" />
+                                        OUT
+                                    </Link>
                                 </Button>
                                 <Button size="sm" className="sm:h-9 sm:px-4" onClick={() => setModalState({ open: true, item: null })}>
                                     <Plus className="mr-1.5 h-4 w-4" />
                                     Add Item
                                 </Button>
-                            </div>
-                        </CardAction>
-                    )}
+                            </>
+                        )}
+                    </div>
                 </CardHeader>
 
-                <CardContent className="px-0">
+                <CardContent className="px-0 min-w-0">
                     {error && (
                         <div className="px-6 pb-3">
                             <Alert variant="destructive">
@@ -404,18 +385,7 @@ const ItemEntryPage = () => {
                             onPageSizeChange={handlePageSizeChange}
                             showTotalCount
                             showLengthChange
-                            gridOptions={{
-                                getRowId: params => String(params.data.id),
-                                defaultColDef: {
-                                    editable: false,
-                                    filter: true,
-                                    sortable: true,
-                                    resizable: true,
-                                },
-                                onSortChanged: handleSortChanged,
-                                overlayNoRowsTemplate:
-                                    '<span style="padding: 10px; text-align: center;">No items found</span>',
-                            }}
+                            gridOptions={gridOptions}
                         />
                     )}
                 </CardContent>
@@ -425,17 +395,6 @@ const ItemEntryPage = () => {
                 open={modalState.open}
                 onOpenChange={open => setModalState(prev => ({ ...prev, open }))}
                 item={modalState.item}
-            />
-
-            <HoInModal
-                open={inModalOpen}
-                onOpenChange={setInModalOpen}
-            />
-
-            <HoOutModal
-                open={outModalState.open}
-                onOpenChange={open => setOutModalState(prev => ({ ...prev, open }))}
-                initialHoItemId={outModalState.hoItemId}
             />
 
             <ConfirmDeleteModal

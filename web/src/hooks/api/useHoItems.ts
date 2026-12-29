@@ -10,6 +10,10 @@ import type {
     CreateHoOutBatchPayload,
     HoItemListParams,
     HoItemRow,
+    HoMovementType,
+    HoTodayGroupBy,
+    HoTodayMovementsParams,
+    HoTodayMovementsResult,
     HoWarehouse,
     UpdateHoItemPayload,
 } from "@/modules/shared/item-entry/helpers/itemEntry.types";
@@ -19,6 +23,7 @@ export const hoItemsKeys = {
     lists: () => [...hoItemsKeys.all, "list"] as const,
     list: (filters?: HoItemListParams) => [...hoItemsKeys.lists(), { filters }] as const,
     detail: (id: number) => [...hoItemsKeys.all, "detail", id] as const,
+    todayMovements: (filters?: HoTodayMovementsParams) => [...hoItemsKeys.all, "today-movements", { filters }] as const,
 };
 
 export const useHoItems = (
@@ -62,8 +67,8 @@ export const useCreateHoItem = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoItemPayload) => hoItemsService.create(payload),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success("Item added successfully");
         },
         onError: error => {
@@ -78,11 +83,9 @@ export const useUpdateHoItem = () => {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: UpdateHoItemPayload }) =>
             hoItemsService.update(id, data),
-        onSuccess: async updated => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: hoItemsKeys.all }),
-                queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) }),
-            ]);
+        onSuccess: updated => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.detail(updated.id) });
             toast.success("Item updated successfully");
         },
         onError: error => {
@@ -96,8 +99,8 @@ export const useDeleteHoItem = () => {
 
     return useMutation({
         mutationFn: (id: number) => hoItemsService.remove(id),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success("Item deleted successfully");
         },
         onError: error => {
@@ -111,8 +114,8 @@ export const useRecordHoIn = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoInBatchPayload) => hoItemsService.recordIn(payload),
-        onSuccess: async result => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success(`Recorded IN for ${result.count} ${result.count === 1 ? "item" : "items"}`);
         },
         onError: error => {
@@ -126,12 +129,57 @@ export const useRecordHoOut = () => {
 
     return useMutation({
         mutationFn: (payload: CreateHoOutBatchPayload) => hoItemsService.recordOut(payload),
-        onSuccess: async result => {
-            await queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             toast.success(`Recorded OUT for ${result.count} ${result.count === 1 ? "item" : "items"}`);
         },
         onError: error => {
             toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useHoTodayMovements = (
+    params: {
+        page: number;
+        limit: number;
+        type?: HoMovementType;
+        warehouse?: HoWarehouse;
+        search?: string;
+        date?: string;
+        groupBy?: HoTodayGroupBy;
+    } = { page: 1, limit: 50, groupBy: "item" },
+) => {
+    const queryParams: HoTodayMovementsParams = {
+        page: params.page,
+        limit: params.limit,
+        groupBy: params.groupBy ?? "item",
+        ...(params.type ? { type: params.type } : {}),
+        ...(params.warehouse ? { warehouse: params.warehouse } : {}),
+        ...(params.search ? { search: params.search } : {}),
+        ...(params.date ? { date: params.date } : {}),
+    };
+
+    return useQuery<HoTodayMovementsResult>({
+        queryKey: hoItemsKeys.todayMovements(queryParams),
+        queryFn: () => hoItemsService.getTodayMovements(queryParams),
+        staleTime: 0,
+        placeholderData: (previousData, previousQuery) => {
+            if (!previousData || typeof previousData !== "object" || !("data" in previousData) || !("summary" in previousData)) {
+                return undefined;
+            }
+            const prevKey = previousQuery?.queryKey as readonly [string, string, string, { filters?: HoTodayMovementsParams }] | undefined;
+            const prevFilters = prevKey?.[3]?.filters;
+            if (
+                prevFilters?.groupBy !== queryParams.groupBy ||
+                prevFilters?.type !== queryParams.type ||
+                prevFilters?.warehouse !== queryParams.warehouse ||
+                prevFilters?.search !== queryParams.search ||
+                prevFilters?.date !== queryParams.date
+            ) {
+                return undefined;
+            }
+            return previousData;
         },
     });
 };

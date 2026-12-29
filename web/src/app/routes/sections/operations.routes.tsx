@@ -45,6 +45,12 @@ const Operations_SaleInvoiceTabs = lazy(() => import("@/modules/operations/sale-
 const Operations_ViewSaleInvoice = lazy(() => import("@/modules/operations/sale-invoices/ViewSaleInvoicePage"));
 const Operations_EditSaleInvoice = lazy(() => import("@/modules/operations/sale-invoices/EditSaleInvoicePage"));
 const Operations_SaleInvoicePdfVersions = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoicePdfVersionsPage"));
+const Operations_RaiseDeliveryChallanFormPage = lazy(() => import("@/modules/operations/delivery-challans/CreateDeliveryChallanPage"));
+const Operations_DeliveryChallanTabs = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanTabsPage"));
+const Operations_ViewDeliveryChallan = lazy(() => import("@/modules/operations/delivery-challans/ViewDeliveryChallanPage"));
+const Operations_EditDeliveryChallan = lazy(() => import("@/modules/operations/delivery-challans/EditDeliveryChallanPage"));
+const Operations_DeliveryChallanApproval = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanApprovalPage"));
+const Operations_DeliveryChallanPdfVersions = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanPdfVersionsPage"));
 
 const Operations_RaiseVendorWoFormPage = lazy(() => import("@/modules/operations/vendor-work-orders/CreateVendorWorkOrderPage"));
 const Operations_ViewVendorWoPage = lazy(() => import("@/modules/operations/vendor-work-orders/pages/ViewVendorWorkOrderPage"));
@@ -126,6 +132,12 @@ export default function OperationsRoutes() {
             <Route path="sale-invoices/:siId" element={<RouteWrapper><Operations_ViewSaleInvoice /></RouteWrapper>} />
             <Route path="sale-invoices/:siId/edit" element={<RouteWrapper><Operations_EditSaleInvoice /></RouteWrapper>} />
             <Route path="sale-invoices/:siId/pdf-versions" element={<RouteWrapper><Operations_SaleInvoicePdfVersions /></RouteWrapper>} />
+            <Route path="project-dashboard/:projectId/delivery-challan/create" element={<RouteWrapper><Operations_RaiseDeliveryChallanFormPage /></RouteWrapper>} />
+            <Route path="delivery-challans" element={<RouteWrapper><Operations_DeliveryChallanTabs /></RouteWrapper>} />
+            <Route path="delivery-challans/:dcId" element={<RouteWrapper><Operations_ViewDeliveryChallan /></RouteWrapper>} />
+            <Route path="delivery-challans/:dcId/edit" element={<RouteWrapper><Operations_EditDeliveryChallan /></RouteWrapper>} />
+            <Route path="delivery-challans/:dcId/approval" element={<RouteWrapper><Operations_DeliveryChallanApproval /></RouteWrapper>} />
+            <Route path="delivery-challans/:dcId/pdf-versions" element={<RouteWrapper><Operations_DeliveryChallanPdfVersions /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/create" element={<RouteWrapper><Operations_CreatePurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-purchase-invoice/:piId/edit" element={<RouteWrapper><Operations_EditPurchaseInvoice /></RouteWrapper>} />
             <Route path="project-dashboard/:projectId/project-payment-request/create" element={<RouteWrapper><Operations_CreatePaymentRequest /></RouteWrapper>} />

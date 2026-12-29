@@ -191,6 +191,26 @@ export class OperationNotificationService {
         return this.enqueue("notifySiUpdated", args);
     }
 
+    notifyDcCreated(...args: Parameters<OperationNotificationSender["notifyDcCreated"]>): Promise<void> {
+        return this.enqueue("notifyDcCreated", args);
+    }
+
+    notifyDcTlDecision(...args: Parameters<OperationNotificationSender["notifyDcTlDecision"]>): Promise<void> {
+        return this.enqueue("notifyDcTlDecision", args);
+    }
+
+    notifyDcApproved(...args: Parameters<OperationNotificationSender["notifyDcApproved"]>): Promise<void> {
+        return this.enqueue("notifyDcApproved", args);
+    }
+
+    notifyDcRejected(...args: Parameters<OperationNotificationSender["notifyDcRejected"]>): Promise<void> {
+        return this.enqueue("notifyDcRejected", args);
+    }
+
+    notifyDcUpdated(...args: Parameters<OperationNotificationSender["notifyDcUpdated"]>): Promise<void> {
+        return this.enqueue("notifyDcUpdated", args);
+    }
+
     notifyWoBasicDetailsCreated(...args: Parameters<OperationNotificationSender["notifyWoBasicDetailsCreated"]>): Promise<void> {
         return this.enqueue("notifyWoBasicDetailsCreated", args);
     }
@@ -201,5 +221,9 @@ export class OperationNotificationService {
 
     notifyWoBasicDetailsRevised(...args: Parameters<OperationNotificationSender["notifyWoBasicDetailsRevised"]>): Promise<void> {
         return this.enqueue("notifyWoBasicDetailsRevised", args);
+    }
+
+    notifyHoWarehouseIn(...args: Parameters<OperationNotificationSender["notifyHoWarehouseIn"]>): Promise<void> {
+        return this.enqueue("notifyHoWarehouseIn", args);
     }
 }

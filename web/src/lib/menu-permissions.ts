@@ -60,6 +60,11 @@ function getPermissionModule(title: string, parentMenuTitle?: string): string | 
         }
     }
 
+    if (title === 'Delivery Challans') {
+        if (parentMenuTitle === 'Operations') return 'ops.delivery-challans';
+        if (parentMenuTitle === 'Accounts') return 'accounts.delivery-challans';
+    }
+
     if (title === 'Item Master') {
         if (parentMenuTitle === 'Accounts') return 'accounts.item-master';
         if (parentMenuTitle === 'Operations') return 'operations.item-master';

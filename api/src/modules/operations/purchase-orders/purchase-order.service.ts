@@ -118,7 +118,7 @@ export class PurchaseOrderService {
                         SELECT SUM(sii.quantity::numeric) FROM sale_invoice_items sii
                         JOIN sale_invoices si ON si.id = sii.sale_invoice_id
                         WHERE sii.purchase_order_product_id = ${purchaseOrderProducts.id}
-                          AND si.status IN ('tl_pending', 'accounts_pending', 'changes_requested', 'draft', 'e_invoiced', 'payment_received', 'completed', 'cancelled')
+                          AND si.status IN ('tl_pending', 'accounts_pending', 'changes_requested', 'approved', 'e_invoiced', 'payment_received', 'completed', 'cancelled')
                     ), 0)
                     -
                     COALESCE((

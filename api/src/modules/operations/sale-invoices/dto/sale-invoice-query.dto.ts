@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 export const SALE_INVOICE_TABS = [
+    "draft",
     "tlPending",
     "accountsPending",
-    "draft",
+    "approved",
     "e_invoiced",
     "rejected",
     "cancelled",

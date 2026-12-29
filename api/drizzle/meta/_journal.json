@@ -99,6 +99,41 @@
       "when": 1798267272892,
       "tag": "0176_low_squadron_supreme",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1798435912322,
+      "tag": "0177_fixed_jean_grey",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1798450098912,
+      "tag": "0178_brown_supreme_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1798451000000,
+      "tag": "0178_delivery_challan_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1798452000000,
+      "tag": "0227_delivery_challan_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1798453000000,
+      "tag": "0228_sale_invoice_approved_status",
+      "breakpoints": true
     }
   ]
 }

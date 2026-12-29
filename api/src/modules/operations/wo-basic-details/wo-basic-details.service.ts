@@ -39,13 +39,17 @@ export class WoBasicDetailsService {
     }
 
     private parseUploadArray(value?: string | null): string[] | null {
-        if (!value) return null;
+        if (value == null || value === "") return null;
+        let parsed: unknown;
         try {
-            const parsed = JSON.parse(value);
-            return Array.isArray(parsed) ? parsed.filter(Boolean) : null;
+            parsed = JSON.parse(value);
         } catch {
-            return null;
+            throw new BadRequestException("Upload paths must be a valid JSON array of strings");
         }
+        if (!Array.isArray(parsed) || !parsed.every(entry => typeof entry === "string")) {
+            throw new BadRequestException("Upload paths must be an array of strings");
+        }
+        return parsed;
     }
 
     private mapCreateToDb(data: CreateWoBasicDetailDto) {
@@ -80,6 +84,11 @@ export class WoBasicDetailsService {
                       gemChargesNetPayable: null,
                   }),
             woDraft: data.woDraft ?? null,
+            boqBreakup: this.parseUploadArray(data.boqBreakup),
+            swotStrengths: data.swotStrengths ?? null,
+            swotWeaknesses: data.swotWeaknesses ?? null,
+            swotOpportunities: data.swotOpportunities ?? null,
+            swotThreats: data.swotThreats ?? null,
             teChecklistConfirmed: data.teChecklistConfirmed ?? false,
             tmsDocuments: data.tmsDocuments ?? null,
             orderType: data.orderType ?? 'single',
@@ -126,6 +135,11 @@ export class WoBasicDetailsService {
             }
         }
         if (data.woDraft !== undefined) out.woDraft = data.woDraft;
+        if (data.boqBreakup !== undefined) out.boqBreakup = this.parseUploadArray(data.boqBreakup) ?? [];
+        if (data.swotStrengths !== undefined) out.swotStrengths = data.swotStrengths;
+        if (data.swotWeaknesses !== undefined) out.swotWeaknesses = data.swotWeaknesses;
+        if (data.swotOpportunities !== undefined) out.swotOpportunities = data.swotOpportunities;
+        if (data.swotThreats !== undefined) out.swotThreats = data.swotThreats;
         if (data.teChecklistConfirmed !== undefined) out.teChecklistConfirmed = data.teChecklistConfirmed;
         if (data.tmsDocuments !== undefined) out.tmsDocuments = data.tmsDocuments;
         if (data.orderType !== undefined) out.orderType = data.orderType;
@@ -171,6 +185,11 @@ export class WoBasicDetailsService {
             gemChargesTdsAmount: row.gemChargesTdsAmount,
             gemChargesNetPayable: row.gemChargesNetPayable,
             woDraft: row.woDraft,
+            boqBreakup: row.boqBreakup ?? null,
+            swotStrengths: row.swotStrengths,
+            swotWeaknesses: row.swotWeaknesses,
+            swotOpportunities: row.swotOpportunities,
+            swotThreats: row.swotThreats,
             tmsDocuments: row.tmsDocuments,
             oeFirst: row.oeFirst,
             oeFirstAssignedAt: row.oeFirstAssignedAt,
@@ -728,6 +747,11 @@ export class WoBasicDetailsService {
                     woValuePreGst: order.woValuePreGst,
                     woValueGstAmt: order.woValueGstAmt,
                     woDraft: order.woDraft,
+                    boqBreakup: order.boqBreakup,
+                    swotStrengths: order.swotStrengths,
+                    swotWeaknesses: order.swotWeaknesses,
+                    swotOpportunities: order.swotOpportunities,
+                    swotThreats: order.swotThreats,
                     budgetPreGst: order.budgetPreGst,
                     receiptPreGst: order.receiptPreGst,
                     grossMargin: order.grossMargin,

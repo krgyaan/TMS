@@ -1,5 +1,6 @@
 export interface CreateSaleInvoiceDTO {
     projectId: number;
+    asDraft?: boolean;
     woDetailId?: number;
     invoiceDate: string;
     projectManagerName?: string;
@@ -80,10 +81,11 @@ export interface ProjectInventoryItem {
 }
 
 export type SaleInvoiceStatus =
+    | "draft"
     | "tl_pending"
     | "changes_requested"
     | "accounts_pending"
-    | "draft"
+    | "approved"
     | "e_invoiced"
     | "cancelled"
     | "credit_note"
@@ -92,17 +94,19 @@ export type SaleInvoiceStatus =
     | "rejected";
 
 export type SaleInvoiceTab =
+    | "draft"
     | "tlPending"
     | "accountsPending"
-    | "draft"
+    | "approved"
     | "e_invoiced"
     | "rejected"
     | "cancelled";
 
 export interface SaleInvoiceTabCounts {
+    draft: number;
     tlPending: number;
     accountsPending: number;
-    draft: number;
+    approved: number;
     e_invoiced: number;
     rejected: number;
     cancelled: number;

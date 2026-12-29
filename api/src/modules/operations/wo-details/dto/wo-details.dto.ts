@@ -120,7 +120,7 @@ export const UpdateWoDetailSchema = z.object({
   detailedPoApplicable: OptionalBooleanSchema,
   detailedPoFollowupId: z.number().int().positive().nullable().optional(),
 
-  // Page 3
+  // Page 3 (legacy write path, forwarded to WO basic details)
   swotStrengths: z.string().nullable().optional(),
   swotWeaknesses: z.string().nullable().optional(),
   swotOpportunities: z.string().nullable().optional(),

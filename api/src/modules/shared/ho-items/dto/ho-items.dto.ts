@@ -64,6 +64,11 @@ export const UpdateHoItemSchema = z
             .positive("Project ID must be positive")
             .nullable()
             .optional(),
+        qty: z
+            .number({ invalid_type_error: "Quantity must be a number" })
+            .finite("Quantity must be a valid number")
+            .min(0, "Quantity cannot be negative")
+            .optional(),
         price: z.number({ invalid_type_error: "Price must be a number" }).finite("Price must be a valid number").min(0, "Price cannot be negative").optional(),
     })
     .superRefine((values, ctx) => {
@@ -111,6 +116,7 @@ export const CreateHoInMovementSchema = z
 export type CreateHoInMovementDto = z.infer<typeof CreateHoInMovementSchema>;
 
 export const CreateHoInBatchSchema = z.object({
+    proof: z.string().trim().max(1000, "Proof path must be at most 1000 characters").nullable().optional(),
     items: z.array(CreateHoInMovementSchema).min(1, "At least one item is required").max(100, "Maximum 100 items per submission"),
 });
 
@@ -149,6 +155,22 @@ export const HoItemListQuerySchema = z.object({
 });
 
 export type HoItemListQueryDto = z.infer<typeof HoItemListQuerySchema>;
+
+export const HoTodayMovementsQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    type: z.enum(HO_MOVEMENT_TYPES).optional(),
+    warehouse: z.enum(HO_WAREHOUSE_VALUES).optional(),
+    search: z.string().trim().optional(),
+    date: z
+        .string()
+        .trim()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")
+        .optional(),
+    groupBy: z.enum(["item", "movement"]).optional().default("movement"),
+});
+
+export type HoTodayMovementsQueryDto = z.infer<typeof HoTodayMovementsQuerySchema>;
 
 export function parseHoSchema<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, input: unknown): TOutput {
     const parsed = schema.safeParse(input);
