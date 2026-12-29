@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
@@ -19,13 +19,16 @@ import type {
     FixedExpenseHistoryRow,
     FixedExpensePaymentMode,
     FixedExpenseQuery,
+    FixedExpenseRejectedCycleRow,
     FixedExpenseResponse,
+    RejectedFixedExpenseQuery,
     UpdateFixedExpenseDto,
 } from "./dto/fixed-expenses.dto";
 
 const creatorUser = alias(users, "fixed_expense_creator");
 const fixedExpenseMakerRequest = alias(paymentRequests, "fixed_expense_maker_request");
 const historyMakerRequest = alias(paymentRequests, "history_maker_request");
+const rejectedCycleRequest = alias(paymentRequests, "rejected_cycle_request");
 const historyUpdatedByUser = alias(users, "history_updated_by_user");
 const historyApprovedByUser = alias(users, "history_approved_by_user");
 
@@ -78,6 +81,7 @@ const fixedExpenseSelection = {
     categoryId: fixedExpenses.categoryId,
     subCategory: fixedExpenses.subCategory,
     dueDate: fixedExpenses.dueDate,
+    lastDate: fixedExpenses.lastDate,
     paymentFrequency: fixedExpenses.paymentFrequency,
     deleteStatus: fixedExpenses.deleteStatus,
     makerId: fixedExpenses.makerId,
@@ -95,6 +99,11 @@ const fixedExpenseSelection = {
     ), ARRAY[]::varchar[])`,
     // When the latest cycle's payment was completed.
     lastPaymentDoneAt: sql<Date | null>`(SELECT max(h.updated_at) FROM fixed_expenses_history h WHERE h.expense_id = ${fixedExpenses.id} AND h.status = 'Payment Done')`,
+    // Any rejected cycle (current or rolled over) keeps Resubmit available.
+    hasRejectedCycle: sql<boolean>`EXISTS (
+        SELECT 1 FROM fixed_expenses_history h_rejected
+        WHERE h_rejected.expense_id = ${fixedExpenses.id} AND h_rejected.status = 'Maker Rejected'
+    )`,
     createdBy: fixedExpenses.createdBy,
     createdByName: creatorUser.name,
     createdAt: fixedExpenses.createdAt,
@@ -115,6 +124,7 @@ type FixedExpenseRow = {
     categoryId: number | null;
     subCategory: string | null;
     dueDate: string;
+    lastDate: string | null;
     paymentFrequency: string;
     deleteStatus: boolean;
     makerId: number | null;
@@ -124,6 +134,7 @@ type FixedExpenseRow = {
     cyclesTotal: number;
     cyclesPaid: number;
     cycleRequestNos: string[];
+    hasRejectedCycle: boolean;
     lastPaymentDoneAt: Date | null;
     createdBy: number;
     createdByName: string | null;
@@ -155,6 +166,7 @@ export class FixedExpensesService {
             categoryId: row.categoryId ?? null,
             subCategory: row.subCategory ?? null,
             dueDate: row.dueDate ?? "",
+            lastDate: row.lastDate ?? null,
             paymentFrequency: row.paymentFrequency as FixedExpenseFrequency,
             deleteStatus: row.deleteStatus,
             makerId: row.makerId ?? null,
@@ -164,6 +176,7 @@ export class FixedExpensesService {
             cyclesTotal: Number(row.cyclesTotal ?? 0),
             cyclesPaid: Number(row.cyclesPaid ?? 0),
             cycleRequestNos: row.cycleRequestNos ?? [],
+            hasRejectedCycle: Boolean(row.hasRejectedCycle),
             lastPaymentDoneAt: row.lastPaymentDoneAt ?? null,
             createdBy: row.createdBy,
             createdByName: row.createdByName ?? null,
@@ -199,6 +212,25 @@ export class FixedExpensesService {
         if (!portalLink?.trim()) {
             throw new BadRequestException("Portal link is required for pay on portal");
         }
+    }
+
+    private isEmiType(type: string | null | undefined): boolean {
+        return (type ?? "").trim().toLowerCase() === "emi";
+    }
+
+    /**
+     * EMI expenses stop after their last date. Non-EMI expenses never carry a
+     * last date. Returns the normalized value to persist.
+     */
+    private normalizeLastDate(type: string, dueDate: string, lastDate: string | null | undefined): string | null {
+        if (!this.isEmiType(type)) return null;
+        if (!lastDate) {
+            throw new BadRequestException("Last date is required for EMI");
+        }
+        if (lastDate < dueDate) {
+            throw new BadRequestException("Last date cannot be before due date");
+        }
+        return lastDate;
     }
 
     /**
@@ -296,7 +328,14 @@ export class FixedExpensesService {
             conditions.push(eq(fixedExpenses.amountType, filters.amountType));
         }
 
-        if (filters?.status) {
+        if (filters?.status === "Rejected") {
+            // Any cycle in Maker Rejected keeps the expense in the Rejected tab,
+            // even after newer cycles have rolled over.
+            conditions.push(sql`EXISTS (
+                SELECT 1 FROM fixed_expenses_history h_rejected
+                WHERE h_rejected.expense_id = ${fixedExpenses.id} AND h_rejected.status = 'Maker Rejected'
+            )`);
+        } else if (filters?.status) {
             // Done = at least one payment has happened AND either the current
             // cycle is paid or its due date is more than 30 days away (nothing
             // to act on soon). Everything else stays in Pending, including
@@ -362,8 +401,122 @@ export class FixedExpensesService {
         return wrapPaginatedResponse(data, countResult, page, limit);
     }
 
-    /** Counts for the Pending / Done / Archived tabs (optionally filtered by search). */
-    async getTabCounts(search?: string): Promise<{ pending: number; done: number; archived: number }> {
+    /** WHERE conditions for the Rejected tab (one row per Maker Rejected cycle). */
+    private buildRejectedCycleWhere(search?: string): SQL<unknown> {
+        const conditions: (SQL<unknown> | undefined)[] = [
+            eq(fixedExpensesHistory.status, "Maker Rejected"),
+            eq(fixedExpenses.deleteStatus, false),
+        ];
+
+        const term = search?.trim() ? `%${search.trim()}%` : undefined;
+        if (term) {
+            conditions.push(
+                or(
+                    ilike(fixedExpenses.partyName, term),
+                    ilike(fixedExpenses.type, term),
+                    ilike(fixedExpenses.subCategory, term),
+                    ilike(rejectedCycleRequest.requestNo, term),
+                    ilike(rejectedCycleRequest.rejectionReason, term),
+                    ilike(fixedExpenses.amountType, term),
+                    ilike(fixedExpenses.paymentMode, term),
+                    ilike(fixedExpensesHistory.paymentFrequency, term),
+                    sql`${fixedExpensesHistory.amount}::text ilike ${term}`,
+                    sql`${fixedExpensesHistory.dueDate}::text ilike ${term}`
+                )
+            );
+        }
+
+        return and(...conditions.filter(Boolean))!;
+    }
+
+    /** Rejected history cycles for the Rejected tab, newest first by default. */
+    async findRejectedCycles(filters: RejectedFixedExpenseQuery) {
+        const page = filters.page;
+        const limit = filters.limit;
+        const offset = (page - 1) * limit;
+        const sortOrder = filters.sortOrder;
+        const sortBy = filters.sortBy;
+
+        const whereClause = this.buildRejectedCycleWhere(filters.search);
+
+        const sortColumnMap: Record<string, AnyColumn> = {
+            partyName: fixedExpenses.partyName,
+            amount: fixedExpensesHistory.amount,
+            type: fixedExpenses.type,
+            dueDate: fixedExpensesHistory.dueDate,
+            createdAt: fixedExpensesHistory.createdAt,
+        };
+        const orderColumn = sortColumnMap[sortBy] ?? fixedExpensesHistory.createdAt;
+        const orderFn = sortOrder === "asc" ? asc : desc;
+
+        const [countRow, rows] = await Promise.all([
+            this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(fixedExpensesHistory)
+                .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+                .leftJoin(rejectedCycleRequest, eq(rejectedCycleRequest.id, fixedExpensesHistory.makerId))
+                .where(whereClause)
+                .then(([row]) => Number(row?.count ?? 0)),
+            this.db
+                .select({
+                    historyId: fixedExpensesHistory.id,
+                    expenseId: fixedExpenses.id,
+                    partyName: fixedExpenses.partyName,
+                    type: fixedExpenses.type,
+                    subCategory: fixedExpenses.subCategory,
+                    amountType: fixedExpensesHistory.amountType,
+                    amount: fixedExpensesHistory.amount,
+                    dueDate: fixedExpensesHistory.dueDate,
+                    lastDate: fixedExpenses.lastDate,
+                    paymentFrequency: fixedExpensesHistory.paymentFrequency,
+                    paymentMode: fixedExpenses.paymentMode,
+                    accountName: fixedExpenses.accountName,
+                    accountNumber: fixedExpenses.accountNumber,
+                    ifscCode: fixedExpenses.ifscCode,
+                    portalLink: fixedExpenses.portalLink,
+                    makerRequestId: fixedExpensesHistory.makerId,
+                    makerRequestNo: rejectedCycleRequest.requestNo,
+                    rejectionReason: rejectedCycleRequest.rejectionReason,
+                    createdAt: fixedExpensesHistory.createdAt,
+                    updatedAt: fixedExpensesHistory.updatedAt,
+                })
+                .from(fixedExpensesHistory)
+                .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+                .leftJoin(rejectedCycleRequest, eq(rejectedCycleRequest.id, fixedExpensesHistory.makerId))
+                .where(whereClause)
+                .orderBy(orderFn(orderColumn), desc(fixedExpensesHistory.id))
+                .limit(limit)
+                .offset(offset),
+        ]);
+
+        const data: FixedExpenseRejectedCycleRow[] = rows.map(row => ({
+            historyId: row.historyId,
+            expenseId: row.expenseId,
+            partyName: row.partyName,
+            type: row.type,
+            subCategory: row.subCategory ?? null,
+            amountType: row.amountType as FixedExpenseAmountType,
+            amount: row.amount,
+            dueDate: row.dueDate,
+            lastDate: row.lastDate ?? null,
+            paymentFrequency: row.paymentFrequency as FixedExpenseFrequency,
+            paymentMode: row.paymentMode as FixedExpensePaymentMode,
+            accountName: row.accountName ?? null,
+            accountNumber: row.accountNumber ?? null,
+            ifscCode: row.ifscCode ?? null,
+            portalLink: row.portalLink ?? null,
+            makerRequestId: row.makerRequestId ?? null,
+            makerRequestNo: row.makerRequestNo ?? null,
+            rejectionReason: row.rejectionReason ?? null,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+        }));
+
+        return wrapPaginatedResponse(data, countRow, page, limit);
+    }
+
+    /** Counts for the Pending / Done / Rejected / Archived tabs (optionally filtered by search). */
+    async getTabCounts(search?: string): Promise<{ pending: number; done: number; rejected: number; archived: number }> {
         const countFor = (filters: Partial<FixedExpenseQuery>) =>
             this.db
                 .select({ count: sql<number>`count(*)::int` })
@@ -374,13 +527,23 @@ export class FixedExpensesService {
                 .where(this.buildWhereClause({ search, ...filters }))
                 .then(([row]) => Number(row?.count ?? 0));
 
-        const [pending, done, archived] = await Promise.all([
+        const countRejectedCycles = () =>
+            this.db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(fixedExpensesHistory)
+                .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
+                .leftJoin(rejectedCycleRequest, eq(rejectedCycleRequest.id, fixedExpensesHistory.makerId))
+                .where(this.buildRejectedCycleWhere(search))
+                .then(([row]) => Number(row?.count ?? 0));
+
+        const [pending, done, rejected, archived] = await Promise.all([
             countFor({ status: "Pending", deleteStatus: false }),
             countFor({ status: "Done", deleteStatus: false }),
+            countRejectedCycles(),
             countFor({ deleteStatus: true }),
         ]);
 
-        return { pending, done, archived };
+        return { pending, done, rejected, archived };
     }
 
     async findById(id: number): Promise<FixedExpenseResponse> {
@@ -421,10 +584,13 @@ export class FixedExpensesService {
                 makerRequestTdsPercentage: historyMakerRequest.tdsPercentage,
                 makerRequestTdsAmount: historyMakerRequest.actualTdsDeducted,
                 makerRequestInvoiceFiles: historyMakerRequest.uploadInvoice,
+                makerRequestInvoiceAfterPaymentFiles: historyMakerRequest.uploadInvoiceAfterPayment,
                 utrNumber: historyMakerRequest.utrNumber,
                 basicAmount: fixedExpensesHistory.basicAmount,
                 gstPercentage: fixedExpensesHistory.gstPercentage,
                 gstAmount: fixedExpensesHistory.gstAmount,
+                principalAmount: fixedExpensesHistory.principalAmount,
+                interestAmount: fixedExpensesHistory.interestAmount,
                 updatedAt: fixedExpensesHistory.updatedAt,
                 approvedBy: fixedExpensesHistory.approvedBy,
                 approvedByName: historyApprovedByUser.name,
@@ -449,6 +615,7 @@ export class FixedExpensesService {
                           status: paymentRequests.status,
                           rejectionReason: paymentRequests.rejectionReason,
                           uploadInvoice: paymentRequests.uploadInvoice,
+                          uploadInvoiceAfterPayment: paymentRequests.uploadInvoiceAfterPayment,
                           fixedExpenseHistoryId: paymentRequests.sourceId,
                       })
                       .from(paymentRequests)
@@ -466,6 +633,9 @@ export class FixedExpensesService {
                 status: request.status ?? null,
                 rejectionReason: request.rejectionReason ?? null,
                 invoiceFiles: Array.isArray(request.uploadInvoice) ? request.uploadInvoice.filter((f): f is string => typeof f === "string") : [],
+                invoiceAfterPaymentFiles: Array.isArray(request.uploadInvoiceAfterPayment)
+                    ? request.uploadInvoiceAfterPayment.filter((f): f is string => typeof f === "string")
+                    : [],
             });
             requestsByHistoryId.set(request.fixedExpenseHistoryId, list);
         }
@@ -481,6 +651,9 @@ export class FixedExpensesService {
                         status: row.makerRequestStatus ?? null,
                         rejectionReason: null,
                         invoiceFiles: Array.isArray(row.makerRequestInvoiceFiles) ? row.makerRequestInvoiceFiles.filter((f): f is string => typeof f === "string") : [],
+                        invoiceAfterPaymentFiles: Array.isArray(row.makerRequestInvoiceAfterPaymentFiles)
+                            ? row.makerRequestInvoiceAfterPaymentFiles.filter((f): f is string => typeof f === "string")
+                            : [],
                     },
                 ];
             }
@@ -501,11 +674,16 @@ export class FixedExpensesService {
                 makerRequestTdsPercentage: row.makerRequestTdsPercentage ?? null,
                 makerRequestTdsAmount: row.makerRequestTdsAmount ?? null,
                 makerRequestInvoiceFiles: Array.isArray(row.makerRequestInvoiceFiles) ? row.makerRequestInvoiceFiles.filter((f): f is string => typeof f === "string") : [],
+                makerRequestInvoiceAfterPaymentFiles: Array.isArray(row.makerRequestInvoiceAfterPaymentFiles)
+                    ? row.makerRequestInvoiceAfterPaymentFiles.filter((f): f is string => typeof f === "string")
+                    : [],
                 makerRequests,
                 utrNumber: row.utrNumber ?? null,
                 basicAmount: row.basicAmount ?? null,
                 gstPercentage: row.gstPercentage ?? null,
                 gstAmount: row.gstAmount ?? null,
+                principalAmount: row.principalAmount ?? null,
+                interestAmount: row.interestAmount ?? null,
                 updatedAt: row.updatedAt,
                 approvedBy: row.approvedBy ?? null,
                 approvedByName: row.approvedByName ?? null,
@@ -524,6 +702,7 @@ export class FixedExpensesService {
         }
 
         const { type, subCategory } = await this.resolveCategory(data.categoryId, data.type);
+        const lastDate = this.normalizeLastDate(type, data.dueDate, data.lastDate);
         const now = new Date();
 
         const snapshot = {
@@ -537,6 +716,7 @@ export class FixedExpensesService {
             portalLink: data.portalLink ?? null,
             categoryId: data.categoryId ?? null,
             dueDate: data.dueDate,
+            lastDate,
             paymentFrequency: data.paymentFrequency,
             deleteStatus: false,
             makerId: data.makerId ?? null,
@@ -604,6 +784,15 @@ export class FixedExpensesService {
             data.portalLink !== undefined ? data.portalLink : existing.portalLink
         );
 
+        const resolvedCategory = data.categoryId ? await this.resolveCategory(data.categoryId) : null;
+        const nextType = resolvedCategory?.type ?? data.type ?? existing.type;
+        const nextDueDate = data.dueDate ?? existing.dueDate;
+        const nextLastDate = this.normalizeLastDate(
+            nextType,
+            nextDueDate,
+            data.lastDate !== undefined ? data.lastDate : existing.lastDate
+        );
+
         const updateData: Partial<NewFixedExpense> = { updatedAt: new Date() };
 
         if (data.partyName !== undefined) updateData.partyName = data.partyName;
@@ -614,15 +803,15 @@ export class FixedExpensesService {
         if (data.accountNumber !== undefined) updateData.accountNumber = data.accountNumber;
         if (data.ifscCode !== undefined) updateData.ifscCode = data.ifscCode;
         if (data.portalLink !== undefined) updateData.portalLink = data.portalLink;
-        if (data.categoryId) {
-            const resolved = await this.resolveCategory(data.categoryId);
+        if (resolvedCategory) {
             updateData.categoryId = data.categoryId;
-            updateData.type = resolved.type;
-            updateData.subCategory = resolved.subCategory;
+            updateData.type = resolvedCategory.type;
+            updateData.subCategory = resolvedCategory.subCategory;
         } else if (data.type !== undefined) {
             updateData.type = data.type;
         }
         if (data.dueDate !== undefined) updateData.dueDate = data.dueDate;
+        updateData.lastDate = nextLastDate;
         if (data.paymentFrequency !== undefined) updateData.paymentFrequency = data.paymentFrequency;
         if (data.makerId !== undefined) updateData.makerId = data.makerId;
         if (data.deleteStatus !== undefined) updateData.deleteStatus = data.deleteStatus;
@@ -670,12 +859,13 @@ export class FixedExpensesService {
     }
 
     /**
-     * Re-creates the maker request for a rejected cycle, for the same due date
-     * and with the same details as the rejected request (new MR number). The
-     * rejected request stays as rejected for audit; the current cycle row is
-     * linked to the new request and returns to "Maker Created".
+     * Re-creates the maker request for the latest rejected cycle, for the same
+     * due date and with the same details as the rejected request (new MR
+     * number). The rejected request stays as rejected for audit; that cycle row
+     * is linked to the new request and returns to "Maker Created". Works even
+     * after the rejected cycle rolled over and newer cycles exist.
      */
-    async resubmit(id: number, actorId: number): Promise<FixedExpenseResponse> {
+    async resubmit(id: number, actorId: number, cycleId?: number): Promise<FixedExpenseResponse> {
         const [expense] = await this.db
             .select({ id: fixedExpenses.id, deleteStatus: fixedExpenses.deleteStatus, createdBy: fixedExpenses.createdBy })
             .from(fixedExpenses)
@@ -689,6 +879,9 @@ export class FixedExpensesService {
             throw new BadRequestException("Archived fixed expenses cannot be resubmitted");
         }
 
+        // Resubmit a specific rejected cycle when cycleId is supplied (Rejected
+        // tab), otherwise the latest rejected cycle (list action on other tabs).
+        // Works even after newer cycles have rolled over.
         const [cycle] = await this.db
             .select({
                 id: fixedExpensesHistory.id,
@@ -698,15 +891,30 @@ export class FixedExpensesService {
                 portalLink: fixedExpensesHistory.portalLink,
             })
             .from(fixedExpensesHistory)
-            .where(and(eq(fixedExpensesHistory.expenseId, id), currentHistoryForExpense(id)))
+            .where(
+                and(
+                    eq(fixedExpensesHistory.expenseId, id),
+                    eq(fixedExpensesHistory.status, "Maker Rejected"),
+                    cycleId != null ? eq(fixedExpensesHistory.id, cycleId) : undefined
+                )
+            )
+            .orderBy(desc(fixedExpensesHistory.id))
             .limit(1);
 
-        if (!cycle || cycle.status !== "Maker Rejected") {
+        if (!cycle) {
             throw new BadRequestException("Only a rejected maker request can be resubmitted");
         }
         if (!cycle.makerId) {
             throw new BadRequestException("Rejected maker request is not linked to this cycle");
         }
+
+        // Only update fixed_expenses.maker_id when this rejected cycle is still
+        // the current one; an older cycle must not overwrite the newer cycle's link.
+        const [newerCycle] = await this.db
+            .select({ id: fixedExpensesHistory.id })
+            .from(fixedExpensesHistory)
+            .where(and(eq(fixedExpensesHistory.expenseId, id), gt(fixedExpensesHistory.id, cycle.id)))
+            .limit(1);
 
         const [rejected] = await this.db.select().from(paymentRequests).where(eq(paymentRequests.id, cycle.makerId)).limit(1);
 
@@ -750,7 +958,9 @@ export class FixedExpensesService {
                 throw new BadRequestException("This maker request was already resubmitted or the cycle changed");
             }
 
-            await tx.update(fixedExpenses).set({ makerId: newRequest.id, updatedAt: now }).where(eq(fixedExpenses.id, expense.id));
+            if (!newerCycle) {
+                await tx.update(fixedExpenses).set({ makerId: newRequest.id, updatedAt: now }).where(eq(fixedExpenses.id, expense.id));
+            }
         });
 
         return this.findById(id);
@@ -876,18 +1086,20 @@ export class FixedExpensesService {
     }
 
     /**
-     * Daily cron: for every expense whose current workflow row is "Payment
-     * Done" (or "Maker Rejected" and past its due date), start the next cycle
-     * by inserting a new history row with the same snapshot, the next due date
-     * derived from payment_frequency, and status "Awaited Maker". The
-     * maker-request cron then picks the new row up and creates its request.
+     * Cron (every 30 minutes): start the next cycle for every expense whose
+     * current workflow row is "Maker Created", "Maker Done", "Maker Rejected"
+     * or "Payment Done" AND whose due date has passed. Inserts a new history
+     * row with the same snapshot, the next due date derived from
+     * payment_frequency (stepping forward to at least today), and status
+     * "Awaited Maker". The maker-request cron then picks the new row up and
+     * creates its request.
      *
-     * A rejected cycle stays current until its due date passes so it can be
-     * resubmitted; after the due date it is skipped entirely and the rejected
-     * row stays in history as-is for audit.
+     * Earlier cycles stay in history with their original status and linked
+     * maker request, so an unpaid cycle can still be completed later.
+     * "Awaited Maker" is excluded because no maker request exists yet.
      *
      * Idempotent: after the insert the latest row is "Awaited Maker", so the
-     * next run no longer sees the completed row as current.
+     * next run no longer sees the rolled row as current.
      */
     async rolloverPaidFixedExpenses(): Promise<{
         rolled: number[];
@@ -906,18 +1118,25 @@ export class FixedExpensesService {
                 portalLink: fixedExpensesHistory.portalLink,
                 categoryId: fixedExpensesHistory.categoryId,
                 dueDate: fixedExpensesHistory.dueDate,
+                lastDate: fixedExpenses.lastDate,
                 paymentFrequency: fixedExpensesHistory.paymentFrequency,
             })
             .from(fixedExpensesHistory)
             .innerJoin(fixedExpenses, eq(fixedExpenses.id, fixedExpensesHistory.expenseId))
             .where(
                 and(
-                    or(
-                        eq(fixedExpensesHistory.status, "Payment Done"),
-                        // A rejected cycle is skippable only once its due date has
-                        // passed; until then it stays current and can be resubmitted.
-                        and(eq(fixedExpensesHistory.status, "Maker Rejected"), sql`${fixedExpensesHistory.dueDate} < CURRENT_DATE`)
-                    ),
+                    // Every cycle waits until its due date has passed before the
+                    // next one opens, regardless of whether it was paid. Unfinished
+                    // cycles roll too so missed payments do not block future cycles.
+                    // "Awaited Maker" is excluded because no maker request exists
+                    // yet; the maker-request cron still owns that row.
+                    inArray(fixedExpensesHistory.status, [
+                        "Maker Created",
+                        "Maker Done",
+                        "Maker Rejected",
+                        "Payment Done",
+                    ]),
+                    sql`${fixedExpensesHistory.dueDate} < CURRENT_DATE`,
                     eq(fixedExpenses.deleteStatus, false),
                     currentHistoryJoin
                 )
@@ -929,6 +1148,13 @@ export class FixedExpensesService {
         for (const row of completedRows) {
             try {
                 const dueDate = this.nextDueDate(row.dueDate, row.paymentFrequency);
+
+                // EMI expenses stop after their last date: do not create a new
+                // cycle once the next due date would fall past it.
+                if (row.lastDate && dueDate > row.lastDate) {
+                    continue;
+                }
+
                 const now = new Date();
 
                 await this.db.transaction(async tx => {

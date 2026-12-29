@@ -33,6 +33,8 @@ export const fixedExpenses = pgTable(
         subCategory: varchar("sub_category", { length: 100 }),
         categoryId: bigint("category_id", { mode: "number" }).references(() => paymentCategory.id),
         dueDate: date("due_date").notNull(),
+        // EMI only: final EMI date; no next cycle is created after this date.
+        lastDate: date("last_date"),
         paymentFrequency: varchar("payment_frequency", { length: 20 }).notNull().default("monthly"),
 
         // Archive flag: true = archived (soft deleted)

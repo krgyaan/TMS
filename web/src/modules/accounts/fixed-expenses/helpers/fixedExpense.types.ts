@@ -24,6 +24,7 @@ export interface FixedExpenseResponse {
     categoryId: number | null;
     subCategory: string | null;
     dueDate: string;
+    lastDate: string | null;
     paymentFrequency: FixedExpenseFrequency;
     deleteStatus: boolean;
     makerId: number | null;
@@ -33,6 +34,7 @@ export interface FixedExpenseResponse {
     cyclesTotal: number;
     cyclesPaid: number;
     cycleRequestNos: string[];
+    hasRejectedCycle: boolean;
     lastPaymentDoneAt?: string | null;
     createdBy: number;
     createdByName?: string | null;
@@ -42,9 +44,41 @@ export interface FixedExpenseResponse {
 
 export type FixedExpenseListRow = FixedExpenseResponse;
 
+export interface FixedExpenseRejectedCycleRow {
+    historyId: number;
+    expenseId: number;
+    partyName: string;
+    type: string;
+    subCategory: string | null;
+    amountType: FixedExpenseAmountType;
+    amount: string;
+    dueDate: string;
+    lastDate: string | null;
+    paymentFrequency: FixedExpenseFrequency;
+    paymentMode: FixedExpensePaymentMode;
+    accountName: string | null;
+    accountNumber: string | null;
+    ifscCode: string | null;
+    portalLink: string | null;
+    makerRequestId: number | null;
+    makerRequestNo: string | null;
+    rejectionReason: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface RejectedFixedExpenseListParams {
+    page?: number;
+    limit?: number;
+    search?: string;
+    sortBy?: 'partyName' | 'amount' | 'type' | 'dueDate' | 'createdAt';
+    sortOrder?: 'asc' | 'desc';
+}
+
 export interface FixedExpenseTabCounts {
     pending: number;
     done: number;
+    rejected: number;
     archived: number;
 }
 
@@ -54,6 +88,7 @@ export interface FixedExpenseHistoryMakerRequest {
     status: string | null;
     rejectionReason: string | null;
     invoiceFiles?: string[];
+    invoiceAfterPaymentFiles?: string[];
 }
 
 export interface FixedExpenseHistoryRow {
@@ -72,11 +107,14 @@ export interface FixedExpenseHistoryRow {
     makerRequestTdsPercentage: string | null;
     makerRequestTdsAmount: string | null;
     makerRequestInvoiceFiles: string[];
+    makerRequestInvoiceAfterPaymentFiles?: string[];
     makerRequests?: FixedExpenseHistoryMakerRequest[];
     utrNumber: string | null;
     basicAmount: string | null;
     gstPercentage: string | null;
     gstAmount: string | null;
+    principalAmount: string | null;
+    interestAmount: string | null;
     updatedAt: string;
     approvedBy: number | null;
     approvedByName: string | null;
@@ -111,6 +149,7 @@ export interface CreateFixedExpenseDto {
     categoryId: number;
     type?: string;
     dueDate: string;
+    lastDate?: string | null;
     paymentFrequency: FixedExpenseFrequency;
     makerId?: number | null;
 }

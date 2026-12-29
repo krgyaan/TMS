@@ -30,6 +30,9 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
         !!detail.fixedExpenseType &&
         BREAKDOWN_FIXED_EXPENSE_TYPES.includes(detail.fixedExpenseType.trim().toLowerCase()) &&
         detail.basicAmount != null;
+    const hasEmiMakerDoneBreakdown =
+        detail.fixedExpenseType?.trim().toLowerCase() === "emi" &&
+        (detail.principalAmount != null || detail.interestAmount != null);
 
     return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-4">
@@ -85,7 +88,37 @@ export const PaymentRequestDetailFields: React.FC<PaymentRequestDetailFieldsProp
                 </div>
             </div>
         )}
-        {!hasMakerDoneBreakdown && (() => {
+        {hasEmiMakerDoneBreakdown && (
+            <div className="col-span-2 space-y-2">
+                <Label className="text-muted-foreground text-xs">EMI Breakdown</Label>
+                <div className="bg-muted/50 rounded-lg p-3 space-y-1.5 text-sm">
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Principal:</span>
+                        <span>{formatINR(detail.principalAmount || 0)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-muted-foreground">Interest:</span>
+                        <span>{formatINR(detail.interestAmount || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-destructive">
+                        <span className="text-muted-foreground">
+                            TDS{detail.tdsPercentage != null ? ` @ ${Number(detail.tdsPercentage)}%` : ""}:
+                        </span>
+                        <span>-{formatINR(detail.actualTdsDeducted || 0)}</span>
+                    </div>
+                    <div className="border-t my-1.5" />
+                    <div className="flex justify-between font-medium">
+                        <span>Total:</span>
+                        <span>{formatINR(detail.amount)}</span>
+                    </div>
+                    <div className="flex justify-between font-semibold">
+                        <span>Net Payable:</span>
+                        <span className="text-green-500">{formatINR(detail.amount)}</span>
+                    </div>
+                </div>
+            </div>
+        )}
+        {!hasMakerDoneBreakdown && !hasEmiMakerDoneBreakdown && (() => {
             const actualTds = Number(detail.actualTdsDeducted ?? 0);
             const prTdsPct = Number(detail.tdsPercentage ?? 0);
             if (prTdsPct <= 0 && actualTds <= 0) return null;

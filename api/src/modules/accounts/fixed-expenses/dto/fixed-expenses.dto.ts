@@ -39,6 +39,8 @@ const fixedExpenseBaseSchema = z.object({
     categoryId: z.number().int().positive().optional().nullable(),
     type: z.string().trim().min(1).max(100).optional(),
     dueDate: dateString,
+    // Required for EMI category; must be on or after dueDate.
+    lastDate: dateString.optional().nullable(),
     paymentFrequency: z.enum(FIXED_EXPENSE_FREQUENCIES).default("monthly"),
     makerId: z.number().int().positive().optional().nullable(),
     deleteStatus: z.boolean().default(false),
@@ -120,6 +122,18 @@ export const archiveFixedExpenseSchema = z.object({
     deleteStatus: z.boolean(),
 });
 
+export const resubmitFixedExpenseSchema = z.object({
+    cycleId: z.number().int().positive().optional(),
+});
+
+export const rejectedFixedExpenseQuerySchema = z.object({
+    page: z.coerce.number().min(1).default(1),
+    limit: z.coerce.number().min(1).max(100).default(10),
+    search: z.string().optional(),
+    sortBy: z.enum(["partyName", "amount", "type", "dueDate", "createdAt"]).default("createdAt"),
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+});
+
 export const fixedExpenseQuerySchema = z.object({
     page: z.coerce.number().min(1).default(1),
     limit: z.coerce.number().min(1).max(100).default(10),
@@ -129,7 +143,7 @@ export const fixedExpenseQuerySchema = z.object({
     paymentMode: z.enum(FIXED_EXPENSE_PAYMENT_MODES).optional(),
     amountType: z.enum(FIXED_EXPENSE_AMOUNT_TYPES).optional(),
     // Tab selector: Pending groups every open request, Done is payment_done.
-    status: z.enum(["Pending", "Done"]).optional(),
+    status: z.enum(["Pending", "Done", "Rejected"]).optional(),
     deleteStatus: z
         .union([z.boolean(), z.enum(["true", "false"])])
         .transform(value => value === true || value === "true")
@@ -143,7 +157,9 @@ export const fixedExpenseQuerySchema = z.object({
 export type CreateFixedExpenseDto = z.infer<typeof createFixedExpenseSchema>;
 export type UpdateFixedExpenseDto = z.infer<typeof updateFixedExpenseSchema>;
 export type ArchiveFixedExpenseDto = z.infer<typeof archiveFixedExpenseSchema>;
+export type ResubmitFixedExpenseDto = z.infer<typeof resubmitFixedExpenseSchema>;
 export type FixedExpenseQuery = z.infer<typeof fixedExpenseQuerySchema>;
+export type RejectedFixedExpenseQuery = z.infer<typeof rejectedFixedExpenseQuerySchema>;
 
 export type FixedExpenseFrequency = (typeof FIXED_EXPENSE_FREQUENCIES)[number];
 export type FixedExpensePaymentMode = (typeof FIXED_EXPENSE_PAYMENT_MODES)[number];
@@ -163,6 +179,7 @@ export interface FixedExpenseResponse {
     categoryId: number | null;
     subCategory: string | null;
     dueDate: string;
+    lastDate: string | null;
     paymentFrequency: FixedExpenseFrequency;
     deleteStatus: boolean;
     makerId: number | null;
@@ -172,9 +189,33 @@ export interface FixedExpenseResponse {
     cyclesTotal: number;
     cyclesPaid: number;
     cycleRequestNos: string[];
+    hasRejectedCycle: boolean;
     lastPaymentDoneAt?: Date | string | null;
     createdBy: number;
     createdByName?: string | null;
+    createdAt: Date | string;
+    updatedAt: Date | string;
+}
+
+export interface FixedExpenseRejectedCycleRow {
+    historyId: number;
+    expenseId: number;
+    partyName: string;
+    type: string;
+    subCategory: string | null;
+    amountType: FixedExpenseAmountType;
+    amount: string;
+    dueDate: string;
+    lastDate: string | null;
+    paymentFrequency: FixedExpenseFrequency;
+    paymentMode: FixedExpensePaymentMode;
+    accountName: string | null;
+    accountNumber: string | null;
+    ifscCode: string | null;
+    portalLink: string | null;
+    makerRequestId: number | null;
+    makerRequestNo: string | null;
+    rejectionReason: string | null;
     createdAt: Date | string;
     updatedAt: Date | string;
 }
@@ -185,6 +226,7 @@ export interface FixedExpenseHistoryMakerRequest {
     status: string | null;
     rejectionReason: string | null;
     invoiceFiles: string[];
+    invoiceAfterPaymentFiles: string[];
 }
 
 export interface FixedExpenseHistoryRow {
@@ -203,12 +245,15 @@ export interface FixedExpenseHistoryRow {
     makerRequestTdsPercentage: string | null;
     makerRequestTdsAmount: string | null;
     makerRequestInvoiceFiles: string[];
+    makerRequestInvoiceAfterPaymentFiles: string[];
     /** All maker requests linked to this cycle, oldest first (rejected + resubmitted). */
     makerRequests: FixedExpenseHistoryMakerRequest[];
     utrNumber: string | null;
     basicAmount: string | null;
     gstPercentage: string | null;
     gstAmount: string | null;
+    principalAmount: string | null;
+    interestAmount: string | null;
     updatedAt: Date | string;
     approvedBy: number | null;
     approvedByName: string | null;

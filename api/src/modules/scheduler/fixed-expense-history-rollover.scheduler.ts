@@ -12,11 +12,11 @@ const HISTORY_ROLLOVER_CRON_LOCK = "fixed-expense-history-rollover-cron";
 
 /**
  * Starts the next payment cycle for fixed expenses whose current workflow row
- * reached "Payment Done", or is "Maker Rejected" past its due date: inserts a
- * new history row with the next due date (derived from payment_frequency) and
- * status "Awaited Maker". The maker-request cron then creates that cycle's
- * request. A rejected cycle stays resubmittable until its due date passes; once
- * rolled over it is skipped and the rejected row stays in history for audit.
+ * is "Maker Created", "Maker Done", "Maker Rejected" or "Payment Done" and
+ * past its due date: inserts a new history row with the next due date
+ * (derived from payment_frequency) and status "Awaited Maker". The
+ * maker-request cron then creates that cycle's request. Rolled cycles stay in
+ * history with their original status and linked maker request.
  *
  * Runs every 30 minutes (server time), so a rolled-over expense is picked up
  * quickly by the hourly maker-request scheduler. A Postgres advisory lock
@@ -32,7 +32,7 @@ export class FixedExpenseHistoryRolloverScheduler {
     ) {}
 
     // Every 30 minutes (server time).
-    @Cron("*/30 * * * *")
+    @Cron("*/2 * * * *")
     async handlePaidFixedExpenses() {
         this.logger.info("Cron tick at fixedExpenseHistoryRollover", { timestamp: new Date() });
 

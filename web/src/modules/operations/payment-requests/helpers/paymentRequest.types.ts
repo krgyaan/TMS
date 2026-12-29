@@ -93,6 +93,8 @@ export interface PaymentRequestRow {
     basicAmount?: string | null;
     gstPercentage?: string | null;
     gstAmount?: string | null;
+    principalAmount?: string | null;
+    interestAmount?: string | null;
     createdAt: string;
     piCategory?: string;
     piPartyName?: string;

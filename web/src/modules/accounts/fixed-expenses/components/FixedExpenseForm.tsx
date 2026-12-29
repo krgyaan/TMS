@@ -150,6 +150,15 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
         const row = categoryRows.find((r) => String(r.id) === selectedTypeId);
         return row?.category ?? '';
     }, [categoryRows, selectedTypeId]);
+    const isEmi = selectedCategory.trim().toLowerCase() === 'emi';
+    const dueDate = useWatch({ control: form.control, name: 'dueDate' });
+
+    // Last Date only applies to EMI; clear it when switching to another type.
+    useEffect(() => {
+        if (!selectedCategory || isEmi) return;
+        form.setValue('lastDate', '');
+        form.clearErrors('lastDate');
+    }, [selectedCategory, isEmi, form]);
 
     /** Sub types belonging to the selected type. */
     const subTypeOptions = useMemo(() => {
@@ -259,6 +268,11 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
     const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
     const handleSubmit: SubmitHandler<FixedExpenseFormValues> = async (values) => {
+        if (isEmi && !values.lastDate.trim()) {
+            form.setError('lastDate', { message: 'Last date is required for EMI' });
+            return;
+        }
+
         try {
             if (mode === 'create') {
                 await createMutation.mutateAsync(mapFixedExpenseFormToCreateDto(values));
@@ -414,6 +428,29 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
                                         />
                                     )}
                                 </FieldWrapper>
+
+                                {isEmi && (
+                                    <FieldWrapper
+                                        control={form.control}
+                                        name="lastDate"
+                                        label={
+                                            <span>
+                                                Last Date{' '}
+                                                <span className="text-destructive">*</span>
+                                            </span>
+                                        }
+                                    >
+                                        {(field) => (
+                                            <DateInput
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                onBlur={field.onBlur}
+                                                name={field.name}
+                                                min={dueDate || undefined}
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                )}
 
                                 <SelectField
                                     control={form.control}

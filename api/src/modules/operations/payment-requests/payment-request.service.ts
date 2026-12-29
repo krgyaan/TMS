@@ -20,7 +20,15 @@ import { woBasicDetails } from "@/db/schemas/operations/work-order.schema";
 import { CHEQUE_STATUSES } from "@/modules/tendering/payment-requests/constants/payment-request-statuses";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, like, ne, notInArray, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
-import { isMakerDoneBreakdownType, parseMakerDoneBreakdown, type MakerDoneBreakdown } from "@/modules/accounts/fixed-expenses/helpers/maker-done-breakdown";
+import {
+    getMakerDoneBreakdownKind,
+    hasMakerDoneBreakdown,
+    isMakerDoneInvoiceRequired,
+    parseEmiMakerDoneBreakdown,
+    parseMakerDoneBreakdown,
+    type EmiMakerDoneBreakdown,
+    type MakerDoneBreakdown,
+} from "@/modules/accounts/fixed-expenses/helpers/maker-done-breakdown";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.service";
@@ -427,6 +435,8 @@ export class PaymentRequestService {
             basicAmount?: number | string;
             gstPercentage?: number | string;
             gstAmount?: number | string;
+            principalAmount?: number | string;
+            interestAmount?: number | string;
             tdsPercentage?: number | string;
             tdsAmount?: number | string;
             totalAmount?: number | string;
@@ -461,38 +471,56 @@ export class PaymentRequestService {
             throw new BadRequestException(`Cannot transition from "${existing.status}" to "${body.status}"`);
         }
 
-        // Communication / Loan / Professional / Rent fixed-expense maker requests
-        // capture the invoice breakdown (Basic, GST, TDS, Total + invoice files) on
-        // Maker Done. Only fixed-expense requests (no project/PO/VWO) can match.
-        const linkedExpense = await this.db
-            .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
-            .from(fixedExpenses)
-            .where(eq(fixedExpenses.makerId, id))
-            .limit(1)
-            .then(rows => rows[0]);
-        const useBreakdown =
-            body.status === "maker_done" &&
-            existing.projectId == null &&
-            existing.source !== "po" &&
-            existing.source !== "vwo" &&
-            linkedExpense != null &&
-            isMakerDoneBreakdownType(linkedExpense.type);
+        // Fixed-expense maker requests capture a Maker Done breakdown:
+        // - Communication / Loan / Professional / Rent: invoice + Basic/GST/TDS
+        // - EMI: Principal/Interest/TDS (no invoice upload)
+        // Only fixed-expense requests (no project/PO/VWO) can match.
+        // Resolve through the cycle's history row first: after a rollover
+        // fixed_expenses.maker_id points at the newer cycle's request, while an
+        // older unfinished cycle can still be completed later.
+        const [cycleLink] = await this.db
+            .select({ expenseId: fixedExpensesHistory.expenseId })
+            .from(fixedExpensesHistory)
+            .where(eq(fixedExpensesHistory.makerId, id))
+            .limit(1);
+        const [linkedExpense] = cycleLink
+            ? await this.db
+                  .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
+                  .from(fixedExpenses)
+                  .where(eq(fixedExpenses.id, cycleLink.expenseId))
+                  .limit(1)
+            : await this.db
+                  .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
+                  .from(fixedExpenses)
+                  .where(eq(fixedExpenses.makerId, id))
+                  .limit(1);
+        const isFixedExpenseMakerRequest =
+            existing.projectId == null && existing.source !== "po" && existing.source !== "vwo";
+        const breakdownKind =
+            body.status === "maker_done" && isFixedExpenseMakerRequest && linkedExpense != null
+                ? getMakerDoneBreakdownKind(linkedExpense.type)
+                : null;
 
         let breakdown: MakerDoneBreakdown | null = null;
+        let emiBreakdown: EmiMakerDoneBreakdown | null = null;
         let invoiceFiles: string[] = [];
-        if (useBreakdown) {
+        if (breakdownKind === "invoice") {
             invoiceFiles = Array.isArray(body.uploadInvoice) ? body.uploadInvoice.filter((file): file is string => typeof file === "string" && file.trim() !== "") : [];
-            if (invoiceFiles.length === 0) {
+            if (invoiceFiles.length === 0 && linkedExpense != null && isMakerDoneInvoiceRequired(linkedExpense.type)) {
                 throw new BadRequestException("Invoice upload is required");
             }
             breakdown = parseMakerDoneBreakdown(body);
+        } else if (breakdownKind === "emi") {
+            emiBreakdown = parseEmiMakerDoneBreakdown(body);
         }
+
+        const breakdownTotalAmount = breakdown?.totalAmount ?? emiBreakdown?.totalAmount ?? null;
 
         // For fixed-amount breakdown expenses the request amount is locked to the
         // existing fixed value, and the breakdown must reconcile to it.
-        const isFixedAmountBreakdown = breakdown != null && linkedExpense?.amountType === "fixed";
-        if (isFixedAmountBreakdown && breakdown) {
-            const breakdownTotalCents = Math.round((Number(breakdown.basicAmount) + Number(breakdown.gstAmount) - Number(breakdown.tdsAmount)) * 100);
+        const isFixedAmountBreakdown = breakdownTotalAmount != null && linkedExpense?.amountType === "fixed";
+        if (isFixedAmountBreakdown && breakdownTotalAmount != null) {
+            const breakdownTotalCents = Math.round(Number(breakdownTotalAmount) * 100);
             const fixedTotalCents = Math.round(Number(existing.amount ?? 0) * 100);
             if (breakdownTotalCents !== fixedTotalCents) {
                 throw new BadRequestException("Breakdown total does not match the fixed amount");
@@ -502,10 +530,10 @@ export class PaymentRequestService {
         // For breakdown categories the Total becomes the request amount (except
         // fixed-amount expenses, which keep their existing fixed amount); other
         // requests keep the existing optional-amount behaviour.
-        const resolvedAmount = breakdown
+        const resolvedAmount = breakdownTotalAmount
             ? isFixedAmountBreakdown
                 ? Number(existing.amount ?? 0).toFixed(2)
-                : breakdown.totalAmount
+                : breakdownTotalAmount
             : hasAmount
               ? (parsedAmount as number).toFixed(2)
               : undefined;
@@ -599,6 +627,12 @@ export class PaymentRequestService {
                                   uploadInvoice: invoiceFiles,
                               }
                             : {}),
+                        ...(emiBreakdown
+                            ? {
+                                  tdsPercentage: emiBreakdown.tdsPercentage,
+                                  actualTdsDeducted: emiBreakdown.tdsAmount,
+                              }
+                            : {}),
                         ...tdsCapSet,
                     })
                     .where(eq(paymentRequests.id, id))
@@ -609,11 +643,32 @@ export class PaymentRequestService {
 
             if (resolvedAmount) {
                 // Fixed expenses are created with amount 0 when variable; the amount
-                // is filled in when the maker confirms. Keep the expense in sync.
-                await tx.update(fixedExpenses).set({ amount: resolvedAmount, updatedAt: new Date() }).where(eq(fixedExpenses.makerId, id));
+                // is filled in when the maker confirms. Keep the expense in sync,
+                // but never let a rolled-over (older) cycle overwrite the template
+                // amount owned by the current cycle.
+                const [cycle] = await tx
+                    .select({ id: fixedExpensesHistory.id, expenseId: fixedExpensesHistory.expenseId })
+                    .from(fixedExpensesHistory)
+                    .where(eq(fixedExpensesHistory.makerId, id))
+                    .limit(1);
+                if (cycle) {
+                    const [newer] = await tx
+                        .select({ id: fixedExpensesHistory.id })
+                        .from(fixedExpensesHistory)
+                        .where(and(eq(fixedExpensesHistory.expenseId, cycle.expenseId), gt(fixedExpensesHistory.id, cycle.id)))
+                        .limit(1);
+                    if (!newer) {
+                        await tx
+                            .update(fixedExpenses)
+                            .set({ amount: resolvedAmount, updatedAt: new Date() })
+                            .where(eq(fixedExpenses.id, cycle.expenseId));
+                    }
+                } else {
+                    await tx.update(fixedExpenses).set({ amount: resolvedAmount, updatedAt: new Date() }).where(eq(fixedExpenses.makerId, id));
+                }
             }
 
-            await this.syncFixedExpenseHistory(tx, id, body.status, updatedBy, resolvedAmount, breakdown);
+            await this.syncFixedExpenseHistory(tx, id, body.status, updatedBy, resolvedAmount, breakdown, emiBreakdown);
 
             if (tdsReturn) {
                 const tdsReturnDate = getIstDateKey();
@@ -642,7 +697,7 @@ export class PaymentRequestService {
                 existing.source !== "po" &&
                 existing.source !== "vwo" &&
                 linkedExpense != null &&
-                isMakerDoneBreakdownType(linkedExpense.type)
+                hasMakerDoneBreakdown(linkedExpense.type)
             ) {
                 const [linkedHistory] = await tx
                     .select({
@@ -933,26 +988,41 @@ export class PaymentRequestService {
      * Mirror a payment request status onto the linked fixed expense's workflow
      * row. Project payment requests have no linked expense, so they are skipped.
      */
-    private async syncFixedExpenseHistory(tx: DbInstance, makerRequestId: number, requestStatus: string, actorId?: number, amount?: string, breakdown?: MakerDoneBreakdown | null) {
+    private async syncFixedExpenseHistory(
+        tx: DbInstance,
+        makerRequestId: number,
+        requestStatus: string,
+        actorId?: number,
+        amount?: string,
+        breakdown?: MakerDoneBreakdown | null,
+        emiBreakdown?: EmiMakerDoneBreakdown | null
+    ) {
         const historyStatus = MR_STATUS_TO_HISTORY_STATUS[requestStatus];
         if (!historyStatus) return;
 
         // The request is linked to the workflow row of its own payment cycle.
         const [linked] = await tx
-            .select({ id: fixedExpensesHistory.id, expenseId: fixedExpensesHistory.expenseId })
+            .select({
+                id: fixedExpensesHistory.id,
+                expenseId: fixedExpensesHistory.expenseId,
+                status: fixedExpensesHistory.status,
+            })
             .from(fixedExpensesHistory)
             .where(eq(fixedExpensesHistory.makerId, makerRequestId))
             .limit(1);
         if (!linked) return;
 
-        // Completed cycles are immutable once the rollover cron has opened a
-        // newer one, so a late edit/revert cannot reopen them.
-        const [newer] = await tx
-            .select({ id: fixedExpensesHistory.id })
-            .from(fixedExpensesHistory)
-            .where(and(eq(fixedExpensesHistory.expenseId, linked.expenseId), gt(fixedExpensesHistory.id, linked.id)))
-            .limit(1);
-        if (newer) return;
+        // Completed and skipped-rejected cycles are immutable once the rollover
+        // cron has opened a newer one. Unfinished cycles (Maker Created / Maker
+        // Done) that rolled after their due date must still be completable.
+        if (linked.status === "Payment Done" || linked.status === "Maker Rejected") {
+            const [newer] = await tx
+                .select({ id: fixedExpensesHistory.id })
+                .from(fixedExpensesHistory)
+                .where(and(eq(fixedExpensesHistory.expenseId, linked.expenseId), gt(fixedExpensesHistory.id, linked.id)))
+                .limit(1);
+            if (newer) return;
+        }
 
         await tx
             .update(fixedExpensesHistory)
@@ -967,6 +1037,12 @@ export class PaymentRequestService {
                           basicAmount: breakdown.basicAmount,
                           gstPercentage: breakdown.gstPercentage,
                           gstAmount: breakdown.gstAmount,
+                      }
+                    : {}),
+                ...(emiBreakdown
+                    ? {
+                          principalAmount: emiBreakdown.principalAmount,
+                          interestAmount: emiBreakdown.interestAmount,
                       }
                     : {}),
             })
@@ -1072,6 +1148,8 @@ export class PaymentRequestService {
                 basicAmount: fixedExpensesHistory.basicAmount,
                 gstPercentage: fixedExpensesHistory.gstPercentage,
                 gstAmount: fixedExpensesHistory.gstAmount,
+                principalAmount: fixedExpensesHistory.principalAmount,
+                interestAmount: fixedExpensesHistory.interestAmount,
                 gemChargesPreGstAmount: woBasicDetails.gemChargesPreGstAmount,
                 gemChargesGstAmount: woBasicDetails.gemChargesGstAmount,
                 gemChargesTotalPayable: woBasicDetails.gemChargesTotalPayable,
