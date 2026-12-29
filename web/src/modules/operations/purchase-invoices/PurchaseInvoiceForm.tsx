@@ -5,6 +5,7 @@ import { FileUploader } from "@/components/file-upload";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -114,6 +115,7 @@ export function PurchaseInvoiceForm({
                 );
                 return {
                     sourceLineId: Number(product.id),
+                    received: true,
                     description: String(product.description ?? ""),
                     hsnSac: product.hsnSac ? String(product.hsnSac) : "",
                     qty: remainingQty > 0 ? remainingQty : null,
@@ -188,12 +190,19 @@ export function PurchaseInvoiceForm({
                             >
                                 {field => <DateInput value={field.value} onChange={field.onChange} />}
                             </FieldWrapper>
-                            <FileUploader
-                                label="Upload Invoice"
-                                context="tender-documents"
-                                value={form.watch("invoiceFile")}
-                                onChange={paths => form.setValue("invoiceFile", paths)}
-                            />
+                            <div className="space-y-2">
+                                <Label className="text-sm font-medium">
+                                    Upload Invoice <span className="text-destructive">*</span>
+                                </Label>
+                                <FileUploader
+                                    context="tender-documents"
+                                    value={form.watch("invoiceFile")}
+                                    onChange={paths => form.setValue("invoiceFile", paths, { shouldValidate: true })}
+                                />
+                                {form.formState.errors.invoiceFile && (
+                                    <p className="text-sm text-destructive">{form.formState.errors.invoiceFile.message}</p>
+                                )}
+                            </div>
                         </div>
 
                         {isUpload && (
@@ -265,8 +274,8 @@ export function PurchaseInvoiceForm({
                                             </Badge>
                                         </h4>
                                         <p className="text-sm text-muted-foreground">
-                                            Ordered items from the {linkedDocument?.type === "vwo" ? "VWO" : "PO"}. Enter full or partial quantity
-                                            received on this invoice.
+                                            Ordered items from the {linkedDocument?.type === "vwo" ? "VWO" : "PO"}. Tick the items received on
+                                            this invoice, then adjust the quantity if it is partial.
                                         </p>
                                     </div>
 
@@ -275,15 +284,16 @@ export function PurchaseInvoiceForm({
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead className="w-[4%]">#</TableHead>
-                                                    <TableHead className="w-[22%]">Description</TableHead>
+                                                    <TableHead className="w-[5%] text-center">Select</TableHead>
+                                                    <TableHead className="w-[20%]">Description</TableHead>
                                                     <TableHead className="w-[8%]">HSN/SAC</TableHead>
                                                     <TableHead className="w-[7%]">Unit</TableHead>
                                                     <TableHead className="w-[8%] text-right">Ordered</TableHead>
-                                                    <TableHead className="w-[9%] text-right">Received</TableHead>
-                                                    <TableHead className="w-[9%] text-right">Remaining</TableHead>
+                                                    <TableHead className="w-[9%] text-right">Already Received</TableHead>
+                                                    <TableHead className="w-[8%] text-right">Remaining</TableHead>
                                                     <TableHead className="w-[10%]">This Invoice Qty *</TableHead>
                                                     <TableHead className="w-[10%]">Rate (₹) *</TableHead>
-                                                    <TableHead className="w-[7%]">GST %</TableHead>
+                                                    <TableHead className="w-[6%]">GST %</TableHead>
                                                     <TableHead className="w-[9%] text-right">Total</TableHead>
                                                 </TableRow>
                                             </TableHeader>
@@ -304,6 +314,23 @@ export function PurchaseInvoiceForm({
                                                     return (
                                                         <TableRow key={`${item.sourceLineId ?? "row"}-${index}`}>
                                                             <TableCell className="text-muted-foreground font-medium align-top pt-4">{index + 1}</TableCell>
+                                                            <TableCell className="align-top pt-4 text-center">
+                                                                <Checkbox
+                                                                    checked={Boolean(item.received)}
+                                                                    disabled={remainingQty <= 0}
+                                                                    onCheckedChange={checked => {
+                                                                        const isChecked = checked === true;
+                                                                        form.setValue(`items.${index}.received`, isChecked, {
+                                                                            shouldValidate: true,
+                                                                        });
+                                                                        form.setValue(
+                                                                            `items.${index}.qty`,
+                                                                            isChecked && remainingQty > 0 ? remainingQty : null,
+                                                                            { shouldValidate: true },
+                                                                        );
+                                                                    }}
+                                                                />
+                                                            </TableCell>
                                                             <TableCell className="align-top pt-4 text-sm">{item.description || "—"}</TableCell>
                                                             <TableCell className="align-top pt-4 text-sm">{item.hsnSac || "—"}</TableCell>
                                                             <TableCell className="align-top pt-4 text-sm">{item.unit || "—"}</TableCell>
@@ -315,7 +342,14 @@ export function PurchaseInvoiceForm({
                                                                     {f => (
                                                                         <NumberInput
                                                                             value={f.value}
-                                                                            onChange={f.onChange}
+                                                                            onChange={v =>
+                                                                                f.onChange(
+                                                                                    v == null
+                                                                                        ? (null as any)
+                                                                                        : Math.min(Number(v), remainingQty),
+                                                                                )
+                                                                            }
+                                                                            disabled={!item.received}
                                                                             min={0}
                                                                             max={remainingQty}
                                                                             step={0.01}
@@ -331,6 +365,7 @@ export function PurchaseInvoiceForm({
                                                                         <NumberInput
                                                                             value={f.value}
                                                                             onChange={f.onChange}
+                                                                            disabled={!item.received}
                                                                             min={0}
                                                                             step={0.01}
                                                                             placeholder="0"
@@ -341,14 +376,14 @@ export function PurchaseInvoiceForm({
                                                             </TableCell>
                                                             <TableCell className="align-top pt-4 text-sm">{gstRate}%</TableCell>
                                                             <TableCell className="align-top pt-4 text-right font-medium tabular-nums">
-                                                                {qty > 0 ? formatINR(lineTotalWithGst) : "-"}
+                                                                {item.received && qty > 0 ? formatINR(lineTotalWithGst) : "-"}
                                                             </TableCell>
                                                         </TableRow>
                                                     );
                                                 })}
                                                 {items.length === 0 && (
                                                     <TableRow>
-                                                        <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                                                        <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
                                                             <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-40" />
                                                             No items listed on the linked order.
                                                         </TableCell>
@@ -357,7 +392,7 @@ export function PurchaseInvoiceForm({
                                             </TableBody>
                                             <TableFooter>
                                                 <TableRow>
-                                                    <TableCell colSpan={9} className="text-right font-medium">
+                                                    <TableCell colSpan={10} className="text-right font-medium">
                                                         Entered Items Pre-GST
                                                     </TableCell>
                                                     <TableCell className="text-right font-bold tabular-nums">{formatINR(invoiceTotals.itemsValuePreGst)}</TableCell>

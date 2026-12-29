@@ -159,6 +159,7 @@ export default function UploadPurchaseInvoice() {
         selectedVwoId: linkedType === "vwo" ? String(linkedId) : "",
         items: products.map(p => ({
             sourceLineId: p.id != null ? Number(p.id) : undefined,
+            received: false,
             description: String(p.description ?? ""),
             hsnSac: p.hsnSac ? String(p.hsnSac) : "",
             qty: null,

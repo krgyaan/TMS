@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const invoiceItemFormSchema = z.object({
     sourceLineId: z.number().optional(),
+    received: z.boolean().default(false),
     description: z.string().min(1, "Description is required"),
     hsnSac: z.string().default(""),
     qty: z
@@ -41,7 +42,7 @@ export const purchaseInvoiceFormSchema = z.object({
         .nullable()
         .refine(v => v !== null && v >= 0, "GST amount must be >= 0"),
     invoiceDate: z.string().min(1, "Invoice date is required"),
-    invoiceFile: z.array(z.string()).default([]),
+    invoiceFile: z.array(z.string()).min(1, "Invoice proof is required"),
     selectedPoId: z.string().default(""),
     selectedVwoId: z.string().default(""),
     items: z.array(invoiceItemFormSchema).default([]),

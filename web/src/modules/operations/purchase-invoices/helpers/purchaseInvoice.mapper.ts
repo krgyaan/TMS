@@ -11,7 +11,7 @@ export function itemsToPayload(
     link?: { poId?: string; vwoId?: string },
 ): InvoiceItemPayload[] {
     return items
-        .filter(i => i.description.trim() && i.qty != null && i.rate != null)
+        .filter(i => i.received !== false && i.description.trim() && i.qty != null && i.rate != null)
         .map(i => ({
             description: i.description.trim(),
             hsnSac: i.hsnSac?.trim() || undefined,
