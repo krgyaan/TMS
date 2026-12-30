@@ -2507,6 +2507,10 @@ export class SaleInvoiceService {
         const previousStatus = existing.status ?? "tl_pending";
         const isDraft = previousStatus === "draft";
         const keepDraft = isDraft && body.asDraft === true;
+        // Drafts, TL-pending and rejected invoices can be fully edited (all header
+        // details and line items). Other editable statuses keep the limited
+        // quantity/conversion-factor edit path.
+        const fullEdit = isDraft || previousStatus === "tl_pending" || previousStatus === "rejected";
         if (!isDraft && !["tl_pending", "accounts_pending", "rejected", "changes_requested"].includes(previousStatus)) {
             throw new BadRequestException("Only pending or rejected sale invoices can be edited");
         }
@@ -2520,7 +2524,7 @@ export class SaleInvoiceService {
         let enrichedItems: any[];
         let resolvedItems: any[];
 
-        if (isDraft) {
+        if (fullEdit) {
             const boqBySrNo = new Map<number, any>();
             if (woDetailId) {
                 const boqRows = await this.db
@@ -2845,9 +2849,9 @@ export class SaleInvoiceService {
         }
         const nextStatus = keepDraft ? "draft" : "tl_pending";
         const shouldReserve = !keepDraft;
-        const freight = Number((isDraft ? body.freight : existing.freight) ?? 0);
-        const otherCharges = Number((isDraft ? body.otherCharges : existing.otherCharges) ?? 0);
-        const roundOff = Number((isDraft ? body.roundOff : existing.roundOff) ?? 0);
+        const freight = Number((fullEdit ? body.freight : existing.freight) ?? 0);
+        const otherCharges = Number((fullEdit ? body.otherCharges : existing.otherCharges) ?? 0);
+        const roundOff = Number((fullEdit ? body.roundOff : existing.roundOff) ?? 0);
         const grandTotal = totalPreGst + totalGst + freight + otherCharges + roundOff;
 
         let transporterSnapshot: { name?: string; phone?: string; gstNo?: string; address?: string } | null = null;
@@ -2968,7 +2972,7 @@ export class SaleInvoiceService {
                     totalPreGst: totalPreGst.toString(),
                     totalGst: totalGst.toString(),
                     grandTotal: grandTotal.toString(),
-                    remarks: isDraft ? (body.remarks || null) : existing.remarks,
+                    remarks: fullEdit ? (body.remarks || null) : existing.remarks,
                     status: nextStatus,
                     ...(keepDraft
                         ? {}
@@ -2995,7 +2999,7 @@ export class SaleInvoiceService {
                 .where(eq(saleInvoices.id, id));
         });
 
-        if (isDraft && !keepDraft) {
+        if (fullEdit && !keepDraft) {
             this.notifications
                 ?.notifySiUpdated({
                     saleInvoiceId: id,

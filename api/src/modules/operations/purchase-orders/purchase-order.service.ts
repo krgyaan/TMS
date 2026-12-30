@@ -567,6 +567,9 @@ export class PurchaseOrderService {
         const img_sign_po_base64 = signBuffer.toString("base64");
         this.logger.info(`PO ${po.id}: generating PDF with signature for team ${team}, signature file: ${join(assetsPath, signFile)}`);
 
+        const termsAndConditions = (Array.isArray(po.termsAndConditions) ? po.termsAndConditions : [])
+            .filter((term: any) => typeof term?.value === "string" && term.value.trim().length > 0);
+
         const data = {
             img_sign_po_base64,
             po_date: po.poDate || "",
@@ -597,7 +600,8 @@ export class PurchaseOrderService {
             total_gst_amt: totalGstAmt,
             grand_total: grandTotal,
             grand_total_in_words: this.pdfGenerator.grandTotalInWords(grandTotal),
-            terms_and_conditions: Array.isArray(po.termsAndConditions) ? po.termsAndConditions : [],
+            terms_and_conditions: termsAndConditions,
+            has_terms: termsAndConditions.length > 0,
             test_certificate_email: await this.resolveCertRecipientEmails(po),
         };
 
