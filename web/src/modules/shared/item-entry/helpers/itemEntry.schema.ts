@@ -102,7 +102,7 @@ export const hoInRowSchema = z
         uom: z.string().trim().max(40).optional(),
         qty: z.number().nullable(),
         rate: z.number().nullable(),
-        gstPercent: z.number().min(0).max(100).default(18),
+        gstPercent: z.number().min(0).max(100).optional(),
         amount: z.number().nullable().optional(),
         make: z.string().trim().max(255, "Make must be at most 255 characters").optional(),
         model: z.string().trim().max(255, "Model must be at most 255 characters").optional(),
@@ -115,13 +115,6 @@ export const hoInRowSchema = z
                 code: "custom",
                 path: ["inventoryItemId"],
                 message: "Item is required",
-            });
-        }
-        if (!values.description || !values.description.trim()) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["description"],
-                message: "Description is required",
             });
         }
         if (values.qty === null || !Number.isFinite(values.qty)) {
@@ -204,7 +197,7 @@ export const hoOutRowSchema = z
         uom: z.string().trim().max(40).optional(),
         qty: z.number().nullable(),
         rate: z.number().nullable(),
-        gstPercent: z.number().min(0).max(100).default(18),
+        gstPercent: z.number().min(0).max(100).optional(),
         amount: z.number().nullable().optional(),
         remark: z.string().trim().max(500, "Remark must be at most 500 characters").optional(),
     })
