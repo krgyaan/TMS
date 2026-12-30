@@ -72,7 +72,6 @@ const HoInPage = () => {
             vendors.map(v => ({
                 id: String(v.id),
                 name: v.name,
-                description: v.address?.trim() || undefined,
             })),
         [vendors],
     );

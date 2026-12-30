@@ -61,7 +61,7 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                     <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-(--radix-popper-anchor-width) min-w-[320px] p-0" align="start">
+            <DropdownMenuContent className="w-[var(--radix-dropdown-menu-trigger-width)] max-w-[calc(100vw-2rem)] p-0" align="start">
                 <div className="border-b p-2">
                     <Input
                         ref={inputRef}
@@ -70,7 +70,7 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                         onKeyDown={(event) => event.stopPropagation()}
-                        className="h-8 text-xs"
+                        className="h-8 w-full text-xs"
                     />
                 </div>
                 <div className="max-h-64 overflow-y-auto py-1">
