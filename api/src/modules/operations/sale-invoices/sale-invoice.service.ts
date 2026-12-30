@@ -173,7 +173,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
 
         const quantity = Number(item.quantity ?? 0);
         const billableQuantity = (item as any).isBillable === false ? 0 : quantity;
-        const rate = Number(boq.rate ?? item.rate ?? 0);
+        const rate = Number(item.rate ?? boq.rate ?? 0);
         const gstRate = Number(boq.gstRate ?? item.gstRate ?? 0);
         const grossAmount = Number(item.amount ?? quantity * rate);
         const discountPercent = Number(item.discountPercent ?? 0);
@@ -387,7 +387,9 @@ export const resolveSaleInvoiceItems = (
                 });
                 return;
             }
-            const grossAmount = roundCurrency(item.qty * boqRate);
+            const itemRate = Number((item as any).rate ?? boqRate);
+            const rowRate = Number.isFinite(itemRate) ? itemRate : boqRate;
+            const grossAmount = roundCurrency(item.qty * rowRate);
             const discountAmount = roundCurrency((grossAmount * discountPercent) / 100);
             const taxableAmount = roundCurrency(grossAmount - discountAmount);
             const gstAmount = roundCurrency((taxableAmount * boqGstRate) / 100);
@@ -400,7 +402,7 @@ export const resolveSaleInvoiceItems = (
 
             resolved.push({
                 ...item,
-                rate: boqRate,
+                rate: rowRate,
                 gstRate: boqGstRate,
                 discountPercent,
                 inventoryId: item.inventoryId ?? null,
@@ -2796,7 +2798,7 @@ export class SaleInvoiceService {
                     isBillable: old.isBillable !== false,
                     purchaseRate,
                     qty,
-                    rate: Number(old.rate ?? 0),
+                    rate: Number(submitted.rate ?? old.rate ?? 0),
                     gstRate: Number(old.gstRate ?? 0),
                     discountPercent: Number(old.discountPercent ?? 0),
                     itemDescription: old.itemDescription || "",

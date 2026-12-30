@@ -248,8 +248,8 @@ describe("sale invoice PDF data helpers", () => {
         ]);
         const rows = resolveSaleInvoiceItems(
             [
-                { lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO A" },
-                { lineItemSrNo: 7, purchaseOrderProductId: 99, qty: 6, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO B" },
+                { lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 100, gstRate: 5, discountPercent: 10, itemDescription: "PO A" },
+                { lineItemSrNo: 7, purchaseOrderProductId: 99, qty: 6, rate: 100, gstRate: 5, discountPercent: 10, itemDescription: "PO B" },
             ],
             boqBySrNo,
             poProductMap,
@@ -272,7 +272,7 @@ describe("sale invoice PDF data helpers", () => {
         const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
         const poProductMap = new Map([[88, { rate: "50", unit: "EA", hsnSac: "1111" }]]);
         const [row] = resolveSaleInvoiceItems(
-            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO A" }],
+            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 100, gstRate: 5, discountPercent: 10, itemDescription: "PO A" }],
             boqBySrNo,
             poProductMap,
         );
@@ -283,6 +283,23 @@ describe("sale invoice PDF data helpers", () => {
         expect(row.taxableAmount).toBe(360);
         expect(row.gstAmount).toBe(64.8);
         expect(row.totalAmount).toBe(424.8);
+    });
+
+    it("honors an edited rate override on a BOQ row while keeping BOQ GST", () => {
+        const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
+        const poProductMap = new Map([[88, { rate: "50", unit: "EA", hsnSac: "1111" }]]);
+        const [row] = resolveSaleInvoiceItems(
+            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 125, gstRate: 5, discountPercent: 0, itemDescription: "PO A" }],
+            boqBySrNo,
+            poProductMap,
+        );
+
+        expect(row.rate).toBe(125);
+        expect(row.gstRate).toBe(18);
+        expect(row.grossAmount).toBe(500);
+        expect(row.taxableAmount).toBe(500);
+        expect(row.gstAmount).toBe(90);
+        expect(row.totalAmount).toBe(590);
     });
 
     it("keeps per-row pricing for projects without a BOQ", () => {
