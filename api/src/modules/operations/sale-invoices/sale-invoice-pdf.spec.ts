@@ -342,6 +342,8 @@ describe("sale invoice PDF data helpers", () => {
     it("builds the production PDF payload using billing GSTIN jurisdiction", async () => {
         const queryResults: unknown[][] = [
             [{ projectName: "Test Project", projectCode: "TP-1", poNo: "PO-123", poDate: "2026-10-20" }],
+            [{ name: "Preparer", email: "preparer@example.com", mobile: "9000000001" }],
+            [{ name: "Approver", email: "approver@example.com", mobile: "9000000002" }],
             [{ srNo: 7, itemDescription: "WO BOQ item", quantity: "10", rate: "100.00", gstRate: "18.00" }],
             [{ id: 88, description: "Live PO product description", itemCode: null, hsnSac: null, masterHsnSac: null }],
         ];
@@ -385,8 +387,8 @@ describe("sale invoice PDF data helpers", () => {
             shippingPhone: "9876500002",
             transportVia: "Road",
             projectId: 1,
-            raisedBy: null,
-            approvedBy: null,
+            raisedBy: 11,
+            approvedBy: 12,
             generatedPdfVersions: {},
             transporterDetails: null,
             grandTotal: "236.00",
@@ -417,6 +419,12 @@ describe("sale invoice PDF data helpers", () => {
         expect(rows[0].quantity).toBe(2);
         expect(rows[0].igst_amount).toBe(36);
         expect(rows[0].cgst_amount).toBe(0);
+        expect(data["prepared_by_name"]).toBe("Preparer");
+        expect(data["prepared_by_email"]).toBe("preparer@example.com");
+        expect(data["prepared_by_phone"]).toBe("9000000001");
+        expect(data["approved_by_name"]).toBe("Approver");
+        expect(data["approved_by_email"]).toBe("approver@example.com");
+        expect(data["approved_by_phone"]).toBe("9000000002");
     });
 
     it("rejects payload generation when billing GSTIN is missing or invalid", async () => {

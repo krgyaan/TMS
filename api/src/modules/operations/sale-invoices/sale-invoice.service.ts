@@ -1890,7 +1890,10 @@ export class SaleInvoiceService {
             .from(projects)
             .where(eq(projects.id, si.projectId));
         const [creator] = si.raisedBy
-            ? await this.db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, si.raisedBy))
+            ? await this.db.select({ name: users.name, email: users.email, mobile: users.mobile }).from(users).where(eq(users.id, si.raisedBy))
+            : [];
+        const [approver] = si.approvedBy
+            ? await this.db.select({ name: users.name, email: users.email, mobile: users.mobile }).from(users).where(eq(users.id, si.approvedBy))
             : [];
         const billingBoqRows = si.woDetailId
             ? await this.db
@@ -2075,10 +2078,10 @@ export class SaleInvoiceService {
             bank_branch_ifsc: "",
             prepared_by_name: creator?.name || "",
             prepared_by_email: creator?.email || "",
-            prepared_by_phone: "",
-            approved_by_name: "",
-            approved_by_email: "",
-            approved_by_phone: "",
+            prepared_by_phone: creator?.mobile || "",
+            approved_by_name: approver?.name || "",
+            approved_by_email: approver?.email || "",
+            approved_by_phone: approver?.mobile || "",
             remarks: si.remarks || "",
         };
 
