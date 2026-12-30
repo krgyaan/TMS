@@ -16,6 +16,8 @@ import type {
     CreateVoucherUsageDto,
     CreditCardExpenseQueryDto,
     CreditCardExpenseType,
+    UpdateCreditCardExpenseDto,
+    UpdateVoucherUsageDto,
     VoucherListQueryDto,
     VoucherUsageQueryDto,
 } from "./dto/credit-card-expenses.dto";
@@ -593,6 +595,297 @@ export class CreditCardExpensesService {
                 invoiceFile: usage.invoiceFile,
                 remarks: usage.remarks ?? null,
             };
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // Admin / Super User Only: Edit & Delete Expenses and Voucher Usages
+    // -------------------------------------------------------------------------
+
+    async updateExpense(id: number, dto: UpdateCreditCardExpenseDto) {
+        return this.db.transaction(async tx => {
+            const [existing] = await tx
+                .select({
+                    id: creditCardExpenses.id,
+                    creditCardId: creditCardExpenses.creditCardId,
+                    expenseType: creditCardExpenses.expenseType,
+                    expenseDate: creditCardExpenses.expenseDate,
+                    amount: creditCardExpenses.amount,
+                    projectId: creditCardExpenses.projectId,
+                    invoiceFile: creditCardExpenses.invoiceFile,
+                    remarks: creditCardExpenses.remarks,
+                })
+                .from(creditCardExpenses)
+                .where(eq(creditCardExpenses.id, id))
+                .for("update");
+
+            if (!existing) {
+                throw new NotFoundException(`Credit card expense with ID ${id} not found`);
+            }
+
+            if (dto.creditCardId !== undefined) {
+                const [card] = await tx
+                    .select({ id: creditCards.id })
+                    .from(creditCards)
+                    .where(and(eq(creditCards.id, dto.creditCardId), eq(creditCards.isActive, true)))
+                    .limit(1);
+                if (!card) {
+                    throw new NotFoundException(`Credit card with ID ${dto.creditCardId} not found`);
+                }
+            }
+
+            const isVoucherPurchase = existing.expenseType === "VOUCHER_PURCHASE";
+            const nextAmountPaise = dto.amount !== undefined ? toPaise(dto.amount) : toPaise(existing.amount);
+            if (nextAmountPaise <= 0) {
+                throw new BadRequestException("Amount must be greater than 0");
+            }
+
+            let nextProjectId = existing.projectId;
+            let nextInvoice = existing.invoiceFile;
+
+            if (!isVoucherPurchase) {
+                if (dto.projectId !== undefined) {
+                    if (!dto.projectId) {
+                        throw new BadRequestException("Project Code is required for a Project Expense");
+                    }
+                    const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, dto.projectId)).limit(1);
+                    if (!project) {
+                        throw new BadRequestException(`Project with ID ${dto.projectId} does not exist`);
+                    }
+                    nextProjectId = Number(project.id);
+                }
+                if (dto.invoiceFile !== undefined) {
+                    if (!dto.invoiceFile?.trim()) {
+                        throw new BadRequestException("Invoice upload is required for a Project Expense");
+                    }
+                    nextInvoice = dto.invoiceFile.trim();
+                }
+            } else {
+                nextProjectId = null;
+                nextInvoice = null;
+
+                const [voucher] = await tx
+                    .select({
+                        id: creditCardVouchers.id,
+                        voucherName: creditCardVouchers.voucherName,
+                        purchaseAmount: creditCardVouchers.purchaseAmount,
+                        remainingBalance: creditCardVouchers.remainingBalance,
+                    })
+                    .from(creditCardVouchers)
+                    .where(eq(creditCardVouchers.sourceExpenseId, id))
+                    .for("update");
+
+                if (voucher) {
+                    const oldPurchasePaise = toPaise(voucher.purchaseAmount);
+                    const oldRemainingPaise = toPaise(voucher.remainingBalance);
+                    const usedPaise = Math.max(0, oldPurchasePaise - oldRemainingPaise);
+
+                    if (nextAmountPaise < usedPaise) {
+                        throw new BadRequestException(
+                            `Cannot reduce voucher amount below already used amount (₹${formatPaise(usedPaise)})`
+                        );
+                    }
+
+                    await tx
+                        .update(creditCardVouchers)
+                        .set({
+                            voucherName: dto.voucherName !== undefined ? dto.voucherName.trim() : voucher.voucherName,
+                            purchaseAmount: formatPaise(nextAmountPaise),
+                            remainingBalance: formatPaise(nextAmountPaise - usedPaise),
+                            updatedAt: new Date(),
+                        })
+                        .where(eq(creditCardVouchers.id, voucher.id));
+                }
+            }
+
+            const [updated] = await tx
+                .update(creditCardExpenses)
+                .set({
+                    creditCardId: dto.creditCardId ?? existing.creditCardId,
+                    expenseDate: dto.expenseDate ?? existing.expenseDate,
+                    amount: formatPaise(nextAmountPaise),
+                    projectId: nextProjectId,
+                    invoiceFile: nextInvoice,
+                    remarks: dto.remarks !== undefined ? dto.remarks?.trim() || null : existing.remarks,
+                    updatedAt: new Date(),
+                })
+                .where(eq(creditCardExpenses.id, id))
+                .returning();
+
+            return {
+                id: Number(updated.id),
+                amount: fromPaise(nextAmountPaise),
+                expenseDate: String(updated.expenseDate),
+            };
+        });
+    }
+
+    async deleteExpense(id: number): Promise<void> {
+        await this.db.transaction(async tx => {
+            const [existing] = await tx
+                .select({
+                    id: creditCardExpenses.id,
+                    expenseType: creditCardExpenses.expenseType,
+                })
+                .from(creditCardExpenses)
+                .where(eq(creditCardExpenses.id, id))
+                .for("update");
+
+            if (!existing) {
+                throw new NotFoundException(`Credit card expense with ID ${id} not found`);
+            }
+
+            if (existing.expenseType === "VOUCHER_PURCHASE") {
+                const [voucher] = await tx
+                    .select({ id: creditCardVouchers.id, voucherName: creditCardVouchers.voucherName })
+                    .from(creditCardVouchers)
+                    .where(eq(creditCardVouchers.sourceExpenseId, id))
+                    .for("update");
+
+                if (voucher) {
+                    const [usageCountRow] = await tx
+                        .select({ cnt: sql<number>`count(*)::int` })
+                        .from(creditCardVoucherUsages)
+                        .where(eq(creditCardVoucherUsages.voucherId, voucher.id));
+
+                    if (Number(usageCountRow?.cnt ?? 0) > 0) {
+                        throw new BadRequestException(
+                            `Cannot delete voucher "${voucher.voucherName}" because it already has recorded usages. Delete its usage entries first.`
+                        );
+                    }
+                }
+            }
+
+            await tx.delete(creditCardExpenses).where(eq(creditCardExpenses.id, id));
+        });
+    }
+
+    async updateVoucherUsage(id: number, dto: UpdateVoucherUsageDto) {
+        return this.db.transaction(async tx => {
+            const [existing] = await tx
+                .select({
+                    id: creditCardVoucherUsages.id,
+                    voucherId: creditCardVoucherUsages.voucherId,
+                    usageDate: creditCardVoucherUsages.usageDate,
+                    amountUsed: creditCardVoucherUsages.amountUsed,
+                    projectId: creditCardVoucherUsages.projectId,
+                    invoiceFile: creditCardVoucherUsages.invoiceFile,
+                    remarks: creditCardVoucherUsages.remarks,
+                })
+                .from(creditCardVoucherUsages)
+                .where(eq(creditCardVoucherUsages.id, id))
+                .for("update");
+
+            if (!existing) {
+                throw new NotFoundException(`Voucher usage with ID ${id} not found`);
+            }
+
+            const [voucher] = await tx
+                .select({
+                    id: creditCardVouchers.id,
+                    voucherName: creditCardVouchers.voucherName,
+                    remainingBalance: creditCardVouchers.remainingBalance,
+                })
+                .from(creditCardVouchers)
+                .where(eq(creditCardVouchers.id, existing.voucherId))
+                .for("update");
+
+            if (!voucher) {
+                throw new NotFoundException(`Voucher with ID ${existing.voucherId} not found`);
+            }
+
+            if (dto.projectId !== undefined) {
+                const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, dto.projectId)).limit(1);
+                if (!project) {
+                    throw new BadRequestException(`Project with ID ${dto.projectId} does not exist`);
+                }
+            }
+
+            const oldAmountPaise = toPaise(existing.amountUsed);
+            const nextAmountPaise = dto.amountUsed !== undefined ? toPaise(dto.amountUsed) : oldAmountPaise;
+            if (nextAmountPaise <= 0) {
+                throw new BadRequestException("Amount used must be greater than 0");
+            }
+
+            const availablePaise = toPaise(voucher.remainingBalance) + oldAmountPaise;
+            if (nextAmountPaise > availablePaise) {
+                throw new BadRequestException(
+                    `Amount used (₹${formatPaise(nextAmountPaise)}) exceeds available balance (₹${formatPaise(availablePaise)}) for voucher "${voucher.voucherName}"`
+                );
+            }
+
+            const nextRemainingPaise = availablePaise - nextAmountPaise;
+
+            const [updated] = await tx
+                .update(creditCardVoucherUsages)
+                .set({
+                    usageDate: dto.usageDate ?? existing.usageDate,
+                    amountUsed: formatPaise(nextAmountPaise),
+                    projectId: dto.projectId ?? existing.projectId,
+                    invoiceFile: dto.invoiceFile !== undefined ? dto.invoiceFile.trim() : existing.invoiceFile,
+                    remarks: dto.remarks !== undefined ? dto.remarks?.trim() || null : existing.remarks,
+                })
+                .where(eq(creditCardVoucherUsages.id, id))
+                .returning();
+
+            await tx
+                .update(creditCardVouchers)
+                .set({
+                    remainingBalance: formatPaise(nextRemainingPaise),
+                    updatedAt: new Date(),
+                })
+                .where(eq(creditCardVouchers.id, voucher.id));
+
+            return {
+                id: Number(updated.id),
+                voucherId: Number(voucher.id),
+                amountUsed: fromPaise(nextAmountPaise),
+                remainingBalance: fromPaise(nextRemainingPaise),
+            };
+        });
+    }
+
+    async deleteVoucherUsage(id: number): Promise<void> {
+        await this.db.transaction(async tx => {
+            const [existing] = await tx
+                .select({
+                    id: creditCardVoucherUsages.id,
+                    voucherId: creditCardVoucherUsages.voucherId,
+                    amountUsed: creditCardVoucherUsages.amountUsed,
+                })
+                .from(creditCardVoucherUsages)
+                .where(eq(creditCardVoucherUsages.id, id))
+                .for("update");
+
+            if (!existing) {
+                throw new NotFoundException(`Voucher usage with ID ${id} not found`);
+            }
+
+            const [voucher] = await tx
+                .select({
+                    id: creditCardVouchers.id,
+                    purchaseAmount: creditCardVouchers.purchaseAmount,
+                    remainingBalance: creditCardVouchers.remainingBalance,
+                })
+                .from(creditCardVouchers)
+                .where(eq(creditCardVouchers.id, existing.voucherId))
+                .for("update");
+
+            if (voucher) {
+                const refundedPaise = Math.min(
+                    toPaise(voucher.purchaseAmount),
+                    toPaise(voucher.remainingBalance) + toPaise(existing.amountUsed)
+                );
+                await tx
+                    .update(creditCardVouchers)
+                    .set({
+                        remainingBalance: formatPaise(refundedPaise),
+                        updatedAt: new Date(),
+                    })
+                    .where(eq(creditCardVouchers.id, voucher.id));
+            }
+
+            await tx.delete(creditCardVoucherUsages).where(eq(creditCardVoucherUsages.id, id));
         });
     }
 

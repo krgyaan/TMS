@@ -11,6 +11,8 @@ import type {
     CreditCardVoucherRow,
     CreditCardVoucherUsageRow,
     ProjectCostReportResult,
+    UpdateCreditCardExpensePayload,
+    UpdateVoucherUsagePayload,
     VoucherUsageListParams,
 } from "@/modules/accounts/credit-card-expenses/helpers/creditCardExpenses.types";
 
@@ -43,6 +45,14 @@ class CreditCardExpensesApiService extends BaseApiService {
         return this.post<{ id: number; voucher?: { id: number; voucherName: string; remainingBalance: number } | null }>("/expenses", payload);
     }
 
+    async updateExpense(id: number, payload: UpdateCreditCardExpensePayload) {
+        return this.patch<{ id: number; amount: number; expenseDate: string }>(`/expenses/${id}`, payload);
+    }
+
+    async deleteExpense(id: number): Promise<void> {
+        await this.delete<void>(`/expenses/${id}`);
+    }
+
     async listVouchers(availableOnly = false): Promise<CreditCardVoucherRow[]> {
         const qs = availableOnly ? "?availableOnly=true" : "";
         return this.get<CreditCardVoucherRow[]>(`/vouchers${qs}`);
@@ -64,6 +74,17 @@ class CreditCardExpensesApiService extends BaseApiService {
             "/voucher-usages",
             payload,
         );
+    }
+
+    async updateVoucherUsage(id: number, payload: UpdateVoucherUsagePayload) {
+        return this.patch<{ id: number; voucherId: number; amountUsed: number; remainingBalance: number }>(
+            `/voucher-usages/${id}`,
+            payload,
+        );
+    }
+
+    async deleteVoucherUsage(id: number): Promise<void> {
+        await this.delete<void>(`/voucher-usages/${id}`);
     }
 
     async getCardSpendReport(): Promise<CardSpendReportResult> {

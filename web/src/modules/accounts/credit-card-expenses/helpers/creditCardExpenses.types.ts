@@ -124,6 +124,24 @@ export interface CreateVoucherUsagePayload {
     remarks?: string | null;
 }
 
+export interface UpdateCreditCardExpensePayload {
+    creditCardId?: number;
+    expenseDate?: string;
+    amount?: number;
+    projectId?: number | null;
+    invoiceFile?: string | null;
+    voucherName?: string;
+    remarks?: string | null;
+}
+
+export interface UpdateVoucherUsagePayload {
+    usageDate?: string;
+    amountUsed?: number;
+    projectId?: number;
+    invoiceFile?: string;
+    remarks?: string | null;
+}
+
 export interface CreditCardExpenseListParams {
     page?: number;
     limit?: number;

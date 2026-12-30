@@ -135,6 +135,28 @@ export const VoucherUsageQuerySchema = z.object({
 
 export type VoucherUsageQueryDto = z.infer<typeof VoucherUsageQuerySchema>;
 
+export const UpdateCreditCardExpenseSchema = z.object({
+    creditCardId: z.number().int().positive().optional(),
+    expenseDate: z.string().trim().regex(DATE_REGEX, "Date of expense must be in YYYY-MM-DD format").optional(),
+    amount: z.number().finite("Amount must be a valid number").positive("Amount must be greater than 0").optional(),
+    projectId: z.number().int().positive().nullable().optional(),
+    invoiceFile: z.string().trim().max(1000, "Invoice file path is too long").nullable().optional(),
+    voucherName: z.string().trim().min(1, "Voucher name cannot be empty").max(150).optional(),
+    remarks: z.string().trim().max(500).nullable().optional(),
+});
+
+export type UpdateCreditCardExpenseDto = z.infer<typeof UpdateCreditCardExpenseSchema>;
+
+export const UpdateVoucherUsageSchema = z.object({
+    usageDate: z.string().trim().regex(DATE_REGEX, "Date used must be in YYYY-MM-DD format").optional(),
+    amountUsed: z.number().finite("Amount used must be a valid number").positive("Amount used must be greater than 0").optional(),
+    projectId: z.number().int().positive().optional(),
+    invoiceFile: z.string().trim().min(1, "Invoice upload is required").max(1000).optional(),
+    remarks: z.string().trim().max(500).nullable().optional(),
+});
+
+export type UpdateVoucherUsageDto = z.infer<typeof UpdateVoucherUsageSchema>;
+
 export function parseCreditCardSchema<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, input: unknown): TOutput {
     const parsed = schema.safeParse(input);
     if (!parsed.success) {

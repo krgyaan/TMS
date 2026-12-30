@@ -14,6 +14,8 @@ import type {
     CreditCardVoucherRow,
     CreditCardVoucherUsageRow,
     ProjectCostReportResult,
+    UpdateCreditCardExpensePayload,
+    UpdateVoucherUsagePayload,
     VoucherUsageListParams,
 } from "@/modules/accounts/credit-card-expenses/helpers/creditCardExpenses.types";
 
@@ -96,6 +98,64 @@ export const useRedeemVoucher = () => {
         onSuccess: res => {
             void queryClient.invalidateQueries({ queryKey: creditCardExpensesKeys.all });
             toast.success(`Voucher "${res.voucherName}" updated — remaining balance: ₹${res.remainingBalance.toLocaleString("en-IN")}`);
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useUpdateCreditCardExpense = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }: { id: number; data: UpdateCreditCardExpensePayload }) =>
+            creditCardExpensesService.updateExpense(id, data),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: creditCardExpensesKeys.all });
+            toast.success("Entry updated successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useDeleteCreditCardExpense = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id: number) => creditCardExpensesService.deleteExpense(id),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: creditCardExpensesKeys.all });
+            toast.success("Entry deleted successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useUpdateVoucherUsage = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }: { id: number; data: UpdateVoucherUsagePayload }) =>
+            creditCardExpensesService.updateVoucherUsage(id, data),
+        onSuccess: res => {
+            void queryClient.invalidateQueries({ queryKey: creditCardExpensesKeys.all });
+            toast.success(`Voucher usage updated — remaining balance: ₹${res.remainingBalance.toLocaleString("en-IN")}`);
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useDeleteVoucherUsage = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (id: number) => creditCardExpensesService.deleteVoucherUsage(id),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: creditCardExpensesKeys.all });
+            toast.success("Voucher usage deleted and balance refunded");
         },
         onError: error => {
             toast.error(handleQueryError(error));
