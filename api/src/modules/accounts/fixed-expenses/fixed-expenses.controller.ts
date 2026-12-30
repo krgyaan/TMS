@@ -4,7 +4,14 @@ import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
 import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
 import { FixedExpensesService } from "./fixed-expenses.service";
-import { archiveFixedExpenseSchema, createFixedExpenseSchema, fixedExpenseQuerySchema, updateFixedExpenseSchema } from "./dto/fixed-expenses.dto";
+import {
+    archiveFixedExpenseSchema,
+    createFixedExpenseSchema,
+    fixedExpenseQuerySchema,
+    rejectedFixedExpenseQuerySchema,
+    resubmitFixedExpenseSchema,
+    updateFixedExpenseSchema,
+} from "./dto/fixed-expenses.dto";
 
 const PERMISSION_MODULE = "accounts.fixed-expenses";
 
@@ -51,6 +58,25 @@ export class FixedExpensesController {
         return this.fixedExpensesService.getTabCounts(search);
     }
 
+    @Get("rejected-cycles")
+    @CanRead(PERMISSION_MODULE)
+    async listRejectedCycles(
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("search") search?: string,
+        @Query("sortBy") sortBy?: string,
+        @Query("sortOrder") sortOrder?: "asc" | "desc"
+    ) {
+        const filters = rejectedFixedExpenseQuerySchema.parse({
+            page: page ? parseInt(page, 10) : undefined,
+            limit: limit ? parseInt(limit, 10) : undefined,
+            search,
+            sortBy,
+            sortOrder,
+        });
+        return this.fixedExpensesService.findRejectedCycles(filters);
+    }
+
     @Get(":id/history")
     @CanRead(PERMISSION_MODULE)
     async getHistory(@Param("id", ParseIntPipe) id: number) {
@@ -69,6 +95,18 @@ export class FixedExpensesController {
     async create(@Body() body: unknown, @CurrentUser("id") userId: number) {
         const parsed = createFixedExpenseSchema.parse(body);
         return this.fixedExpensesService.create(parsed, userId);
+    }
+
+    @Post(":id/resubmit")
+    @CanUpdate(PERMISSION_MODULE)
+    @HttpCode(HttpStatus.CREATED)
+    async resubmit(
+        @Param("id", ParseIntPipe) id: number,
+        @CurrentUser("id") userId: number,
+        @Body() body: unknown
+    ) {
+        const parsed = resubmitFixedExpenseSchema.parse(body ?? {});
+        return this.fixedExpensesService.resubmit(id, userId, parsed.cycleId);
     }
 
     @Patch(":id")

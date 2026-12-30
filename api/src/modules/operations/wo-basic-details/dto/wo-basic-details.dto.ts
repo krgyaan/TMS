@@ -4,6 +4,17 @@ import { z } from "zod";
 // WO BASIC DETAILS SCHEMAS
 // ============================================
 
+const uploadPathArraySchema = z
+  .string()
+  .refine((value) => {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return Array.isArray(parsed) && parsed.every((entry) => typeof entry === "string");
+    } catch {
+      return false;
+    }
+  }, "Must be a JSON array of file path strings");
+
 /**
  * Schema for creating new WO Basic Details
  * Used by TE (Tendering Executive) within 12 hours of PO receipt
@@ -31,7 +42,7 @@ export const CreateWoBasicDetailSchema = z.object({
   orderSequence: z.number().int().positive().optional(),
   orderNature: z.enum(["supply", "service", "sitc"]).optional(),
   poReceivedStatus: z.enum(["received", "not_received", "not_applicable"]).optional(),
-  sapPoUpload: z.string().optional(),
+  sapPoUpload: uploadPathArraySchema.optional(),
 
   // Workflow state tracking
   currentStage: z.enum(["basic_details", "wo_details", "wo_acceptance", "kick_off", "contract_agreement", "wo_upload", "completed"]).optional(),
@@ -54,6 +65,13 @@ export const CreateWoBasicDetailSchema = z.object({
 
   // Document upload
   woDraft: z.string().max(255).optional(),
+  boqBreakup: uploadPathArraySchema.optional(),
+
+  // SWOT analysis
+  swotStrengths: z.string().optional(),
+  swotWeaknesses: z.string().optional(),
+  swotOpportunities: z.string().optional(),
+  swotThreats: z.string().optional(),
 
   // Gem charges details (passed through to payment request)
   gemChargesAmount: z.number().nonnegative().optional(),
@@ -244,6 +262,11 @@ export const WoBasicDetailsResponseSchema = z.object({
   budgetBuybackSale: z.string().nullable(),
   budgetGemCharges: z.string().nullable(),
   woDraft: z.string().nullable(),
+  boqBreakup: z.any().nullable(),
+  swotStrengths: z.string().nullable(),
+  swotWeaknesses: z.string().nullable(),
+  swotOpportunities: z.string().nullable(),
+  swotThreats: z.string().nullable(),
   teChecklistConfirmed: z.boolean().nullable(),
   tmsDocuments: z.any().nullable(),
 
@@ -355,8 +378,13 @@ export const BatchOrderSchema = z.object({
   projectName: z.string().max(255).optional(),
   orderNature: z.enum(["supply", "service", "sitc"]),
   poReceivedStatus: z.enum(["received", "not_received", "not_applicable"]),
-  sapPoUpload: z.string().optional(),
+  sapPoUpload: uploadPathArraySchema.optional(),
   woDraft: z.string().optional(),
+  boqBreakup: uploadPathArraySchema.optional(),
+  swotStrengths: z.string().optional(),
+  swotWeaknesses: z.string().optional(),
+  swotOpportunities: z.string().optional(),
+  swotThreats: z.string().optional(),
   budgetPreGst: z.string().optional(),
   receiptPreGst: z.string().optional(),
   grossMargin: z.string().optional(),

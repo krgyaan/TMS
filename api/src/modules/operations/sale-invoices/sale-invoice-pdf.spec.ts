@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Handlebars from "handlebars";
 import { getPdfMargins, isLandscape } from "@/modules/pdf/config/pdf-config";
-import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, getGstStateCode, isValidGstin, pickHsnSac, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
+import { getGstStateCode, isValidGstin } from "@/utils/gst.util";
+import { aggregateSaleInvoiceItemsByBoq, buildSaleInvoiceHsnSummary, buildSaleInvoicePdfItems, computeSaleInvoicePdfHash, pickHsnSac, resolveSaleInvoiceItems, SaleInvoiceService } from "./sale-invoice.service";
 
 const pdfItem = (
     overrides: Partial<{
@@ -247,8 +248,8 @@ describe("sale invoice PDF data helpers", () => {
         ]);
         const rows = resolveSaleInvoiceItems(
             [
-                { lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO A" },
-                { lineItemSrNo: 7, purchaseOrderProductId: 99, qty: 6, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO B" },
+                { lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 100, gstRate: 5, discountPercent: 10, itemDescription: "PO A" },
+                { lineItemSrNo: 7, purchaseOrderProductId: 99, qty: 6, rate: 100, gstRate: 5, discountPercent: 10, itemDescription: "PO B" },
             ],
             boqBySrNo,
             poProductMap,
@@ -271,7 +272,7 @@ describe("sale invoice PDF data helpers", () => {
         const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
         const poProductMap = new Map([[88, { rate: "50", unit: "EA", hsnSac: "1111" }]]);
         const [row] = resolveSaleInvoiceItems(
-            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 999, gstRate: 5, discountPercent: 10, itemDescription: "PO A" }],
+            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 100, gstRate: 5, discountPercent: 10, itemDescription: "PO A" }],
             boqBySrNo,
             poProductMap,
         );
@@ -282,6 +283,23 @@ describe("sale invoice PDF data helpers", () => {
         expect(row.taxableAmount).toBe(360);
         expect(row.gstAmount).toBe(64.8);
         expect(row.totalAmount).toBe(424.8);
+    });
+
+    it("honors an edited rate override on a BOQ row while keeping BOQ GST", () => {
+        const boqBySrNo = new Map([[7, { itemDescription: "BOQ line", quantity: "10", rate: "100", gstRate: "18" }]]);
+        const poProductMap = new Map([[88, { rate: "50", unit: "EA", hsnSac: "1111" }]]);
+        const [row] = resolveSaleInvoiceItems(
+            [{ lineItemSrNo: 7, purchaseOrderProductId: 88, qty: 4, rate: 125, gstRate: 5, discountPercent: 0, itemDescription: "PO A" }],
+            boqBySrNo,
+            poProductMap,
+        );
+
+        expect(row.rate).toBe(125);
+        expect(row.gstRate).toBe(18);
+        expect(row.grossAmount).toBe(500);
+        expect(row.taxableAmount).toBe(500);
+        expect(row.gstAmount).toBe(90);
+        expect(row.totalAmount).toBe(590);
     });
 
     it("keeps per-row pricing for projects without a BOQ", () => {
@@ -341,6 +359,8 @@ describe("sale invoice PDF data helpers", () => {
     it("builds the production PDF payload using billing GSTIN jurisdiction", async () => {
         const queryResults: unknown[][] = [
             [{ projectName: "Test Project", projectCode: "TP-1", poNo: "PO-123", poDate: "2026-10-20" }],
+            [{ name: "Preparer", email: "preparer@example.com", mobile: "9000000001" }],
+            [{ name: "Approver", email: "approver@example.com", mobile: "9000000002" }],
             [{ srNo: 7, itemDescription: "WO BOQ item", quantity: "10", rate: "100.00", gstRate: "18.00" }],
             [{ id: 88, description: "Live PO product description", itemCode: null, hsnSac: null, masterHsnSac: null }],
         ];
@@ -384,8 +404,8 @@ describe("sale invoice PDF data helpers", () => {
             shippingPhone: "9876500002",
             transportVia: "Road",
             projectId: 1,
-            raisedBy: null,
-            approvedBy: null,
+            raisedBy: 11,
+            approvedBy: 12,
             generatedPdfVersions: {},
             transporterDetails: null,
             grandTotal: "236.00",
@@ -416,6 +436,12 @@ describe("sale invoice PDF data helpers", () => {
         expect(rows[0].quantity).toBe(2);
         expect(rows[0].igst_amount).toBe(36);
         expect(rows[0].cgst_amount).toBe(0);
+        expect(data["prepared_by_name"]).toBe("Preparer");
+        expect(data["prepared_by_email"]).toBe("preparer@example.com");
+        expect(data["prepared_by_phone"]).toBe("9000000001");
+        expect(data["approved_by_name"]).toBe("Approver");
+        expect(data["approved_by_email"]).toBe("approver@example.com");
+        expect(data["approved_by_phone"]).toBe("9000000002");
     });
 
     it("rejects payload generation when billing GSTIN is missing or invalid", async () => {

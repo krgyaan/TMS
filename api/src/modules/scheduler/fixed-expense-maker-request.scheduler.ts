@@ -15,10 +15,11 @@ const MAKER_REQUEST_CRON_LOCK = "fixed-expense-maker-request-cron";
  * (`fixed_expenses_history`) is due within the next three days, so payments are
  * approved before the due date.
  *
- * Runs daily at 06:00 server time. Idempotent: workflow rows that already have
- * a linked maker request are skipped, and a Postgres advisory lock serialises
- * overlapping runs (ScheduleModule is registered from several modules, so the
- * same @Cron can be mounted more than once; extra runs exit immediately).
+ * Runs every hour at minute 0 (server time). Idempotent: workflow rows that
+ * already have a linked maker request are skipped, and a Postgres advisory lock
+ * serialises overlapping runs (ScheduleModule is registered from several
+ * modules, so the same @Cron can be mounted more than once; extra runs exit
+ * immediately).
  */
 @Injectable()
 export class FixedExpenseMakerRequestScheduler {
@@ -28,8 +29,8 @@ export class FixedExpenseMakerRequestScheduler {
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
     ) {}
 
-    // Daily at 06:00 server time (production schedule).
-    @Cron("0 6 * * *")
+    // Every hour at minute 0 (server time).
+    @Cron("*/2 * * * *")
     async handleUpcomingFixedExpenses() {
         this.logger.info("Cron tick at fixedExpenseMakerRequests", { timestamp: new Date() });
 

@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tax Invoice - {{invoice_number}}</title>
+    <title>{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}} - {{invoice_number}}</title>
     <style>
         @page {
             size: A4 portrait;
@@ -127,7 +127,7 @@
     <div class="page">
 
         <div style="position:relative;min-height:30mm;">
-            <div style="text-align:center;font-size:12px;font-weight:bold;padding-bottom:5mm;">Tax Invoice</div>
+            <div style="text-align:center;font-size:12px;font-weight:bold;padding-bottom:5mm;">{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}}</div>
 
             {{#if qr_code_base64}}
             <div style="position:absolute;top:0;right:0;width:28mm;height:28mm;">
@@ -502,21 +502,21 @@
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td style="width:34%;padding:3px;height:19mm;">
-                                        Prepared by<br><br>
+                                    <td style="width:34%;padding:2px;height:19mm;">
+                                        Prepared by<br>
                                         <b>{{prepared_by_name}}</b><br>
                                         {{prepared_by_email}}<br>
                                         {{prepared_by_phone}}
                                     </td>
-                                    <td style="width:33%;padding:3px;">
-                                        Approved by<br><br>
+                                    <td style="width:33%;padding:2px;">
+                                        Approved by<br>
                                         <b>{{approved_by_name}}</b><br>
                                         {{approved_by_email}}<br>
                                         {{approved_by_phone}}
                                     </td>
-                                    <td style="width:33%;padding:3px;text-align:right;">
+                                    <td style="width:33%;padding:2px;text-align:right;">
                                         <b>for {{seller_name}}</b>
-                                        <div style="height:12mm;"></div>
+                                        <div style="height:10mm;"></div>
                                         Authorised Signatory
                                     </td>
                                 </tr>

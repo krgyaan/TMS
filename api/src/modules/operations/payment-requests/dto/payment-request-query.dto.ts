@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PAYMENT_REQUEST_TABS = ["pending", "maker_done", "payment_done", "rejected"] as const;
+export const PAYMENT_REQUEST_TABS = ["po_approval_pending", "pending", "maker_done", "payment_done", "rejected"] as const;
 export type PaymentRequestTab = (typeof PAYMENT_REQUEST_TABS)[number];
 
 export const PAYMENT_REQUEST_SORT_FIELDS = [

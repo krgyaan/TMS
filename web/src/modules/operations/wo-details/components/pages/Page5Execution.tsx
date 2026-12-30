@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ExternalLink, FileText, FolderOpen, MapPinned, Plus, Trash2, User } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useFieldArray, useForm, type Resolver } from "react-hook-form";
 import { ConditionalSection } from "@/components/form/ConditionalSection";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
@@ -46,6 +46,7 @@ export function Page5Execution({
         resolver: zodResolver(Page5FormSchema) as Resolver<Page5FormValues>,
         defaultValues: { ...defaultValues, ...initialData },
     });
+    const hasInitializedRef = useRef(Boolean(initialData));
 
     const { data: consolidatedData } = useTenderConsolidatedData(Number(tenderId));
 
@@ -82,9 +83,9 @@ export function Page5Execution({
     }, [form, autoSave]);
 
     useEffect(() => {
-        if (initialData) {
-            form.reset({ ...defaultValues, ...initialData });
-        }
+        if (!initialData || hasInitializedRef.current) return;
+        hasInitializedRef.current = true;
+        form.reset({ ...defaultValues, ...initialData });
     }, [initialData, form]);
 
     useEffect(() => {
@@ -302,7 +303,8 @@ export function Page5Execution({
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

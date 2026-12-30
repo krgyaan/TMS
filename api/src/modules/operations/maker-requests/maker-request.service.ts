@@ -3,6 +3,7 @@ import { and, desc, eq, gt, like, sql } from "drizzle-orm";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { paymentRequests } from "@/db/schemas/operations/payment-requests.schema";
+import { withLegacyPaymentRequestLinks, withLegacyPaymentRequestLinksList } from "@/modules/operations/payment-requests/helpers/payment-request-link";
 import { syncLinkedInstruments } from "@/modules/operations/payment-requests/helpers/payment-instrument-sync.helper";
 import { fixedExpenses } from "@/db/schemas/accounts/fixed-expense.schema";
 import { fixedExpensesHistory, MR_STATUS_TO_HISTORY_STATUS } from "@/db/schemas/accounts/fixed-expense-history.schema";
@@ -15,6 +16,17 @@ import { Logger } from "winston";
 import { InsurancePolicyService } from "@/modules/insurance/insurance-policy.service";
 import { insurancePayloadSchema, insurancePolicySchema, type InsurancePayload } from "@/modules/insurance/zod/insurance-policy.schema";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
+import {
+    getMakerDoneBreakdownKind,
+    hasMakerDoneBreakdown,
+    isMakerDoneInvoiceRequired,
+    parseEmiMakerDoneBreakdown,
+    parseMakerDoneBreakdown,
+    type EmiMakerDoneBreakdown,
+    type MakerDoneBreakdown,
+} from "@/modules/accounts/fixed-expenses/helpers/maker-done-breakdown";
+import { tdsReturns } from "@/db/schemas/operations/tds-returns.schema";
+import { getIstDateKey } from "@/utils/ist-date";
 
 const INSURANCE_CATEGORY = "insurance";
 
@@ -90,6 +102,8 @@ export class MakerRequestService {
             return created;
         });
 
+        const decoratedMr = withLegacyPaymentRequestLinks(mr);
+
         this.logger.info(`Maker Request created: ${requestNo}`);
 
         // Fire-and-forget WhatsApp notification
@@ -104,7 +118,7 @@ export class MakerRequestService {
             })
             .catch(err => this.logger.warn(`WhatsApp notification failed: ${err}`));
 
-        return mr;
+        return decoratedMr;
     }
 
     private parseInsurancePayload(raw?: unknown): InsurancePayload | null {
@@ -121,7 +135,25 @@ export class MakerRequestService {
         return parsed.data;
     }
 
-    async updateStatus(id: number, body: { status: string; utrNumber?: string; rejectionReason?: string; amount?: number | string }, updatedBy?: number) {
+    async updateStatus(
+        id: number,
+        body: {
+            status: string;
+            utrNumber?: string;
+            rejectionReason?: string;
+            amount?: number | string;
+            basicAmount?: number | string;
+            gstPercentage?: number | string;
+            gstAmount?: number | string;
+            principalAmount?: number | string;
+            interestAmount?: number | string;
+            tdsPercentage?: number | string;
+            tdsAmount?: number | string;
+            totalAmount?: number | string;
+            uploadInvoice?: string[];
+        },
+        updatedBy?: number
+    ) {
         const existing = await this.db
             .select()
             .from(paymentRequests)
@@ -136,15 +168,80 @@ export class MakerRequestService {
         }
 
         const validTransitions: Record<string, string[]> = {
+            // pending / maker_done / rejected can move back and forth; a paid
+            // request is final and cannot be reverted.
             pending: ["maker_done", "rejected"],
-            maker_done: ["payment_done", "rejected"],
-            // A rejected maker request can be reopened so it can re-enter the workflow.
-            rejected: ["pending"],
+            maker_done: ["pending", "payment_done", "rejected"],
+            payment_done: ["payment_done"],
+            rejected: ["pending", "maker_done"],
         };
 
         if (!validTransitions[existing.status]?.includes(body.status)) {
             throw new BadRequestException(`Cannot transition from "${existing.status}" to "${body.status}"`);
         }
+
+        // Fixed-expense maker requests capture a Maker Done breakdown:
+        // - Communication / Loan / Professional / Rent: invoice + Basic/GST/TDS
+        // - EMI: Principal/Interest/TDS (no invoice upload)
+        // Resolve through the cycle's history row first: after a rollover
+        // fixed_expenses.maker_id points at the newer cycle's request, while an
+        // older unfinished cycle can still be completed later.
+        const [cycleLink] = await this.db
+            .select({ expenseId: fixedExpensesHistory.expenseId })
+            .from(fixedExpensesHistory)
+            .where(eq(fixedExpensesHistory.makerId, id))
+            .limit(1);
+        const [linkedExpense] = cycleLink
+            ? await this.db
+                  .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
+                  .from(fixedExpenses)
+                  .where(eq(fixedExpenses.id, cycleLink.expenseId))
+                  .limit(1)
+            : await this.db
+                  .select({ type: fixedExpenses.type, amountType: fixedExpenses.amountType })
+                  .from(fixedExpenses)
+                  .where(eq(fixedExpenses.makerId, id))
+                  .limit(1);
+        const isFixedExpenseMakerRequest =
+            existing.projectId == null && existing.source !== "po" && existing.source !== "vwo";
+        const breakdownKind =
+            body.status === "maker_done" && isFixedExpenseMakerRequest && linkedExpense != null
+                ? getMakerDoneBreakdownKind(linkedExpense.type)
+                : null;
+
+        let breakdown: MakerDoneBreakdown | null = null;
+        let emiBreakdown: EmiMakerDoneBreakdown | null = null;
+        let invoiceFiles: string[] = [];
+        if (breakdownKind === "invoice") {
+            invoiceFiles = Array.isArray(body.uploadInvoice) ? body.uploadInvoice.filter((file): file is string => typeof file === "string" && file.trim() !== "") : [];
+            if (invoiceFiles.length === 0 && linkedExpense != null && isMakerDoneInvoiceRequired(linkedExpense.type)) {
+                throw new BadRequestException("Invoice upload is required");
+            }
+            breakdown = parseMakerDoneBreakdown(body);
+        } else if (breakdownKind === "emi") {
+            emiBreakdown = parseEmiMakerDoneBreakdown(body);
+        }
+
+        const breakdownTotalAmount = breakdown?.totalAmount ?? emiBreakdown?.totalAmount ?? null;
+
+        // For fixed-amount breakdown expenses the request amount is locked to the
+        // existing fixed value, and the breakdown must reconcile to it.
+        const isFixedAmountBreakdown = breakdownTotalAmount != null && linkedExpense?.amountType === "fixed";
+        if (isFixedAmountBreakdown && breakdownTotalAmount != null) {
+            const breakdownTotalCents = Math.round(Number(breakdownTotalAmount) * 100);
+            const fixedTotalCents = Math.round(Number(existing.amount ?? 0) * 100);
+            if (breakdownTotalCents !== fixedTotalCents) {
+                throw new BadRequestException("Breakdown total does not match the fixed amount");
+            }
+        }
+
+        const resolvedAmount = breakdownTotalAmount
+            ? isFixedAmountBreakdown
+                ? Number(existing.amount ?? 0).toFixed(2)
+                : breakdownTotalAmount
+            : hasAmount
+              ? (parsedAmount as number).toFixed(2)
+              : undefined;
 
         const updated = await this.db.transaction(async tx => {
             const [row] = await tx
@@ -154,28 +251,98 @@ export class MakerRequestService {
                     utrNumber: body.utrNumber || null,
                     rejectionReason: body.rejectionReason || null,
                     updatedAt: new Date(),
-                    ...(hasAmount ? { amount: (parsedAmount as number).toFixed(2) } : {}),
+                    ...(resolvedAmount ? { amount: resolvedAmount } : {}),
+                    ...(breakdown
+                        ? {
+                              tdsPercentage: breakdown.tdsPercentage,
+                              actualTdsDeducted: breakdown.tdsAmount,
+                              uploadInvoice: invoiceFiles,
+                          }
+                        : {}),
+                    ...(emiBreakdown
+                        ? {
+                              tdsPercentage: emiBreakdown.tdsPercentage,
+                              actualTdsDeducted: emiBreakdown.tdsAmount,
+                          }
+                        : {}),
                 })
                 .where(and(eq(paymentRequests.id, id), sql`${paymentRequests.projectId} IS NULL`))
                 .returning();
 
             await syncLinkedInstruments(tx, id, body, row.updatedAt);
 
-            return row;
+            if (body.status === "payment_done" && linkedExpense != null && hasMakerDoneBreakdown(linkedExpense.type)) {
+                const tdsAmount = row.actualTdsDeducted;
+                if (tdsAmount != null && Number(tdsAmount) > 0) {
+                    const [linkedHistory] = await tx
+                        .select({ expenseId: fixedExpensesHistory.expenseId })
+                        .from(fixedExpensesHistory)
+                        .where(eq(fixedExpensesHistory.makerId, id))
+                        .limit(1);
+
+                    if (linkedHistory) {
+                        const paymentDate = getIstDateKey();
+                        const now = new Date();
+                        await tx
+                            .insert(tdsReturns)
+                            .values({
+                                projectId: null,
+                                source: "fixed_expense",
+                                sourceId: linkedHistory.expenseId,
+                                prId: id,
+                                tdsAmount,
+                                tdsReturnDate: paymentDate,
+                                invoiceDate: paymentDate,
+                                invoiceUploadedAt: now,
+                            })
+                            .onConflictDoUpdate({
+                                target: tdsReturns.prId,
+                                set: {
+                                    projectId: null,
+                                    source: "fixed_expense",
+                                    sourceId: linkedHistory.expenseId,
+                                    tdsAmount,
+                                    tdsReturnDate: paymentDate,
+                                    invoiceDate: paymentDate,
+                                    invoiceUploadedAt: now,
+                                },
+                            });
+                    }
+                }
+            }
+
+            return withLegacyPaymentRequestLinks(row);
         });
 
         this.logger.info(`Maker Request #${id} status updated to "${body.status}"`);
 
-        if (hasAmount) {
+        if (resolvedAmount) {
             // Variable fixed expenses start at 0; the maker fills the real amount
-            // on confirmation. Mirror it onto the linked expense.
-            await this.db
-                .update(fixedExpenses)
-                .set({ amount: (parsedAmount as number).toFixed(2), updatedAt: new Date() })
-                .where(eq(fixedExpenses.makerId, id));
+            // on confirmation. Mirror it onto the linked expense, but never let a
+            // rolled-over (older) cycle overwrite the current cycle's template amount.
+            const [cycle] = await this.db
+                .select({ id: fixedExpensesHistory.id, expenseId: fixedExpensesHistory.expenseId })
+                .from(fixedExpensesHistory)
+                .where(eq(fixedExpensesHistory.makerId, id))
+                .limit(1);
+            if (cycle) {
+                const [newer] = await this.db
+                    .select({ id: fixedExpensesHistory.id })
+                    .from(fixedExpensesHistory)
+                    .where(and(eq(fixedExpensesHistory.expenseId, cycle.expenseId), gt(fixedExpensesHistory.id, cycle.id)))
+                    .limit(1);
+                if (!newer) {
+                    await this.db
+                        .update(fixedExpenses)
+                        .set({ amount: resolvedAmount, updatedAt: new Date() })
+                        .where(eq(fixedExpenses.id, cycle.expenseId));
+                }
+            } else {
+                await this.db.update(fixedExpenses).set({ amount: resolvedAmount, updatedAt: new Date() }).where(eq(fixedExpenses.makerId, id));
+            }
         }
 
-        await this.syncFixedExpenseHistory(id, body.status, updatedBy, hasAmount ? (parsedAmount as number).toFixed(2) : undefined);
+        await this.syncFixedExpenseHistory(id, body.status, updatedBy, resolvedAmount, breakdown, emiBreakdown);
 
         if (body.status === "payment_done") {
             this.notifications
@@ -222,26 +389,40 @@ export class MakerRequestService {
     }
 
     /** Mirror a maker request status onto the linked fixed expense's workflow row. */
-    private async syncFixedExpenseHistory(makerRequestId: number, requestStatus: string, actorId?: number, amount?: string) {
+    private async syncFixedExpenseHistory(
+        makerRequestId: number,
+        requestStatus: string,
+        actorId?: number,
+        amount?: string,
+        breakdown?: MakerDoneBreakdown | null,
+        emiBreakdown?: EmiMakerDoneBreakdown | null
+    ) {
         const historyStatus = MR_STATUS_TO_HISTORY_STATUS[requestStatus];
         if (!historyStatus) return;
 
         // The request is linked to the workflow row of its own payment cycle.
         const [linked] = await this.db
-            .select({ id: fixedExpensesHistory.id, expenseId: fixedExpensesHistory.expenseId })
+            .select({
+                id: fixedExpensesHistory.id,
+                expenseId: fixedExpensesHistory.expenseId,
+                status: fixedExpensesHistory.status,
+            })
             .from(fixedExpensesHistory)
             .where(eq(fixedExpensesHistory.makerId, makerRequestId))
             .limit(1);
         if (!linked) return;
 
-        // Completed cycles are immutable once the rollover cron has opened a
-        // newer one, so a late edit/revert cannot reopen them.
-        const [newer] = await this.db
-            .select({ id: fixedExpensesHistory.id })
-            .from(fixedExpensesHistory)
-            .where(and(eq(fixedExpensesHistory.expenseId, linked.expenseId), gt(fixedExpensesHistory.id, linked.id)))
-            .limit(1);
-        if (newer) return;
+        // Completed and skipped-rejected cycles are immutable once the rollover
+        // cron has opened a newer one. Unfinished cycles (Maker Created / Maker
+        // Done) that rolled after their due date must still be completable.
+        if (linked.status === "Payment Done" || linked.status === "Maker Rejected") {
+            const [newer] = await this.db
+                .select({ id: fixedExpensesHistory.id })
+                .from(fixedExpensesHistory)
+                .where(and(eq(fixedExpensesHistory.expenseId, linked.expenseId), gt(fixedExpensesHistory.id, linked.id)))
+                .limit(1);
+            if (newer) return;
+        }
 
         await this.db
             .update(fixedExpensesHistory)
@@ -251,6 +432,19 @@ export class MakerRequestService {
                 approvedBy: actorId ?? null,
                 updatedAt: new Date(),
                 ...(amount ? { amount } : {}),
+                ...(breakdown
+                    ? {
+                          basicAmount: breakdown.basicAmount,
+                          gstPercentage: breakdown.gstPercentage,
+                          gstAmount: breakdown.gstAmount,
+                      }
+                    : {}),
+                ...(emiBreakdown
+                    ? {
+                          principalAmount: emiBreakdown.principalAmount,
+                          interestAmount: emiBreakdown.interestAmount,
+                      }
+                    : {}),
             })
             .where(eq(fixedExpensesHistory.id, linked.id));
     }
@@ -275,7 +469,7 @@ export class MakerRequestService {
         )[0];
 
         this.logger.info(`Invoice after payment uploaded for Maker Request #${id}`);
-        return updated;
+        return withLegacyPaymentRequestLinks(updated);
     }
 
     private readonly mrFields = {
@@ -302,10 +496,13 @@ export class MakerRequestService {
         requestedBy: paymentRequests.requestedBy,
         createdAt: paymentRequests.createdAt,
         updatedAt: paymentRequests.updatedAt,
-        purchaseOrderId: paymentRequests.purchaseOrderId,
+        source: paymentRequests.source,
+        sourceId: paymentRequests.sourceId,
         poFile: paymentRequests.poFile,
-        vendorWorkOrderId: paymentRequests.vendorWorkOrderId,
         fixedExpenseId: fixedExpenses.id,
+        fixedExpenseType: fixedExpenses.type,
+        tdsPercentage: paymentRequests.tdsPercentage,
+        actualTdsDeducted: paymentRequests.actualTdsDeducted,
     };
 
     async getById(id: number) {
@@ -321,33 +518,33 @@ export class MakerRequestService {
                 poTdsPercentage: purchaseOrders.tdsPercentage,
                 poTdsAmount: purchaseOrders.tdsAmount,
                 poAmountAfterTds: purchaseOrders.amountAfterTds,
-                poTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
-                poTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'maker_done'), 0)`,
-                poTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE purchase_order_id = ${purchaseOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                poTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                poTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status = 'maker_done'), 0)`,
+                poTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
                 vwoGrandTotal: sql<number>`COALESCE((SELECT SUM(total_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 vwoTotalAmount: sql<number>`COALESCE((SELECT SUM(taxable_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0) + COALESCE((SELECT SUM(taxable_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 vwoTotalGstAmt: sql<number>`COALESCE((SELECT SUM(gst_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0) + COALESCE((SELECT SUM(gst_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0)`,
                 vwoTdsPercentage: vendorWorkOrders.tdsPercentage,
                 vwoTdsAmount: vendorWorkOrders.tdsAmount,
                 vwoAmountAfterTds: vendorWorkOrders.amountAfterTds,
-                vwoTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
-                vwoTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'maker_done'), 0)`,
-                vwoTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE vendor_work_order_id = ${vendorWorkOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                vwoTotalPaymentRequested: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status != 'rejected'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
+                vwoTotalMakerDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status = 'maker_done'), 0)`,
+                vwoTotalPaymentDone: sql<number>`COALESCE((SELECT SUM(amount::numeric) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status = 'payment_done'), 0) + COALESCE((SELECT SUM(pi.amount::numeric) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED')), 0)`,
             })
             .from(paymentRequests)
             .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
-            .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-            .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+            .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+            .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
             .leftJoin(fixedExpenses, eq(fixedExpenses.makerId, paymentRequests.id))
             .where(and(eq(paymentRequests.id, id), sql`${paymentRequests.projectId} IS NULL`));
 
         const mr = rows[0];
         if (!mr) throw new NotFoundException("Maker Request not found");
-        return mr;
+        return withLegacyPaymentRequestLinks(mr);
     }
 
     async getByUser(userId: number) {
-        return this.db
+        const rows = await this.db
             .select({
                 ...this.mrFields,
                 requestedByName: users.name,
@@ -356,15 +553,16 @@ export class MakerRequestService {
             })
             .from(paymentRequests)
             .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
-            .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-            .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+            .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+            .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
             .leftJoin(fixedExpenses, eq(fixedExpenses.makerId, paymentRequests.id))
             .where(and(eq(paymentRequests.requestedBy, userId), sql`${paymentRequests.projectId} IS NULL`))
             .orderBy(desc(paymentRequests.id));
+        return withLegacyPaymentRequestLinksList(rows);
     }
 
     async getAll() {
-        return this.db
+        const rows = await this.db
             .select({
                 ...this.mrFields,
                 requestedByName: users.name,
@@ -373,10 +571,11 @@ export class MakerRequestService {
             })
             .from(paymentRequests)
             .leftJoin(users, eq(paymentRequests.requestedBy, users.id))
-            .leftJoin(purchaseOrders, eq(paymentRequests.purchaseOrderId, purchaseOrders.id))
-            .leftJoin(vendorWorkOrders, eq(paymentRequests.vendorWorkOrderId, vendorWorkOrders.id))
+            .leftJoin(purchaseOrders, and(eq(paymentRequests.source, "po"), eq(paymentRequests.sourceId, purchaseOrders.id)))
+            .leftJoin(vendorWorkOrders, and(eq(paymentRequests.source, "vwo"), eq(paymentRequests.sourceId, vendorWorkOrders.id)))
             .leftJoin(fixedExpenses, eq(fixedExpenses.makerId, paymentRequests.id))
             .where(sql`${paymentRequests.projectId} IS NULL`)
             .orderBy(desc(paymentRequests.id));
+        return withLegacyPaymentRequestLinksList(rows);
     }
 }

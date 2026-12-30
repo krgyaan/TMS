@@ -48,9 +48,15 @@ export const OPERATION_NOTIFICATION_METHODS = [
     "notifySiApproved",
     "notifySiRejected",
     "notifySiUpdated",
+    "notifyDcCreated",
+    "notifyDcTlDecision",
+    "notifyDcApproved",
+    "notifyDcRejected",
+    "notifyDcUpdated",
     "notifyWoBasicDetailsCreated",
     "notifyWoBasicDetailsUpdated",
     "notifyWoBasicDetailsRevised",
+    "notifyHoWarehouseIn",
 ] as const;
 
 export type OperationNotificationMethod = (typeof OPERATION_NOTIFICATION_METHODS)[number];

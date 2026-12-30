@@ -74,21 +74,22 @@ export async function materializeApprovalLines(tx: DbInstance, opts: Materialize
         const gstRate = Number(line.gstRate ?? 0);
         const qty = Number(line.qty);
 
+        // Must match idx_inventory_project_wh_item_hsn_price exactly
+        // (project, warehouse, item_name, COALESCE(hsn, ''), price). Unit and
+        // inventory_item_id are not part of the stock identity.
+        const identityWhere = () =>
+            and(
+                eq(inventory.projectId, projectId),
+                eq(inventory.warehouseId, warehouseId),
+                eq(inventory.itemName, itemName),
+                sql`COALESCE(${inventory.hsn}, '') = COALESCE(${hsn}, '')`,
+                eq(inventory.price, price.toString()),
+            );
+
         const existingRows = await tx
             .select()
             .from(inventory)
-            .where(
-                and(
-                    eq(inventory.projectId, projectId),
-                    eq(inventory.warehouseId, warehouseId),
-                    line.inventoryItemId
-                        ? eq(inventory.inventoryItemId, line.inventoryItemId)
-                        : eq(inventory.itemName, itemName),
-                    sql`COALESCE(${inventory.hsn}, '') = COALESCE(${hsn}, '')`,
-                    eq(inventory.price, price.toString()),
-                    sql`COALESCE(${inventory.unit}, '') = COALESCE(${unit ?? ""}, '')`,
-                )
-            )
+            .where(identityWhere())
             .then(rows => rows[0]);
 
         let inventoryId: number;
@@ -108,6 +109,8 @@ export async function materializeApprovalLines(tx: DbInstance, opts: Materialize
             balanceAfter = nextQty.toString();
             updated++;
         } else {
+            // DO NOTHING instead of erroring: a concurrent transaction may have
+            // inserted the same stock row since our lookup.
             const insertedRows = await tx
                 .insert(inventory)
                 .values({
@@ -128,10 +131,39 @@ export async function materializeApprovalLines(tx: DbInstance, opts: Materialize
                     sourcePurchaseInvoiceId: purchaseInvoiceId,
                     lineItem: line.id,
                 })
+                .onConflictDoNothing()
                 .returning();
-            inventoryId = insertedRows[0].id;
-            balanceAfter = qty.toString();
-            inserted++;
+
+            if (insertedRows.length > 0) {
+                inventoryId = insertedRows[0].id;
+                balanceAfter = qty.toString();
+                inserted++;
+            } else {
+                // Conflict: re-read the row that won the race and merge into it.
+                const conflictRows = await tx
+                    .select()
+                    .from(inventory)
+                    .where(identityWhere())
+                    .then(rows => rows[0]);
+                if (!conflictRows) {
+                    throw new BadRequestException(
+                        `Inventory conflict could not be resolved for ${itemName} (HSN ${hsn}, price ${price})`
+                    );
+                }
+                const nextQty = Number(conflictRows.remainingQty) + qty;
+                const updatedRows = await tx
+                    .update(inventory)
+                    .set({
+                        qty: (Number(conflictRows.qty) + qty).toString(),
+                        remainingQty: nextQty.toString(),
+                        updatedAt: new Date(),
+                    })
+                    .where(eq(inventory.id, conflictRows.id))
+                    .returning();
+                inventoryId = updatedRows[0].id;
+                balanceAfter = nextQty.toString();
+                updated++;
+            }
         }
 
         await tx.insert(inventoryMovements).values({

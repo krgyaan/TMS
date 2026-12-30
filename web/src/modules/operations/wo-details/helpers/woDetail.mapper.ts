@@ -1,4 +1,5 @@
 import type {
+  Contact,
   Page1FormValues,
   Page2FormValues,
   Page3FormValues,
@@ -50,17 +51,87 @@ const normalizeBoqItems = (items: unknown): NonNullable<Page4FormValues["billing
   });
 };
 
+const contactDepartments: NonNullable<Contact["departments"]>[] = ["EIC", "User", "C&P", "Finance"];
+
+const isContactDepartment = (
+  value: unknown
+): value is NonNullable<Contact["departments"]> =>
+  typeof value === "string" &&
+  contactDepartments.includes(value as NonNullable<Contact["departments"]>);
+
+const contactText = (value: unknown): string => (typeof value === "string" ? value : "");
+
+export const normalizeContact = (raw: unknown): Contact => {
+  const contact = (raw ?? {}) as Record<string, unknown>;
+
+  return {
+    id: typeof contact.id === "number" ? contact.id : undefined,
+    organization: contactText(contact.organization),
+    departments: isContactDepartment(contact.departments) ? contact.departments : undefined,
+    name: contactText(contact.name),
+    designation: contactText(contact.designation),
+    phone: contactText(contact.phone),
+    email: contactText(contact.email),
+  };
+};
+
+export const normalizeContacts = (contacts: unknown): Contact[] => {
+  if (!Array.isArray(contacts)) return [];
+  return contacts.map(normalizeContact);
+};
+
+const trimmedOrNull = (value: string | null | undefined): string | null => {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+};
+
+const checklistDefaults = {
+  completeTenderDocuments: "false",
+  tenderInfo: "false",
+  emdInformation: "false",
+  physicalDocumentsSubmission: "false",
+  rfq: "false",
+  quotation: "false",
+  tqDocument: "false",
+  priceBreakup: "false",
+  documentChecklist: "false",
+  costingSheet: "false",
+  result: "false",
+} as const;
+
+type ChecklistKey = keyof typeof checklistDefaults;
+
+const normalizeChecklistValue = (value: unknown): string | undefined => {
+  if (typeof value === "boolean") return String(value);
+  if (typeof value === "string") return value;
+  if (value == null) return undefined;
+  return undefined;
+};
+
+export const normalizeTenderChecklist = (
+  raw: unknown
+): Record<ChecklistKey, string> => {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const normalized = { ...checklistDefaults } as Record<ChecklistKey, string>;
+
+  for (const key of Object.keys(checklistDefaults) as ChecklistKey[]) {
+    normalized[key] = normalizeChecklistValue(source[key]) ?? checklistDefaults[key];
+  }
+
+  return normalized;
+};
+
 export const formToApi = {
   page1(form: Page1FormValues) {
     return {
       contacts: form.contacts?.map((c) => ({
         id: c.id,
-        name: c.name || null,
-        organization: c.organization || null,
+        name: trimmedOrNull(c.name),
+        organization: trimmedOrNull(c.organization),
         departments: c.departments || null,
-        designation: c.designation || null,
-        phone: c.phone || null,
-        email: c.email || null,
+        designation: trimmedOrNull(c.designation),
+        phone: trimmedOrNull(c.phone),
+        email: trimmedOrNull(c.email),
       })),
       tenderDocumentsChecklist: form.tenderDocumentsChecklist,
     };
@@ -188,9 +259,12 @@ type ApiResponse = Partial<WoDetailData>;
 
 export const apiToForm = {
   page1(api: ApiResponse): Partial<Page1FormValues> {
+    const contacts = normalizeContacts(api.contacts);
     return {
-      contacts: (api.contacts as Page1FormValues["contacts"]) ?? undefined,
-      tenderDocumentsChecklist: (api.tenderDocumentsChecklist as Page1FormValues["tenderDocumentsChecklist"]) ?? undefined,
+      contacts: contacts.length ? contacts : undefined,
+      tenderDocumentsChecklist: api.tenderDocumentsChecklist == null
+        ? undefined
+        : normalizeTenderChecklist(api.tenderDocumentsChecklist),
     };
   },
 

@@ -36,7 +36,7 @@ describeDb("payment done classification precedence (database)", () => {
 
     const seed = async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required)
+            `INSERT INTO projects (id, team, item_id, insurance_required)
              VALUES ($1, 'Classification Test', 1, false)`,
             [PROJECT_ID]
         );
@@ -58,10 +58,10 @@ describeDb("payment done classification precedence (database)", () => {
         await command(
             `INSERT INTO project_payment_requests
                 (id, project_id, request_no, party_name, amount, payment_against,
-                 purchase_order_id, vendor_work_order_id, purchase_invoice_id, status)
+                 source, source_id, purchase_invoice_id, status)
              VALUES
-                (9201, $1, 'PR-9201', 'Others with direct PO', 1000.00, 'others', 9201, NULL, NULL, 'payment_done'),
-                (9202, $1, 'PR-9202', 'Imprest with direct PO', 2000.00, 'imprest', 9201, NULL, NULL, 'payment_done'),
+                (9201, $1, 'PR-9201', 'Others with direct PO', 1000.00, 'others', 'po', 9201, NULL, 'payment_done'),
+                (9202, $1, 'PR-9202', 'Imprest with direct PO', 2000.00, 'imprest', 'po', 9201, NULL, 'payment_done'),
                 (9203, $1, 'PR-9203', 'Others with invoice only', 3000.00, 'others', NULL, NULL, 9201, 'payment_done'),
                 (9204, $1, 'PR-9204', 'Standalone others', 400.00, 'others', NULL, NULL, NULL, 'payment_done'),
                 (9205, $1, 'PR-9205', 'Standalone imprest', 500.00, 'imprest', NULL, NULL, NULL, 'payment_done'),

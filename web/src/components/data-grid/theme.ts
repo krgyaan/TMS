@@ -19,6 +19,10 @@ export const myAgTheme = themeQuartz
             fontFamily: "inherit",
             foregroundColor: "#F5F5F5",
             backgroundColor: "#18181b",
+            headerBackgroundColor: "#18181b",
+            headerCellHoverBackgroundColor: "rgba(255, 255, 255, 0.06)",
+            headerCellMovingBackgroundColor: "rgba(255, 255, 255, 0.08)",
+            rowHoverColor: "rgba(255, 255, 255, 0.04)",
             headerFontSize: 12,
             dataFontSize: 10
         },

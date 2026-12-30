@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Delivery Challan - {{invoice_number}}</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 8mm;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #fff;
+            color: #111;
+            font-family: Arial, sans-serif;
+            font-size: 8px;
+        }
+
+        .wm {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            width: 150mm;
+            transform: translate(-50%, -50%);
+            z-index: -1;
+            opacity: 0.1;
+            pointer-events: none;
+        }
+
+        .cancelled-wm {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-35deg);
+            font-size: 86px;
+            font-weight: 900;
+            letter-spacing: 10px;
+            color: #d00000;
+            opacity: 0.18;
+            z-index: 1000;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .page {
+            width: 194mm;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        td,
+        th {
+            border: 1px solid #222;
+            padding: 2px;
+            vertical-align: top;
+            overflow-wrap: anywhere;
+        }
+
+        .noborder,
+        .noborder td {
+            border: 0;
+        }
+
+        table.cb {
+            font-size: 8px;
+            line-height: 1.25;
+            margin-bottom: -1px;
+        }
+
+        table.cb td,
+        table.cb th {
+            padding: 2px 3px;
+        }
+
+        table.items>thead {
+            display: table-header-group;
+        }
+
+        table.items>tbody>tr>td.blk,
+        table.items>thead>tr>td.blk {
+            border: 0;
+            padding: 0;
+        }
+
+        table.items tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .keep-together {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        table.items>thead>tr>td.blk>table,
+        table.items>tbody>tr>td.blk>.keep-together>table {
+            width: calc(100% + 2px);
+            margin-left: -1px;
+            margin-right: -1px;
+        }
+    </style>
+</head>
+
+<body>
+    <img class="wm" alt="" src="data:image/png;base64,{{img_watermark_base64}}">
+    {{#if is_cancelled}}
+    <div class="cancelled-wm" aria-hidden="true">CANCELLED</div>
+    {{/if}}
+    <div class="page">
+
+        <div style="position:relative;min-height:30mm;">
+            <div style="text-align:center;font-size:12px;font-weight:bold;padding-bottom:5mm;">Delivery Challan</div>
+
+        </div>
+
+        <table class="items" style="font-size:8px;line-height:1.3;">
+            <colgroup>
+                {{#if has_discount}}
+                <col style="width:4%">
+                <col style="width:22%">
+                <col style="width:6%">
+                <col style="width:5%">
+                <col style="width:10%">
+                <col style="width:4%">
+                <col style="width:4%">
+                <col style="width:7%">
+                <col style="width:11%">
+                <col style="width:5%">
+                <col style="width:10%">
+                <col style="width:12%">
+                {{else}}
+                <col style="width:4%">
+                <col style="width:26%">
+                <col style="width:7%">
+                <col style="width:6%">
+                <col style="width:12%">
+                <col style="width:5%">
+                <col style="width:13%">
+                <col style="width:7%">
+                <col style="width:13%">
+                <col style="width:7%">
+                {{/if}}
+            </colgroup>
+            <thead>
+                <tr>
+                    <td class="blk" colspan="{{#if has_discount}}12{{else}}10{{/if}}">
+                        <table class="cb">
+                            <colgroup>
+                                <col style="width:20.7%">
+                                <col style="width:9.9%">
+                                <col style="width:19.9%">
+                                <col style="width:16.9%">
+                                <col style="width:8.5%">
+                                <col style="width:24.1%">
+                            </colgroup>
+                            <tr>
+                                <td rowspan="2" style="text-align:center;vertical-align:middle;">
+                                    <img src="data:image/png;base64,{{img_logo_base64}}" alt="Volks Energie"
+                                        style="width:100%;max-height:14mm;object-fit:contain;">
+                                </td>
+                                <td rowspan="2" colspan="2">
+                                    <b>Volks Energie Private Limited</b><br>
+                                    B-1, D-8, 2nd Floor,<br>
+                                    Mohan Cooperative Industrial Estate,<br>
+                                    New Delhi Delhi - 110044<br>
+                                    UDYAM : <b>UDYAM-DL-09-000465 (small)</b><br>
+                                    GSTIN/UIN: <b>07AADCV9396C1ZZ</b><br>
+                                    State Name: <b>Delhi</b>, Code: <b>07</b><br>
+                                    CIN: <b>U40100DL2011PTC228907</b>
+                                </td>
+                                <td colspan="2">Delivery Challan No<br><b>{{invoice_number}}</b></td>
+                                <td>Dated<br><b>{{formatDate invoice_date}}</b></td>
+                            </tr>
+                            <tr>
+                                <td colspan="2">Buyer's Order No.<br><b>{{buyer_order_number}}</b></td>
+                                <td>Dated<br><b>{{formatDate buyer_order_date}}</b></td>
+                            </tr>
+                            <tr>
+                                <td colspan="3">
+                                    <div>Transporter Name: {{transporter_name}}</div>
+                                    <div>Transporter GST No: {{transporter_gst}}</div>
+                                    <div>Transport Via: {{transporter_mode}}</div>
+                                    <div>Bill of Lading/LR-RR No: {{bill_of_lading_number}}</div>
+                                    <div>Motor Vehicle No.: {{vehicle_number}}</div>
+                                </td>
+                                <td colspan="3">
+                                    <div>VE Project Code: {{project_code}}</div>
+                                    <div>Project Manager: {{project_manager}}</div>
+                                    <div>Phone Number: {{project_manager_phone}}</div>
+                                    <div>Email Id: {{project_manager_email}}</div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th colspan="2" style="text-align:center;">Buyer (Bill to)</th>
+                                <th colspan="2" style="text-align:center;">Consignee (Ship to)</th>
+                                <th colspan="2" style="text-align:center;">Dispatch From</th>
+                            </tr>
+                            <tr>
+                                <td colspan="2">
+                                    <b>{{buyer_name}}</b><br>
+                                    <pre
+                                        style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0;">{{buyer_address}}</pre>
+                                    {{#if buyer_pin}}Pin Code: {{buyer_pin}}<br>{{/if}}
+                                    GSTIN/UIN: {{buyer_gst}}<br>
+                                    PAN/IT No: {{buyer_pan}}<br>
+                                    State Name: {{buyer_state}}<br>
+                                    Contact Person: {{buyer_contact_person}}<br>
+                                    Phone No: {{buyer_phone}}
+                                </td>
+                                <td colspan="2">
+                                    <b>{{consignee_name}}</b><br>
+                                    <pre
+                                        style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0;">{{consignee_address}}</pre>
+                                    {{#if consignee_pin}}Pin Code: {{consignee_pin}}<br>{{/if}}
+                                    GSTIN/UIN: {{consignee_gst}}<br>
+                                    PAN/IT No: {{consignee_pan}}<br>
+                                    State Name: {{consignee_state}}<br>
+                                    Contact Person: {{consignee_contact_person}}<br>
+                                    Phone No: {{consignee_phone}}
+                                </td>
+                                <td colspan="2">
+                                    <b>{{dispatch_from_name}}</b><br>
+                                    <pre
+                                        style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0;">{{dispatch_address}}</pre>
+                                    {{#if dispatch_pin}}Pin Code: {{dispatch_pin}}<br>{{/if}}
+                                    GSTIN/UIN: {{dispatch_gst}}<br>
+                                    PAN/IT No: {{dispatch_pan}}<br>
+                                    State Name: {{dispatch_state}}<br>
+                                    Contact Person: {{dispatch_contact_person}}<br>
+                                    Phone No: {{dispatch_phone}}
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <th rowspan="2" style="padding:3px;">Sl.<br>No.</th>
+                    <th rowspan="2" style="padding:3px;">Description of Goods</th>
+                    <th rowspan="2" style="padding:3px;">HSN/SAC</th>
+                    <th rowspan="2" style="padding:3px;">Qty</th>
+                    <th rowspan="2" style="padding:3px;">Rate</th>
+                    <th rowspan="2" style="padding:3px;">Per</th>
+                    {{#if has_discount}}
+                    <th colspan="2" style="padding:3px;">Discount</th>
+                    {{/if}}
+                    <th rowspan="2" style="padding:3px;">Taxable Value</th>
+                    <th colspan="2" style="padding:3px;">GST</th>
+                    <th rowspan="2" style="padding:3px;">Total Amount</th>
+                </tr>
+                <tr>
+                    {{#if has_discount}}
+                    <th style="padding:3px;">Rate</th>
+                    <th style="padding:3px;">Amount</th>
+                    {{/if}}
+                    <th style="padding:3px;">Rate</th>
+                    <th style="padding:3px;">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+
+                {{#each items}}
+                <tr style="height:14mm;">
+                    <td>{{inc @index}}</td>
+                    <td>
+                        {{#if this.boq_item_name}}
+                        <b>{{this.boq_item_name}}</b>
+                        {{#if this.po_item_descriptions}}
+                        {{#each this.po_item_descriptions}}<br>{{this}}{{/each}}
+                        {{else}}
+                        <br>{{this.po_item_description}}
+                        {{/if}}
+                        {{else}}
+                        <b>{{this.po_item_description}}</b>
+                        {{/if}}
+                        {{#if this.item_code}}<br>(<i style="font-size: 8px;">{{this.item_code}}</i>){{/if}}
+                    </td>
+                    <td>{{#if this.hsn_sac}}{{this.hsn_sac}}{{else}}—{{/if}}</td>
+                    <td style="text-align:right;"><b>{{this.quantity}}</b></td>
+                    <td style="text-align:right;">{{formatCurrency this.rate}}</td>
+                    <td style="text-align:center;">{{this.unit}}</td>
+                    {{#if ../has_discount}}
+                    <td style="text-align:center;">{{this.discount_percent}}%</td>
+                    <td style="text-align:center;">{{formatCurrency this.discount_amount}}</td>
+                    {{/if}}
+                    <td style="text-align:right;"><b>{{formatCurrency this.taxable_value}}</b></td>
+                    <td style="text-align:center; text-style:italic;">
+                        {{#if ../is_interstate}}
+                        IGST<br>@{{this.igst_rate}}%
+                        {{else}}
+                        CGST<br>@{{this.cgst_rate}}%<br>
+                        SGST<br>@{{this.sgst_rate}}%
+                        {{/if}}
+                    </td>
+                    <td style="text-align:right;">
+                        {{#if ../is_interstate}}
+                        <b>{{formatCurrency this.igst_amount}}</b>
+                        {{else}}
+                        <b>{{formatCurrency this.cgst_amount}}</b><br><b>{{formatCurrency this.sgst_amount}}</b>
+                        {{/if}}
+                    </td>
+                    <td style="text-align:right;"><b>{{formatCurrency this.total}}</b></td>
+                </tr>
+                {{/each}}
+
+                <tr>
+                    <td class="blk" colspan="{{#if has_discount}}12{{else}}10{{/if}}">
+                        <div class="keep-together">
+                            <table style="font-size:8px;line-height:1.3;margin-top:-1px;">
+                                <colgroup>
+                                    {{#if has_discount}}
+                                    <col style="width:4%">
+                                    <col style="width:22%">
+                                    <col style="width:6%">
+                                    <col style="width:5%">
+                                    <col style="width:10%">
+                                    <col style="width:4%">
+                                    <col style="width:4%">
+                                    <col style="width:7%">
+                                    <col style="width:11%">
+                                    <col style="width:5%">
+                                    <col style="width:10%">
+                                    <col style="width:12%">
+                                    {{else}}
+                                    <col style="width:4%">
+                                    <col style="width:26%">
+                                    <col style="width:7%">
+                                    <col style="width:6%">
+                                    <col style="width:12%">
+                                    <col style="width:5%">
+                                    <col style="width:13%">
+                                    <col style="width:7%">
+                                    <col style="width:13%">
+                                    <col style="width:7%">
+                                    {{/if}}
+                                </colgroup>
+                                <tr>
+                                    <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="text-align:right;"><b>Line Item Subtotal</b></td>
+                                    <td style="text-align:right;">{{formatCurrency taxable_value}}</td>
+                                    <td></td>
+                                    <td style="text-align:right;">
+                                        {{#if is_interstate}}
+                                        {{formatCurrency igst_amount}}
+                                        {{else}}
+                                        {{formatCurrency cgst_amount}}<br>{{formatCurrency sgst_amount}}
+                                        {{/if}}
+                                    </td>
+                                    <td style="text-align:right;">{{formatCurrency line_item_subtotal}}</td>
+                                </tr>
+
+                                {{#if freight}}
+                                <tr>
+                                    <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="text-align:right;">Freight</td>
+                                    <td style="text-align:right;">{{formatCurrency freight}}</td>
+                                    <td colspan="2"></td>
+                                    <td style="text-align:right;">{{formatCurrency freight}}</td>
+                                </tr>
+                                {{/if}}
+
+                                {{#if other_charges}}
+                                <tr>
+                                    <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="text-align:right;">Other Charges</td>
+                                    <td style="text-align:right;">{{formatCurrency other_charges}}</td>
+                                    <td colspan="2"></td>
+                                    <td style="text-align:right;">{{formatCurrency other_charges}}</td>
+                                </tr>
+                                {{/if}}
+
+                                {{#if round_off}}
+                                <tr>
+                                    <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="text-align:right;">Round Off</td>
+                                    <td style="text-align:right;">{{formatCurrency round_off}}</td>
+                                    <td colspan="2"></td>
+                                    <td style="text-align:right;">{{formatCurrency round_off}}</td>
+                                </tr>
+                                {{/if}}
+
+                                <tr>
+                                    <td colspan="{{#if has_discount}}8{{else}}6{{/if}}" style="text-align:right;"><b>Grand Total</b></td>
+                                    <td style="text-align:right;"><b>{{formatCurrency taxable_value}}</b></td>
+                                    <td></td>
+                                    <td style="text-align:right;">
+                                        {{#if is_interstate}}
+                                        <b>{{formatCurrency igst_amount}}</b>
+                                        {{else}}
+                                        <b>{{formatCurrency cgst_amount}}</b><br><b>{{formatCurrency sgst_amount}}</b>
+                                        {{/if}}
+                                    </td>
+                                    <td style="text-align:right;"><b>{{formatCurrency grand_total}}</b></td>
+                                </tr>
+                                <tr>
+                                    <td colspan="{{#if has_discount}}11{{else}}9{{/if}}">
+                                        Amount Chargeable (in words): <b>{{amount_in_words}}</b>
+                                    </td>
+                                    <td style="text-align:right;" colspan="1">E
+                                        &amp; O.E.</td>
+                                </tr>
+                            </table>
+
+                            <table style="margin-top:-1px;font-size:8px;">
+                                <colgroup>
+                                    <col style="width:18%">
+                                    <col style="width:16%">
+                                    <col style="width:10%">
+                                    <col style="width:14%">
+                                    <col style="width:14%">
+                                    <col style="width:14%">
+                                    <col style="width:14%">
+                                </colgroup>
+                                <tr>
+                                    <th style="padding:3px;">HSN/SAC</th>
+                                    <th style="padding:3px;">Taxable Value</th>
+                                    <th style="padding:3px;">GST Rate</th>
+                                    <th style="padding:3px;">IGST</th>
+                                    <th style="padding:3px;">CGST</th>
+                                    <th style="padding:3px;">SGST</th>
+                                    <th style="padding:3px;">Total Tax</th>
+                                </tr>
+                                {{#each hsn_summary}}
+                                <tr>
+                                    <td style="padding:3px;">{{hsn_sac}}</td>
+                                    <td style="text-align:right;">{{formatCurrency taxable_value}}</td>
+                                    <td style="text-align:right;">{{rate}}%</td>
+                                    <td style="text-align:right;">{{#if ../is_interstate}}{{formatCurrency
+                                        igst_amount}}{{/if}}</td>
+                                    <td style="text-align:right;">{{#unless ../is_interstate}}{{formatCurrency
+                                        cgst_amount}}{{/unless}}</td>
+                                    <td style="text-align:right;">{{#unless ../is_interstate}}{{formatCurrency
+                                        sgst_amount}}{{/unless}}</td>
+                                    <td style="text-align:right;">{{formatCurrency tax_amount}}</td>
+                                </tr>
+                                {{/each}}
+                                <tr>
+                                    <td colspan="6" style="text-align:right;"><b>Total Tax</b></td>
+                                    <td style="text-align:right;"><b>{{formatCurrency total_tax_amount}}</b></td>
+                                </tr>
+                            </table>
+
+                            <table style="margin-top:-1px;font-size:8px;line-height:1.45;">
+                                <tr>
+                                    <td colspan="3" style="padding:3px;">
+                                        Tax Amount (in words): <b>{{tax_amount_in_words}}</b>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="width:50%;padding:3px;">
+                                        <u>Declaration</u><br>
+                                        We declare that this delivery challan shows the actual price of the goods described and
+                                        that all particulars are true and correct.
+                                    </td>
+                                    <td style="width:50%;padding:3px;" colspan="2">
+                                        Company's Name: <b>Volks Energie Pvt. Ltd.</b><br>
+                                        Bank Name: <b>Au Small Finance Bank Ltd (CC A/c No. 5180) - Inflow</b><br>
+                                        A/c No.: <b>2506245699295180</b><br>
+                                        IFS Code: <b>AUBL0002456</b><br>
+                                        Branch: <b>Lajpat Nagar, New Delhi</b><br>
+                                        Company's PAN: <b>AADCV9396C</b>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="width:34%;padding:3px;height:19mm;">
+                                        Prepared by<br><br>
+                                        <b>{{prepared_by_name}}</b><br>
+                                        {{prepared_by_email}}<br>
+                                        {{prepared_by_phone}}
+                                    </td>
+                                    <td style="width:33%;padding:3px;">
+                                        Approved by<br><br>
+                                        <b>{{approved_by_name}}</b><br>
+                                        {{approved_by_email}}<br>
+                                        {{approved_by_phone}}
+                                    </td>
+                                    <td style="width:33%;padding:3px;text-align:right;">
+                                        <b>for {{seller_name}}</b>
+                                        <div style="height:12mm;"></div>
+                                        Authorised Signatory
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+</body>
+
+</html>

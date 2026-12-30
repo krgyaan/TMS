@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FileUploader } from "@/components/file-upload";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertTriangle, ExternalLink, MapPin, Package, Plus, Receipt, Trash2, Truck, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
@@ -93,6 +93,7 @@ const formatAmount = (value: number): string =>
 
 export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page4BillingProps) {
     const [csvOpenFor, setCsvOpenFor] = useState<"billingBoq" | "buybackBoq" | null>(null);
+    const hasInitializedRef = useRef(Boolean(initialData));
     const form = useForm<Page4FormValues>({
         resolver: zodResolver(Page4FormSchema) as Resolver<Page4FormValues>,
         defaultValues: {
@@ -189,16 +190,16 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
     }, [form, autoSave]);
 
     useEffect(() => {
-        if (initialData) {
-            form.reset({
-                orderNature: form.getValues("orderNature") ?? "",
-                buybackBoqApplicable: initialData.buybackBoqApplicable ?? "false",
-                billingBoq: initialData.billingBoq?.length ? initialData.billingBoq : [defaultBoqItem],
-                buybackBoq: initialData.buybackBoq || [],
-                billingAddresses: initialData.billingAddresses?.length ? initialData.billingAddresses : [defaultAddress],
-                shippingAddresses: initialData.shippingAddresses?.length ? initialData.shippingAddresses : [defaultAddress],
-            });
-        }
+        if (!initialData || hasInitializedRef.current) return;
+        hasInitializedRef.current = true;
+        form.reset({
+            orderNature: form.getValues("orderNature") ?? "",
+            buybackBoqApplicable: initialData.buybackBoqApplicable ?? "false",
+            billingBoq: initialData.billingBoq?.length ? initialData.billingBoq : [defaultBoqItem],
+            buybackBoq: initialData.buybackBoq || [],
+            billingAddresses: initialData.billingAddresses?.length ? initialData.billingAddresses : [defaultAddress],
+            shippingAddresses: initialData.shippingAddresses?.length ? initialData.shippingAddresses : [defaultAddress],
+        });
     }, [initialData, form]);
 
     useEffect(() => {
@@ -660,7 +661,8 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

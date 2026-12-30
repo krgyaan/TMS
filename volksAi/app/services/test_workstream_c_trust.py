@@ -200,7 +200,7 @@ class TestEvidenceVerifier:
         assert res["page"] == 3
         assert res["page_corrected"] is False
 
-    def test_cross_page_match_corrects_page_and_flags(self):
+    def test_wrong_page_is_rejected_without_repairing_provenance(self):
         pages = {
             ("main", 1): "Cover page.",
             ("main", 4): "Liquidated Damages: 0.5% per week subject to max 10%.",
@@ -213,9 +213,9 @@ class TestEvidenceVerifier:
             page_texts=pages,
             field_name="ld_percentage_display",
         )
-        assert res["verified"] is True
-        assert res["page"] == 4
-        assert res["page_corrected"] is True
+        assert res["verified"] is False
+        assert res["value"] is None
+        assert res["status"] == "unverified"
 
     def test_rejects_fabricated_quote_and_strict_digits(self):
         pages = {("main", 1): "EMD Amount: Rs. 1,50,000/-."}
@@ -246,7 +246,8 @@ class TestEvidenceVerifier:
         assert res["verified"] is False
         assert res["value"] is None
         assert res["rejected_value"] == "10%"
-        assert res["reason"] == REASON_VALUE_NOT_IN_QUOTE
+        assert res["reason"] == "field_label_without_associated_value"
+        assert res["status"] == "ambiguous"
 
     def test_mutually_exclusive_verification_summary(self):
         evidences = {
@@ -257,6 +258,100 @@ class TestEvidenceVerifier:
         }
         summary = build_verification_summary(evidences)
         assert summary == {"verified": 1, "repaired": 1, "unverified": 1}
+
+    def test_wrong_document_is_rejected(self):
+        res = verify_quote_and_value(value="5%", quote="Security deposit: 5%", page=1,
+                                     document="main", page_texts={("atc", 1): "Security deposit: 5%"},
+                                     field_name="sd_percentage_display")
+        assert res["status"] == "unverified" and res["value"] is None
+
+    def test_empty_ocr_has_explicit_outcome(self):
+        res = verify_quote_and_value(value="5%", quote="Security deposit: 5%", page=1,
+                                     document="main", page_texts={("main", 1): ""})
+        assert res["status"] == "ocr_failed" and res["value"] is None
+
+    def test_ambiguous_text_candidate_requires_full_support(self):
+        res = verify_quote_and_value(value="true", quote="Bid security may be required", page=1,
+                                     document="main", page_texts={("main", 1): "Bid security may be required"})
+        assert res["value"] is None
+
+    def test_max_ld_candidate_cannot_borrow_pbg_percentage(self):
+        quote = "PBG: 5%; maximum liquidated damages: 10%"
+        res = verify_quote_and_value(value=5, quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="max_ld_percentage_display")
+        assert res["status"] == "unverified"
+        assert res["value"] is None and res["rejected_value"] == 5
+        assert res["quote"] == quote and res["page"] == 1 and res["document"] == "main"
+
+    def test_max_ld_value_bound_to_its_own_label_is_verified(self):
+        quote = "PBG: 5%; maximum liquidated damages: 10%"
+        res = verify_quote_and_value(value=10, quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="max_ld_percentage_display")
+        assert res["verified"] is True and res["value"] == 10.0
+
+    def test_multiple_ld_clauses_with_different_values_are_ambiguous(self):
+        quote = "LD Rate: 0.5% per week; revised LD Rate: 1% per week"
+        res = verify_quote_and_value(value=0.5, quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="ld_percentage_display")
+        assert res["status"] == "ambiguous" and res["value"] is None
+        assert res["rejected_value"] == 0.5 and res["reason"] == "multiple_values_associated_with_field"
+
+    def test_multiple_dates_are_bound_to_the_physical_document_deadline_label(self):
+        quote = "Physical Documents Deadline: 20-12-2026; Bid End Date: 15-12-2026"
+        pages = {("main", 1): quote}
+        wrong = verify_quote_and_value(value="15-12-2026", quote=quote, page=1, document="main",
+                                       page_texts=pages, field_name="physical_docs_deadline_display")
+        right = verify_quote_and_value(value="20-12-2026", quote=quote, page=1, document="main",
+                                       page_texts=pages, field_name="physical_docs_deadline_display")
+        assert wrong["value"] is None and wrong["status"] == "unverified"
+        assert right["verified"] is True
+
+    def test_multiple_delivery_periods_are_bound_to_supply_label(self):
+        quote = "Delivery Time Supply: 90 days; Delivery Time Installation: 30 Days"
+        pages = {("main", 1): quote}
+        wrong = verify_quote_and_value(value="30 Days", quote=quote, page=1, document="main",
+                                       page_texts=pages, field_name="delivery_time_supply_display")
+        right = verify_quote_and_value(value="90 Days", quote=quote, page=1, document="main",
+                                       page_texts=pages, field_name="delivery_time_supply_display")
+        assert wrong["value"] is None and wrong["status"] == "unverified"
+        assert right["verified"] is True
+
+    def test_currency_normalization_stays_attached_to_emd_label(self):
+        quote = "Tender Fee Amount: ₹1,25,000; EMD Amount: INR 125000"
+        res = verify_quote_and_value(value="₹1,25,000", quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="emd_amount_display")
+        assert res["verified"] is True and res["value"] == 125000.0
+
+    def test_numeric_value_without_requested_field_label_is_rejected(self):
+        quote = "PBG: 5%; another charge: 10%"
+        res = verify_quote_and_value(value=5, quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="max_ld_percentage_display")
+        assert res["value"] is None and res["reason"] == "field_label_not_found"
+
+    def test_field_label_without_associated_value_is_ambiguous(self):
+        quote = "Maximum LD Percentage: as stated in the contract; PBG: 5%"
+        res = verify_quote_and_value(value=10, quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="max_ld_percentage_display")
+        assert res["status"] == "ambiguous" and res["value"] is None
+        assert res["rejected_value"] == 10
+
+    def test_correct_number_in_unrelated_clause_does_not_support_field(self):
+        quote = "PBG: 10%; maximum liquidated damages: 5%"
+        res = verify_quote_and_value(value=10, quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="max_ld_percentage_display")
+        assert res["status"] == "unverified" and res["value"] is None
+
+    def test_clearly_labelled_table_row_value_is_verified(self):
+        quote = "Maximum LD Percentage | 10%"
+        res = verify_quote_and_value(value="10%", quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="max_ld_percentage_display")
+        assert res["verified"] is True and res["value"] == 10.0
+
+    def test_fractional_percent_does_not_match_whole_percentage_without_contract(self):
+        quote = "PBG Percentage: 5%"
+        res = verify_quote_and_value(value=0.05, quote=quote, page=1, document="main",
+                                     page_texts={("main", 1): quote}, field_name="pbg_percentage_display")
+        assert res["value"] is None and res["status"] == "unverified"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -453,6 +548,12 @@ def test_extract_response_includes_additive_evidence_and_llm_diagnostics():
         "_llm_status": "ok",
         "_llm_verification_summary": {"verified": 0, "repaired": 0, "unverified": 1},
         "missing_fields": ["pbg_percentage_display"],
+        "_source_page_texts": {("main:mockhash", 3): "EMD: Rs. 1,00,000/-", ("atc:mockhash:1", 4): "PBG 50%"},
+        "_source_hashes": {"main:mockhash": "mockhash", "atc:mockhash:1": "mockhash"},
+        "_source_documents": [
+            {"document_id": "main:mockhash", "document_hash": "mockhash", "document_role": "main", "source_filename": "tender.pdf"},
+            {"document_id": "atc:mockhash:1", "document_hash": "mockhash", "document_role": "atc", "source_filename": "atc.pdf"},
+        ],
     }
 
     with patch("app.routers.extract.ingest_parent_tender_pdf", return_value=mock_infosheet_data):
@@ -470,17 +571,21 @@ def test_extract_response_includes_additive_evidence_and_llm_diagnostics():
     # Additive llm_diagnostics block
     diag = body["llm_diagnostics"]
     assert diag["status"] == "ok"
-    assert diag["unverified_fields"] == ["pbgPercentage"]
+    assert "pbgPercentage" in diag["unverified_fields"]
+    assert "emdAmount" in diag["unverified_fields"]
     assert diag["repaired_fields"] == []
-    assert diag["verification_summary"] == {"verified": 0, "repaired": 0, "unverified": 1}
+    assert diag["verification_summary"]["verified"] == 0
 
-    # Verified deterministic field carries evidence
+    # Deterministic candidates without document identity/page text cannot pass
+    # the current policy gate; candidate provenance remains available for review.
     emd_field = body["fields"]["emdAmount"]
-    assert emd_field["value"] == 100000.0
-    assert emd_field["evidence"]["value"] == 100000.0
+    assert emd_field["value"] is None
+    assert emd_field["evidence"]["value"] is None
     assert emd_field["evidence"]["quote"] == "EMD: Rs. 1,00,000/-"
     assert emd_field["evidence"]["page"] == 3
-    assert emd_field["evidence"]["verified"] is True
+    assert emd_field["evidence"]["verified"] is False
+    assert emd_field["evidence"]["status"] == "unverified"
+    assert emd_field["evidence"]["rejected_value"] == 100000.0
 
     # Unverified LLM field is safely nulled on BOTH field.value and evidence.value
     pbg_field = body["fields"]["pbgPercentage"]

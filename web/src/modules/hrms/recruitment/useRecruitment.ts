@@ -14,6 +14,7 @@ import type {
     ChangeVacancyStatusPayload,
     CreateCandidateProfilePayload,
     CreateVacancyPayload,
+    Referral,
     SaveCallLogPayload,
     SaveClosurePayload,
     SaveInterviewPayload,
@@ -23,6 +24,7 @@ import type {
     SaveScreeningPayload,
     UpdateVacancyPayload,
     Vacancy,
+    WhatsAppTemplate,
 } from "./types";
 
 export const RECRUITMENT_QUERY_KEY = ["hrms", "recruitment"] as const;
@@ -55,6 +57,68 @@ export function useRecruitmentSnapshot() {
         queryKey: [...RECRUITMENT_QUERY_KEY, "snapshot"],
         queryFn: () => recruitmentRepository.getSnapshot(),
         staleTime: 30_000,
+    });
+}
+
+export function useRecruitmentCandidateDetail(id: string | undefined) {
+    const qc = useQueryClient();
+    return useQuery({
+        queryKey: [...RECRUITMENT_QUERY_KEY, "candidate", id],
+        enabled: Boolean(id),
+        staleTime: 15_000,
+        placeholderData: () => {
+            if (!id) return undefined;
+            const snap = qc.getQueryData<RecruitmentStoreSnapshot>([
+                ...RECRUITMENT_QUERY_KEY,
+                "snapshot",
+            ]);
+            const candidate = snap?.candidates.find(c => c.id === id);
+            if (!candidate) return undefined;
+            return {
+                candidate,
+                vacancy: snap?.vacancies.find(v => v.id === candidate.vacancyId) ?? null,
+                referral: snap?.referrals.find(r => r.candidateId === candidate.id) ?? null,
+                whatsappTemplates: snap?.whatsappTemplates ?? [],
+            };
+        },
+        queryFn: async () => {
+            const res = await axiosInstance.get<{
+                candidate: Candidate;
+                vacancy: Vacancy | null;
+                referral: Referral | null;
+                whatsappTemplates: WhatsAppTemplate[];
+            }>(`/hrms/recruitment/candidates/${encodeURIComponent(id!)}`);
+            return res.data;
+        },
+    });
+}
+
+export function useRecruitmentVacancyDetail(id: string | undefined) {
+    const qc = useQueryClient();
+    return useQuery({
+        queryKey: [...RECRUITMENT_QUERY_KEY, "vacancy", id],
+        enabled: Boolean(id),
+        staleTime: 15_000,
+        placeholderData: () => {
+            if (!id) return undefined;
+            const snap = qc.getQueryData<RecruitmentStoreSnapshot>([
+                ...RECRUITMENT_QUERY_KEY,
+                "snapshot",
+            ]);
+            const vacancy = snap?.vacancies.find(v => v.id === id);
+            if (!vacancy) return undefined;
+            return {
+                vacancy,
+                candidates: snap?.candidates.filter(c => c.vacancyId === vacancy.id) ?? [],
+            };
+        },
+        queryFn: async () => {
+            const res = await axiosInstance.get<{
+                vacancy: Vacancy;
+                candidates: Candidate[];
+            }>(`/hrms/recruitment/vacancies/${encodeURIComponent(id!)}`);
+            return res.data;
+        },
     });
 }
 

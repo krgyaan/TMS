@@ -7,6 +7,8 @@ import type {
     HoBatchMovementResult,
     HoItemListParams,
     HoItemRow,
+    HoTodayMovementsParams,
+    HoTodayMovementsResult,
     UpdateHoItemPayload,
 } from "@/modules/shared/item-entry/helpers/itemEntry.types";
 
@@ -51,6 +53,20 @@ class HoItemsApiService extends BaseApiService {
 
     async remove(id: number): Promise<void> {
         return this.delete<void>(`/${id}`);
+    }
+
+    async getTodayMovements(params?: HoTodayMovementsParams): Promise<HoTodayMovementsResult> {
+        const searchParams = new URLSearchParams();
+        if (params?.page) searchParams.set("page", String(params.page));
+        if (params?.limit) searchParams.set("limit", String(params.limit));
+        if (params?.type) searchParams.set("type", params.type);
+        if (params?.warehouse) searchParams.set("warehouse", params.warehouse);
+        if (params?.search) searchParams.set("search", params.search);
+        if (params?.date) searchParams.set("date", params.date);
+        if (params?.groupBy) searchParams.set("groupBy", params.groupBy);
+
+        const qs = searchParams.toString();
+        return this.get<HoTodayMovementsResult>(qs ? `/today-movements?${qs}` : "/today-movements");
     }
 }
 

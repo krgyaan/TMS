@@ -56,7 +56,7 @@ export const ApproveCostingSchema = z.object({
     receiptPrice: priceField,
     budgetPrice: priceField,
     grossMargin: marginField,
-    oemVendorIds: z.array(z.coerce.number().int().positive()).min(0),
+    oemVendorIds: z.array(z.coerce.number().int().positive()).min(1, 'At least one OEM/Vendor organization must be selected'),
     tlRemarks: textField().min(1, 'TL remarks are required'),
 });
 
@@ -67,7 +67,7 @@ export type ApproveCostingDto = z.infer<typeof ApproveCostingSchema>;
  */
 export const ApproveAllCostingSchema = z.object({
     approvals: z.array(DetailApprovalSchema).min(1),
-    oemVendorIds: z.array(z.coerce.number().int().positive()).min(0),
+    oemVendorIds: z.array(z.coerce.number().int().positive()).min(1, 'At least one OEM/Vendor organization must be selected'),
 });
 
 export type ApproveAllCostingDto = z.infer<typeof ApproveAllCostingSchema>;

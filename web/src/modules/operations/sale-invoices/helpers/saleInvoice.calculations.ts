@@ -67,8 +67,16 @@ export function calculateSaleInvoice(items: SaleInvoiceCalcItem[], boqRows: WoBo
             const rows: SaleInvoiceRowCalc[] = [];
 
             group.forEach(({ item, index }) => {
+                if ((item as any).isBillable === false) {
+                    rowCalcs.set(index, { qty: 0, gross: 0, discount: 0, taxable: 0, gst: 0, total: 0 });
+                    return;
+                }
                 const qty = Number(item.qty || 0);
-                const gross = round2(qty * boqRate);
+                const rowRate =
+                    item.rate != null && Number.isFinite(Number(item.rate))
+                        ? Number(item.rate)
+                        : boqRate;
+                const gross = round2(qty * rowRate);
                 const discount = round2((gross * discountPercent) / 100);
                 const taxable = round2(gross - discount);
                 const gst = round2((taxable * boqGstRate) / 100);
@@ -84,9 +92,14 @@ export function calculateSaleInvoice(items: SaleInvoiceCalcItem[], boqRows: WoBo
                 rowCalcs.set(index, row);
             });
 
+            const lineRateSource = group.find(({ item }) => (item as any).isBillable !== false)?.item ?? group[0]?.item;
+            const lineRate =
+                lineRateSource?.rate != null && Number.isFinite(Number(lineRateSource.rate))
+                    ? Number(lineRateSource.rate)
+                    : boqRate;
             const line = {
                 quantity: boqQty,
-                rate: boqRate,
+                rate: lineRate,
                 gstRate: boqGstRate,
                 discountPercent,
                 qty: round2(rows.reduce((sum, row) => sum + row.qty, 0)),

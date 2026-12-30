@@ -15,6 +15,17 @@ export interface PurchaseInvoiceRow {
     woNumber?: string;
     total: number;
     createdAt: string;
+    items?: Array<{
+        id: number;
+        purchaseOrderProductId?: number | null;
+        vendorWorkOrderItemId?: number | null;
+        description?: string | null;
+        hsnSac?: string | null;
+        unit?: string | null;
+        qtyReceived: number | string;
+        rate: number | string;
+        gstRate: number | string;
+    }>;
 }
 
 export interface InvoiceItemPayload {
@@ -24,6 +35,8 @@ export interface InvoiceItemPayload {
     unit?: string;
     rate: number;
     gstRate: number;
+    purchaseOrderProductId?: number;
+    vendorWorkOrderItemId?: number;
 }
 
 export interface ExtraChargePayload {

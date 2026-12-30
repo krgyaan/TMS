@@ -40,7 +40,7 @@ describeDb("payment done aggregation (database)", () => {
 
     const seed = async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required)
+            `INSERT INTO projects (id, team, item_id, insurance_required)
              VALUES ($1, 'Payment Test A', 1, false),
                     ($2, 'Payment Test B', 1, false)`,
             [PROJECT_ID, OTHER_PROJECT_ID]
@@ -82,27 +82,27 @@ describeDb("payment done aggregation (database)", () => {
         await command(
             `INSERT INTO project_payment_requests
                 (id, project_id, request_no, party_name, amount, payment_against,
-                 purchase_order_id, vendor_work_order_id, purchase_invoice_id, status)
+                 source, source_id, purchase_invoice_id, status)
              VALUES
-                (9101, $1, 'PR-9101', 'Supply PO payment', 50000.00, 'po', 9101, NULL, NULL, 'payment_done'),
-                (9102, $1, 'PR-9102', 'Supply advance', 20000.00, 'po', 9101, NULL, NULL, 'payment_done'),
-                (9103, $1, 'PR-9103', 'VWO service payment', 10000.00, 'vwo', NULL, 9101, NULL, 'payment_done'),
-                (9104, $1, 'PR-9104', 'Pending service', 8000.00, 'po', 9102, NULL, NULL, 'pending'),
-                (9105, $1, 'PR-9105', 'Maker done service', 7000.00, 'po', 9102, NULL, NULL, 'maker_done'),
+                (9101, $1, 'PR-9101', 'Supply PO payment', 50000.00, 'po', 'po', 9101, NULL, 'payment_done'),
+                (9102, $1, 'PR-9102', 'Supply advance', 20000.00, 'po', 'po', 9101, NULL, 'payment_done'),
+                (9103, $1, 'PR-9103', 'VWO service payment', 10000.00, 'vwo', 'vwo', 9101, NULL, 'payment_done'),
+                (9104, $1, 'PR-9104', 'Pending service', 8000.00, 'po', 'po', 9102, NULL, 'pending'),
+                (9105, $1, 'PR-9105', 'Maker done service', 7000.00, 'po', 'po', 9102, NULL, 'maker_done'),
                 (9106, $1, 'PR-9106', 'GeM charges', 9999.00, 'gem_charges', NULL, NULL, NULL, 'payment_done'),
                 (9107, $1, 'PR-9107', 'Insurance', 12500.00, 'insurance', NULL, NULL, NULL, 'payment_done'),
                 (9108, $1, 'PR-9108', 'Employee imprest payment', 5000.00, 'imprest', NULL, NULL, NULL, 'payment_done'),
-                (9109, $1, 'PR-9109', 'Uncategorised order', 6000.00, 'po', 9103, NULL, NULL, 'payment_done'),
-                (9110, $1, 'PR-9110', 'Buyback payment', 4000.00, 'po', 9105, NULL, NULL, 'payment_done'),
-                (9111, $1, 'PR-9111', 'Rejected request', 2000.00, 'po', 9102, NULL, NULL, 'rejected'),
-                (9112, $1, 'PR-9112', 'Missing order', 1500.00, 'po', 9999, NULL, NULL, 'payment_done'),
-                (9113, $1, 'PR-9113', 'Unapproved parent order', 3000.00, 'po', 9108, NULL, NULL, 'payment_done'),
-                (9114, $1, 'PR-9114', 'Freight VWO payment', 1800.00, 'vwo', NULL, 9102, NULL, 'payment_done'),
+                (9109, $1, 'PR-9109', 'Uncategorised order', 6000.00, 'po', 'po', 9103, NULL, 'payment_done'),
+                (9110, $1, 'PR-9110', 'Buyback payment', 4000.00, 'po', 'po', 9105, NULL, 'payment_done'),
+                (9111, $1, 'PR-9111', 'Rejected request', 2000.00, 'po', 'po', 9102, NULL, 'rejected'),
+                (9112, $1, 'PR-9112', 'Missing order', 1500.00, 'po', 'po', 9999, NULL, 'payment_done'),
+                (9113, $1, 'PR-9113', 'Unapproved parent order', 3000.00, 'po', 'po', 9108, NULL, 'payment_done'),
+                (9114, $1, 'PR-9114', 'Freight VWO payment', 1800.00, 'vwo', 'vwo', 9102, NULL, 'payment_done'),
                 (9115, $1, 'PR-9115', 'Invoice only to PO', 2500.00, 'upload_invoice', NULL, NULL, 9101, 'payment_done'),
-                (9116, $1, 'PR-9116', 'Conflicting associations', 2500.00, 'po', 9101, NULL, 9102, 'payment_done'),
-                (9117, $1, 'PR-9117', 'Cross project order', 1000.00, 'po', 9109, NULL, NULL, 'payment_done'),
+                (9116, $1, 'PR-9116', 'Conflicting associations', 2500.00, 'po', 'po', 9101, 9102, 'payment_done'),
+                (9117, $1, 'PR-9117', 'Cross project order', 1000.00, 'po', 'po', 9109, NULL, 'payment_done'),
                 (9118, $1, 'PR-9118', 'Legacy others payment', 700.00, 'others', NULL, NULL, NULL, 'payment_done'),
-                (9119, $1, 'PR-9119', 'Closed PO payment', 1000.00, 'po', 9110, NULL, NULL, 'payment_done'),
+                (9119, $1, 'PR-9119', 'Closed PO payment', 1000.00, 'po', 'po', 9110, NULL, 'payment_done'),
                 (9120, $1, 'PR-9120', 'Invoice only to VWO', 1200.00, 'upload_invoice', NULL, NULL, 9103, 'payment_done'),
                 (9121, $1, 'PR-9121', 'Pending GeM', 7000.00, 'gem_charges', NULL, NULL, NULL, 'pending')`,
             [PROJECT_ID]

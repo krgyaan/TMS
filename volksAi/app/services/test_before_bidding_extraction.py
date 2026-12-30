@@ -250,9 +250,11 @@ def test_extract_api_field_object_formatting_for_new_fields():
         field_statuses=field_statuses,
         field_sources=field_sources,
     )
-    assert obj_sv["value"] == "Yes (Mandatory site inspection)"
-    assert obj_sv["confidence"] == "high"
+    # Rule-derived values without dependency evidence remain review-only.
+    assert obj_sv["value"] is None
+    assert obj_sv["confidence"] == "missing"
     assert obj_sv["source"] == "rule"
+    assert obj_sv["evidence"]["status"] == "ocr_failed"
 
     # Format sampleSubmission when not applicable
     obj_sample = _format_field_object(

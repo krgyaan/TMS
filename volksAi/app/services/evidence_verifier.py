@@ -1,15 +1,8 @@
-"""
-Two-Step Deterministic Evidence Verifier for VolksAI (Workstream C — Trust & Verification).
+"""Verify field evidence against its cited source page and document.
 
-Verifies every critical LLM-extracted {value, quote, page} against source text:
-  Step (a): `quote` must match the source page text (whitespace, line-break hyphens,
-            punctuation, and ₹ / Rs. / INR normalized; digits kept STRICT).
-            If matched on a different page, updates `page` and flags `page_corrected=True`.
-  Step (b): The normalized `value` (or equivalent numeric / date / percentage
-            representation) must appear inside that verified `quote`.
-
-On failure, safely nulls `value` while preserving `rejected_value`, `reason`,
-and the raw `quote`/`page` for auditability.
+Numeric, percentage, currency, duration, and date candidates must be associated
+with labels from the shared GeM field-alias contract. A number elsewhere in the
+quote is not sufficient evidence for the requested field.
 """
 from __future__ import annotations
 
@@ -23,6 +16,7 @@ from app.services.normalizer import (
     normalize_inr,
     normalize_percentage,
 )
+from app.services.gem_field_aliases import MAIN_FIELD_ALIASES
 
 REASON_QUOTE_NOT_FOUND = "quote_not_found"
 REASON_VALUE_NOT_IN_QUOTE = "value_not_in_quote"
@@ -63,6 +57,8 @@ DURATION_FIELDS = frozenset({
 
 DATE_FIELDS = frozenset({
     "physical_docs_deadline_display",
+    "gem_bid_end_date_display",
+    "gem_bid_opening_date_display",
 })
 
 
@@ -115,7 +111,8 @@ def _match_quote_in_pages(
 ) -> Tuple[bool, Optional[int], str, bool]:
     """
     Step (a): Check if `quote` matches the cited page, else search all pages.
-    Returns (found, actual_page, actual_doc, page_corrected).
+    Returns (found, actual_page, actual_doc, page_corrected). The final value is
+    never searched or repaired across pages or documents.
     """
     norm_quote = _normalize_for_quote_match(quote)
     if not norm_quote or len(norm_quote) < 3:
@@ -126,17 +123,8 @@ def _match_quote_in_pages(
         if norm_quote in _normalize_for_quote_match(page_texts[(cited_doc, cited_page)]):
             return True, cited_page, cited_doc, False
 
-    # 2. Try same page number across either doc ('main' / 'atc')
-    if isinstance(cited_page, int):
-        for (doc, pnum), ptext in page_texts.items():
-            if pnum == cited_page and norm_quote in _normalize_for_quote_match(ptext):
-                return True, pnum, doc, (doc != cited_doc)
-
-    # 3. Search all pages; if matched elsewhere, correct page and flag
-    for (doc, pnum), ptext in page_texts.items():
-        if norm_quote in _normalize_for_quote_match(ptext):
-            return True, pnum, doc, True
-
+    # A citation is valid only at its declared document and page. Never repair
+    # provenance by searching another page or document.
     return False, cited_page, cited_doc, False
 
 
@@ -216,14 +204,194 @@ def _value_appears_in_quote(
 
     # 3. Fallback for text/boolean fields: check significant alphanumeric tokens
     if isinstance(raw_value, bool):
-        return True
+        return False
     tokens = [t for t in re.findall(r"[a-z0-9]+", raw_norm) if len(t) >= 2]
     if tokens:
         matched = sum(1 for t in tokens if t in norm_quote)
-        if matched >= max(1, (len(tokens) + 1) // 2):
+        if matched == len(tokens):
             return True
 
     return False
+
+
+def _field_key(field_name: str) -> str:
+    return field_name[:-8] if field_name.endswith("_display") else field_name
+
+
+def _field_aliases(field_name: str) -> List[str]:
+    key = _field_key(field_name)
+    aliases = list(MAIN_FIELD_ALIASES.get(key, []))
+    aliases.extend([key.replace("_", " "), field_name.replace("_display", "").replace("_", " ")])
+    return list(dict.fromkeys(a.strip() for a in aliases if isinstance(a, str) and a.strip()))
+
+
+def _label_spans(text: str) -> List[Tuple[int, int, frozenset]]:
+    """Locate labels from the shared GeM alias contract, preferring longest overlaps."""
+    candidates: List[Tuple[int, int, str]] = []
+    for field_key, aliases in MAIN_FIELD_ALIASES.items():
+        all_aliases = list(aliases) + [field_key.replace("_", " ")]
+        for alias in all_aliases:
+            normalized = _normalize_for_quote_match(str(alias).replace("_", " "))
+            if len(re.sub(r"[^a-z]", "", normalized)) < 3:
+                continue
+            pattern = re.compile(r"(?<!\w)" + re.escape(normalized).replace(r"\ ", r"\s+") + r"(?!\w)")
+            for match in pattern.finditer(text):
+                candidates.append((match.start(), match.end(), field_key))
+
+    candidates.sort(key=lambda item: (item[0], -(item[1] - item[0])))
+    spans: List[Tuple[int, int, set]] = []
+    for start, end, key in candidates:
+        overlapping = next((s for s in spans if start < s[1] and end > s[0]), None)
+        if overlapping is None:
+            spans.append((start, end, {key}))
+        elif start == overlapping[0] and end == overlapping[1]:
+            overlapping[2].add(key)
+    return [(start, end, frozenset(keys)) for start, end, keys in sorted(spans, key=lambda s: s[0])]
+
+
+def _normalize_for_field_association(text: str) -> str:
+    """Normalize OCR spacing/currency while retaining clause and table separators."""
+    value = re.sub(r"-\s*\n\s*", "", str(text or "")).lower()
+    value = re.sub(r"₹\s*", "rs ", value)
+    value = re.sub(r"\b(?:rs\.?|inr)\s*", "rs ", value)
+    value = re.sub(r"(?<=\d),(?=\d)", "", value)
+    value = re.sub(r"[^\w\s.%/|:;–—-]", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _date_values_in_text(text: str) -> List[Any]:
+    date_pattern = re.compile(
+        r"\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|"
+        r"\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9},?\s+\d{4})\b",
+        re.IGNORECASE,
+    )
+    values: List[Any] = []
+    for match in date_pattern.finditer(text):
+        result = normalize_date(match.group(0))
+        if result.status == "ok" and result.value is not None:
+            values.append(result.value)
+    return values
+
+
+def _field_associated_values(field_name: str, quote: str) -> Tuple[bool, List[Any]]:
+    """Read values from spans attached to this field's labels, bounded by peer labels."""
+    key = _field_key(field_name)
+    spans = _label_spans(quote)
+    own = [span for span in spans if key in span[2]]
+    if not own:
+        return False, []
+
+    observed: List[Any] = []
+    field_kind = (
+        "percentage" if field_name in PERCENTAGE_FIELDS else
+        "currency" if field_name in INR_FIELDS else
+        "duration" if field_name in DURATION_FIELDS else
+        "date" if field_name in DATE_FIELDS else "number"
+    )
+    number_pattern = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:\s*(%|percent\b|pct\b))", re.IGNORECASE)
+    currency_pattern = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:\s*(crores?|cr|lakhs?|lacs?|k))?\b(?!\s*%)", re.IGNORECASE)
+    duration_pattern = re.compile(r"(?<!\w)(\d+)\s*(days?|weeks?|months?|years?|yrs?)\b", re.IGNORECASE)
+
+    for start, end, _ in own:
+        following = [span[0] for span in spans if span[0] >= end]
+        boundary = min(following) if following else len(quote)
+        delimiter = re.search(r";|\n|(?<!\d)\.(?!\d)", quote[end:boundary])
+        if delimiter:
+            boundary = end + delimiter.start()
+        segment = quote[end:boundary]
+        if field_kind == "percentage":
+            observed.extend(float(m.group(1)) for m in number_pattern.finditer(segment))
+        elif field_kind == "currency":
+            for match in currency_pattern.finditer(segment):
+                amount = float(match.group(1))
+                scale = (match.group(2) or "").lower()
+                if scale in ("crore", "crores", "cr"):
+                    amount *= 10_000_000
+                elif scale in ("lakh", "lakhs", "lac", "lacs"):
+                    amount *= 100_000
+                elif scale == "k":
+                    amount *= 1_000
+                observed.append(amount)
+        elif field_kind == "duration":
+            for match in duration_pattern.finditer(segment):
+                result = normalize_duration(match.group(0))
+                if result.status == "ok":
+                    observed.append(result.days if result.days is not None else result.display)
+        elif field_kind == "date":
+            observed.extend(_date_values_in_text(segment))
+        else:
+            observed.extend(float(m.group(1)) for m in re.finditer(r"(?<![\w.])(\d+(?:\.\d+)?)\b", segment))
+
+        # Also support a value immediately before a label ("5% PBG" or table cells).
+        prefix = quote[max(0, start - 24):start]
+        if field_kind == "percentage":
+            close = list(number_pattern.finditer(prefix))
+            if close and re.fullmatch(r"[\s|:–—-]*", prefix[close[-1].end():]):
+                observed.append(float(close[-1].group(1)))
+        elif field_kind == "currency":
+            close = list(currency_pattern.finditer(prefix))
+            if close and re.fullmatch(r"[\s|:–—-]*", prefix[close[-1].end():]):
+                observed.append(float(close[-1].group(1)))
+        elif field_kind == "duration":
+            close = list(duration_pattern.finditer(prefix))
+            if close and re.fullmatch(r"[\s|:–—-]*", prefix[close[-1].end():]):
+                result = normalize_duration(close[-1].group(0))
+                if result.status == "ok":
+                    observed.append(result.days if result.days is not None else result.display)
+        elif field_kind == "date":
+            for date_match in re.finditer(
+                r"\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|"
+                r"\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9},?\s+\d{4})\b",
+                prefix, re.IGNORECASE,
+            ):
+                if re.fullmatch(r"[\s|:–—-]*", prefix[date_match.end():]):
+                    result = normalize_date(date_match.group(0))
+                    if result.status == "ok" and result.value is not None:
+                        observed.append(result.value)
+
+    return True, observed
+
+
+def _field_value_supported(
+    *, value: Any, norm_res: Optional[NormalizationResult], quote: str, field_name: Optional[str]
+) -> Tuple[bool, str, str]:
+    """Return (supported, outcome, reason) for typed values using field-label association."""
+    if not field_name or not (field_name in INR_FIELDS | PERCENTAGE_FIELDS | DURATION_FIELDS | DATE_FIELDS):
+        return _value_appears_in_quote(value, norm_res, quote), "unverified", REASON_VALUE_NOT_IN_QUOTE
+
+    key = _field_key(field_name)
+    found_label, observed = _field_associated_values(field_name, _normalize_for_field_association(quote))
+    if not found_label:
+        return False, "unverified", "field_label_not_found"
+    if not observed:
+        return False, "ambiguous", "field_label_without_associated_value"
+
+    if field_name in DURATION_FIELDS and norm_res is not None:
+        target = norm_res.days if norm_res.days is not None else norm_res.value
+    elif field_name in DATE_FIELDS and norm_res is not None:
+        target = norm_res.value
+    elif norm_res is not None and isinstance(norm_res.value, (int, float)):
+        target = float(norm_res.value)
+    else:
+        target = value
+
+    unique: List[Any] = []
+    for item in observed:
+        if not any(
+            (isinstance(item, (int, float)) and isinstance(prior, (int, float)) and abs(float(item) - float(prior)) < 1e-6)
+            or item == prior
+            for prior in unique
+        ):
+            unique.append(item)
+    if len(unique) > 1:
+        return False, "ambiguous", "multiple_values_associated_with_field"
+    matched = unique[0]
+    consistent = (
+        abs(float(matched) - float(target)) < 1e-6
+        if isinstance(matched, (int, float)) and isinstance(target, (int, float))
+        else matched == target
+    )
+    return (True, "verified", "") if consistent else (False, "unverified", "candidate_not_associated_with_field")
 
 
 def verify_quote_and_value(
@@ -235,6 +403,7 @@ def verify_quote_and_value(
     document: str = "main",
     field_name: Optional[str] = None,
     repaired: bool = False,
+    document_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Execute two-step deterministic verification on `{value, quote, page}`.
@@ -242,6 +411,11 @@ def verify_quote_and_value(
     and `rejected_value` + `reason` are populated.
     """
     doc = (document or "main").lower()
+
+    if not page_texts or not any(str(t or "").strip() for t in page_texts.values()):
+        return {"value": None, "rejected_value": value, "reason": "ocr_failed", "quote": quote or "",
+                "page": page, "document": doc, "verified": False, "repaired": False,
+                "status": "ocr_failed", "page_corrected": False}
 
     # Run normalizer & sanity bounds first
     norm_res = _run_field_normalizer(value, field_name)
@@ -286,10 +460,11 @@ def verify_quote_and_value(
             "page_corrected": False,
         }
 
+    lookup_doc = document_id or doc
     found, actual_page, actual_doc, page_corrected = _match_quote_in_pages(
         quote=str(quote),
         cited_page=page,
-        cited_doc=doc,
+        cited_doc=lookup_doc,
         page_texts=page_texts,
     )
     if not found:
@@ -304,20 +479,25 @@ def verify_quote_and_value(
             "repaired": False,
             "status": "unverified",
             "page_corrected": False,
+            "document_id": document_id,
         }
 
-    # Step (b): Verify normalized value appears inside that verified quote
-    if not _value_appears_in_quote(value, norm_res, str(quote)):
+    # Step (b): Numeric/date/duration values must be attached to this field's
+    # recognized label; a matching number elsewhere in the quote is insufficient.
+    supported, association_status, association_reason = _field_value_supported(
+        value=value, norm_res=norm_res, quote=str(quote), field_name=field_name
+    )
+    if not supported:
         return {
             "value": None,
             "rejected_value": value,
-            "reason": REASON_VALUE_NOT_IN_QUOTE,
+            "reason": association_reason,
             "quote": str(quote),
             "page": actual_page,
-            "document": actual_doc,
+            "document": doc,
             "verified": False,
             "repaired": False,
-            "status": "unverified",
+            "status": association_status,
             "page_corrected": page_corrected,
         }
 
@@ -326,11 +506,12 @@ def verify_quote_and_value(
         "value": final_val,
         "quote": str(quote).strip(),
         "page": actual_page,
-        "document": actual_doc,
+        "document": doc,
         "verified": True,
         "repaired": bool(repaired),
         "status": "repaired" if repaired else "verified",
         "page_corrected": page_corrected,
+        "document_id": document_id,
     }
     if norm_res is not None:
         if norm_res.display is not None:

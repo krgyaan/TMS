@@ -139,7 +139,7 @@ export class EInvoiceService {
 
         const invoice = await this.loadInvoice(saleInvoiceId);
 
-        if (invoice.status !== "draft" && invoice.status !== "e_invoiced" && invoice.status !== "cancelled") {
+        if (invoice.status !== "approved" && invoice.status !== "e_invoiced" && invoice.status !== "cancelled") {
             throw new BadRequestException(
                 `e-Invoice can only be generated after Accounts approval (current status: ${invoice.status})`
             );
@@ -578,7 +578,7 @@ export class EInvoiceService {
         await this.db
             .update(saleInvoices)
             .set({ status: "e_invoiced", updatedAt: new Date() })
-            .where(and(eq(saleInvoices.id, saleInvoiceId), inArray(saleInvoices.status, ["draft", "cancelled"])));
+            .where(and(eq(saleInvoices.id, saleInvoiceId), inArray(saleInvoices.status, ["approved", "cancelled"])));
     }
 
     private async markSaleInvoiceCancelled(saleInvoiceId: number): Promise<void> {

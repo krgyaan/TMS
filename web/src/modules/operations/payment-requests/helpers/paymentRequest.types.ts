@@ -15,7 +15,12 @@ export interface ChequeDetails {
     chequeCourierPincode?: string;
 }
 
-export type PaymentRequestTab = "pending" | "maker_done" | "payment_done" | "rejected";
+export type PaymentRequestTab =
+    | "po_approval_pending"
+    | "pending"
+    | "maker_done"
+    | "payment_done"
+    | "rejected";
 
 export type PaymentRequestListSortField =
     | "requestNo"
@@ -40,6 +45,7 @@ export interface PaymentRequestListParams {
 }
 
 export interface PaymentRequestTabCounts {
+    po_approval_pending: number;
     pending: number;
     maker_done: number;
     payment_done: number;
@@ -83,6 +89,12 @@ export interface PaymentRequestRow {
     vwoNumber?: string;
     fixedExpenseId?: number | null;
     fixedExpenseAmountType?: string | null;
+    fixedExpenseType?: string | null;
+    basicAmount?: string | null;
+    gstPercentage?: string | null;
+    gstAmount?: string | null;
+    principalAmount?: string | null;
+    interestAmount?: string | null;
     createdAt: string;
     piCategory?: string;
     piPartyName?: string;

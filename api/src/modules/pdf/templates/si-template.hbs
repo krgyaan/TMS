@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tax Invoice - {{invoice_number}}</title>
+    <title>{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}} - {{invoice_number}}</title>
     <style>
         .cancelled-wm {
             position: fixed;
@@ -28,7 +28,7 @@
     {{/if}}
     <div
         style="width:281mm;margin:0 auto;padding:8mm 8mm 0;box-sizing:border-box;position:relative;">
-        <div style="text-align:center;font-size:11px;font-weight:bold;height:25mm;">Tax Invoice</div>
+        <div style="text-align:center;font-size:11px;font-weight:bold;height:25mm;">{{#if is_draft}}Draft Tax Invoice{{else}}Tax Invoice{{/if}}</div>
         {{#if qr_code_base64}}
         <div style="position:absolute;top:12mm;right:8mm;width:34mm;height:34mm;">
             <img alt="Invoice QR code" src="data:image/png;base64,{{qr_code_base64}}" style="width:100%;height:100%;object-fit:contain;">
@@ -403,19 +403,19 @@
                 </td>
             </tr>
             <tr>
-                <td style="width:30%;border:1px solid #222;padding:3px;vertical-align:top;height:19mm;">
-                    Prepared by<br><br>
+                <td style="width:30%;border:1px solid #222;padding:2px;vertical-align:top;height:19mm;">
+                    Prepared by<br>
                     <b>{{prepared_by_name}}</b><br>
                     {{prepared_by_email}}<br>
                     {{prepared_by_phone}}
                 </td>
-                <td style="width:35%;border:1px solid #222;padding:3px;vertical-align:top;">
-                    Approved by<br><br>
+                <td style="width:35%;border:1px solid #222;padding:2px;vertical-align:top;">
+                    Approved by<br>
                     <b>{{approved_by_name}}</b><br>
                     {{approved_by_email}}<br>
                     {{approved_by_phone}}
                 </td>
-                <td style="width:35%;border:1px solid #222;padding:3px;vertical-align:top;text-align:right;">
+                <td style="width:35%;border:1px solid #222;padding:2px;vertical-align:top;text-align:right;">
                     <b>for {{seller_name}}</b>
                     <div style="height:12mm;"></div>
                     Authorised Signatory

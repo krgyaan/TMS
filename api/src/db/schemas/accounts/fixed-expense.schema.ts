@@ -1,4 +1,4 @@
-import { pgTable, bigserial, bigint, boolean, varchar, numeric, date, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, bigserial, bigint, boolean, varchar, numeric, date, timestamp, text, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { users } from "@db/schemas/auth";
 import { paymentCategory } from "@db/schemas/master/payment-category.schema";
@@ -17,7 +17,7 @@ export const fixedExpenses = pgTable(
         amountType: varchar("amount_type", { length: 20 }).notNull().default("fixed"),
         amount: numeric("amount", { precision: 15, scale: 2 }).notNull(),
 
-        // Payment: auto_debit | bank_transfer
+        // Payment: auto_debit | bank_transfer | pay_on_portal
         paymentMode: varchar("payment_mode", { length: 30 }).notNull().default("auto_debit"),
 
         // Bank account details (required when paymentMode = bank_transfer)
@@ -25,11 +25,16 @@ export const fixedExpenses = pgTable(
         accountNumber: varchar("account_number", { length: 100 }),
         ifscCode: varchar("ifsc_code", { length: 50 }),
 
+        // Portal payment link (required when paymentMode = pay_on_portal)
+        portalLink: text("portal_link"),
+
         // Classification & schedule
         type: varchar("type", { length: 100 }).notNull(),
         subCategory: varchar("sub_category", { length: 100 }),
         categoryId: bigint("category_id", { mode: "number" }).references(() => paymentCategory.id),
         dueDate: date("due_date").notNull(),
+        // EMI only: final EMI date; no next cycle is created after this date.
+        lastDate: date("last_date"),
         paymentFrequency: varchar("payment_frequency", { length: 20 }).notNull().default("monthly"),
 
         // Archive flag: true = archived (soft deleted)

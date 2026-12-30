@@ -22,7 +22,7 @@ describeDb("PO closure equality gate", () => {
     };
 
     const cleanFixture = async (poId: number, projectId: number) => {
-        await command(`DELETE FROM project_payment_requests WHERE purchase_order_id = ${poId}`);
+        await command(`DELETE FROM project_payment_requests WHERE source = 'po' AND source_id = ${poId}`);
         await command(`DELETE FROM project_purchase_invoices WHERE purchase_order_id = ${poId}`);
         await command(`DELETE FROM purchase_order_products WHERE purchase_order_id = ${poId}`);
         await command(`DELETE FROM purchase_orders WHERE id = ${poId}`);
@@ -48,7 +48,7 @@ describeDb("PO closure equality gate", () => {
             : "";
 
         await cleanFixture(poId, projectId);
-        await command(`INSERT INTO projects (id, team_name, item_id, insurance_required) VALUES (${projectId}, 'Closure Gate Test', 1, false)`);
+        await command(`INSERT INTO projects (id, team, item_id, insurance_required) VALUES (${projectId}, 'Closure Gate Test', 1, false)`);
         await command(`
       INSERT INTO purchase_orders (id, tender_id, project_id, project_name, seller_name, po_date, po_approved, po_type)
       VALUES (${poId}, 1, ${projectId}, 'Closure Gate PO', 'Vendor', NOW(), true, 'new')`);
@@ -65,13 +65,13 @@ describeDb("PO closure equality gate", () => {
         for (const pr of cfg.paymentDone ?? []) {
             const tds = pr.tds ?? 0;
             await command(`
-        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, purchase_order_id, status, tds_percentage, requested_by, actual_tds_deducted)
-        VALUES (${projectId}, 'GPR', 'Vendor', '123456789', 'TEST000123', ${pr.amount}, 'material', ${poId}, 'payment_done', 2, 1, ${tds})`);
+        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, source, source_id, status, tds_percentage, requested_by, actual_tds_deducted)
+        VALUES (${projectId}, 'GPR', 'Vendor', '123456789', 'TEST000123', ${pr.amount}, 'material', 'po', ${poId}, 'payment_done', 2, 1, ${tds})`);
         }
         for (let i = 0; i < (cfg.pending ?? 0); i++) {
             await command(`
-        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, purchase_order_id, status, tds_percentage, requested_by)
-        VALUES (${projectId}, 'GPRP', 'Vendor', '123456789', 'TEST000123', 500, 'material', ${poId}, 'pending', 2, 1)`);
+        INSERT INTO project_payment_requests (project_id, request_no, party_name, account_number, ifsc, amount, payment_against, source, source_id, status, tds_percentage, requested_by)
+        VALUES (${projectId}, 'GPRP', 'Vendor', '123456789', 'TEST000123', 500, 'material', 'po', ${poId}, 'pending', 2, 1)`);
         }
     };
 

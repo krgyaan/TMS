@@ -17,7 +17,7 @@ import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 
 const APPLY = process.argv.includes("--apply");
 const PENDING_STATUSES = new Set(["tl_pending", "accounts_pending", "changes_requested"]);
-const ISSUED_STATUSES = new Set(["draft", "e_invoiced", "payment_received", "completed"]);
+const ISSUED_STATUSES = new Set(["approved", "e_invoiced", "payment_received", "completed"]);
 
 async function main() {
     const dbUrl = process.env.DATABASE_URL;

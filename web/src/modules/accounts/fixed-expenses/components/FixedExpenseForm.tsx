@@ -21,7 +21,7 @@ import {
 import { ArrowLeft, Save, Receipt, Landmark, UserPlus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { paths } from '@/app/routes/paths';
-import { FixedExpenseFormSchema } from '../helpers/fixedExpense.schema';
+import { createFixedExpenseFormSchema } from '../helpers/fixedExpense.schema';
 import {
     type FixedExpenseFormValues,
     type FixedExpenseResponse,
@@ -54,6 +54,12 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
     const createMutation = useCreateFixedExpense();
     const updateMutation = useUpdateFixedExpense();
 
+    // Today in IST as YYYY-MM-DD so the due date cannot be set in the past.
+    const today = useMemo(() => {
+        const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+        return ist.toISOString().slice(0, 10);
+    }, []);
+
     // Compute initial values based on mode
     const initialValues = useMemo(() => {
         if (mode === 'edit' && existingData) {
@@ -62,13 +68,19 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
         return buildFixedExpenseDefaultValues();
     }, [mode, existingData]);
 
+    const formSchema = useMemo(
+        () => createFixedExpenseFormSchema(today, mode === 'edit' ? existingData?.dueDate : undefined),
+        [today, mode, existingData?.dueDate]
+    );
+
     const form = useForm<FixedExpenseFormValues>({
-        resolver: zodResolver(FixedExpenseFormSchema) as Resolver<FixedExpenseFormValues>,
+        resolver: zodResolver(formSchema) as Resolver<FixedExpenseFormValues>,
         defaultValues: initialValues,
     });
 
     const paymentMode = useWatch({ control: form.control, name: 'paymentMode' });
     const isBankTransfer = paymentMode === 'bank_transfer';
+    const isPayOnPortal = paymentMode === 'pay_on_portal';
     const amountType = useWatch({ control: form.control, name: 'amountType' });
 
     const { data: beneficiaries } = useBeneficiaries();
@@ -138,6 +150,15 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
         const row = categoryRows.find((r) => String(r.id) === selectedTypeId);
         return row?.category ?? '';
     }, [categoryRows, selectedTypeId]);
+    const isEmi = selectedCategory.trim().toLowerCase() === 'emi';
+    const dueDate = useWatch({ control: form.control, name: 'dueDate' });
+
+    // Last Date only applies to EMI; clear it when switching to another type.
+    useEffect(() => {
+        if (!selectedCategory || isEmi) return;
+        form.setValue('lastDate', '');
+        form.clearErrors('lastDate');
+    }, [selectedCategory, isEmi, form]);
 
     /** Sub types belonging to the selected type. */
     const subTypeOptions = useMemo(() => {
@@ -247,6 +268,11 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
     const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
     const handleSubmit: SubmitHandler<FixedExpenseFormValues> = async (values) => {
+        if (isEmi && !values.lastDate.trim()) {
+            form.setError('lastDate', { message: 'Last date is required for EMI' });
+            return;
+        }
+
         try {
             if (mode === 'create') {
                 await createMutation.mutateAsync(mapFixedExpenseFormToCreateDto(values));
@@ -398,9 +424,33 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
                                             onChange={field.onChange}
                                             onBlur={field.onBlur}
                                             name={field.name}
+                                            min={mode === 'create' ? today : undefined}
                                         />
                                     )}
                                 </FieldWrapper>
+
+                                {isEmi && (
+                                    <FieldWrapper
+                                        control={form.control}
+                                        name="lastDate"
+                                        label={
+                                            <span>
+                                                Last Date{' '}
+                                                <span className="text-destructive">*</span>
+                                            </span>
+                                        }
+                                    >
+                                        {(field) => (
+                                            <DateInput
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                onBlur={field.onBlur}
+                                                name={field.name}
+                                                min={dueDate || undefined}
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                )}
 
                                 <SelectField
                                     control={form.control}
@@ -427,7 +477,7 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
                                         const mode = value as FixedExpenseFormValues['paymentMode'];
                                         form.setValue('paymentMode', mode, { shouldValidate: true });
 
-                                        if (mode === 'auto_debit') {
+                                        if (mode !== 'bank_transfer') {
                                             form.setValue('selectedBeneficiaryId', '');
                                             form.setValue('accountName', '');
                                             form.setValue('accountNumber', '');
@@ -437,6 +487,11 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
                                                 'accountNumber',
                                                 'ifscCode',
                                             ]);
+                                        }
+
+                                        if (mode !== 'pay_on_portal') {
+                                            form.setValue('portalLink', '');
+                                            form.clearErrors(['portalLink']);
                                         }
                                     }}
                                     className="flex gap-6"
@@ -465,8 +520,49 @@ export function FixedExpenseForm({ mode, existingData }: FixedExpenseFormProps) 
                                             Bank Transfer
                                         </Label>
                                     </div>
+                                    <div className="flex items-center gap-2">
+                                        <RadioGroupItem
+                                            value="pay_on_portal"
+                                            id="fixed-expense-pay-on-portal"
+                                        />
+                                        <Label
+                                            htmlFor="fixed-expense-pay-on-portal"
+                                            className="cursor-pointer font-normal"
+                                        >
+                                            Pay on Portal
+                                        </Label>
+                                    </div>
                                 </RadioGroup>
                             </div>
+
+                            {isPayOnPortal && (
+                                <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
+                                    <h4 className="flex items-center gap-2 text-md font-semibold">
+                                        <Landmark className="h-4 w-4" />
+                                        Portal Details
+                                    </h4>
+                                    <FieldWrapper
+                                        control={form.control}
+                                        name="portalLink"
+                                        label={
+                                            <span>
+                                                Portal Link{' '}
+                                                <span className="text-destructive">*</span>
+                                            </span>
+                                        }
+                                    >
+                                        {(field) => (
+                                            <Input
+                                                {...field}
+                                                placeholder="Enter portal payment link..."
+                                            />
+                                        )}
+                                    </FieldWrapper>
+                                    <p className="text-sm text-muted-foreground">
+                                        Portal link is required for Pay on Portal.
+                                    </p>
+                                </div>
+                            )}
 
                             {isBankTransfer && (
                                 <div className="space-y-4 rounded-lg border bg-muted/30 p-4">

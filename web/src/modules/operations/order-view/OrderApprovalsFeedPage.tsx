@@ -47,7 +47,7 @@ function getTlBadge(tlStatus?: number | null, finalApproved?: boolean | null, in
             </Badge>
         );
     }
-    if (invoiceStatus === "draft") {
+    if (invoiceStatus === "approved") {
         return (
             <Badge variant="secondary" className="gap-1">
                 <Clock className="h-3 w-3" />
@@ -133,9 +133,10 @@ const OrderApprovalsFeedPage: React.FC = () => {
                     }));
 
         return raw.filter(item => {
+            if (item.type === "si" && item.invoiceStatus === "draft") return false;
             if (statusFilter === "pending_tl" && !(item.approved == null && item.tlStatus === 0)) return false;
             if (statusFilter === "edit_requested" && item.tlStatus !== 3) return false;
-            if (statusFilter === "pending_accounts" && !(item.approved == null && item.invoiceStatus !== "draft" && item.tlStatus === 1)) return false;
+            if (statusFilter === "pending_accounts" && !(item.approved == null && item.invoiceStatus !== "approved" && item.tlStatus === 1)) return false;
             if (statusFilter === "approved" && item.approved !== true) return false;
             if (statusFilter === "rejected" && item.approved !== false && item.tlStatus !== 2) return false;
 

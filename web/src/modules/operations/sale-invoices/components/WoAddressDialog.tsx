@@ -5,14 +5,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isValidGstin } from "@/utils/gst";
 
 export interface WoAddressPayload {
     customerName: string;
     address: string;
     gst: string;
 }
-
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
 
 interface WoAddressDialogProps {
     open: boolean;
@@ -35,7 +34,7 @@ export function WoAddressDialog({ open, onOpenChange, type, onSubmit, isLoading 
         }
     }, [open]);
 
-    const canSubmit = Boolean(customerName.trim() && address.trim() && GSTIN_PATTERN.test(gst.trim().toUpperCase()));
+    const canSubmit = Boolean(customerName.trim() && address.trim() && isValidGstin(gst));
 
     const handleSubmit = () => {
         if (!canSubmit) return;

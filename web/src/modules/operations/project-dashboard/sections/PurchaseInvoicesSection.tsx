@@ -1,7 +1,6 @@
 import { paths } from "@/app/routes/paths";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import type { ActionItem } from "@/components/ui/ActionMenu";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -20,7 +19,7 @@ import {
 } from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Edit, ExternalLink, Plus } from "lucide-react";
+import { Edit, ExternalLink } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
@@ -168,22 +167,6 @@ export const PurchaseInvoicesSection: React.FC<PurchaseInvoicesSectionProps> = (
                 <WorkspaceSectionHeader
                     title="Purchase Invoices"
                     description={`${purchaseInvoices.length} invoice${purchaseInvoices.length !== 1 ? "s" : ""} found`}
-                    actions={
-                        <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() =>
-                                navigate(
-                                    paths.operations.raiseProjectPurchaseInvoiceForm(
-                                        projectId,
-                                    ),
-                                )
-                            }
-                        >
-                            <Plus className="mr-1.5 h-4 w-4" />
-                            New PI
-                        </Button>
-                    }
                 />
             </CardHeader>
             <CardContent className="space-y-4 pt-0">

@@ -1,6 +1,7 @@
 import { paths } from "@/app/routes/paths";
 import { FileUploader } from "@/components/file-upload";
 import { DateInput } from "@/components/form/DateInput";
+import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField } from "@/components/form/SelectField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { useCreateWoBasicDetailBatch, useWoBasicDetailPrefill, useWoBasicDetailsByTender } from "@/hooks/api/useWoBasicDetails";
 import { formatINR } from "@/hooks/useINRFormatter";
 import type { CreateWoBasicDetailBatchDto, CreateWoBasicDetailBatchOrderDto } from "@/modules/operations/types/wo.types";
@@ -39,6 +41,11 @@ const emptyOrder = (contacts: ContactRow[] = [], defaults: OrderDefaults = {}): 
     poReceivedStatus: "",
     sapPoUpload: [],
     woDraft: [],
+    boqBreakup: [],
+    swotStrengths: "",
+    swotWeaknesses: "",
+    swotOpportunities: "",
+    swotThreats: "",
     budgetPreGst: defaults.budgetPreGst ?? "",
     receiptPreGst: defaults.receiptPreGst ?? "",
     finalPrice: defaults.finalPrice ?? "",
@@ -410,6 +417,11 @@ export function BasicDetailBatchForm() {
                         })),
                 };
                 if (row.woDraft.length) order.woDraft = JSON.stringify(row.woDraft);
+                if (row.boqBreakup.length) order.boqBreakup = JSON.stringify(row.boqBreakup);
+                if (row.swotStrengths.trim()) order.swotStrengths = row.swotStrengths.trim();
+                if (row.swotWeaknesses.trim()) order.swotWeaknesses = row.swotWeaknesses.trim();
+                if (row.swotOpportunities.trim()) order.swotOpportunities = row.swotOpportunities.trim();
+                if (row.swotThreats.trim()) order.swotThreats = row.swotThreats.trim();
                 if (row.poReceivedStatus === "received" && row.sapPoUpload.length) {
                     order.sapPoUpload = JSON.stringify(row.sapPoUpload);
                 }
@@ -602,21 +614,22 @@ export function BasicDetailBatchForm() {
                                                         </div>
                                                     </TableCell>
                                                     {row.poReceivedStatus === "received" && (
-                                                        <TableCell className="align-top min-w-[220px]">
+                                                        <TableCell colSpan={2} className="align-top">
                                                             <FileUploader
                                                                 context="sap-po"
                                                                 value={row.sapPoUpload}
                                                                 onChange={files => updateRow(index, { sapPoUpload: files })}
+                                                                label="SAP PO"
                                                             />
-                                                            {errors[`${index}.sapPoUpload`] && <p className="text-xs text-destructive">{errors[`${index}.sapPoUpload`]}</p>}
+                                                            {errors[`${index}.sapPoUpload`] && <p className="mt-1 text-xs text-destructive">{errors[`${index}.sapPoUpload`]}</p>}
                                                         </TableCell>
                                                     )}
-                                                    <TableCell className="align-top min-w-[220px]">
-                                                        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Draft WO</p>
+                                                    <TableCell colSpan={2} className="align-top">
                                                         <FileUploader
                                                             context="wo-draft"
                                                             value={row.woDraft}
                                                             onChange={files => updateRow(index, { woDraft: files })}
+                                                            label="WO Document"
                                                         />
                                                         {errors[`${index}.woDraft`] && <p className="mt-1 text-xs text-destructive">{errors[`${index}.woDraft`]}</p>}
                                                     </TableCell>
@@ -646,8 +659,10 @@ export function BasicDetailBatchForm() {
                         {activeRow && (
                             <div className="space-y-5 p-4">
                                 <div>
-                                    <h3 className="text-lg font-semibold">Costs & Budget — {projectLabel(orderType, startSequence + activeOrder)}</h3>
-                                    <p className="text-sm text-muted-foreground">{activeIdentifiers.name || "Project name pending"}</p>
+                                    <h3 className="text-lg font-semibold">Costs & Budget - {projectLabel(orderType, startSequence + activeOrder)} {activeIdentifiers.name || ""}</h3>
+                                    <p className="mb-4 text-sm text-muted-foreground">
+                                        Prefilled from the costing sheet when available. Adjust only if needed.
+                                    </p>
                                 </div>
                                 <div className="grid gap-4 md:grid-cols-5">
                                     <LabeledNumber label="Budget (Pre-GST)" value={activeRow.budgetPreGst} onChange={value => updateRow(activeOrder, { budgetPreGst: value })} />
@@ -662,6 +677,59 @@ export function BasicDetailBatchForm() {
                                         <LabeledNumber label="Freight" value={activeRow.budgetFreight} onChange={value => updateBudgetField(activeOrder, "budgetFreight", value)} />
                                         <LabeledNumber label="Admin" value={activeRow.budgetAdmin} onChange={value => updateBudgetField(activeOrder, "budgetAdmin", value)} />
                                         <LabeledNumber label="Buyback Sale" value={activeRow.budgetBuybackSale} onChange={value => updateBudgetField(activeOrder, "budgetBuybackSale", value)} />
+                                    </div>
+                                </div>
+                                <div className="space-y-4 rounded-lg border p-4">
+                                    <h4 className="text-sm font-semibold text-muted-foreground">SWOT Analysis of the Tender</h4>
+                                    <div className="grid gap-4 md:grid-cols-2">
+                                        <FieldWrapper control={form.control} name={`orders.${activeOrder}.swotStrengths`} label="Strengths of VE">
+                                            {field => (
+                                                <Textarea
+                                                    {...field}
+                                                    value={field.value ?? ""}
+                                                    placeholder="What are VE's strengths in this project?"
+                                                    className="min-h-[150px]"
+                                                />
+                                            )}
+                                        </FieldWrapper>
+                                        <FieldWrapper control={form.control} name={`orders.${activeOrder}.swotWeaknesses`} label="Weaknesses of VE">
+                                            {field => (
+                                                <Textarea
+                                                    {...field}
+                                                    value={field.value ?? ""}
+                                                    placeholder="What are VE's weaknesses in this project?"
+                                                    className="min-h-[150px]"
+                                                />
+                                            )}
+                                        </FieldWrapper>
+                                        <FieldWrapper control={form.control} name={`orders.${activeOrder}.swotOpportunities`} label="Opportunities for VE">
+                                            {field => (
+                                                <Textarea
+                                                    {...field}
+                                                    value={field.value ?? ""}
+                                                    placeholder="What opportunities exist in this project?"
+                                                    className="min-h-[150px]"
+                                                />
+                                            )}
+                                        </FieldWrapper>
+                                        <FieldWrapper control={form.control} name={`orders.${activeOrder}.swotThreats`} label="Threats/Risks in the Project">
+                                            {field => (
+                                                <Textarea
+                                                    {...field}
+                                                    value={field.value ?? ""}
+                                                    placeholder="What are the threats or risks in this project?"
+                                                    className="min-h-[150px]"
+                                                />
+                                            )}
+                                        </FieldWrapper>
+                                    </div>
+                                    <div className="max-w-md">
+                                        <p className="mb-1 text-sm font-medium">BOQ Breakup (Budget Breakup)</p>
+                                        <FileUploader
+                                            context="boq-breakup"
+                                            value={activeRow.boqBreakup}
+                                            onChange={files => updateRow(activeOrder, { boqBreakup: files })}
+                                        />
                                     </div>
                                 </div>
                                 <div className="space-y-3 rounded-lg border p-4">

@@ -123,7 +123,6 @@ import { RecruitmentModule } from "./modules/hrms/recruitment/recruitment.module
 import { TrainingModule } from "./modules/hrms/training/training.module";
 import { CircularsModule } from "./modules/master/circulars/circulars.module";
 import { PaymentCategoriesModule } from "./modules/master/payment-categories/payment-categories.module";
-import { ProjectsMasterModule } from "./modules/master/projects-master/projects-master.module";
 import { ContractAgreementModule } from "./modules/operations/contract-agreement/contract-agreement.module";
 import { KickOffMeetingModule } from "./modules/operations/kick-off-meeting/kick-off-meeting.module";
 import { MakerRequestModule } from "./modules/operations/maker-requests/maker-request.module";
@@ -134,6 +133,7 @@ import { PurchaseInvoiceModule } from "./modules/operations/purchase-invoices/pu
 import { PurchaseOrderModule } from "./modules/operations/purchase-orders/purchase-order.module";
 import { InventoryModule } from "./modules/operations/inventory/inventory.module";
 import { SaleInvoiceModule } from "./modules/operations/sale-invoices/sale-invoice.module";
+import { DeliveryChallanModule } from "./modules/operations/delivery-challans/delivery-challan.module";
 import { VendorWorkOrderModule } from "./modules/operations/vendor-work-orders/vendor-work-order.module";
 import { WoAmendmentsModule } from "./modules/operations/wo-amendments/wo-amendments.module";
 import { WoContactsModule } from "./modules/operations/wo-contacts/wo-contacts.module";
@@ -277,7 +277,6 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         FinanceDocumentsModule,
         HoItemsModule,
         SharedProjectsMasterModule,
-        ProjectsMasterModule,
         BusinessPerformanceModule,
         RequestExtensionsModule,
         SubmitQueriesModule,
@@ -290,6 +289,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         ContractAgreementModule,
         VendorWorkOrderModule,
         SaleInvoiceModule,
+        DeliveryChallanModule,
         PurchaseOrderModule,
         PurchaseInvoiceModule,
         InventoryModule,

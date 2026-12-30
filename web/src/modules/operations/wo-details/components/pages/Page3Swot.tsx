@@ -3,7 +3,7 @@ import { Form } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { TrendingUp } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
@@ -48,10 +48,11 @@ export function Page3Swot({
         return () => subscription.unsubscribe();
     }, [form, autoSave]);
 
+    const hasAppliedInitialData = useRef(Boolean(initialData));
     useEffect(() => {
-        if (initialData) {
-            form.reset({ ...defaultValues, ...initialData });
-        }
+        if (!initialData || hasAppliedInitialData.current) return;
+        hasAppliedInitialData.current = true;
+        form.reset({ ...defaultValues, ...initialData });
     }, [initialData, form]);
 
     const handleSaveAndContinue = useCallback(async () => {
@@ -140,7 +141,8 @@ export function Page3Swot({
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

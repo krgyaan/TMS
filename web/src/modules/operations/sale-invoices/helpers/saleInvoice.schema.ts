@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { isValidGstin } from "@/utils/gst";
 
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/;
 const REQUIRED_GSTIN = z
     .string()
     .trim()
     .min(1, "GST number is required")
-    .regex(GSTIN_REGEX, "Enter a valid 15-character GSTIN");
+    .transform((value) => value.toUpperCase())
+    .refine(isValidGstin, "Enter a valid 15-character GSTIN");
 const REQUIRED_PIN = z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit PIN code");
 const REQUIRED_ADDRESS = z
     .string()
@@ -19,13 +20,14 @@ const REQUIRED_CONTACT = z.string().min(1, "Select a contact person");
 const saleInvoiceItemSchema = z.object({
     id: z.number().int().positive().optional(),
     lineItemSrNo: z.number().int(),
-    purchaseOrderProductId: z.number().int().positive(),
+    purchaseOrderProductId: z.number().int().positive().nullable().optional(),
     inventoryId: z.number().int().positive().optional(),
     inventoryQuantity: z.number().positive().optional(),
     inventoryUnit: z.string().optional(),
     conversionFactor: z.number().positive().optional(),
+    isBillable: z.boolean().optional().default(true),
     itemDescription: z.string().min(1, "Description is required"),
-    itemCode: z.string().trim().min(1, "Item code is required"),
+    itemCode: z.string().trim().optional().default(""),
     qty: z.number().nullable().refine((v) => v !== null && v > 0, "Qty must be greater than 0"),
     rate: z.number().nullable().refine((v) => v !== null && v >= 0, "Rate is required"),
     gstRate: z.coerce.number().default(18),
@@ -34,7 +36,8 @@ const saleInvoiceItemSchema = z.object({
     hsnSac: z.string().optional(),
 });
 
-export const saleInvoiceFormSchema = z
+export function buildSaleInvoiceFormSchema(requireItemMapping = true) {
+    return z
     .object({
         invoiceDate: z.string().min(1, "Invoice date is required"),
         selectedProjectManagerId: z.string().min(1, "Select a project manager").default(""),
@@ -42,10 +45,9 @@ export const saleInvoiceFormSchema = z
         projectManagerPhone: z.string().default(""),
         projectManagerEmail: z.string().default(""),
 
-        selectedLineSrNos: z
-            .array(z.number().int())
-            .min(1, "Select at least one WO Billing BOQ line item"),
-        items: z.array(saleInvoiceItemSchema).min(1, "Map at least one PO item to a line item"),
+        selectedLineSrNos: z.array(z.number().int()),
+
+        items: z.array(saleInvoiceItemSchema),
 
         selectedBillingAddressId: z.string().default(""),
         billingCustomerName: REQUIRED_NAME,
@@ -86,20 +88,46 @@ export const saleInvoiceFormSchema = z
         remarks: z.string().default(""),
     })
     .superRefine((values, ctx) => {
+        if (!requireItemMapping) return;
+        if (values.selectedLineSrNos.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["selectedLineSrNos"],
+                message: "Select at least one WO Billing BOQ line item",
+            });
+        }
+        if (values.items.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["items"],
+                message: "Map at least one PO item to a line item",
+            });
+        }
         const selected = new Set(values.selectedLineSrNos);
         const mappedCounts = new Map<number, number>();
         const seenProducts = new Set<number>();
 
         values.items.forEach((item, index) => {
             mappedCounts.set(item.lineItemSrNo, (mappedCounts.get(item.lineItemSrNo) ?? 0) + 1);
-            if (seenProducts.has(item.purchaseOrderProductId)) {
+            const poProductId = item.purchaseOrderProductId ?? null;
+            const hasLinkedSource = (poProductId != null && poProductId > 0) || item.inventoryId != null;
+            if (!hasLinkedSource) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
                     path: ["items", index, "purchaseOrderProductId"],
-                    message: "This PO item is already mapped — remove the duplicate",
+                    message: "Map this item to inventory or a PO item before submitting",
                 });
             }
-            seenProducts.add(item.purchaseOrderProductId);
+            if (poProductId != null && poProductId > 0) {
+                if (seenProducts.has(poProductId)) {
+                    ctx.addIssue({
+                        code: z.ZodIssueCode.custom,
+                        path: ["items", index, "purchaseOrderProductId"],
+                        message: "This PO item is already mapped — remove the duplicate",
+                    });
+                }
+                seenProducts.add(poProductId);
+            }
             if (!selected.has(item.lineItemSrNo)) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
@@ -118,6 +146,9 @@ export const saleInvoiceFormSchema = z
             });
         }
     });
+}
+
+export const saleInvoiceFormSchema = buildSaleInvoiceFormSchema(true);
 
 export type SaleInvoiceFormValues = z.infer<typeof saleInvoiceFormSchema>;
 export type SaleInvoiceItemForm = z.infer<typeof saleInvoiceItemSchema>;

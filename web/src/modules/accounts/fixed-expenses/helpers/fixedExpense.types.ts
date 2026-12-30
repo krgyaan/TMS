@@ -4,7 +4,7 @@ import type { FixedExpenseFormValues } from './fixedExpense.schema';
 
 export type FixedExpenseFrequency = 'monthly' | 'quarterly' | 'half_yearly' | 'annual';
 
-export type FixedExpensePaymentMode = 'auto_debit' | 'bank_transfer';
+export type FixedExpensePaymentMode = 'auto_debit' | 'bank_transfer' | 'pay_on_portal';
 
 export type FixedExpenseAmountType = 'fixed' | 'variable';
 
@@ -19,10 +19,12 @@ export interface FixedExpenseResponse {
     accountName: string | null;
     accountNumber: string | null;
     ifscCode: string | null;
+    portalLink: string | null;
     type: string;
     categoryId: number | null;
     subCategory: string | null;
     dueDate: string;
+    lastDate: string | null;
     paymentFrequency: FixedExpenseFrequency;
     deleteStatus: boolean;
     makerId: number | null;
@@ -32,6 +34,7 @@ export interface FixedExpenseResponse {
     cyclesTotal: number;
     cyclesPaid: number;
     cycleRequestNos: string[];
+    hasRejectedCycle: boolean;
     lastPaymentDoneAt?: string | null;
     createdBy: number;
     createdByName?: string | null;
@@ -41,10 +44,51 @@ export interface FixedExpenseResponse {
 
 export type FixedExpenseListRow = FixedExpenseResponse;
 
+export interface FixedExpenseRejectedCycleRow {
+    historyId: number;
+    expenseId: number;
+    partyName: string;
+    type: string;
+    subCategory: string | null;
+    amountType: FixedExpenseAmountType;
+    amount: string;
+    dueDate: string;
+    lastDate: string | null;
+    paymentFrequency: FixedExpenseFrequency;
+    paymentMode: FixedExpensePaymentMode;
+    accountName: string | null;
+    accountNumber: string | null;
+    ifscCode: string | null;
+    portalLink: string | null;
+    makerRequestId: number | null;
+    makerRequestNo: string | null;
+    rejectionReason: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface RejectedFixedExpenseListParams {
+    page?: number;
+    limit?: number;
+    search?: string;
+    sortBy?: 'partyName' | 'amount' | 'type' | 'dueDate' | 'createdAt';
+    sortOrder?: 'asc' | 'desc';
+}
+
 export interface FixedExpenseTabCounts {
     pending: number;
     done: number;
+    rejected: number;
     archived: number;
+}
+
+export interface FixedExpenseHistoryMakerRequest {
+    id: number;
+    requestNo: string | null;
+    status: string | null;
+    rejectionReason: string | null;
+    invoiceFiles?: string[];
+    invoiceAfterPaymentFiles?: string[];
 }
 
 export interface FixedExpenseHistoryRow {
@@ -54,12 +98,23 @@ export interface FixedExpenseHistoryRow {
     amount: string;
     amountType: FixedExpenseAmountType;
     paymentFrequency: FixedExpenseFrequency;
+    portalLink: string | null;
     status: string;
     makerId: number | null;
     makerRequestNo: string | null;
     makerRequestStatus: string | null;
     makerRequestAmount: string | null;
+    makerRequestTdsPercentage: string | null;
+    makerRequestTdsAmount: string | null;
+    makerRequestInvoiceFiles: string[];
+    makerRequestInvoiceAfterPaymentFiles?: string[];
+    makerRequests?: FixedExpenseHistoryMakerRequest[];
     utrNumber: string | null;
+    basicAmount: string | null;
+    gstPercentage: string | null;
+    gstAmount: string | null;
+    principalAmount: string | null;
+    interestAmount: string | null;
     updatedAt: string;
     approvedBy: number | null;
     approvedByName: string | null;
@@ -90,9 +145,11 @@ export interface CreateFixedExpenseDto {
     accountName?: string | null;
     accountNumber?: string | null;
     ifscCode?: string | null;
+    portalLink?: string | null;
     categoryId: number;
     type?: string;
     dueDate: string;
+    lastDate?: string | null;
     paymentFrequency: FixedExpenseFrequency;
     makerId?: number | null;
 }
@@ -115,6 +172,7 @@ export const FIXED_EXPENSE_FREQUENCY_OPTIONS: FixedExpenseSelectOption[] = [
 export const FIXED_EXPENSE_PAYMENT_MODE_OPTIONS: FixedExpenseSelectOption[] = [
     { value: 'auto_debit', label: 'Auto Debit' },
     { value: 'bank_transfer', label: 'Bank Transfer' },
+    { value: 'pay_on_portal', label: 'Pay on Portal' },
 ];
 
 export const FIXED_EXPENSE_AMOUNT_TYPE_OPTIONS: FixedExpenseSelectOption[] = [
@@ -151,6 +209,7 @@ export const FIXED_EXPENSE_FREQUENCY_LABELS: Record<FixedExpenseFrequency, strin
 export const FIXED_EXPENSE_PAYMENT_MODE_LABELS: Record<FixedExpensePaymentMode, string> = {
     auto_debit: 'Auto Debit',
     bank_transfer: 'Bank Transfer',
+    pay_on_portal: 'Pay on Portal',
 };
 
 export const FIXED_EXPENSE_AMOUNT_TYPE_LABELS: Record<FixedExpenseAmountType, string> = {

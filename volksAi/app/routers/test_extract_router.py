@@ -11,7 +11,7 @@ def test_extract_endpoint_response_shape():
     """
     Validates that /extract returns the exact TMS response envelope:
     {
-      "extraction_version": "1.1.0",
+      "extraction_version": "1.4.0",
       "fields": { ... },
       "missing_fields": [ ... ],
       "processing_time_ms": int
@@ -60,6 +60,9 @@ def test_extract_endpoint_response_shape():
             "pbg_required_display": "regex",
         },
         "missing_fields": ["tender_value_display", "maf_required_display"],
+        "_dual_sources": {"emdAmount": {"main_tender": {"value": "100000.0", "raw_value": "100000.0", "page": 1, "snippet": "EMD Amount: Rs. 1,00,000"}, "atc": None}},
+        "_source_page_texts": {("main", 1): "EMD Amount: Rs. 1,00,000"},
+        "_source_hashes": {"main": __import__("hashlib").sha256(b"%PDF-1.4 mock content").hexdigest()},
     }
 
     with patch("app.routers.extract.ingest_parent_tender_pdf", return_value=mock_infosheet_data):
@@ -72,19 +75,25 @@ def test_extract_endpoint_response_shape():
     data = response.json()
 
     # 1. Envelope root keys
-    assert data["extraction_version"] == "1.1.0"
+    assert data["extraction_version"] == "1.4.0"
     assert "fields" in data
     assert "missing_fields" in data
     assert "processing_time_ms" in data
     assert isinstance(data["processing_time_ms"], int)
     assert data["processing_time_ms"] >= 0
+    assert data["replay"]["available"] is True
+    assert len(data["resolution_history"]["fields"]) == len(data["fields"])
+    assert all(entry["resolution_id"] for entry in data["resolution_history"]["fields"].values())
 
     # 2. Fields structure uses TMS camelCase keys
     fields = data["fields"]
     assert "emdAmount" in fields
-    assert fields["emdAmount"]["value"] == 100000.0
-    assert fields["emdAmount"]["confidence"] == "high"
-    assert fields["emdAmount"]["source"] == "regex"
+    # This mock has no page-level document manifest, so the candidate remains
+    # reviewable in policy_resolution but cannot be presented as verified.
+    assert fields["emdAmount"]["value"] is None
+    assert fields["emdAmount"]["confidence"] == "missing"
+    assert fields["emdAmount"]["source"] is None
+    assert data["policy_resolution"]["emdAmount"]["reason"] == "insufficient_evidence"
 
     assert "tenderValue" in fields
     assert fields["tenderValue"]["value"] is None
@@ -125,6 +134,53 @@ def test_extract_endpoint_response_shape():
     assert "pbgPercentage" not in missing
     assert "avgAnnualTurnoverValue" not in missing
     assert "processingFeeAmount" not in missing
+
+
+def test_extract_endpoint_returns_document_bound_evidence_for_verified_claim():
+    digest = "a" * 64
+    document_id = f"main:{digest}"
+    quote = "EMD Amount: INR 1,00,000"
+    mock_infosheet_data = {
+        "emd_amount_display": "100000.0",
+        "_info_sheet_statuses": {"emd_amount_display": "OK"},
+        "_info_sheet_sources": {"emd_amount_display": "regex"},
+        "_dual_sources": {
+            "emdAmount": {
+                "main_tender": {
+                    "value": "100000", "raw_value": "100000", "page": 1,
+                    "snippet": quote, "confidence": 0.95,
+                    "document_id": document_id, "document_hash": digest,
+                    "document_role": "main", "source_filename": "tender.pdf",
+                },
+                "atc": None,
+            }
+        },
+        "_source_documents": [{
+            "document_id": document_id, "document_hash": digest,
+            "document_role": "main", "source_filename": "tender.pdf",
+        }],
+        "_source_hashes": {document_id: digest},
+        "_source_page_texts": {(document_id, 1): quote},
+        "missing_fields": [],
+    }
+
+    with patch("app.routers.extract.ingest_parent_tender_pdf", return_value=mock_infosheet_data):
+        response = client.post(
+            "/extract",
+            files={"pdf_file": ("test_tender.pdf", b"%PDF-1.4 mock content", "application/pdf")},
+        )
+
+    assert response.status_code == 200
+    evidence = response.json()["fields"]["emdAmount"]["evidence"]
+    assert evidence["verified"] is True
+    assert evidence["document_id"] == document_id
+    assert evidence["document_hash"] == digest
+    assert evidence["source_filename"] == "tender.pdf"
+    assert evidence["page_number"] == 1
+    timeline = response.json()["resolution_history"]["fields"]["emdAmount"]["timeline"]
+    assert timeline[-1]["accepted"] is True
+    assert timeline[-1]["document_id"] == document_id
+    assert response.json()["policy_resolution"]["emdAmount"]["resolution_id"] == timeline[-1]["resolution_id"]
 
 
 def test_extract_endpoint_accepts_and_forwards_atc_and_boq_files():
@@ -206,7 +262,7 @@ def test_extract_endpoint_returns_dual_sources_with_conflict():
     - contains 'main_tender' with value, page, and snippet
     - contains 'atc' with value, page, and snippet
     - accurately computes 'has_conflict': True when values disagree
-    - preserves existing resolved value, confidence, and source intact.
+    - prevents the conflicted candidate from entering accepted infosheet values.
     """
     mock_infosheet_data = {
         "emd_amount_display": "50000.0",
@@ -280,10 +336,13 @@ def test_extract_endpoint_returns_dual_sources_with_conflict():
 
     fields = data["fields"]
 
-    # 1. Existing contract remains untouched
-    assert fields["emdAmount"]["value"] == 50000.0
-    assert fields["emdAmount"]["confidence"] == "high"
-    assert fields["emdAmount"]["source"] == "atc"
+    # A conflict without exact source manifests remains visible for review,
+    # and neither field nor evidence is presented as verified.
+    assert fields["emdAmount"]["value"] is None
+    assert fields["emdAmount"]["confidence"] == "missing"
+    assert fields["emdAmount"]["evidence"]["status"] == "conflict"
+    assert fields["emdAmount"]["source"] is None
+    assert data["policy_resolution"]["emdAmount"]["outcome"] == "manual_review"
 
     # 2. Additive dual-source block
     emd_sources = fields["emdAmount"]["sources"]

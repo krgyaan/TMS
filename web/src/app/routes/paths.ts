@@ -180,6 +180,11 @@ export const paths = {
         raiseSaleInvoiceForm: (projectId: number) =>
             `/operations/project-dashboard/${projectId}/sale-invoice/create`,
         saleInvoices: "/operations/sale-invoices",
+        raiseDeliveryChallanForm: (projectId: number) =>
+            `/operations/project-dashboard/${projectId}/delivery-challan/create`,
+        deliveryChallans: "/operations/delivery-challans",
+        viewDeliveryChallan: (dcId: number) => `/operations/delivery-challans/${dcId}`,
+        dcPdfVersions: (dcId: number) => `/operations/delivery-challans/${dcId}/pdf-versions`,
         viewSaleInvoice: (siId: number) => `/operations/sale-invoices/${siId}`,
         siPdfVersions: (siId: number) => `/operations/sale-invoices/${siId}/pdf-versions`,
         raiseProjectPaymentRequestForm: (projectId: number, poId?: number, vwoId?: number) =>
@@ -319,6 +324,7 @@ export const paths = {
         purchaseOrders: "/accounts/purchase-orders",
         poClosure: (poId: number) => `/accounts/purchase-orders/${poId}/closure`,
         saleInvoices: "/accounts/sale-invoices",
+        deliveryChallans: "/accounts/delivery-challans",
         vendorWorkOrders: "/accounts/vendor-work-orders",
         vwoClosure: (id: number) => `/accounts/vendor-work-orders/${id}/closure`,
         paymentRequests: "/accounts/payment-requests",
@@ -497,6 +503,9 @@ export const paths = {
         makerRequests: "/shared/maker-requests",
         makerRequestCreate: "/shared/maker-requests/create",
         itemEntry: "/shared/item-entry",
+        itemEntryIn: "/shared/item-entry/in",
+        itemEntryOut: "/shared/item-entry/out",
+        itemEntryToday: "/shared/item-entry/today",
     },
 
     // ==================== DOCUMENT DASHBOARD ====================
@@ -551,6 +560,8 @@ export const paths = {
 
         officeInventory: "/hrms/office-inventory",
         recruitment: "/hrms/recruitment",
+        recruitmentCandidate: (id: string) => `/hrms/recruitment/candidates/${encodeURIComponent(id)}`,
+        recruitmentVacancy: (id: string) => `/hrms/recruitment/vacancies/${encodeURIComponent(id)}`,
         
         //================ onboarding  ==============================//
         onboardingDashboard: "/hrms/onboarding/dashboard",

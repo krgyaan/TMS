@@ -20,7 +20,7 @@ function selectChain(rows: any[]) {
 }
 
 describe("PaymentRequestService status rules", () => {
-    function setup(options: { status: string; paymentAgainst?: string }) {
+    function setup(options: { status: string; paymentAgainst?: string; purchaseOrderId?: number | null }) {
         const dbSetPayloads: any[] = [];
         const txSetPayloads: any[] = [];
         const deletedTables: any[] = [];
@@ -35,8 +35,10 @@ describe("PaymentRequestService status rules", () => {
             portalLink: null,
             requestedBy: 1,
             paymentAgainst: options.paymentAgainst ?? "po",
-            purchaseOrderId: null,
+            purchaseOrderId: options.purchaseOrderId ?? null,
             vendorWorkOrderId: null,
+            source: options.purchaseOrderId != null ? "po" : null,
+            sourceId: options.purchaseOrderId ?? null,
             beneficiaryId: 5,
         };
 
@@ -87,7 +89,7 @@ describe("PaymentRequestService status rules", () => {
 
         const service = new PaymentRequestService(db as any, logger as any, {} as any, notifications as any, cashFlowService as any);
 
-        return { service, dbSetPayloads, txSetPayloads, deletedTables };
+        return { service, dbSetPayloads, txSetPayloads, deletedTables, cashFlowService, notifications };
     }
 
     describe("update", () => {
@@ -128,32 +130,44 @@ describe("PaymentRequestService status rules", () => {
             await expect(service.updateStatus(42, { status: "pending" }, 1)).resolves.toBeDefined();
             expect(txSetPayloads[0]).toMatchObject({ status: "pending" });
         });
+
+        it("allows maker_done to move back to pending", async () => {
+            const { service, txSetPayloads } = setup({ status: "maker_done" });
+
+            await expect(service.updateStatus(42, { status: "pending" }, 1)).resolves.toBeDefined();
+            expect(txSetPayloads[0]).toMatchObject({ status: "pending" });
+        });
+
+        it("allows a rejected request to move directly to maker_done", async () => {
+            const { service, txSetPayloads } = setup({ status: "rejected" });
+
+            await expect(service.updateStatus(42, { status: "maker_done" }, 1)).resolves.toBeDefined();
+            expect(txSetPayloads[0]).toMatchObject({ status: "maker_done" });
+        });
+
+        it("runs cash-flow creation outside the transaction so its failure cannot roll back the status", async () => {
+            const { service, cashFlowService } = setup({ status: "pending" });
+            cashFlowService.create.mockRejectedValueOnce(new Error("cash flow insert failed"));
+
+            await expect(service.updateStatus(42, { status: "maker_done" }, 1)).resolves.toMatchObject({ status: "maker_done" });
+            expect(cashFlowService.createInTransaction).not.toHaveBeenCalled();
+            expect(cashFlowService.create).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe("revertStatus", () => {
-        it("refuses a no-op revert to the current status", async () => {
-            const { service } = setup({ status: "payment_done" });
+        it("refuses to revert a payment_done request", async () => {
+            const { service, txSetPayloads, deletedTables } = setup({ status: "payment_done", purchaseOrderId: 1 });
 
-            await expect(service.revertStatus(42, { status: "payment_done", remark: "x" }, 1)).rejects.toThrow(/Allowed: maker_done, pending/);
+            await expect(service.revertStatus(42, { status: "pending", remark: "x" }, 1)).rejects.toThrow(/Cannot revert from "payment_done"/);
+            expect(txSetPayloads).toHaveLength(0);
+            expect(deletedTables).toHaveLength(0);
         });
 
         it("refuses a forward revert from maker_done to payment_done", async () => {
             const { service } = setup({ status: "maker_done" });
 
-            await expect(service.revertStatus(42, { status: "payment_done", remark: "x" }, 1)).rejects.toThrow(/Allowed: pending/);
-        });
-
-        it("reverting a paid request clears the payment data and its TDS entry", async () => {
-            const { service, txSetPayloads, deletedTables } = setup({ status: "payment_done" });
-
-            await service.revertStatus(42, { status: "pending", remark: "wrong amount" }, 1);
-
-            expect(txSetPayloads[0]).toMatchObject({
-                status: "pending",
-                utrNumber: null,
-                actualTdsDeducted: "0.00",
-            });
-            expect(deletedTables).toContain(tdsReturns);
+            await expect(service.revertStatus(42, { status: "payment_done", remark: "x" }, 1)).rejects.toThrow(/Allowed: pending, rejected/);
         });
 
         it("reverting a maker_done request leaves the TDS register alone", async () => {
@@ -162,6 +176,13 @@ describe("PaymentRequestService status rules", () => {
             await service.revertStatus(42, { status: "pending", remark: "back" }, 1);
 
             expect(deletedTables).not.toContain(tdsReturns);
+        });
+
+        it("reverts a rejected request to maker_done", async () => {
+            const { service, txSetPayloads } = setup({ status: "rejected" });
+
+            await expect(service.revertStatus(42, { status: "maker_done", remark: "fix" }, 1)).resolves.toBeDefined();
+            expect(txSetPayloads[0]).toMatchObject({ status: "maker_done" });
         });
     });
 });

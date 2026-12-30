@@ -61,6 +61,9 @@ export interface VwoProduct {
     itemTotal: number;
     itemTotalGst: number;
     itemTotalWithGst: number;
+    orderedQty?: number;
+    receivedQty?: number;
+    remainingQty?: number;
 }
 
 export interface VwoExtraCharge {

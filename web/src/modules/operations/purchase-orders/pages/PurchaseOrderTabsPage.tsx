@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle, CheckCircle2, Clock, FileText, XCircle } from "lucide-react";
+import { CheckCircle, CheckCircle2, Clock, FileText, Landmark, XCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
@@ -7,7 +7,7 @@ import { useAllPurchaseOrders, usePurchaseOrderApprovalCounts } from "@/hooks/ap
 import { useLocation } from "react-router-dom";
 import PurchaseOrderListPage from "./PurchaseOrderListPage";
 
-type PoTab = "pending" | "approved" | "rejected" | "closed" | "invoicePending";
+type PoTab = "tlPending" | "accountsPending" | "approved" | "rejected" | "closed" | "invoicePending";
 
 interface TabConfig {
     key: PoTab;
@@ -24,14 +24,15 @@ const PurchaseOrderTabsPage: React.FC = () => {
     const isAccounts = isAccountsSection;
 
     const tabsConfig: TabConfig[] = [
-        { key: "pending", label: "Pending", icon: <Clock className="h-4 w-4" />, status: "pending" },
+        { key: "tlPending", label: "TL Pending", icon: <Clock className="h-4 w-4" />, status: "tl-pending" },
+        { key: "accountsPending", label: "A/c Pending", icon: <Landmark className="h-4 w-4" />, status: "accounts-pending" },
         { key: "approved", label: "Approved", icon: <CheckCircle className="h-4 w-4" />, status: "approved" },
         { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
         { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
         { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
     ];
 
-    const defaultTab: PoTab = "pending";
+    const defaultTab: PoTab = "tlPending";
     const storageKey = isAccounts ? "purchase-orders-accounts" : "purchase-orders-operations";
 
     const { activeTab, setActiveTab, search, setSearch } = usePersistentTableState<PoTab>({

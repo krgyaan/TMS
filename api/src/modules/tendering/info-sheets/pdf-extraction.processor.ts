@@ -14,6 +14,7 @@ import { ClaudeUsageService } from '@/modules/master/claude-usage/claude-usage.s
 import { startHeartbeat } from '@/infra/queue/worker-heartbeat';
 import { ExtractionOutcome, PdfExtractionJobData, PdfExtractionJobResult } from './types/pdf-extraction.types';
 import { extractionFieldsUpsertValue } from './extraction-fields-merge';
+import { isCurrentEvidenceExtractionVersion } from './extraction-trust';
 import { BiddingRequirementsService } from '@/modules/tendering/checklists/bidding-requirements.service';
 
 @Injectable()
@@ -101,7 +102,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
         serviceUrl: string,
         timeoutMs: number,
     ): Promise<PdfExtractionJobResult> {
-        const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, userId } = job.data;
+        const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, supportingPaths, userId } = job.data;
         const primaryPdf = mainTenderPath || pdfPath;
 
         this.logger.info(`[AutoExtract] Extraction started for tender ${tenderId}`, {
@@ -166,6 +167,18 @@ export class PdfExtractionProcessor implements OnModuleInit {
             }
         }
 
+        for (const supportingPath of supportingPaths || []) {
+            try {
+                const resolvedSupporting = this.resolvePdfPath(supportingPath);
+                if (fs.existsSync(resolvedSupporting) && resolvedSupporting.toLowerCase().endsWith('.pdf')) {
+                    const supportingBuffer = await fs.promises.readFile(resolvedSupporting);
+                    formData.append('supporting_files', new Blob([supportingBuffer], { type: 'application/pdf' }), path.basename(resolvedSupporting));
+                }
+            } catch (supportingErr) {
+                this.logger.warn(`[PdfExtractionProcessor] Could not load supporting PDF '${supportingPath}': ${(supportingErr as Error).message}`);
+            }
+        }
+
         if (userId) {
             formData.append('user_id', String(userId));
         }
@@ -212,6 +225,9 @@ export class PdfExtractionProcessor implements OnModuleInit {
         }
 
         const extractionResult = (await response.json()) as PdfExtractionJobResult;
+        const persistedExtractionVersion = isCurrentEvidenceExtractionVersion(extractionResult.extraction_version)
+            ? (job.data as any)?.extractionVersion || extractionResult.extraction_version
+            : extractionResult.extraction_version || 'legacy-unverified';
 
         const fieldCount = Object.keys(extractionResult.fields || {}).length;
         const missingCount = (extractionResult.missing_fields || []).length;
@@ -291,7 +307,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
             const callerLlmStatus = extractionResult.llm_status ?? (extractionResult.fields as any)?.metadata?.llm_status;
             const callerFailedCats = extractionResult.failed_categories ?? (extractionResult.fields as any)?.metadata?.failed_categories;
 
-            if (callerLlmStatus === undefined || callerFailedCats === undefined) {
+            if (callerLlmStatus === undefined || callerFailedCats === undefined || extractionResult.policy_resolution) {
                 try {
                     const [storedRow] = await this.db
                         .select({ fields: tenderExtractions.fields })
@@ -343,11 +359,74 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     ? existingMetadata.last_error
                     : null;
 
+            const policyResolution = extractionResult.policy_resolution;
+            const policyEntries = policyResolution
+                ? Object.values(policyResolution as Record<string, any>)
+                    .filter((entry) => entry && typeof entry === 'object' && typeof entry.policy_version === 'string')
+                : [];
+            const existingPolicyHistory = Array.isArray(existingMetadata?.policy_history)
+                ? existingMetadata.policy_history
+                : [];
+            const incomingResolutionHistory = extractionResult.resolution_history;
+            const seenPolicyVersions = new Set(existingPolicyHistory.map((entry: any) => `${entry?.policy_version}:${entry?.policy_hash}`));
+            const policyHistory = [...existingPolicyHistory];
+            for (const entry of policyEntries) {
+                const versionKey = `${entry.policy_version}:${entry.policy_hash}`;
+                if (!seenPolicyVersions.has(versionKey)) {
+                    policyHistory.push({
+                        policy_version: entry.policy_version,
+                        policy_hash: entry.policy_hash,
+                        first_seen_at: new Date().toISOString(),
+                        ...(incomingResolutionHistory?.policy_snapshot ? { policy_snapshot: incomingResolutionHistory.policy_snapshot } : {}),
+                    });
+                    seenPolicyVersions.add(versionKey);
+                }
+            }
+            const existingPolicyAudit = Array.isArray(existingMetadata?.policy_audit)
+                ? existingMetadata.policy_audit
+                : [];
+            const resolutionFields = incomingResolutionHistory?.fields && typeof incomingResolutionHistory.fields === 'object'
+                ? Object.values(incomingResolutionHistory.fields as Record<string, any>)
+                : [];
+            const policyAudit = policyResolution
+                ? [...existingPolicyAudit, {
+                    request_id: responseRequestId,
+                    extraction_id: incomingResolutionHistory?.extraction_id ?? responseRequestId,
+                    extraction_version: extractionResult.extraction_version ?? null,
+                    recorded_at: new Date().toISOString(),
+                    resolution_ids: resolutionFields.map((entry: any) => entry?.resolution_id).filter(Boolean),
+                    policy_versions: [...new Set(policyEntries.map((entry: any) => `${entry.policy_version}:${entry.policy_hash}`))],
+                    outcome_counts: policyEntries.reduce((counts: Record<string, number>, entry: any) => {
+                        const outcome = String(entry.outcome ?? 'unknown');
+                        counts[outcome] = (counts[outcome] ?? 0) + 1;
+                        return counts;
+                    }, {}),
+                }].slice(-10)
+                : existingPolicyAudit;
+            const existingResolutionHistory = existingMetadata?.resolution_history;
+            const priorExtractions = Array.isArray(existingResolutionHistory?.extractions)
+                ? existingResolutionHistory.extractions
+                : existingResolutionHistory && typeof existingResolutionHistory === 'object'
+                ? [existingResolutionHistory]
+                : [];
+            let resolutionHistory = existingResolutionHistory;
+            if (incomingResolutionHistory && typeof incomingResolutionHistory === 'object') {
+                const incomingId = incomingResolutionHistory.extraction_id;
+                const alreadyStored = priorExtractions.some((entry: any) => entry?.extraction_id === incomingId);
+                resolutionHistory = {
+                    schema_version: incomingResolutionHistory.schema_version ?? 1,
+                    latest_extraction_id: alreadyStored ? existingResolutionHistory?.latest_extraction_id ?? incomingId : incomingId,
+                    extractions: alreadyStored ? priorExtractions : [...priorExtractions, incomingResolutionHistory],
+                };
+            }
+
             fieldsToPersist.metadata = {
                 llm_status: effectiveLlmStatus,
                 failed_categories: effectiveFailedCategories,
                 extraction_outcome: resolvedOutcome.outcome,
                 extraction_outcome_reason: resolvedOutcome.reason,
+                ...(policyResolution ? { policy_resolution: policyResolution, policy_history: policyHistory, policy_audit: policyAudit } : {}),
+                ...(resolutionHistory ? { resolution_history: resolutionHistory } : {}),
                 ...(effectiveLastError !== null && effectiveLastError !== undefined ? { last_error: effectiveLastError } : {}),
                 ...(errorCode ? { error_code: errorCode } : {}),
                 ...(circuitState ? { circuit_state: circuitState } : {}),
@@ -372,7 +451,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                             tenderId,
                             fields: fieldsToPersist,
                             missingFields: extractionResult.missing_fields,
-                            extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                            extractionVersion: persistedExtractionVersion,
                             processingTimeMs: extractionResult.processing_time_ms,
                             userId: userId || null,
                             updatedAt: new Date(),
@@ -384,7 +463,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                                 // (the bidding-requirements analysis) instead of wiping them.
                                 fields: extractionFieldsUpsertValue(fieldsToPersist),
                                 missingFields: extractionResult.missing_fields,
-                                extractionVersion: (job.data as any)?.extractionVersion || extractionResult.extraction_version || '1.1.0',
+                                extractionVersion: persistedExtractionVersion,
                                 processingTimeMs: extractionResult.processing_time_ms,
                                 userId: userId || null,
                                 updatedAt: new Date(),
@@ -452,7 +531,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
                     rawExtraction: {
                         fields: fieldsToPersist,
                         missing_fields: extractionResult.missing_fields,
-                        extraction_version: extractionResult.extraction_version || '1.1.0',
+                        extraction_version: extractionResult.extraction_version || 'legacy-unverified',
                         processing_time_ms: extractionResult.processing_time_ms,
                     },
                 };

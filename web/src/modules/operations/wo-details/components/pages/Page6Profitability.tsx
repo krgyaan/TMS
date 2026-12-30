@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,6 +42,7 @@ export function Page6Profitability({
         resolver: zodResolver(Page6FormSchema),
         defaultValues: { ...defaultValues, ...initialData },
     });
+    const hasInitializedRef = useRef(Boolean(initialData));
 
     const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 6, true, 4000, formToApi.page6);
     const { data: consolidatedData } = useTenderConsolidatedData(Number(tenderId));
@@ -62,9 +63,9 @@ export function Page6Profitability({
     }, [form, autoSave]);
 
     useEffect(() => {
-        if (initialData) {
-            form.reset({ ...defaultValues, ...initialData });
-        }
+        if (!initialData || hasInitializedRef.current) return;
+        hasInitializedRef.current = true;
+        form.reset({ ...defaultValues, ...initialData });
     }, [initialData, form]);
 
     useEffect(() => {
@@ -169,7 +170,8 @@ export function Page6Profitability({
                     totalPages={WIZARD_CONFIG.TOTAL_PAGES}
                     canSkip={true}
                     isSubmitting={isSaving}
-                    isSaving={isSaving || isAutoSaving}
+                    isSaving={isSaving}
+                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

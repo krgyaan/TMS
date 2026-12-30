@@ -12,6 +12,7 @@ import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { useCreateWoBasicDetail, useUpdateWoBasicDetail, useWoBasicDetailPrefill, useWoBasicDetailsByTender } from "@/hooks/api/useWoBasicDetails";
 import { useCreateBulkWoContacts, useDeleteAllContactsByBasicDetail, useWoContactsByBasicDetail } from "@/hooks/api/useWoContacts";
 import { useItemOptions, useLocationOptions, useOrganizationOptions, useTeamOptions } from "@/hooks/useSelectOptions";
@@ -556,8 +557,8 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                                 name="poReceivedStatus"
                                 label="SAP PO Received *"
                                 options={[
-                                    { value: "received", label: "Received" },
-                                    { value: "not_received", label: "Not Received" },
+                                    { value: "received", label: "Applicable & Received" },
+                                    { value: "not_received", label: "Applicable but not Received" },
                                     { value: "not_applicable", label: "Not Applicable" },
                                 ]}
                                 placeholder="Select SAP PO status"
@@ -598,7 +599,7 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                                 {field => <Input {...field} placeholder="0.00" type="number" step="0.01" value={field.value || ""} />}
                             </FieldWrapper>
 
-                            <FieldWrapper control={form.control} name="woDraft" label="Upload LOA/GEM PO/LOI/Draft WO">
+                            <FieldWrapper control={form.control} name="woDraft" label="Upload LOA/GEM PO/LOI/WO Document">
                                 {field => (
                                     <FileUploader
                                         context="wo-draft"
@@ -716,6 +717,72 @@ export function BasicDetailForm({ mode, existingData }: BasicDetailFormProps) {
                                 </div>
                             </div>
                         </div>
+
+                        <Separator />
+
+                        {/* SWOT Analysis */}
+                        <div>
+                            <h3 className="text-lg font-semibold flex items-center gap-2 mb-2">
+                                <TrendingUp className="h-5 w-5 text-orange-500" />
+                                SWOT Analysis of the Tender
+                            </h3>
+                            <div className="grid gap-4 md:grid-cols-2">
+                                <FieldWrapper control={form.control} name="swotStrengths" label="Strengths of VE">
+                                    {field => (
+                                        <Textarea
+                                            {...field}
+                                            value={field.value ?? ""}
+                                            placeholder="What are VE's strengths in this project?"
+                                            className="min-h-[150px]"
+                                        />
+                                    )}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="swotWeaknesses" label="Weaknesses of VE">
+                                    {field => (
+                                        <Textarea
+                                            {...field}
+                                            value={field.value ?? ""}
+                                            placeholder="What are VE's weaknesses in this project?"
+                                            className="min-h-[150px]"
+                                        />
+                                    )}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="swotOpportunities" label="Opportunities for VE">
+                                    {field => (
+                                        <Textarea
+                                            {...field}
+                                            value={field.value ?? ""}
+                                            placeholder="What opportunities exist in this project?"
+                                            className="min-h-[150px]"
+                                        />
+                                    )}
+                                </FieldWrapper>
+                                <FieldWrapper control={form.control} name="swotThreats" label="Threats/Risks in the Project">
+                                    {field => (
+                                        <Textarea
+                                            {...field}
+                                            value={field.value ?? ""}
+                                            placeholder="What are the threats or risks in this project?"
+                                            className="min-h-[150px]"
+                                        />
+                                    )}
+                                </FieldWrapper>
+                            </div>
+                        </div>
+
+                        <Separator />
+
+                        {/* BOQ Breakup */}
+                        <FieldWrapper control={form.control} name="boqBreakup" label="BOQ Breakup (Budget Breakup)">
+                            {field => (
+                                <FileUploader
+                                    context="boq-breakup"
+                                    value={field.value ?? []}
+                                    onChange={paths => field.onChange(paths)}
+                                    disabled={isSubmitting}
+                                />
+                            )}
+                        </FieldWrapper>
 
                         <Separator />
 

@@ -16,11 +16,30 @@ from app.services.llm_observability import emit_request_summary_log
 
 
 def _base_infosheet(**overrides):
+    source_text = "EMD Amount: INR 56,000"
+    source_id = "main:test-hash"
+    source_hash = "a" * 64
     data = {
         "emd_amount_display": "56000",
         "_info_sheet_statuses": {"emd_amount_display": "auto_filled"},
         "_info_sheet_sources": {"emd_amount_display": "main_tender"},
-        "_dual_sources": {},
+        "_dual_sources": {
+            "emdAmount": {
+                "main_tender": {
+                    "value": "56000", "raw_value": "56000", "page": 1,
+                    "snippet": source_text, "confidence": 0.9,
+                    "document_id": source_id, "document_hash": source_hash,
+                    "document_role": "main", "source_filename": "tender.pdf",
+                },
+                "atc": None,
+            }
+        },
+        "_source_documents": [{
+            "document_id": source_id, "document_hash": source_hash,
+            "document_role": "main", "source_filename": "tender.pdf",
+        }],
+        "_source_hashes": {source_id: source_hash},
+        "_source_page_texts": {(source_id, 1): source_text},
         "_llm_status": "ok",
         "_failed_categories": [],
         "_last_error": None,

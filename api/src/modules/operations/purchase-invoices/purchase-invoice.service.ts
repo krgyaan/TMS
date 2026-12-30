@@ -1,8 +1,9 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
+import { purchaseInvoiceItems } from "@/db/schemas/operations/purchase-invoice-items.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
@@ -57,6 +58,7 @@ export class PurchaseInvoiceService {
             let itemsTaxable = 0;
             let itemsGst = 0;
             let itemsGrand = 0;
+            let invoiceItems: any[] = [];
 
             if (isPoInvoice) {
                 const poId = Number(body.purchaseOrderId);
@@ -71,27 +73,11 @@ export class PurchaseInvoiceService {
                 if (!category) category = po.category ?? "";
 
                 if (Array.isArray(body.items)) {
-                    await tx.delete(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, poId));
-                    for (const product of body.items) {
-                        const qty = Number(product.qty);
-                        const rate = Number(product.rate);
-                        const gstRate = Number(product.gstRate ?? 0);
-                        const taxableAmount = qty * rate;
-                        const gstAmount = (taxableAmount * gstRate) / 100;
-                        const totalAmount = taxableAmount + gstAmount;
-                        await tx.insert(purchaseOrderProducts).values({
-                            purchaseOrderId: poId,
-                            description: product.description,
-                            hsnSac: product.hsnSac,
-                            qty: product.qty,
-                            rate: product.rate.toString(),
-                            taxableAmount: taxableAmount.toString(),
-                            gstRate: gstRate.toString(),
-                            gstAmount: gstAmount.toString(),
-                            totalAmount: totalAmount.toString(),
-                            unit: (product.unit || "").trim().toUpperCase() || "NOS",
-                        });
-                    }
+                    invoiceItems = await this.resolveInvoiceItems(tx, {
+                        kind: "po",
+                        sourceId: poId,
+                        rawItems: body.items,
+                    });
                 }
 
                 if (Array.isArray(body.extraCharges)) {
@@ -107,8 +93,7 @@ export class PurchaseInvoiceService {
                 if (po.tdsPercentage != null) {
                     const charges = await tx.select().from(orderExtraCharges).where(eq(orderExtraCharges.purchaseOrderId, poId));
                     const chargesGrand = charges.reduce((s, c) => s + Number(c.totalAmount ?? 0), 0);
-                    // TDS base stays the (possibly altered) item subtotal; extra
-                    // charges land on top of it when computing amountAfterTds.
+                    // TDS base stays the item subtotal; extra charges land on top.
                     const tdsAmt = (itemsTaxable * Number(po.tdsPercentage)) / 100;
                     const amountAfterTds = itemsGrand + chargesGrand - tdsAmt;
                     await tx
@@ -133,26 +118,11 @@ export class PurchaseInvoiceService {
                 if (!category) category = wo.category ?? "";
 
                 if (Array.isArray(body.items)) {
-                    await tx.delete(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, woId));
-                    for (const item of body.items) {
-                        const qty = Number(item.qty);
-                        const rate = Number(item.rate);
-                        const gstRate = Number(item.gstRate ?? 0);
-                        const taxableAmount = qty * rate;
-                        const gstAmount = (taxableAmount * gstRate) / 100;
-                        const totalAmount = taxableAmount + gstAmount;
-                        await tx.insert(vendorWorkOrderItems).values({
-                            vendorWorkOrderId: woId,
-                            description: item.description,
-                            hsnSac: item.hsnSac,
-                            qty: item.qty,
-                            rate: item.rate.toString(),
-                            taxableAmount: taxableAmount.toString(),
-                            gstRate: gstRate.toString(),
-                            gstAmount: gstAmount.toString(),
-                            totalAmount: totalAmount.toString(),
-                        });
-                    }
+                    invoiceItems = await this.resolveInvoiceItems(tx, {
+                        kind: "vwo",
+                        sourceId: woId,
+                        rawItems: body.items,
+                    });
                 }
 
                 if (Array.isArray(body.extraCharges)) {
@@ -207,6 +177,15 @@ export class PurchaseInvoiceService {
                 })
                 .returning();
 
+            if (invoiceItems.length > 0) {
+                await tx.insert(purchaseInvoiceItems).values(
+                    invoiceItems.map(item => ({
+                        ...item,
+                        purchaseInvoiceId: row.id,
+                    })),
+                );
+            }
+
             if (isPoInvoice) {
                 await tryMaterializePoInventory(tx, Number(body.purchaseOrderId), userId, row.id);
             }
@@ -225,12 +204,12 @@ export class PurchaseInvoiceService {
                         .insert(gst2bReco)
                         .values({
                             projectId: row.projectId,
-                            poId: isPoInvoice ? Number(body.purchaseOrderId) : null,
-                            vwoId: isVwoInvoice ? Number(body.vendorWorkOrderId) : null,
+                            source: isPoInvoice ? "po" : "vwo",
+                            sourceId: isPoInvoice ? Number(body.purchaseOrderId) : Number(body.vendorWorkOrderId),
                             invoiceId: row.id,
                             invoiceDate: body.invoiceDate,
                             invoiceUploadedAt: new Date(),
-gstAmount: gstAmount.toFixed(2),
+                            gstAmount: gstAmount.toFixed(2),
                         })
                         .catch(err => this.logger.warn(`GST 2B reconciliation creation failed for invoice #${row.id}: ${err}`));
                 }
@@ -344,12 +323,35 @@ gstAmount: gstAmount.toFixed(2),
                 .where(eq(purchaseInvoices.id, id))
                 .returning();
 
+            if (Array.isArray(body.items)) {
+                const kind = row.vendorWorkOrderId != null ? "vwo" : "po";
+                const sourceId =
+                    kind === "po" ? Number(row.purchaseOrderId ?? 0) : Number(row.vendorWorkOrderId ?? 0);
+                const invoiceItems = await this.resolveInvoiceItems(tx, {
+                    kind,
+                    sourceId,
+                    rawItems: body.items,
+                    excludeInvoiceId: id,
+                });
+                await tx.delete(purchaseInvoiceItems).where(eq(purchaseInvoiceItems.purchaseInvoiceId, id));
+                if (invoiceItems.length > 0) {
+                    await tx.insert(purchaseInvoiceItems).values(
+                        invoiceItems.map(item => ({
+                            ...item,
+                            purchaseInvoiceId: id,
+                        })),
+                    );
+                }
+            }
+
             // Update or create GST 2B reconciliation record
             // Convert gstAmount to string matching create-method pattern: gstAmount.toFixed(2)
             const gstAmountNumeric = Number(row.gstAmount ?? 0);
             const formattedGstAmount = gstAmountNumeric.toFixed(2);
             const poId = row.purchaseOrderId;
             const vwoId = row.vendorWorkOrderId;
+            const source = vwoId != null ? "vwo" : "po";
+            const sourceId = vwoId ?? poId;
 
             // Always check for existing gst2b_reco record
             const existingGst2b = await tx
@@ -361,19 +363,18 @@ gstAmount: gstAmount.toFixed(2),
 
             if (gstAmountNumeric > 0) {
                 if (existingGst2b) {
-                    // Update existing record if poId/vwoId or gstAmount/invoiceDate changed
-                    const poChanged = existingGst2b.poId !== poId;
-                    const vwoChanged = existingGst2b.vwoId !== vwoId;
+                    // Update existing record if the linked document or gstAmount/invoiceDate changed
+                    const sourceChanged = existingGst2b.source !== source || existingGst2b.sourceId !== sourceId;
                     const gstChanged = existingGst2b.gstAmount !== row.gstAmount;
                     // Check if invoiceDate actually changed from original
                     const dateChanged = existing.invoiceDate !== row.invoiceDate;
 
-                    if (poChanged || vwoChanged || gstChanged || dateChanged) {
+                    if (sourceChanged || gstChanged || dateChanged) {
                         await tx
                             .update(gst2bReco)
                             .set({
-                                poId: poId as number,
-                                vwoId: vwoId as number,
+                                source,
+                                sourceId: sourceId as number,
                                 gstAmount: formattedGstAmount,
                                 invoiceUploadedAt: new Date(), // set to new timestamp on update
                             })
@@ -385,8 +386,8 @@ gstAmount: gstAmount.toFixed(2),
                         .insert(gst2bReco)
                         .values({
                             projectId: row.projectId,
-                            poId,
-                            vwoId,
+                            source,
+                            sourceId: sourceId as number,
                             invoiceId: row.id,
                             invoiceDate: String(row.invoiceDate),
                             invoiceUploadedAt: new Date(),
@@ -419,7 +420,12 @@ gstAmount: gstAmount.toFixed(2),
             .where(eq(purchaseInvoices.id, id))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase Invoice not found");
-        return pi;
+        const items = await this.db
+            .select()
+            .from(purchaseInvoiceItems)
+            .where(eq(purchaseInvoiceItems.purchaseInvoiceId, id))
+            .orderBy(purchaseInvoiceItems.id);
+        return { ...pi, items };
     }
 
     async getAll() {
@@ -469,6 +475,105 @@ gstAmount: gstAmount.toFixed(2),
             .from(purchaseInvoices)
             .where(eq(purchaseInvoices.projectId, projectId))
             .orderBy(sql`${purchaseInvoices.id} DESC`);
+    }
+
+    private async resolveInvoiceItems(
+        tx: DbInstance,
+        opts: {
+            kind: "po" | "vwo";
+            sourceId: number;
+            rawItems: any[];
+            excludeInvoiceId?: number;
+        },
+    ) {
+        const { kind, sourceId, rawItems, excludeInvoiceId } = opts;
+        const parsed = (Array.isArray(rawItems) ? rawItems : [])
+            .map(item => ({
+                sourceId: Number(
+                    kind === "po"
+                        ? item.purchaseOrderProductId ?? item.sourceLineId ?? item.id
+                        : item.vendorWorkOrderItemId ?? item.sourceLineId ?? item.id,
+                ),
+                description: String(item.description ?? "").trim(),
+                hsnSac: item.hsnSac ? String(item.hsnSac).trim() : null,
+                unit: item.unit ? String(item.unit).trim().toUpperCase() : null,
+                qty: Number(item.qtyReceived ?? item.qty ?? 0),
+                rate: Number(item.rate ?? 0),
+                gstRate: Number(item.gstRate ?? 0),
+            }))
+            .filter(item => item.sourceId > 0 && Number.isFinite(item.qty) && item.qty > 0);
+
+        if (parsed.length === 0) return [];
+
+        const sourceRows: any[] =
+            kind === "po"
+                ? await tx.select().from(purchaseOrderProducts).where(eq(purchaseOrderProducts.purchaseOrderId, sourceId))
+                : await tx.select().from(vendorWorkOrderItems).where(eq(vendorWorkOrderItems.vendorWorkOrderId, sourceId));
+        const sourceById = new Map<number, any>();
+        for (const row of sourceRows) {
+            sourceById.set(Number(row.id), row);
+        }
+
+        const sourceColumn =
+            kind === "po" ? purchaseInvoiceItems.purchaseOrderProductId : purchaseInvoiceItems.vendorWorkOrderItemId;
+        const sourceIds = [...new Set(parsed.map(item => item.sourceId))];
+        const receivedRows = await tx
+            .select({
+                sourceId: sourceColumn,
+                receivedQty: sql<string>`COALESCE(SUM(${purchaseInvoiceItems.qtyReceived}::numeric), 0)`,
+            })
+            .from(purchaseInvoiceItems)
+            .where(
+                excludeInvoiceId
+                    ? and(inArray(sourceColumn, sourceIds), ne(purchaseInvoiceItems.purchaseInvoiceId, excludeInvoiceId))
+                    : inArray(sourceColumn, sourceIds),
+            )
+            .groupBy(sourceColumn);
+        const receivedMap = new Map<number, number>();
+        for (const row of receivedRows) {
+            if (row.sourceId != null) {
+                receivedMap.set(Number(row.sourceId), Number(row.receivedQty ?? 0));
+            }
+        }
+
+        return parsed.map(item => {
+            const source = sourceById.get(item.sourceId);
+            if (!source) {
+                throw new BadRequestException(
+                    `Item #${item.sourceId} does not belong to this ${kind === "po" ? "Purchase Order" : "Vendor Work Order"}`,
+                );
+            }
+
+            const orderedQty = Number(source.qty ?? 0);
+            const alreadyReceived = receivedMap.get(item.sourceId) ?? 0;
+            const remaining = Math.max(0, orderedQty - alreadyReceived);
+            if (item.qty > remaining + 0.0001) {
+                throw new BadRequestException(
+                    `Received quantity for "${source.description ?? `Item #${item.sourceId}`}" cannot exceed remaining quantity (${round2(remaining)})`,
+                );
+            }
+
+            const qty = round2(item.qty);
+            const rate = item.rate > 0 ? item.rate : Number(source.rate ?? 0);
+            const gstRate = item.gstRate || Number(source.gstRate ?? 0);
+            const taxableAmount = round2(qty * rate);
+            const gstAmount = round2((taxableAmount * gstRate) / 100);
+            const totalAmount = round2(taxableAmount + gstAmount);
+
+            return {
+                purchaseOrderProductId: kind === "po" ? item.sourceId : null,
+                vendorWorkOrderItemId: kind === "vwo" ? item.sourceId : null,
+                description: item.description || String(source.description ?? ""),
+                hsnSac: item.hsnSac ?? (source.hsnSac ? String(source.hsnSac) : null),
+                unit: item.unit ?? (source.unit ? String(source.unit) : null),
+                qtyReceived: qty.toFixed(2),
+                rate: rate.toFixed(2),
+                gstRate: gstRate.toFixed(2),
+                taxableAmount: taxableAmount.toFixed(2),
+                gstAmount: gstAmount.toFixed(2),
+                totalAmount: totalAmount.toFixed(2),
+            };
+        });
     }
 
     private async dbExtraCharges(tx: DbInstance, isPo: boolean, docId: number) {

@@ -38,7 +38,7 @@ describeDb("invoice received aggregation (database)", () => {
 
     const seed = async () => {
         await command(
-            `INSERT INTO projects (id, team_name, item_id, insurance_required)
+            `INSERT INTO projects (id, team, item_id, insurance_required)
              VALUES ($1, 'Invoice Test A', 1, false),
                     ($2, 'Invoice Test B', 1, false),
                     ($3, 'Invoice Test Incomplete', 1, false)`,
