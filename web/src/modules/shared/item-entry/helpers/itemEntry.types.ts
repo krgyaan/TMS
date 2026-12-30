@@ -40,35 +40,57 @@ export interface CreateHoItemPayload {
 
 export type UpdateHoItemPayload = Partial<CreateHoItemPayload>;
 
+export type HoPartyType = "VENDOR" | "PROJECT";
+
 export interface CreateHoInPayload {
     hoItemId?: number;
     inventoryItemId?: number;
+    description?: string | null;
+    hsnSac?: string | null;
+    unit?: string | null;
     qty: number;
-    amount: number;
+    rate?: number;
+    gstPercent?: number;
+    amount?: number;
     make?: string | null;
     model?: string | null;
     proof?: string | null;
+    remark?: string | null;
 }
 
 export interface CreateHoInBatchPayload {
+    destinationWarehouse?: HoWarehouse;
+    partyType?: HoPartyType;
+    vendorId?: number | null;
+    projectId?: number | null;
+    partyAddress?: string | null;
     proof?: string | null;
     items: CreateHoInPayload[];
 }
 
 export interface CreateHoOutPayload {
     hoItemId: number;
+    description?: string | null;
+    hsnSac?: string | null;
+    unit?: string | null;
     qty: number;
+    rate?: number;
+    gstPercent?: number;
     amount?: number;
     remark?: string | null;
 }
 
 export interface CreateHoOutBatchPayload {
+    projectId?: number | null;
+    partyAddress?: string | null;
     items: CreateHoOutPayload[];
 }
 
 export interface HoBatchMovementResult {
     count: number;
     hoItemIds: number[];
+    packagingListId?: number;
+    plNumber?: string;
 }
 
 export type HoMovementType = "IN" | "OUT";
@@ -138,6 +160,75 @@ export interface HoTodayMovementsResult {
     data: HoTodayMovementRow[];
     groupedData?: HoTodayItemGroupRow[];
     summary: HoTodayMovementsSummary;
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+}
+
+export interface HoPackagingListLineItem {
+    id: number;
+    hoItemId: number;
+    itemCode: number;
+    itemCodeLabel: string;
+    itemDescription: string;
+    hsnSac: string | null;
+    qty: number;
+    unit: string | null;
+    rate: number;
+    gstPercent: number;
+    taxableAmount: number;
+    gstAmount: number;
+    totalAmount: number;
+    make: string | null;
+    model: string | null;
+    remark: string | null;
+}
+
+export interface HoPackagingListBatchRow {
+    id: number;
+    plNumber: string;
+    direction: HoMovementType;
+    destinationWarehouse: HoWarehouse | null;
+    partyType: HoPartyType;
+    vendorId: number | null;
+    vendorName: string | null;
+    projectId: number | null;
+    projectCode: string | null;
+    projectName: string | null;
+    partyLabel: string;
+    partyAddress: string | null;
+    proofFileUrl: string | null;
+    subtotalTaxable: number;
+    totalGst: number;
+    grandTotal: number;
+    itemCount: number;
+    totalQty: number;
+    createdBy: number | null;
+    createdByName: string | null;
+    createdAt: string;
+    items: HoPackagingListLineItem[];
+}
+
+export interface HoPackagingListParams {
+    page?: number;
+    limit?: number;
+    direction?: HoMovementType;
+    warehouse?: HoWarehouse;
+    search?: string;
+    date?: string;
+}
+
+export interface HoPackagingListResult {
+    data: HoPackagingListBatchRow[];
+    summary: {
+        totalBatches: number;
+        totalInQty: number;
+        totalOutQty: number;
+        grandTotal: number;
+    };
     meta: {
         total: number;
         page: number;
