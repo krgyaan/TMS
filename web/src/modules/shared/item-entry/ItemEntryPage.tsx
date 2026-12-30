@@ -56,7 +56,7 @@ const ItemEntryPage = () => {
             .filter(col => Boolean(col.sort))
             .map(col => ({ colId: col.colId, sort: col.sort as "asc" | "desc" }));
         setSortModel(next);
-        setPagination(prev => ({ ...prev, pageIndex: 0 }));
+        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
     }, []);
 
     const handlePageSizeChange = useCallback((newPageSize: number) => {
@@ -237,43 +237,7 @@ const ItemEntryPage = () => {
         [handleSortChanged],
     );
 
-    if (isLoading && !apiResponse) {
-        return (
-            <Card className="min-w-0 overflow-hidden">
-                <CardHeader>
-                    <Skeleton className="h-8 w-64" />
-                    <Skeleton className="h-4 w-80 mt-2" />
-                </CardHeader>
-                <CardContent className="p-6">
-                    <Skeleton className="h-[440px] w-full" />
-                </CardContent>
-            </Card>
-        );
-    }
-
-    if (error && !apiResponse) {
-        return (
-            <Card className="min-w-0 overflow-hidden">
-                <CardHeader>
-                    <CardTitle>HO Warehouse</CardTitle>
-                    <CardDescription>
-                        Manage {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project} item entries
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="p-6">
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription className="flex items-center justify-between gap-4">
-                            <span>Failed to load item entries: {error.message}</span>
-                            <Button variant="outline" size="sm" onClick={() => void refetch()}>
-                                Retry
-                            </Button>
-                        </AlertDescription>
-                    </Alert>
-                </CardContent>
-            </Card>
-        );
-    }
+    const isInitialLoading = isLoading && !apiResponse;
 
     return (
         <>
@@ -294,7 +258,7 @@ const ItemEntryPage = () => {
                         <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" asChild>
                             <Link to={paths.shared.itemEntryToday}>
                                 <CalendarClock className="mr-1.5 h-4 w-4" />
-                                Today's IN / OUT
+                                Packaging List
                             </Link>
                         </Button>
                         {canCreate(PERMISSION_MODULE) && (
@@ -322,11 +286,14 @@ const ItemEntryPage = () => {
 
                 <CardContent className="px-0 min-w-0">
                     {error && (
-                        <div className="px-6 pb-3">
+                        <div className="px-4 sm:px-6 pb-3">
                             <Alert variant="destructive">
                                 <AlertCircle className="h-4 w-4" />
-                                <AlertDescription>
-                                    Unable to refresh items: {error.message}
+                                <AlertDescription className="flex items-center justify-between gap-4">
+                                    <span>Unable to load items: {error.message}</span>
+                                    <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                                        Retry
+                                    </Button>
                                 </AlertDescription>
                             </Alert>
                         </div>
@@ -363,7 +330,11 @@ const ItemEntryPage = () => {
                         </div>
                     </div>
 
-                    {rows.length === 0 ? (
+                    {isInitialLoading ? (
+                        <div className="px-4 sm:px-6 pb-6">
+                            <Skeleton className="h-[440px] w-full" />
+                        </div>
+                    ) : rows.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-64 text-muted-foreground px-6 text-center">
                             <FileX2 className="h-12 w-12 mb-4" />
                             <p className="text-lg font-medium">No item entries found</p>

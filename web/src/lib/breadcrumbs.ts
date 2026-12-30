@@ -83,7 +83,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     "happy-calling": "Happy Calling",
     "maker-requests": "Maker Requests",
     "follow-ups": "Follow Ups",
-    today: "Today's IN / OUT",
+    today: "Packaging List",
     in: "Stock IN",
     out: "Stock OUT",
     profile: "Profile",

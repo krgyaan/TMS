@@ -7,6 +7,8 @@ import type {
     HoBatchMovementResult,
     HoItemListParams,
     HoItemRow,
+    HoPackagingListParams,
+    HoPackagingListResult,
     HoTodayMovementsParams,
     HoTodayMovementsResult,
     UpdateHoItemPayload,
@@ -67,6 +69,19 @@ class HoItemsApiService extends BaseApiService {
 
         const qs = searchParams.toString();
         return this.get<HoTodayMovementsResult>(qs ? `/today-movements?${qs}` : "/today-movements");
+    }
+
+    async getPackagingLists(params?: HoPackagingListParams): Promise<HoPackagingListResult> {
+        const searchParams = new URLSearchParams();
+        if (params?.page) searchParams.set("page", String(params.page));
+        if (params?.limit) searchParams.set("limit", String(params.limit));
+        if (params?.direction) searchParams.set("direction", params.direction);
+        if (params?.warehouse) searchParams.set("warehouse", params.warehouse);
+        if (params?.search) searchParams.set("search", params.search);
+        if (params?.date) searchParams.set("date", params.date);
+
+        const qs = searchParams.toString();
+        return this.get<HoPackagingListResult>(qs ? `/packaging-lists?${qs}` : "/packaging-lists");
     }
 }
 
