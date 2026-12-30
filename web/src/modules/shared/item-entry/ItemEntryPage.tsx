@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { ColDef, GridOptions, SortChangedEvent, ValueFormatterParams } from "ag-grid-community";
+import type { ColDef, GridOptions, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, FileX2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +17,7 @@ import type { ActionItem } from "@/components/ui/ActionMenu";
 import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import { useAuth } from "@/contexts/AuthContext";
 import { paths } from "@/app/routes/paths";
-import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useDeleteHoItem, useHoItems } from "@/hooks/api/useHoItems";
@@ -34,34 +34,22 @@ const ItemEntryPage = () => {
     const { canCreate, canUpdate, canDelete } = useAuth();
     const deleteMutation = useDeleteHoItem();
 
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
-    const [warehouseTab, setWarehouseTab] = useState<WarehouseFilterTab>("all");
-    const [sortModel, setSortModel] = useState<{ colId: string; sort: "asc" | "desc" }[]>([]);
-    const [search, setSearch] = useState("");
-    const debouncedSearch = useDebouncedSearch(search, 300);
-
-    const handleWarehouseTabChange = useCallback((val: string) => {
-        setWarehouseTab(val as WarehouseFilterTab);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
-
-    const handleSearchChange = useCallback((nextValue: string) => {
-        setSearch(nextValue);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
-
-    const handleSortChanged = useCallback((event: SortChangedEvent<HoItemRow>) => {
-        const next = event.api
-            .getColumnState()
-            .filter(col => Boolean(col.sort))
-            .map(col => ({ colId: col.colId, sort: col.sort as "asc" | "desc" }));
-        setSortModel(next);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
-
-    const handlePageSizeChange = useCallback((newPageSize: number) => {
-        setPagination({ pageIndex: 0, pageSize: newPageSize });
-    }, []);
+    const {
+        activeTab: warehouseTab,
+        setActiveTab: setWarehouseTab,
+        search,
+        setSearch,
+        debouncedSearch,
+        pagination,
+        setPagination,
+        sortModel,
+        handleSortChanged,
+        handlePageSizeChange,
+    } = usePersistentTableState<WarehouseFilterTab>({
+        storageKey: "shared-ho-warehouse",
+        defaultTab: "all",
+        defaultPageSize: 50,
+    });
 
     const {
         data: apiResponse,
@@ -302,7 +290,7 @@ const ItemEntryPage = () => {
                     <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pb-4">
                         <Tabs
                             value={warehouseTab}
-                            onValueChange={handleWarehouseTabChange}
+                            onValueChange={val => setWarehouseTab(val as WarehouseFilterTab)}
                             className="w-full sm:w-auto"
                         >
                             <TabsList className="h-auto w-full flex-wrap justify-start gap-1 sm:w-auto">
@@ -324,7 +312,7 @@ const ItemEntryPage = () => {
                                 type="text"
                                 placeholder="Search code, description, project..."
                                 value={search}
-                                onChange={e => handleSearchChange(e.target.value)}
+                                onChange={e => setSearch(e.target.value)}
                                 className="pl-8"
                             />
                         </div>
