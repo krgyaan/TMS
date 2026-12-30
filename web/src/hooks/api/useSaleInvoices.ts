@@ -164,18 +164,6 @@ export const useRetrySaleInvoicePdf = () => {
     });
 };
 
-export const useUpdateSaleInvoiceBillingDetails = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: ({ id, ...data }: { id: number; billingCustomerName: string; billingAddress: string; billingGst: string }) =>
-            saleInvoiceApi.updateBillingDetails(id, data),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: saleInvoiceKeys.all });
-        },
-    });
-};
-
 export const useSubmitTlApproval = () => {
     const queryClient = useQueryClient();
 

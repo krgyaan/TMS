@@ -146,8 +146,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
     poItemCodeById: Map<number, string | null> = new Map(),
 ): AggregatedSaleInvoicePdfItem[] => {
     const grouped = new Map<number, AggregatedSaleInvoicePdfItem>();
-    const order: number[] = [];
-    const singleRows: AggregatedSaleInvoicePdfItem[] = [];
+    const ordered: AggregatedSaleInvoicePdfItem[] = [];
 
     for (const item of items) {
         const srNo = item.lineItemSrNo ?? item.srNo ?? null;
@@ -157,7 +156,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
 
         if (!boq || srNo == null) {
             const grossAmount = Number(item.amount ?? Number(item.quantity ?? 0) * Number(item.rate ?? 0));
-            singleRows.push({
+            ordered.push({
                 ...item,
                 purchaseOrderProductId: item.purchaseOrderProductId ?? null,
                 itemCode: poItemCode || item.itemCode || null,
@@ -189,7 +188,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
             existing.hsnSac = pickHsnSac(existing.hsnSac, item.hsnSac);
             if (poDescription) existing.poDescriptions.push(poDescription);
         } else {
-            grouped.set(srNo, {
+            const createdRow: AggregatedSaleInvoicePdfItem = {
                 srNo: item.srNo ?? srNo,
                 lineItemSrNo: srNo,
                 purchaseOrderProductId: null,
@@ -208,12 +207,13 @@ export const aggregateSaleInvoiceItemsByBoq = (
                 hsnSac: item.hsnSac,
                 boqItemName: boq.itemDescription || "",
                 poDescriptions: poDescription ? [poDescription] : [],
-            });
-            order.push(srNo);
+            };
+            grouped.set(srNo, createdRow);
+            ordered.push(createdRow);
         }
     }
 
-    return [...order.map((srNo) => grouped.get(srNo)!), ...singleRows].map((row) => ({
+    return ordered.map((row) => ({
         ...row,
         totalAmount: Number(row.amount) - Number(row.discountAmount) + Number(row.gstAmount),
     }));
@@ -3026,86 +3026,19 @@ export class SaleInvoiceService {
         }
     }
 
-    async updateBillingDetails(
-        id: number,
-        body: { billingCustomerName: string; billingAddress: string; billingGst: string; billingPin: string },
-        userId: number,
-    ) {
-        const [existing] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
-        if (!existing) throw new NotFoundException("Sale invoice not found");
-        if (!["tl_pending", "accounts_pending", "changes_requested"].includes(existing.status ?? "tl_pending")) {
-            throw new BadRequestException("Billing details can only be corrected before invoice approval");
-        }
-
-        const resubmitting = existing.status === "changes_requested";
-        const actionEntry = {
-            action: "billing_details_corrected",
-            data: body,
-            updatedBy: userId,
-            updatedAt: new Date().toISOString(),
-        };
-        const resubmitEntry = resubmitting
-            ? {
-                  action: "status_changed_to_tl_pending",
-                  data: {
-                      reason: "billing_details_corrected",
-                      previousTlComment: existing.tlComment,
-                      previousTlFeedback: existing.tlFeedback,
-                  },
-                  updatedBy: userId,
-                  updatedAt: new Date().toISOString(),
-              }
-            : null;
-        const [updated] = await this.db
-            .update(saleInvoices)
-            .set({
-                billingCustomerName: body.billingCustomerName,
-                billingAddress: body.billingAddress,
-                billingGst: body.billingGst,
-                billingPin: body.billingPin || null,
-                ...(resubmitting
-                    ? {
-                          status: "tl_pending",
-                          tlStatus: 0,
-                          tlComment: null,
-                          tlFeedback: null,
-                          accountsApprovalRemark: null,
-                      }
-                    : {}),
-                updatedAt: new Date(),
-                actionLogs: [...(existing.actionLogs ?? []), ...(resubmitEntry ? [resubmitEntry] : []), actionEntry],
-            })
-            .where(eq(saleInvoices.id, id))
-            .returning();
-
-        if (resubmitting) {
-            this.notifications
-                ?.notifySiUpdated({
-                    saleInvoiceId: id,
-                    invoiceNumber: existing.invoiceNumber ?? `SI #${id}`,
-                    buyerName: body.billingCustomerName ?? null,
-                    grandTotal: existing.grandTotal ?? null,
-                    updatedBy: userId,
-                })
-                .catch(err => this.logger.warn(`SI updated notification failed: ${err}`));
-        }
-
-        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
-        try {
-            const result = await this.generateSiPdf(updated, items);
-            return { ...updated, pdfGeneration: { status: result.generated ? "generated" : "unchanged", version: result.version } };
-        } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            this.logger.error(`PDF generation failed after correcting SI ${id}: ${message}`);
-            return { ...updated, pdfGeneration: { status: "failed", message } };
-        }
+    private async getSaleInvoiceItemsOrdered(saleInvoiceId: number) {
+        return this.db
+            .select()
+            .from(saleInvoiceItems)
+            .where(eq(saleInvoiceItems.saleInvoiceId, saleInvoiceId))
+            .orderBy(saleInvoiceItems.srNo, saleInvoiceItems.id);
     }
 
     async regeneratePdfWithEInvoice(id: number): Promise<{ generated: boolean; version?: string }> {
         const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id)).limit(1);
         if (!si) throw new NotFoundException("Sale invoice not found");
 
-        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+        const items = await this.getSaleInvoiceItemsOrdered(id);
 
         return this.generateSiPdf(si, items);
     }
@@ -3113,7 +3046,7 @@ export class SaleInvoiceService {
     async retryPdfGeneration(id: number) {
         const [si] = await this.db.select().from(saleInvoices).where(eq(saleInvoices.id, id));
         if (!si) throw new NotFoundException("Sale invoice not found");
-        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, id));
+        const items = await this.getSaleInvoiceItemsOrdered(id);
 
         try {
             const result = await this.generateSiPdf(si, items);
@@ -3254,7 +3187,7 @@ export class SaleInvoiceService {
             .leftJoin(purchaseOrderProducts, eq(purchaseOrderProducts.id, saleInvoiceItems.purchaseOrderProductId))
             .leftJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderProducts.purchaseOrderId))
             .where(eq(saleInvoiceItems.saleInvoiceId, id))
-            .orderBy(saleInvoiceItems.srNo);
+            .orderBy(saleInvoiceItems.srNo, saleInvoiceItems.id);
 
         const referencedPoIds = [
             ...new Set(

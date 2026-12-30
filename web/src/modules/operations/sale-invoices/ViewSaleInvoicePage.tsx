@@ -4,15 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useProjectInventory } from "@/hooks/api/usePurchaseOrders";
 import {
     useDeleteSaleInvoicePdfVersion,
     useRetrySaleInvoicePdf,
     useSaleInvoice,
     useSaleInvoicePdfVersions,
-    useUpdateSaleInvoiceBillingDetails,
 } from "@/hooks/api/useSaleInvoices";
 import { saleInvoiceApi } from "@/services/api/sale-invoice.api";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
@@ -23,7 +20,6 @@ import { getShortId } from "@/lib/id-utils";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
 import { AlertCircle, ArrowLeft, Building2, Calculator, Download, ExternalLink, FileText, History, IndianRupee, Package, Pencil, RefreshCw, ShieldCheck, Trash2, Truck } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
@@ -107,23 +103,6 @@ const ViewSaleInvoicePage = () => {
     const { data: inventoryData, isLoading: isInventoryLoading, isError: isInventoryError } = useProjectInventory(si?.projectId ?? null);
     const deletePdfVersionMutation = useDeleteSaleInvoicePdfVersion();
     const retryPdfMutation = useRetrySaleInvoicePdf();
-    const updateBillingDetailsMutation = useUpdateSaleInvoiceBillingDetails();
-    const [billingCorrection, setBillingCorrection] = useState({
-        billingCustomerName: "",
-        billingAddress: "",
-        billingGst: "",
-        billingPin: "",
-    });
-
-    useEffect(() => {
-        if (!si) return;
-        setBillingCorrection({
-            billingCustomerName: si.billingCustomerName || "",
-            billingAddress: si.billingAddress || "",
-            billingGst: si.billingGst || "",
-            billingPin: si.billingPin || "",
-        });
-    }, [si]);
 
     const latestPdfVersion = Object.keys(pdfVersions ?? {}).sort().at(-1);
     const orderedPdfVersions = Object.entries(pdfVersions ?? {}).sort(([a], [b]) => b.localeCompare(a));
@@ -152,24 +131,6 @@ const ViewSaleInvoicePage = () => {
             toast.success(result.status === "generated" ? "Invoice PDF generated." : "The latest invoice PDF is already current.");
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to generate invoice PDF");
-        }
-    };
-
-    const handleSaveBillingCorrection = async () => {
-        const resubmitting = si?.status === "changes_requested";
-        try {
-            const result = await updateBillingDetailsMutation.mutateAsync({ id: siId, ...billingCorrection });
-            if (result.pdfGeneration?.status === "failed") {
-                toast.error(result.pdfGeneration.message || "Billing details saved, but PDF generation failed.");
-            } else if (resubmitting) {
-                toast.success("Billing details saved and invoice sent back to TL review.");
-            } else if (result.pdfGeneration?.status === "unchanged") {
-                toast.success("Billing details saved. The latest PDF already matches.");
-            } else {
-                toast.success("Billing details saved and PDF version generated.");
-            }
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to save billing details");
         }
     };
 
@@ -532,39 +493,6 @@ const ViewSaleInvoicePage = () => {
                                 </div>
                             ) : (
                                 <p className="text-sm text-muted-foreground">No PDF version is available. Verify the billing GSTIN, then retry generation.</p>
-                            )}
-                            {canManagePdf && ["tl_pending", "accounts_pending", "changes_requested"].includes(si.status) && (
-                                <div className="mt-5 border-t pt-4">
-                                    <p className="mb-3 text-sm font-medium">Correct bill-to details</p>
-                                    <div className="grid gap-3 md:grid-cols-2">
-                                        <label className="space-y-1 text-sm">
-                                            <span>Buyer name</span>
-                                            <Input value={billingCorrection.billingCustomerName} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingCustomerName: event.target.value }))} />
-                                        </label>
-                                        <label className="space-y-1 text-sm">
-                                            <span>Billing GSTIN</span>
-                                            <Input value={billingCorrection.billingGst} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingGst: event.target.value.toUpperCase() }))} />
-                                        </label>
-                                        <label className="space-y-1 text-sm">
-                                            <span>Billing PIN code</span>
-                                            <Input
-                                                value={billingCorrection.billingPin}
-                                                inputMode="numeric"
-                                                maxLength={6}
-                                                onChange={(event) =>
-                                                    setBillingCorrection((current) => ({ ...current, billingPin: event.target.value.replace(/\D/g, "").slice(0, 6) }))
-                                                }
-                                            />
-                                        </label>
-                                        <label className="space-y-1 text-sm md:col-span-2">
-                                            <span>Billing address</span>
-                                            <Textarea value={billingCorrection.billingAddress} onChange={(event) => setBillingCorrection((current) => ({ ...current, billingAddress: event.target.value }))} />
-                                        </label>
-                                    </div>
-                                    <Button size="sm" className="mt-3" onClick={handleSaveBillingCorrection} disabled={updateBillingDetailsMutation.isPending}>
-                                        {updateBillingDetailsMutation.isPending ? "Saving..." : "Save and generate new version"}
-                                    </Button>
-                                </div>
                             )}
                         </CardContent>
                 </Card>

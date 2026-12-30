@@ -168,30 +168,4 @@ describe("SaleInvoiceService edit-request resubmission", () => {
         );
     });
 
-    it("returns a changes_requested invoice to tl_pending when billing details are corrected", async () => {
-        const changesRequested = {
-            ...baseInvoice,
-            status: "changes_requested",
-            tlStatus: 3,
-            tlComment: "Fix GST",
-            tlFeedback: { action: "edit", generalRemark: "Fix GST" },
-            actionLogs: [],
-        };
-        const { service, updates } = buildService([[changesRequested], []], changesRequested);
-        (service as any).generateSiPdf = jest.fn().mockResolvedValue({ generated: true, version: "v1" });
-
-        await service.updateBillingDetails(
-            50,
-            { billingCustomerName: "Buyer", billingAddress: "Addr", billingGst: "29ABCDE1234F1Z5", billingPin: "" },
-            10
-        );
-
-        expect(updates[0].payload).toMatchObject({
-            status: "tl_pending",
-            tlStatus: 0,
-            tlComment: null,
-            tlFeedback: null,
-            accountsApprovalRemark: null,
-        });
-    });
 });
