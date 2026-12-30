@@ -47,6 +47,10 @@ export const fixedExpensesHistory = pgTable(
         basicAmount: numeric("basic_amount", { precision: 15, scale: 2 }),
         gstPercentage: numeric("gst_percentage", { precision: 5, scale: 2 }),
         gstAmount: numeric("gst_amount", { precision: 15, scale: 2 }),
+        // EMI Maker Done breakdown: Principal and Interest; Total is stored in
+        // `amount` and TDS % / TDS amount live on the linked maker request.
+        principalAmount: numeric("principal_amount", { precision: 15, scale: 2 }),
+        interestAmount: numeric("interest_amount", { precision: 15, scale: 2 }),
 
         // Workflow
         status: varchar("status", { length: 30 }).notNull().default("Awaited Maker"),

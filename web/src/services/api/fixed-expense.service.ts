@@ -4,8 +4,10 @@ import type {
     FixedExpenseHistoryRow,
     FixedExpenseListParams,
     FixedExpenseListRow,
+    FixedExpenseRejectedCycleRow,
     FixedExpenseResponse,
     FixedExpenseTabCounts,
+    RejectedFixedExpenseListParams,
     UpdateFixedExpenseDto,
 } from '@/modules/accounts/fixed-expenses/helpers/fixedExpense.types';
 import type { PaginatedResult } from '@/types/api.types';
@@ -48,6 +50,22 @@ class FixedExpenseApiService extends BaseApiService {
         return this.get<FixedExpenseHistoryRow[]>(`/${id}/history`);
     }
 
+    async getRejectedCycles(
+        params?: RejectedFixedExpenseListParams
+    ): Promise<PaginatedResult<FixedExpenseRejectedCycleRow>> {
+        const search = new URLSearchParams();
+        if (params?.page) search.set('page', String(params.page));
+        if (params?.limit) search.set('limit', String(params.limit));
+        if (params?.search) search.set('search', params.search);
+        if (params?.sortBy) search.set('sortBy', params.sortBy);
+        if (params?.sortOrder) search.set('sortOrder', params.sortOrder);
+
+        const queryString = search.toString();
+        return this.get<PaginatedResult<FixedExpenseRejectedCycleRow>>(
+            `/rejected-cycles${queryString ? `?${queryString}` : ''}`
+        );
+    }
+
     async create(data: CreateFixedExpenseDto): Promise<FixedExpenseResponse> {
         return this.post<FixedExpenseResponse>('', data);
     }
@@ -60,8 +78,8 @@ class FixedExpenseApiService extends BaseApiService {
         return this.patch<FixedExpenseResponse>(`/${id}/archive`, { deleteStatus });
     }
 
-    async resubmit(id: number): Promise<FixedExpenseResponse> {
-        return this.post<FixedExpenseResponse>(`/${id}/resubmit`, {});
+    async resubmit(id: number, cycleId?: number): Promise<FixedExpenseResponse> {
+        return this.post<FixedExpenseResponse>(`/${id}/resubmit`, cycleId != null ? { cycleId } : {});
     }
 
     async remove(id: number): Promise<void> {

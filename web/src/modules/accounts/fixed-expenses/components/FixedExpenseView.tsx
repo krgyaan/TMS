@@ -108,6 +108,15 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                             </TableCell>
                         </TableRow>
 
+                        {(fixedExpense.lastDate || fixedExpense.type.trim().toLowerCase() === 'emi') && (
+                            <TableRow className="hover:bg-muted/30 transition-colors">
+                                <TableCell className={labelClass}>Last Date</TableCell>
+                                <TableCell className="text-sm" colSpan={3}>
+                                    {fixedExpense.lastDate ? formatDate(fixedExpense.lastDate) : '—'}
+                                </TableCell>
+                            </TableRow>
+                        )}
+
                         <TableRow className="hover:bg-muted/30 transition-colors">
                             <TableCell className={labelClass}>Maker Requests</TableCell>
                             <TableCell className="text-sm" colSpan={3}>
@@ -200,12 +209,6 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                 {formatDateTime(fixedExpense.createdAt)}
                             </TableCell>
                         </TableRow>
-                        <TableRow className="hover:bg-muted/30 transition-colors">
-                            <TableCell className={labelClass}>Last Updated</TableCell>
-                            <TableCell className="text-sm" colSpan={3}>
-                                {formatDateTime(fixedExpense.updatedAt)}
-                            </TableCell>
-                        </TableRow>
                     </TableBody>
                 </Table>
             </CardContent>
@@ -242,7 +245,11 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                 const cycleStatus = getFixedExpenseDisplayStatus({ status: row.status });
                                 const isZeroVariable = row.amountType === 'variable' && Number(row.amount) === 0;
                                 const hasBreakdown =
-                                    row.basicAmount != null || row.gstPercentage != null || row.gstAmount != null;
+                                    row.basicAmount != null ||
+                                    row.gstPercentage != null ||
+                                    row.gstAmount != null ||
+                                    row.principalAmount != null ||
+                                    row.interestAmount != null;
                                 const linkedMakerRequests =
                                     row.makerRequests && row.makerRequests.length > 0
                                         ? row.makerRequests
@@ -254,11 +261,15 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                                     status: row.makerRequestStatus,
                                                     rejectionReason: null,
                                                     invoiceFiles: row.makerRequestInvoiceFiles ?? [],
+                                                    invoiceAfterPaymentFiles:
+                                                        row.makerRequestInvoiceAfterPaymentFiles ?? [],
                                                 },
                                             ]
                                           : [];
                                 const hasAnyInvoice = linkedMakerRequests.some(
-                                    (mr) => (mr.invoiceFiles ?? []).length > 0
+                                    (mr) =>
+                                        (mr.invoiceFiles ?? []).length > 0 ||
+                                        (mr.invoiceAfterPaymentFiles ?? []).length > 0
                                 );
 
                                 return (
@@ -269,12 +280,22 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                             <div>{isZeroVariable ? '—' : formatINR(row.amount)}</div>
                                             {hasBreakdown && (
                                                 <div className="text-xs text-muted-foreground whitespace-normal">
-                                                    Basic {formatINR(row.basicAmount ?? 0)}
-                                                    {row.gstPercentage != null
-                                                        ? ` · GST ${Number(row.gstPercentage)}% (${formatINR(row.gstAmount ?? 0)})`
-                                                        : ''}
+                                                    {row.basicAmount != null && (
+                                                        <>
+                                                            Basic {formatINR(row.basicAmount)}
+                                                            {row.gstPercentage != null
+                                                                ? ` · GST ${Number(row.gstPercentage)}% (${formatINR(row.gstAmount ?? 0)})`
+                                                                : ''}
+                                                        </>
+                                                    )}
+                                                    {(row.principalAmount != null || row.interestAmount != null) && (
+                                                        <>
+                                                            Principal {formatINR(row.principalAmount ?? 0)} · Interest{' '}
+                                                            {formatINR(row.interestAmount ?? 0)}
+                                                        </>
+                                                    )}
                                                     {row.makerRequestTdsPercentage != null || row.makerRequestTdsAmount != null
-                                                        ? ` · TDS ${Number(row.makerRequestTdsPercentage ?? 0)}% (${formatINR(row.makerRequestTdsAmount ?? 0)})`
+                                                        ? `${row.basicAmount != null || row.principalAmount != null || row.interestAmount != null ? ' · ' : ''}TDS ${Number(row.makerRequestTdsPercentage ?? 0)}% (${formatINR(row.makerRequestTdsAmount ?? 0)})`
                                                         : ''}
                                                 </div>
                                             )}
@@ -309,7 +330,8 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                                 <div className="space-y-1">
                                                     {linkedMakerRequests.map((mr) => {
                                                         const files = mr.invoiceFiles ?? [];
-                                                        if (files.length === 0) return null;
+                                                        const afterPaymentFiles = mr.invoiceAfterPaymentFiles ?? [];
+                                                        if (files.length === 0 && afterPaymentFiles.length === 0) return null;
                                                         return (
                                                             <div
                                                                 key={mr.id}
@@ -322,7 +344,7 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                                                 )}
                                                                 {files.map((file, index) => (
                                                                     <a
-                                                                        key={`${mr.id}-${file}-${index}`}
+                                                                        key={`${mr.id}-invoice-${file}-${index}`}
                                                                         href={fileUploadService.getFileUrl(file)}
                                                                         target="_blank"
                                                                         rel="noopener noreferrer"
@@ -330,6 +352,18 @@ const FixedExpenseView = ({ fixedExpense, history, isHistoryLoading = false }: F
                                                                     >
                                                                         Invoice
                                                                         {files.length > 1 ? ` ${index + 1}` : ''}
+                                                                    </a>
+                                                                ))}
+                                                                {afterPaymentFiles.map((file, index) => (
+                                                                    <a
+                                                                        key={`${mr.id}-after-${file}-${index}`}
+                                                                        href={fileUploadService.getFileUrl(file)}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="text-blue-600 underline"
+                                                                    >
+                                                                        Invoice (after payment)
+                                                                        {afterPaymentFiles.length > 1 ? ` ${index + 1}` : ''}
                                                                     </a>
                                                                 ))}
                                                             </div>

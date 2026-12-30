@@ -87,6 +87,8 @@ class PaymentRequestApiService extends BaseApiService {
             basicAmount?: number | string;
             gstPercentage?: number | string;
             gstAmount?: number | string;
+            principalAmount?: number | string;
+            interestAmount?: number | string;
             tdsPercentage?: number | string;
             tdsAmount?: number | string;
             totalAmount?: number | string;

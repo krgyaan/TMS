@@ -28,6 +28,7 @@ const fixedExpenseFormBaseSchema = z.object({
     categoryId: z.string().min(1, 'Type is required'),
     subCategoryId: z.string().optional(),
     dueDate: z.string().min(1, 'Due date is required'),
+    lastDate: z.string().default(''),
     paymentFrequency: z.enum(FIXED_EXPENSE_FREQUENCIES).default('monthly'),
 });
 
@@ -41,6 +42,14 @@ function refineFixedExpenseForm(
             code: 'custom',
             path: ['dueDate'],
             message: 'Due date cannot be in the past',
+        });
+    }
+
+    if (data.lastDate && data.dueDate && data.lastDate < data.dueDate) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['lastDate'],
+            message: 'Last date cannot be before due date',
         });
     }
 
