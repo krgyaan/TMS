@@ -1,6 +1,12 @@
-import { fieldIsVisible, findCatalogItem, type CatalogCategory } from "./item-catalog-mapper";
+import { fieldIsVisible, findCatalogItem, type CatalogCategory, type CatalogField } from "./item-catalog-mapper";
 
-const safeTokenPattern = /^[A-Za-z0-9.+%:-]+$/;
+const safeTokenPattern = /^[A-Za-z0-9.+%:_-]+$/;
+
+export type TemplatedItemCodeResult = {
+    code?: string;
+    error?: string;
+};
+
 export const normalizeCapacityToken = (raw: string): string | undefined => {
     const match = raw.trim().match(/^(\d+)(?:\.(\d+))?$/);
     if (!match) return undefined;
@@ -9,47 +15,127 @@ export const normalizeCapacityToken = (raw: string): string | undefined => {
     return fraction ? `${integer}.${fraction}` : integer;
 };
 
-const tokenFor = (category: string, itemName: string, key: string, raw: string, catalog: CatalogCategory[] = []): string | undefined => {
-    const configured = findCatalogItem(category, itemName, catalog)?.fields.find(candidate => candidate.key === key)?.options?.find(option => option.value === raw)?.codeToken;
-    const token = configured || (key === "colourCode" ? raw.trim().replace(/[^a-z0-9-]/gi, "").toUpperCase() : raw.trim().replace(/\s+/g, "-").toUpperCase());
-    return safeTokenPattern.test(token) ? token : undefined;
+const sanitizeCodeToken = (raw: string): string | undefined => {
+    const cleaned = raw
+        .trim()
+        .replace(/\s+/g, "-")
+        .replace(/[^A-Za-z0-9.+%:_-]+/g, "-")
+        .replace(/-{2,}/g, "-")
+        .replace(/^-+|-+$/g, "");
+    return cleaned && safeTokenPattern.test(cleaned) ? cleaned : undefined;
 };
 
-export const generateTemplatedItemCode = (category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = []): string | undefined => {
-    const item = findCatalogItem(category, itemName, catalog);
-    if (!item?.codeTemplate) return undefined;
-    let complete = true;
-    const segments = item.codeTemplate.split("/").flatMap(segment => {
-        const keys = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
-        if (keys.length && keys.every(key => {
-            const configured = item.fields.find(candidate => candidate.key === key);
-            return configured && !fieldIsVisible(specifications, configured);
-        })) return [];
-        const missing = keys.filter(key => !specifications[key]?.trim());
-        if (missing.length) {
-            const optional = missing.every(key => {
-                const configured = item.fields.find(candidate => candidate.key === key);
-                return configured && !configured.required;
-            });
-            if (optional) return [];
-            complete = false;
-            return [];
+const resolveField = (fields: CatalogField[], key: string): CatalogField | undefined =>
+    fields.find(candidate => candidate.key === key)
+    ?? fields.find(candidate => candidate.key.toLowerCase() === key.toLowerCase());
+
+const resolveSpecValue = (specifications: Record<string, string>, field: CatalogField | undefined, key: string): string | undefined => {
+    if (specifications[key] !== undefined) return specifications[key];
+    if (field && specifications[field.key] !== undefined) return specifications[field.key];
+    const lowerKey = key.toLowerCase();
+    const matchKey = Object.keys(specifications).find(k => k.toLowerCase() === lowerKey);
+    return matchKey ? specifications[matchKey] : undefined;
+};
+
+const tokenFor = (field: CatalogField | undefined, key: string, raw: string): string | undefined => {
+    const configured = field?.options?.find(option => option.value === raw)?.codeToken;
+    const rawToken = configured?.trim() || (key === "colourCode" ? raw.trim().replace(/[^a-z0-9-]/gi, "").toUpperCase() : raw.trim().replace(/\s+/g, "-").toUpperCase());
+    return sanitizeCodeToken(rawToken);
+};
+
+const resolveSegment = (
+    segment: string,
+    item: NonNullable<ReturnType<typeof findCatalogItem>>,
+    specifications: Record<string, string>,
+    fail: (message: string) => void,
+): string | null => {
+    const matches = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)];
+    if (!matches.length) return segment;
+
+    const omittedKeys = new Set<string>();
+    const valuesByKey = new Map<string, string>();
+
+    for (const match of matches) {
+        const key = match[1];
+        const configured = resolveField(item.fields, key);
+        if (configured && !fieldIsVisible(specifications, configured)) {
+            omittedKeys.add(key);
+            continue;
         }
-        return [segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
-            const raw = specifications[key].trim();
-            const configured = item.fields.find(candidate => candidate.key === key);
-            const token = configured?.kind === "number" ? normalizeCapacityToken(raw) : tokenFor(category, itemName, key, raw, catalog);
-            if (!token) { complete = false; return ""; }
-            return token;
-        })];
+        const raw = resolveSpecValue(specifications, configured, key)?.trim();
+        if (!raw) {
+            if (configured && !configured.required) {
+                omittedKeys.add(key);
+                continue;
+            }
+            if (!configured) {
+                fail(`Code template references unknown field "{${key}}". Update the template in Item Catalog.`);
+            } else {
+                fail(`Select all code-forming options to generate the item code (missing: ${configured.label || key})`);
+            }
+            return null;
+        }
+        const token = configured?.kind === "number"
+            ? normalizeCapacityToken(raw)
+            : tokenFor(configured, configured?.key || key, raw);
+        if (!token) {
+            const label = configured?.label || key;
+            fail(configured?.kind === "number"
+                ? `${label} must be a valid number to generate the item code`
+                : `${label} value "${raw}" cannot be converted into a valid item code token`);
+            return null;
+        }
+        valuesByKey.set(key, token);
+    }
+
+    if (omittedKeys.size === matches.length) return null;
+
+    if (omittedKeys.size === 0) {
+        return segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_m, key: string) => valuesByKey.get(key) ?? "");
+    }
+
+    // Compound segment with some hidden/optional fields omitted:
+    // drop omitted placeholders along with their adjacent joiner separator (e.g. `x` or `-`).
+    const SENTINEL = "\u0000";
+    const replaced = segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_m, key: string) =>
+        omittedKeys.has(key) ? SENTINEL : (valuesByKey.get(key) ?? ""),
+    );
+    const cleaned = replaced
+        .replace(new RegExp(`([xX-])${SENTINEL}(?=[xX-]|$)`, "g"), "")
+        .replace(new RegExp(`${SENTINEL}([xX-])`, "g"), "")
+        .replace(new RegExp(SENTINEL, "g"), "")
+        .replace(/^[xX-]+|[xX-]+$/g, "");
+    return cleaned || null;
+};
+
+export const generateTemplatedItemCodeResult = (category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = []): TemplatedItemCodeResult => {
+    const item = findCatalogItem(category, itemName, catalog);
+    if (!item?.codeTemplate) return { error: `Item "${itemName}" does not have a code template` };
+    let complete = true;
+    let firstError: string | undefined;
+    const fail = (message: string) => {
+        complete = false;
+        if (!firstError) firstError = message;
+    };
+
+    const segments = item.codeTemplate.split("/").flatMap(segment => {
+        const resolved = resolveSegment(segment, item, specifications, fail);
+        return resolved ? [resolved] : [];
     });
     const code = segments.join("/");
-    return complete && code.length > 0 && code.length <= 80 ? code : undefined;
+    if (!complete) return { error: firstError || "Select all code-forming options to generate the item code" };
+    if (!code.length) return { error: "Generated item code is empty. Check the code template in Item Catalog." };
+    if (code.length > 80) return { error: `Generated item code is ${code.length} characters (maximum is 80). Shorten the code template or option codes.` };
+    return { code };
 };
+
+export const generateTemplatedItemCode = (category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = []): string | undefined =>
+    generateTemplatedItemCodeResult(category, itemName, specifications, catalog).code;
 
 export const getItemCodePreview = (category: string, itemName: string, specifications: Record<string, string>, catalog: CatalogCategory[] = []): string => {
     const item = findCatalogItem(category, itemName, catalog);
     if (!item) return "Select all options to generate the code";
     if (!item.codeTemplate) return "ITM sequence assigned on save";
-    return generateTemplatedItemCode(category, itemName, specifications, catalog) || "Select all options to generate the code";
+    const result = generateTemplatedItemCodeResult(category, itemName, specifications, catalog);
+    return result.code || result.error || "Select all options to generate the code";
 };
