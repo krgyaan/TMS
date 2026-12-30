@@ -11,10 +11,9 @@ import { useFieldArray, useForm, type Resolver } from "react-hook-form";
 import { ConditionalSection } from "@/components/form/ConditionalSection";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField } from "@/components/form/SelectField";
-import { useAutoSave, useTenderConsolidatedData } from "@/hooks/api/useWoDetails";
+import { useTenderConsolidatedData } from "@/hooks/api/useWoDetails";
 import { WizardNavigation } from "@/modules/operations/wo-details/components/WizardNavigation";
 import { WIZARD_CONFIG, YES_NO_OPTIONS } from "@/modules/operations/wo-details/helpers/constants";
-import { formToApi } from "@/modules/operations/wo-details/helpers/woDetail.mapper";
 import { Page5FormSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
 import { fileUploadService } from "@/services/api/file-upload.service";
 
@@ -33,7 +32,6 @@ const defaultValues: Page5FormValues = {
 };
 
 export function Page5Execution({
-    woDetailId,
     tenderId,
     initialData,
     onSaveDraft,
@@ -71,16 +69,7 @@ export function Page5Execution({
         remove: removeDocInHouse,
     } = useFieldArray({ control: form.control, name: "documentsInHouse" as unknown as never });
 
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 5, true, 4000, formToApi.page5);
-
     const watchSiteVisitNeeded = form.watch("siteVisitNeeded");
-
-    useEffect(() => {
-        const subscription = form.watch((values) => {
-            if (values) autoSave(values);
-        });
-        return () => subscription.unsubscribe();
-    }, [form, autoSave]);
 
     useEffect(() => {
         if (!initialData || hasInitializedRef.current) return;
@@ -304,7 +293,6 @@ export function Page5Execution({
                     canSkip={true}
                     isSubmitting={isSaving}
                     isSaving={isSaving}
-                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

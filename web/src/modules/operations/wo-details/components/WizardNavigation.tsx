@@ -7,7 +7,6 @@ interface WizardNavigationProps {
     canSkip: boolean;
     isSubmitting: boolean;
     isSaving?: boolean;
-    isAutoSaving?: boolean;
     onBack: () => void;
     onSubmit: () => void;
     onSkip: () => void;
@@ -20,7 +19,6 @@ export function WizardNavigation({
     canSkip,
     isSubmitting,
     isSaving = false,
-    isAutoSaving = false,
     onBack,
     onSubmit,
     onSkip,
@@ -42,12 +40,6 @@ export function WizardNavigation({
             </div>
 
             <div className="flex items-center gap-3">
-                {isAutoSaving && !isSaving && !isSubmitting && (
-                    <span className="flex items-center text-xs text-muted-foreground">
-                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                        Saving...
-                    </span>
-                )}
                 <Button type="button" variant="ghost" onClick={onSaveDraft} disabled={isSubmitting || isSaving}>
                     {isSaving ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />

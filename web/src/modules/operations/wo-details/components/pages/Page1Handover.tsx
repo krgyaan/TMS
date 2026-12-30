@@ -4,11 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { infoSheetsService } from "@/services/api/info-sheet.service";
 import { WizardNavigation } from "@/modules/operations/wo-details/components/WizardNavigation";
 import { DEPARTMENT_OPTIONS, TENDER_CHECKLIST_ITEMS, WIZARD_CONFIG, YES_NO_OPTIONS } from "@/modules/operations/wo-details/helpers/constants";
-import { formToApi, normalizeContact, normalizeContacts } from "@/modules/operations/wo-details/helpers/woDetail.mapper";
+import { normalizeContact, normalizeContacts } from "@/modules/operations/wo-details/helpers/woDetail.mapper";
 import { Page1FormSchema, Page1SubmitSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FileCheck, Plus, Trash2, Users } from "lucide-react";
@@ -63,7 +62,6 @@ const checklistOrDefault = (
 });
 
 export function Page1Handover({
-    woDetailId,
     tenderId,
     initialData,
     onSaveDraft,
@@ -90,14 +88,6 @@ export function Page1Handover({
         name: "contacts",
     });
 
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(
-        woDetailId,
-        1,
-        true,
-        4000,
-        (data) => formToApi.page1(data as Page1FormValues),
-    );
-
     useEffect(() => {
         if (!tenderId) return;
         const currentContacts = form.getValues("contacts");
@@ -122,12 +112,11 @@ export function Page1Handover({
     }, [tenderId, form]);
 
     useEffect(() => {
-        const subscription = form.watch((values, { name }) => {
+        const subscription = form.watch((_, { name }) => {
             if (name) form.clearErrors(name as any);
-            if (values) autoSave(values);
         });
         return () => subscription.unsubscribe();
-    }, [form, autoSave]);
+    }, [form]);
 
     useEffect(() => {
         if (!initialData || hasInitializedRef.current) return;
@@ -344,7 +333,6 @@ export function Page1Handover({
                     canSkip={true}
                     isSubmitting={isSaving}
                     isSaving={isSaving}
-                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

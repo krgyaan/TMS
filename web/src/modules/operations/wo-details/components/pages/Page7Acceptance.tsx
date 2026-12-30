@@ -12,10 +12,8 @@ import { useFieldArray, useForm, type Resolver } from "react-hook-form";
 import { ConditionalSection } from "@/components/form/ConditionalSection";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField } from "@/components/form/SelectField";
-import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { WizardNavigation } from "@/modules/operations/wo-details/components/WizardNavigation";
 import { WIZARD_CONFIG, YES_NO_OPTIONS } from "@/modules/operations/wo-details/helpers/constants";
-import { formToApi } from "@/modules/operations/wo-details/helpers/woDetail.mapper";
 import { Page7FormSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
 
 import type { Amendment, Page7FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
@@ -38,7 +36,7 @@ const defaultValues: Page7FormValues = {
     courierRequestPrepared: undefined,
 };
 
-export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Readonly<Page7AcceptanceProps>) {
+export function Page7Acceptance({ initialData, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Readonly<Page7AcceptanceProps>) {
     const form = useForm<Page7FormValues>({
         resolver: zodResolver(Page7FormSchema) as Resolver<Page7FormValues>,
         defaultValues: { ...defaultValues, ...initialData },
@@ -51,16 +49,7 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
         remove: removeAmendment,
     } = useFieldArray({ control: form.control, name: "amendments" });
 
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 7, true, 4000, formToApi.page7);
-
     const watchAmendmentNeeded = form.watch("oeWoAmendmentNeeded");
-
-    useEffect(() => {
-        const subscription = form.watch((values) => {
-            if (values) autoSave(values);
-        });
-        return () => subscription.unsubscribe();
-    }, [form, autoSave]);
 
     useEffect(() => {
         if (!initialData || hasInitializedRef.current) return;
@@ -240,7 +229,6 @@ export function Page7Acceptance({ woDetailId, initialData, onSaveDraft, onSaveDr
                     canSkip={true}
                     isSubmitting={isSaving}
                     isSaving={isSaving}
-                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}
