@@ -24,10 +24,9 @@ import { useHoPackagingLists } from "@/hooks/api/useHoItems";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { cn } from "@/lib/utils";
 import { HO_WAREHOUSE_LABELS, formatQtyWithUnit, getHoWarehouseLabel } from "./helpers/itemEntry.schema";
-import type { HoMovementType, HoPackagingListBatchRow, HoWarehouse } from "./helpers/itemEntry.types";
+import type { HoMovementType, HoPackagingListBatchRow } from "./helpers/itemEntry.types";
 
 type DirectionTab = "all" | HoMovementType;
-type WarehouseFilterTab = "all" | HoWarehouse;
 
 const formatQty = (val: number | null | undefined) => {
     if (val === null || val === undefined) return "0";
@@ -117,7 +116,6 @@ const TodayMovementsPage = () => {
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
     const [selectedDate, setSelectedDate] = useState("");
     const [directionTab, setDirectionTab] = useState<DirectionTab>("all");
-    const [warehouseTab, setWarehouseTab] = useState<WarehouseFilterTab>("all");
     const [search, setSearch] = useState("");
     const [detailBatch, setDetailBatch] = useState<HoPackagingListBatchRow | null>(null);
     const [exportingPdf, setExportingPdf] = useState(false);
@@ -130,11 +128,6 @@ const TodayMovementsPage = () => {
 
     const handleDirectionChange = useCallback((val: string) => {
         setDirectionTab(val as DirectionTab);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
-
-    const handleWarehouseTabChange = useCallback((val: string) => {
-        setWarehouseTab(val as WarehouseFilterTab);
         setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
     }, []);
 
@@ -158,7 +151,6 @@ const TodayMovementsPage = () => {
         limit: pagination.pageSize,
         date: selectedDate || undefined,
         direction: directionTab === "all" ? undefined : directionTab,
-        warehouse: warehouseTab === "all" ? undefined : warehouseTab,
         search: debouncedSearch || undefined,
     });
 
@@ -494,20 +486,6 @@ const TodayMovementsPage = () => {
                                     </TabsTrigger>
                                 </TabsList>
                             </Tabs>
-
-                            <Tabs value={warehouseTab} onValueChange={handleWarehouseTabChange} className="w-full sm:w-auto">
-                                <TabsList className="h-auto w-full flex-wrap justify-start gap-1 sm:w-auto">
-                                    <TabsTrigger value="all" className="text-xs sm:text-sm">
-                                        All Warehouses
-                                    </TabsTrigger>
-                                    <TabsTrigger value="HO" className="text-xs sm:text-sm">
-                                        {HO_WAREHOUSE_LABELS.HO}
-                                    </TabsTrigger>
-                                    <TabsTrigger value="Project" className="text-xs sm:text-sm">
-                                        {HO_WAREHOUSE_LABELS.Project}
-                                    </TabsTrigger>
-                                </TabsList>
-                            </Tabs>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:flex-1 sm:justify-end">
@@ -540,7 +518,7 @@ const TodayMovementsPage = () => {
                             <FileX2 className="h-12 w-12 mb-4" />
                             <p className="text-lg font-medium">No packaging lists found</p>
                             <p className="text-sm mt-1">
-                                {debouncedSearch || directionTab !== "all" || warehouseTab !== "all" || selectedDate
+                                {debouncedSearch || directionTab !== "all" || selectedDate
                                     ? "Try adjusting your date, search, or filter selections."
                                     : "Record a Stock IN (PLI) or Stock OUT (PLO) batch to see it listed here."}
                             </p>

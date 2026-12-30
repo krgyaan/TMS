@@ -129,7 +129,7 @@ export function Combobox({
                     </svg>
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-[--radix-popper-anchor-width] p-0" align="start">
+            <DropdownMenuContent className="w-[var(--radix-dropdown-menu-trigger-width)] max-w-[calc(100vw-2rem)] p-0" align="start">
                 <div className="p-2 border-b">
                     <Input
                         ref={inputRef}
@@ -138,7 +138,7 @@ export function Combobox({
                         value={query}
                         onChange={e => setQuery(e.target.value)}
                         onKeyDown={e => e.stopPropagation()}
-                        className="h-8"
+                        className="h-8 w-full"
                     />
                 </div>
                 <div className="max-h-64 overflow-auto py-1">
@@ -180,11 +180,11 @@ export function Combobox({
                                     </svg>
                                     {descriptionPlacement === "below" ? (
                                         <div className="flex min-w-0 flex-1 flex-col">
-                                            <span className="truncate text-foreground">{o.name}</span>
-                                            {o.description && <span className="truncate text-xs text-muted-foreground">{o.description}</span>}
+                                            <span className="whitespace-normal break-words text-foreground">{o.name}</span>
+                                            {o.description && <span className="whitespace-normal break-words text-xs text-muted-foreground">{o.description}</span>}
                                         </div>
                                     ) : (
-                                        <span className="flex-1 min-w-0 truncate text-foreground">{o.name}</span>
+                                        <span className="flex-1 min-w-0 whitespace-normal break-words text-foreground">{o.name}</span>
                                     )}
                                 </div>
 

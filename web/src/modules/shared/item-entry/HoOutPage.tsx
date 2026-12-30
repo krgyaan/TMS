@@ -6,11 +6,8 @@ import { AlertCircle, ArrowLeft, ArrowUpRight, Calculator, Copy, Loader2, Plus, 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { Combobox, type SelectOption } from "@/components/form/SelectField";
 import { NumberInput } from "@/components/form/NumberInput";
@@ -24,17 +21,12 @@ import type { CreateHoOutBatchPayload } from "./helpers/itemEntry.types";
 
 const EMPTY_ROW: HoOutRowFormValues = {
     hoItemId: null,
-    description: "",
-    hsnSac: "",
     uom: "",
     qty: null,
     rate: null,
-    gstPercent: 18,
+    gstPercent: 0,
     amount: null,
-    remark: "",
 };
-
-const GST_OPTIONS = ["0", "5", "12", "18", "28"] as const;
 
 const HoOutPage = () => {
     const navigate = useNavigate();
@@ -48,7 +40,6 @@ const HoOutPage = () => {
         resolver: zodResolver(hoOutFormSchema),
         defaultValues: {
             projectId: null,
-            partyAddress: "",
             items: [{ ...EMPTY_ROW, hoItemId: initialHoItemId }],
         },
     });
@@ -58,7 +49,6 @@ const HoOutPage = () => {
         name: "items",
     });
 
-    const selectedProjectId = useWatch({ control: form.control, name: "projectId" });
     const watchedItemsRaw = useWatch({ control: form.control, name: "items" });
     const watchedItems = useMemo(() => watchedItemsRaw ?? [], [watchedItemsRaw]);
 
@@ -83,7 +73,6 @@ const HoOutPage = () => {
             projects.map(p => ({
                 id: String(p.id),
                 name: [p.projectCode, p.projectName].map(s => s?.trim()).filter(Boolean).join(" — ") || `Project #${p.id}`,
-                description: [p.organizationName, p.locationName].map(s => s?.trim()).filter(Boolean).join(", ") || undefined,
             })),
         [projects],
     );
@@ -103,49 +92,25 @@ const HoOutPage = () => {
         [hoItems],
     );
 
-    // Autofill TO project address
-    useEffect(() => {
-        const project = projects.find(p => Number(p.id) === Number(selectedProjectId));
-        const addr = project
-            ? [project.projectName, project.organizationName, project.locationName]
-                  .map(s => s?.trim())
-                  .filter(Boolean)
-                  .join(", ")
-            : "";
-        if (form.getValues("partyAddress") !== addr) {
-            form.setValue("partyAddress", addr, { shouldValidate: false });
-        }
-    }, [selectedProjectId, projects, form]);
-
-    // Prefill description/unit/rate if opened with ?hoItemId=
+    // Prefill rate/unit if opened with ?hoItemId=
     useEffect(() => {
         if (!initialHoItemId) return;
         const entry = itemsById.get(initialHoItemId);
         if (!entry) return;
-        if (!form.getValues("items.0.description")?.trim()) {
-            form.setValue("items.0.description", entry.itemDescription);
-            form.setValue("items.0.uom", entry.uom?.trim() || "Nos.");
+        if (form.getValues("items.0.rate") === null) {
+            form.setValue("items.0.uom", entry.uom?.trim() || "");
             form.setValue("items.0.rate", entry.price);
         }
     }, [initialHoItemId, itemsById, form]);
 
-    const totals = useMemo(() => {
-        let subtotalCents = 0;
-        let gstCents = 0;
+    const grandTotal = useMemo(() => {
+        let totalCents = 0;
         for (const row of watchedItems) {
             const qty = row?.qty ?? 0;
             const rate = row?.rate ?? 0;
-            const gst = row?.gstPercent ?? 0;
-            const lineTaxable = Math.round(qty * rate * 100);
-            const lineGst = Math.round((lineTaxable * gst) / 100);
-            subtotalCents += lineTaxable;
-            gstCents += lineGst;
+            totalCents += Math.round(qty * rate * 100);
         }
-        return {
-            subtotal: subtotalCents / 100,
-            totalGst: gstCents / 100,
-            grandTotal: (subtotalCents + gstCents) / 100,
-        };
+        return totalCents / 100;
     }, [watchedItems]);
 
     const saving = recordOutMutation.isPending;
@@ -177,23 +142,18 @@ const HoOutPage = () => {
 
         const payload: CreateHoOutBatchPayload = {
             projectId: values.projectId ?? null,
-            partyAddress: values.partyAddress?.trim() || null,
+            partyAddress: null,
             items: values.items.map(row => {
                 const qty = row.qty!;
                 const rate = row.rate ?? 0;
-                const gstPercent = row.gstPercent ?? 0;
-                const taxable = Math.round(qty * rate * 100) / 100;
-                const gst = Math.round(taxable * gstPercent) / 100;
+                const lineTotal = Math.round(qty * rate * 100) / 100;
                 return {
                     hoItemId: row.hoItemId!,
-                    description: row.description?.trim() || null,
-                    hsnSac: row.hsnSac?.trim() || null,
                     unit: row.uom?.trim() || null,
                     qty,
                     rate,
-                    gstPercent,
-                    amount: Math.round((taxable + gst) * 100) / 100,
-                    remark: row.remark?.trim() || null,
+                    gstPercent: 0,
+                    amount: lineTotal,
                 };
             }),
         };
@@ -265,8 +225,8 @@ const HoOutPage = () => {
                             </Alert>
                         )}
 
-                        {/* 1. TO Section (Project Code + Read-Only Address) */}
-                        <div className="rounded-xl border bg-muted/15 p-4 md:p-5 space-y-4">
+                        {/* 1. TO Section (Project Code Only) */}
+                        <div className="rounded-xl border bg-muted/15 p-4 md:p-5">
                             <FieldWrapper control={form.control} name="projectId" label="TO — Project Code *">
                                 {field => (
                                     <Combobox
@@ -278,18 +238,6 @@ const HoOutPage = () => {
                                         options={projectOptions}
                                         placeholder={isProjectsLoading ? "Loading projects..." : "Select project code"}
                                         disabled={saving || isProjectsLoading}
-                                    />
-                                )}
-                            </FieldWrapper>
-
-                            <FieldWrapper control={form.control} name="partyAddress" label="Project Address (Auto-filled)">
-                                {field => (
-                                    <Textarea
-                                        value={field.value ?? ""}
-                                        readOnly
-                                        rows={2}
-                                        placeholder="Select a Project Code above to autofill address"
-                                        className="bg-muted/40 text-muted-foreground resize-none"
                                     />
                                 )}
                             </FieldWrapper>
@@ -323,11 +271,8 @@ const HoOutPage = () => {
                                 const selectedEntry = row?.hoItemId ? itemsById.get(row.hoItemId) : undefined;
                                 const qty = row?.qty ?? 0;
                                 const rate = row?.rate ?? 0;
-                                const gstRate = row?.gstPercent ?? 0;
                                 const rowUom = row?.uom?.trim() || selectedEntry?.uom?.trim() || "";
-                                const lineTaxable = qty * rate;
-                                const lineGst = (lineTaxable * gstRate) / 100;
-                                const lineTotal = lineTaxable + lineGst;
+                                const lineTotal = qty * rate;
 
                                 return (
                                     <div key={fieldItem.id} className="rounded-xl border bg-muted/15 p-4 space-y-4">
@@ -371,66 +316,38 @@ const HoOutPage = () => {
                                             </div>
                                         </div>
 
-                                        {/* Item Code + Description */}
-                                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                            <FieldWrapper control={form.control} name={`items.${index}.hoItemId`} label="Item Code *">
-                                                {field => (
-                                                    <Combobox
-                                                        value={field.value !== null ? String(field.value) : ""}
-                                                        onChange={val => {
-                                                            const parsed = Number(val);
-                                                            const validId = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-                                                            field.onChange(validId);
-                                                            const entry = validId ? itemsById.get(validId) : undefined;
-                                                            if (entry) {
-                                                                form.setValue(`items.${index}.description`, entry.itemDescription, { shouldDirty: true });
-                                                                form.setValue(`items.${index}.uom`, entry.uom?.trim() || "Nos.", { shouldDirty: true });
-                                                                form.setValue(`items.${index}.rate`, entry.price, { shouldDirty: true });
-                                                            }
-                                                        }}
-                                                        options={itemOptions}
-                                                        placeholder={isItemsLoading ? "Loading items..." : "Search & select item"}
-                                                        disabled={saving || isItemsLoading}
-                                                    />
-                                                )}
-                                            </FieldWrapper>
+                                        {/* Item Code / Qty / Rate */}
+                                        <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                                            <div className="md:col-span-6">
+                                                <FieldWrapper control={form.control} name={`items.${index}.hoItemId`} label="Item Code *">
+                                                    {field => (
+                                                        <Combobox
+                                                            value={field.value !== null ? String(field.value) : ""}
+                                                            onChange={val => {
+                                                                const parsed = Number(val);
+                                                                const validId = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+                                                                field.onChange(validId);
+                                                                const entry = validId ? itemsById.get(validId) : undefined;
+                                                                if (entry) {
+                                                                    form.setValue(`items.${index}.uom`, entry.uom?.trim() || "", { shouldDirty: true });
+                                                                    form.setValue(`items.${index}.rate`, entry.price, { shouldDirty: true });
+                                                                }
+                                                            }}
+                                                            options={itemOptions}
+                                                            placeholder={isItemsLoading ? "Loading items..." : "Search & select item"}
+                                                            disabled={saving || isItemsLoading}
+                                                        />
+                                                    )}
+                                                </FieldWrapper>
+                                            </div>
 
-                                            <FieldWrapper control={form.control} name={`items.${index}.description`} label="Description *">
-                                                {fieldProps => (
-                                                    <Textarea
-                                                        {...fieldProps}
-                                                        value={fieldProps.value ?? ""}
-                                                        placeholder="Enter item description"
-                                                        rows={2}
-                                                        className="min-h-[44px] sm:min-h-[38px]"
-                                                        disabled={saving}
-                                                    />
-                                                )}
-                                            </FieldWrapper>
-                                        </div>
-
-                                        {/* HSN / Qty / Unit / Rate / GST % */}
-                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                                            <FieldWrapper control={form.control} name={`items.${index}.hsnSac`} label="HSN/SAC">
-                                                {fieldProps => (
-                                                    <Input
-                                                        value={fieldProps.value ?? ""}
-                                                        onChange={e => fieldProps.onChange(e.target.value)}
-                                                        maxLength={100}
-                                                        placeholder="HSN/SAC"
-                                                        className="h-11 sm:h-10 font-mono text-xs"
-                                                        disabled={saving}
-                                                    />
-                                                )}
-                                            </FieldWrapper>
-
-                                            <FieldWrapper
-                                                control={form.control}
-                                                name={`items.${index}.qty`}
-                                                label={rowUom ? `Qty (${rowUom}) *` : "Qty *"}
-                                            >
-                                                {fieldProps => (
-                                                    <div className="flex items-center gap-2">
+                                            <div className="md:col-span-3">
+                                                <FieldWrapper
+                                                    control={form.control}
+                                                    name={`items.${index}.qty`}
+                                                    label={rowUom ? `Qty (${rowUom}) *` : "Qty *"}
+                                                >
+                                                    {fieldProps => (
                                                         <NumberInput
                                                             value={fieldProps.value}
                                                             onChange={fieldProps.onChange}
@@ -440,84 +357,33 @@ const HoOutPage = () => {
                                                             className="h-11 sm:h-10"
                                                             disabled={saving}
                                                         />
-                                                        {rowUom && (
-                                                            <Badge variant="outline" className="shrink-0 font-mono text-xs">
-                                                                {rowUom}
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </FieldWrapper>
+                                                    )}
+                                                </FieldWrapper>
+                                            </div>
 
-                                            <FieldWrapper control={form.control} name={`items.${index}.uom`} label="Unit">
-                                                {fieldProps => (
-                                                    <Input
-                                                        value={fieldProps.value ?? ""}
-                                                        onChange={e => fieldProps.onChange(e.target.value)}
-                                                        maxLength={20}
-                                                        placeholder="Nos."
-                                                        className="h-11 sm:h-10"
-                                                        disabled={saving}
-                                                    />
-                                                )}
-                                            </FieldWrapper>
-
-                                            <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹) *">
-                                                {fieldProps => (
-                                                    <NumberInput
-                                                        value={fieldProps.value}
-                                                        onChange={fieldProps.onChange}
-                                                        min={0}
-                                                        step={0.01}
-                                                        placeholder="0.00"
-                                                        className="h-11 sm:h-10"
-                                                        disabled={saving}
-                                                    />
-                                                )}
-                                            </FieldWrapper>
-
-                                            <FieldWrapper control={form.control} name={`items.${index}.gstPercent`} label="GST % *">
-                                                {fieldProps => (
-                                                    <Select
-                                                        value={String(fieldProps.value ?? 18)}
-                                                        onValueChange={v => fieldProps.onChange(Number(v))}
-                                                        disabled={saving}
-                                                    >
-                                                        <SelectTrigger className="h-11 sm:h-10 w-full">
-                                                            <SelectValue />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {GST_OPTIONS.map(opt => (
-                                                                <SelectItem key={opt} value={opt}>
-                                                                    {opt}%
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                )}
-                                            </FieldWrapper>
+                                            <div className="md:col-span-3">
+                                                <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹) *">
+                                                    {fieldProps => (
+                                                        <NumberInput
+                                                            value={fieldProps.value}
+                                                            onChange={fieldProps.onChange}
+                                                            min={0}
+                                                            step={0.01}
+                                                            placeholder="0.00"
+                                                            className="h-11 sm:h-10"
+                                                            disabled={saving}
+                                                        />
+                                                    )}
+                                                </FieldWrapper>
+                                            </div>
                                         </div>
 
-                                        {/* Per-Item Live Totals Footer */}
-                                        <div className="grid grid-cols-3 gap-2 rounded-lg border bg-background/60 px-3 py-2 text-xs">
-                                            <div>
-                                                <span className="text-muted-foreground block">Taxable</span>
-                                                <span className="font-medium tabular-nums">
-                                                    {qty > 0 && rate > 0 ? formatINR(lineTaxable) : "—"}
-                                                </span>
-                                            </div>
-                                            <div>
-                                                <span className="text-muted-foreground block">GST ({gstRate}%)</span>
-                                                <span className="font-medium tabular-nums text-blue-500">
-                                                    {qty > 0 && rate > 0 ? formatINR(lineGst) : "—"}
-                                                </span>
-                                            </div>
-                                            <div className="text-right">
-                                                <span className="text-muted-foreground block">Total</span>
-                                                <span className="font-semibold tabular-nums">
-                                                    {qty > 0 && rate > 0 ? formatINR(lineTotal) : "—"}
-                                                </span>
-                                            </div>
+                                        {/* Per-Item Live Total Footer */}
+                                        <div className="flex items-center justify-between rounded-lg border bg-background/60 px-3 py-2 text-xs">
+                                            <span className="text-muted-foreground">Total</span>
+                                            <span className="font-semibold tabular-nums">
+                                                {qty > 0 && rate > 0 ? formatINR(lineTotal) : "—"}
+                                            </span>
                                         </div>
                                     </div>
                                 );
@@ -535,19 +401,9 @@ const HoOutPage = () => {
                             </Button>
 
                             {/* Batch Summary Card */}
-                            <div className="rounded-xl border bg-muted/25 p-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                <div>
-                                    <span className="text-xs uppercase tracking-wide text-muted-foreground block">Subtotal (Taxable)</span>
-                                    <span className="text-base font-semibold tabular-nums">{formatINR(totals.subtotal)}</span>
-                                </div>
-                                <div>
-                                    <span className="text-xs uppercase tracking-wide text-muted-foreground block">Total GST</span>
-                                    <span className="text-base font-semibold tabular-nums text-blue-500">{formatINR(totals.totalGst)}</span>
-                                </div>
-                                <div className="sm:text-right">
-                                    <span className="text-xs uppercase tracking-wide text-muted-foreground block">Grand Total</span>
-                                    <span className="text-lg font-bold tabular-nums">{formatINR(totals.grandTotal)}</span>
-                                </div>
+                            <div className="rounded-xl border bg-muted/25 p-4 flex items-center justify-between gap-3">
+                                <span className="text-xs uppercase tracking-wide text-muted-foreground font-medium">Grand Total</span>
+                                <span className="text-lg font-bold tabular-nums">{formatINR(grandTotal)}</span>
                             </div>
                         </div>
                     </CardContent>
@@ -566,11 +422,11 @@ const HoOutPage = () => {
                             {saving ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Saving...
+                                    Recording OUT...
                                 </>
                             ) : (
                                 <>
-                                    <ArrowUpRight className="mr-2 h-4 w-4" />
+                                    <ArrowUpRight className="mr-1.5 h-4 w-4" />
                                     Record OUT ({fields.length})
                                 </>
                             )}
