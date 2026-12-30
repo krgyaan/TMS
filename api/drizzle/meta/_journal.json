@@ -218,6 +218,13 @@
       "when": 1798618446019,
       "tag": "0193_ho_packaging_list",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798630852419,
+      "tag": "0194_credit_card_expenses_vouchers",
+      "breakpoints": true
     }
   ]
 }
