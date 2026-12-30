@@ -619,6 +619,7 @@ export class HoItemsService {
             .select({
                 hoItemId: hoInOut.hoItemId,
                 qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`.as("qty"),
+                latestUnit: sql<string | null>`(ARRAY_AGG(NULLIF(TRIM(${hoInOut.unit}), '') ORDER BY ${hoInOut.createdAt} DESC, ${hoInOut.id} DESC) FILTER (WHERE NULLIF(TRIM(${hoInOut.unit}), '') IS NOT NULL))[1]`.as("latest_unit"),
             })
             .from(hoInOut)
             .groupBy(hoInOut.hoItemId)
@@ -809,7 +810,7 @@ export class HoItemsService {
                     itemCodeLabel: inventoryItems.itemCode,
                     itemName: inventoryItems.itemName,
                     itemDescription: hoItem.itemDescription,
-                    uom: inventoryItems.unit,
+                    uom: sql<string | null>`COALESCE(${qtyAgg.latestUnit}, ${inventoryItems.unit})`,
                     warehouse: hoItem.warehouse,
                     projectId: hoItem.projectId,
                     projectName: projects.projectName,
@@ -1015,7 +1016,7 @@ export class HoItemsService {
                 itemCodeLabel: inventoryItems.itemCode,
                 itemName: inventoryItems.itemName,
                 itemDescription: hoItem.itemDescription,
-                uom: inventoryItems.unit,
+                uom: sql<string | null>`COALESCE(${qtyAgg.latestUnit}, ${inventoryItems.unit})`,
                 warehouse: hoItem.warehouse,
                 projectId: hoItem.projectId,
                 projectName: projects.projectName,

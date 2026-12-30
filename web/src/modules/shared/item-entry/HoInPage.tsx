@@ -398,7 +398,7 @@ const HoInPage = () => {
                                                             disabled={saving}
                                                             onSelect={selected => {
                                                                 if (!selected) return;
-                                                                const units = parseUnitOptions(selected.unit);
+                                                                const units = parseUnitOptions(selected.unit, selected.conversionUnit);
                                                                 field.onChange(selected.id);
                                                                 form.setValue(`items.${index}.itemLabel`, selected.itemCode, { shouldDirty: true });
                                                                 form.setValue(`items.${index}.availableUnits`, units, { shouldDirty: true });
