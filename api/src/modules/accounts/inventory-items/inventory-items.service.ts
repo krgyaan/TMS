@@ -223,6 +223,7 @@ export class InventoryItemsService {
                 itemCode: inventoryItems.itemCode,
                 itemName: inventoryItems.itemName,
                 unit: inventoryItems.unit,
+                conversionUnit: inventoryItems.conversionUnit,
                 hsnCode: inventoryItems.hsnCode,
             })
             .from(inventoryItems)

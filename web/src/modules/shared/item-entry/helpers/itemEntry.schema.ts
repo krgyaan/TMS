@@ -18,20 +18,22 @@ export function formatQtyWithUnit(qty: number | null | undefined, uom?: string |
 }
 
 /**
- * Splits a comma-separated unit string (e.g. "Kgs, Mtrs" or "Nos, Box")
- * into trimmed, deduplicated options while preserving original casing.
+ * Builds deduplicated unit options from an item's primary `unit` (including
+ * comma-separated values like "Kgs, Mtrs") and optional `conversionUnit`.
  */
-export function parseUnitOptions(rawUnit?: string | null): string[] {
-    if (!rawUnit) return [];
+export function parseUnitOptions(rawUnit?: string | null, conversionUnit?: string | null): string[] {
     const seen = new Set<string>();
     const options: string[] = [];
-    for (const part of rawUnit.split(",")) {
-        const trimmed = part.trim();
-        if (!trimmed) continue;
-        const key = trimmed.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        options.push(trimmed);
+    for (const source of [rawUnit, conversionUnit]) {
+        if (!source) continue;
+        for (const part of source.split(",")) {
+            const trimmed = part.trim();
+            if (!trimmed) continue;
+            const key = trimmed.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            options.push(trimmed);
+        }
     }
     return options;
 }
