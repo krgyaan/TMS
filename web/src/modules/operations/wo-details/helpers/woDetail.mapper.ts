@@ -85,6 +85,42 @@ const trimmedOrNull = (value: string | null | undefined): string | null => {
   return trimmed ? trimmed : null;
 };
 
+const checklistDefaults = {
+  completeTenderDocuments: "false",
+  tenderInfo: "false",
+  emdInformation: "false",
+  physicalDocumentsSubmission: "false",
+  rfq: "false",
+  quotation: "false",
+  tqDocument: "false",
+  priceBreakup: "false",
+  documentChecklist: "false",
+  costingSheet: "false",
+  result: "false",
+} as const;
+
+type ChecklistKey = keyof typeof checklistDefaults;
+
+const normalizeChecklistValue = (value: unknown): string | undefined => {
+  if (typeof value === "boolean") return String(value);
+  if (typeof value === "string") return value;
+  if (value == null) return undefined;
+  return undefined;
+};
+
+export const normalizeTenderChecklist = (
+  raw: unknown
+): Record<ChecklistKey, string> => {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const normalized = { ...checklistDefaults } as Record<ChecklistKey, string>;
+
+  for (const key of Object.keys(checklistDefaults) as ChecklistKey[]) {
+    normalized[key] = normalizeChecklistValue(source[key]) ?? checklistDefaults[key];
+  }
+
+  return normalized;
+};
+
 export const formToApi = {
   page1(form: Page1FormValues) {
     return {
@@ -226,7 +262,9 @@ export const apiToForm = {
     const contacts = normalizeContacts(api.contacts);
     return {
       contacts: contacts.length ? contacts : undefined,
-      tenderDocumentsChecklist: (api.tenderDocumentsChecklist as Page1FormValues["tenderDocumentsChecklist"]) ?? undefined,
+      tenderDocumentsChecklist: api.tenderDocumentsChecklist == null
+        ? undefined
+        : normalizeTenderChecklist(api.tenderDocumentsChecklist),
     };
   },
 

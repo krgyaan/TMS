@@ -19,18 +19,27 @@ export const ContactSchema = z.object({
   ).optional(),
 });
 
+const optionalChecklistText = z.preprocess(
+  (value) => {
+    if (typeof value === "boolean") return String(value);
+    if (value == null) return undefined;
+    return value;
+  },
+  z.string().optional()
+);
+
 export const TenderChecklistSchema = z.object({
-  completeTenderDocuments: z.string().optional(),
-  tenderInfo: z.string().optional(),
-  emdInformation: z.string().optional(),
-  physicalDocumentsSubmission: z.string().optional(),
-  rfq: z.string().optional(),
-  quotation: z.string().optional(),
-  tqDocument: z.string().optional(),
-  priceBreakup: z.string().optional(),
-  documentChecklist: z.string().optional(),
-  costingSheet: z.string().optional(),
-  result: z.string().optional(),
+  completeTenderDocuments: optionalChecklistText,
+  tenderInfo: optionalChecklistText,
+  emdInformation: optionalChecklistText,
+  physicalDocumentsSubmission: optionalChecklistText,
+  rfq: optionalChecklistText,
+  quotation: optionalChecklistText,
+  tqDocument: optionalChecklistText,
+  priceBreakup: optionalChecklistText,
+  documentChecklist: optionalChecklistText,
+  costingSheet: optionalChecklistText,
+  result: optionalChecklistText,
 });
 
 export const Page1FormSchema = z.object({

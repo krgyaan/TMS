@@ -41,7 +41,7 @@ const contactsOrDefault = (contacts: unknown): Contact[] => {
     return normalized.length ? normalized : [{ ...defaultContact }];
 };
 
-const defaultChecklist: Page1FormValues["tenderDocumentsChecklist"] = {
+const defaultChecklist: NonNullable<Page1FormValues["tenderDocumentsChecklist"]> = {
     completeTenderDocuments: "false",
     tenderInfo: "false",
     emdInformation: "false",
@@ -54,6 +54,13 @@ const defaultChecklist: Page1FormValues["tenderDocumentsChecklist"] = {
     costingSheet: "false",
     result: "false",
 };
+
+const checklistOrDefault = (
+    checklist?: Page1FormValues["tenderDocumentsChecklist"] | null
+): NonNullable<Page1FormValues["tenderDocumentsChecklist"]> => ({
+    ...defaultChecklist,
+    ...(checklist ?? {}),
+});
 
 export function Page1Handover({
     woDetailId,
@@ -70,7 +77,7 @@ export function Page1Handover({
         resolver: zodResolver(Page1FormSchema) as any,
         defaultValues: {
             contacts: contactsOrDefault(initialData?.contacts),
-            tenderDocumentsChecklist: initialData?.tenderDocumentsChecklist || defaultChecklist,
+            tenderDocumentsChecklist: checklistOrDefault(initialData?.tenderDocumentsChecklist),
         },
     });
 
@@ -127,7 +134,7 @@ export function Page1Handover({
         hasInitializedRef.current = true;
         form.reset({
             contacts: contactsOrDefault(initialData.contacts),
-            tenderDocumentsChecklist: initialData.tenderDocumentsChecklist || defaultChecklist,
+            tenderDocumentsChecklist: checklistOrDefault(initialData.tenderDocumentsChecklist),
         });
     }, [initialData, form]);
 
