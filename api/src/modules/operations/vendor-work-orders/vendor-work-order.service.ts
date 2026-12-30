@@ -2050,6 +2050,9 @@ export class VendorWorkOrderService {
         const signBuffer = await readFile(join(assetsPath, signFile));
         const img_sign_po_base64 = signBuffer.toString("base64");
 
+        const termsAndConditions = (Array.isArray(wo.termsAndConditions) ? wo.termsAndConditions : [])
+            .filter((term: any) => typeof term?.value === "string" && term.value.trim().length > 0);
+
         const data = {
             img_sign_po_base64,
             wo_date: wo.woDate || "",
@@ -2080,7 +2083,8 @@ export class VendorWorkOrderService {
             total_gst_amt: totalGstAmt,
             grand_total: grandTotal,
             grand_total_in_words: this.pdfGenerator.grandTotalInWords(grandTotal),
-            terms_and_conditions: Array.isArray(wo.termsAndConditions) ? wo.termsAndConditions : [],
+            terms_and_conditions: termsAndConditions,
+            has_terms: termsAndConditions.length > 0,
             test_certificate_email: await this.resolveCertRecipientEmails(wo),
         };
 
