@@ -78,6 +78,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     "payment-requests": "Payment Requests",
     "bi-requests": "BI Requests",
     "loan-advances": "Loan & Advances",
+    "credit-card-expenses": "Credit Card Expenses",
     "amc-services": "AMC Services",
     "amc-billing": "AMC Billing",
     "happy-calling": "Happy Calling",

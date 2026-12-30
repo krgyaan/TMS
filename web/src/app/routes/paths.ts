@@ -307,6 +307,7 @@ export const paths = {
         fixedExpenseCreate: "/accounts/fixed-expenses/create",
         fixedExpenseEdit: (id: number) => `/accounts/fixed-expenses/${id}/edit`,
         fixedExpenseView: (id: number) => `/accounts/fixed-expenses/${id}`,
+        creditCardExpenses: "/accounts/credit-card-expenses",
         projects: "/projects",
         tdsReturns: "/accounts/tds-returns",
 
