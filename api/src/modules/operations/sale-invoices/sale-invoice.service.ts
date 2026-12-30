@@ -2669,6 +2669,16 @@ export class SaleInvoiceService {
                     }
                 }
                 if (boqBySrNo.size > 0) {
+                    for (const item of enrichedItems) {
+                        const boqRow = boqBySrNo.get(item.lineItemSrNo);
+                        if (!boqRow) continue;
+                        const boqQty = Number(boqRow.quantity ?? 0);
+                        if (Number.isFinite(boqQty) && Number(item.qty) > boqQty + 0.0001) {
+                            throw new BadRequestException(
+                                `Invoice quantity for BOQ line ${item.lineItemSrNo} cannot exceed BOQ quantity (${boqQty})`,
+                            );
+                        }
+                    }
                     const checkedSrNos = new Set<number>();
                     for (const item of enrichedItems) {
                         if (checkedSrNos.has(item.lineItemSrNo)) continue;
