@@ -279,46 +279,136 @@ export default function ItemCatalogManagePage() {
         });
     }, [templates, categoryFilter, search]);
 
-    const codePreviewSample = useMemo(() => {
+    const codeTemplateValidation = useMemo(() => {
         const tpl = (form.codeTemplate || "").trim();
-        if (!tpl) return "ITM-0001 (auto sequence)";
-        const sampleValues: Record<string, string> = {};
-        for (const field of form.fields) {
-            if (!field.fieldKey) continue;
-            if (field.kind === "select") {
-                const firstOpt = field.optionDrafts.find(o => o.value.trim()) || field.optionDrafts[0];
-                sampleValues[field.fieldKey] = firstOpt?.value?.trim() || "";
-            } else if (field.kind === "number") {
-                sampleValues[field.fieldKey] = "100";
-            } else {
-                sampleValues[field.fieldKey] = "ABC";
+        if (!tpl) return { unknownKeys: [] as string[], caseMismatches: [] as { templateKey: string; fieldKey: string }[], samples: ["ITM-0001 (auto sequence)"] };
+
+        const templateKeys = [...tpl.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
+        const definedFields = form.fields.filter(f => f.fieldKey.trim());
+        const findField = (key: string) =>
+            definedFields.find(f => f.fieldKey.trim() === key)
+            ?? definedFields.find(f => f.fieldKey.trim().toLowerCase() === key.toLowerCase());
+
+        const unknownKeys = [...new Set(templateKeys.filter(key => !findField(key)))];
+        const caseMismatches: { templateKey: string; fieldKey: string }[] = [];
+        for (const key of new Set(templateKeys)) {
+            const exact = definedFields.find(f => f.fieldKey.trim() === key);
+            if (!exact) {
+                const ci = definedFields.find(f => f.fieldKey.trim().toLowerCase() === key.toLowerCase());
+                if (ci) caseMismatches.push({ templateKey: key, fieldKey: ci.fieldKey.trim() });
             }
         }
-        const fieldVisibleInSample = (field: FieldDraft) => {
-            const rule = parseSimpleShowWhen(field.visibilityRules);
-            if (rule.mode === "simple" && rule.field && rule.value) {
-                return sampleValues[rule.field] === rule.value;
+
+        const numberSampleAt = (field: FieldDraft, fieldIndex: number, variant: number): string => {
+            const keyLower = `${field.fieldKey} ${field.label}`.toLowerCase();
+            let presets: number[];
+            if (keyLower.includes("thick")) presets = [2, 3, 5];
+            else if (keyLower.includes("lip")) presets = [20, 25, 0];
+            else if (keyLower.includes("width")) presets = [100, 150, 75];
+            else if (keyLower.includes("height")) presets = [50, 60, 75];
+            else if (keyLower.includes("length")) presets = [300, 600, 1000];
+            else if (keyLower.includes("dia")) presets = [250, 300, 400];
+            else if (keyLower.includes("ton")) presets = [1.5, 2, 3];
+            else if (keyLower.includes("star")) presets = [3, 5, 4];
+            else if (keyLower.includes("volt")) presets = [12, 24, 48];
+            else if (keyLower.includes("watt")) presets = [540, 450, 600];
+            else if (keyLower.includes("cfm")) presets = [2000, 3500, 5000];
+            else if (keyLower.includes("btu")) presets = [18000, 24000, 12000];
+            else if (keyLower.includes("amp") || keyLower.includes("current")) presets = [10, 20, 40];
+            else {
+                const fallbackPools = [
+                    [100, 150, 75],
+                    [50, 60, 120],
+                    [20, 25, 40],
+                    [2, 3, 5],
+                    [300, 450, 600],
+                ];
+                presets = fallbackPools[fieldIndex % fallbackPools.length];
             }
-            return true;
+
+            const min = field.minValue !== null && field.minValue !== undefined && field.minValue !== "" ? Number(field.minValue) : undefined;
+            const max = field.maxValue !== null && field.maxValue !== undefined && field.maxValue !== "" ? Number(field.maxValue) : undefined;
+            let value = presets[variant % presets.length];
+            if (min !== undefined && Number.isFinite(min)) {
+                const floor = field.minExclusive ? min + (field.isInteger ? 1 : 0.5) : min;
+                if (value < floor) value = floor + variant * (field.isInteger ? 1 : 0.5);
+            }
+            if (max !== undefined && Number.isFinite(max) && value > max) {
+                const floor = min !== undefined && Number.isFinite(min) ? (field.minExclusive ? min + 1 : min) : 1;
+                value = Math.max(floor, max - variant);
+            }
+            const rounded = field.isInteger ? Math.round(value) : Number(value.toFixed(2));
+            return String(rounded);
         };
-        const segments = tpl.split("/").flatMap(segment => {
-            const keys = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]);
-            if (keys.length && keys.every(key => {
-                const field = form.fields.find(f => f.fieldKey === key);
-                return field && !fieldVisibleInSample(field);
-            })) return [];
-            return [segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
-                const field = form.fields.find(f => f.fieldKey === key);
-                if (!field) return `{${key}}`;
-                if (field.kind === "select") {
-                    const firstOpt = field.optionDrafts.find(o => o.value.trim()) || field.optionDrafts[0];
-                    return firstOpt?.codeToken?.trim() || firstOpt?.value?.trim() || `{${key}}`;
+
+        const textSampleAt = (variant: number): string => ["STD", "HEAVY", "PRO"][variant % 3];
+
+        const buildSampleCode = (sampleValues: Record<string, string>) => {
+            const fieldVisibleInSample = (field: FieldDraft) => {
+                const rule = parseSimpleShowWhen(field.visibilityRules);
+                if (rule.mode === "simple" && rule.field && rule.value) {
+                    return sampleValues[rule.field] === rule.value;
                 }
-                if (field.kind === "number") return "100";
-                return "ABC";
-            })];
-        });
-        return segments.join("/");
+                return true;
+            };
+            const SENTINEL = "\u0000";
+            const segments = tpl.split("/").flatMap(segment => {
+                const matches = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)];
+                if (!matches.length) return [segment];
+                let omittedCount = 0;
+                const replaced = segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
+                    const field = findField(key);
+                    if (!field) return `{${key}}`;
+                    if (!fieldVisibleInSample(field)) {
+                        omittedCount++;
+                        return SENTINEL;
+                    }
+                    const realKey = field.fieldKey.trim();
+                    const chosen = sampleValues[realKey];
+                    if (field.kind === "select") {
+                        const opt = field.optionDrafts.find(o => o.value.trim() === chosen) || field.optionDrafts.find(o => o.value.trim());
+                        const rawToken = opt?.codeToken?.trim() || opt?.value?.trim() || `{${key}}`;
+                        return rawToken.replace(/\s+/g, "-").replace(/[^A-Za-z0-9.+%:_-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "") || `{${key}}`;
+                    }
+                    return chosen || (field.kind === "number" ? "100" : "STD");
+                });
+                if (omittedCount === matches.length) return [];
+                if (omittedCount === 0) return [replaced];
+                const cleaned = replaced
+                    .replace(new RegExp(`([xX-])${SENTINEL}(?=[xX-]|$)`, "g"), "")
+                    .replace(new RegExp(`${SENTINEL}([xX-])`, "g"), "")
+                    .replace(new RegExp(SENTINEL, "g"), "")
+                    .replace(/^[xX-]+|[xX-]+$/g, "");
+                return cleaned ? [cleaned] : [];
+            });
+            return segments.join("/");
+        };
+
+        const samples: string[] = [];
+        const addUnique = (code: string) => {
+            if (code && !samples.includes(code) && samples.length < 3) {
+                samples.push(code);
+            }
+        };
+
+        const maxVariants = 6;
+        for (let variant = 0; variant < maxVariants && samples.length < 3; variant++) {
+            const values: Record<string, string> = {};
+            definedFields.forEach((field, fieldIndex) => {
+                const key = field.fieldKey.trim();
+                if (field.kind === "select") {
+                    const opts = field.optionDrafts.map(o => o.value.trim()).filter(Boolean);
+                    values[key] = opts.length ? opts[variant % opts.length] : "";
+                } else if (field.kind === "number") {
+                    values[key] = numberSampleAt(field, fieldIndex, variant);
+                } else {
+                    values[key] = textSampleAt(variant);
+                }
+            });
+            addUnique(buildSampleCode(values));
+        }
+
+        return { unknownKeys, caseMismatches, samples: samples.length ? samples : [tpl] };
     }, [form.codeTemplate, form.fields]);
 
     if (!isAdmin && !isSuperUser) {
@@ -434,6 +524,10 @@ export default function ItemCatalogManagePage() {
                 setFormError(`Field "${f.label}" has an incomplete "Show only when" condition. Choose a value or set it to Always show.`);
                 return;
             }
+        }
+        if (codeTemplateValidation.unknownKeys.length) {
+            setFormError(`Code Template references unknown field(s): ${codeTemplateValidation.unknownKeys.map(k => `{${k}}`).join(", ")}. Match them to your Specification Field keys.`);
+            return;
         }
         const serializedConversions = serializeConversionDrafts(form.conversionDrafts);
         if (serializedConversions.error) {
@@ -829,12 +923,38 @@ export default function ItemCatalogManagePage() {
                                             ))}
                                         </div>
                                     )}
+                                    {codeTemplateValidation.unknownKeys.length > 0 && (
+                                        <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                                            Unknown placeholder(s): {codeTemplateValidation.unknownKeys.map(k => `{${k}}`).join(", ")} — update to match a field key above.
+                                        </p>
+                                    )}
+                                    {codeTemplateValidation.caseMismatches.length > 0 && (
+                                        <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                                            Case mismatch: {codeTemplateValidation.caseMismatches.map(m => `{${m.templateKey}} → {${m.fieldKey}}`).join(", ")} (still resolved automatically, but matching exact casing is recommended).
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs">Live Code Preview</Label>
-                                    <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 font-mono text-sm font-medium">
-                                        {codePreviewSample}
+                                    <Label className="text-xs">
+                                        {codeTemplateValidation.samples.length > 1
+                                            ? `Example Item Codes (${codeTemplateValidation.samples.length})`
+                                            : "Live Code Preview"}
+                                    </Label>
+                                    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1.5">
+                                        {codeTemplateValidation.samples.map((sample, i) => (
+                                            <span
+                                                key={`${sample}-${i}`}
+                                                className="inline-flex items-center rounded border bg-background px-2 py-0.5 font-mono text-xs font-medium"
+                                            >
+                                                {sample}
+                                            </span>
+                                        ))}
                                     </div>
+                                    {codeTemplateValidation.samples.some(s => s.length > 80) && (
+                                        <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                                            One or more examples exceed the 80-character item code limit.
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         </div>
