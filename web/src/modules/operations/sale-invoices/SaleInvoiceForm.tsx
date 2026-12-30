@@ -129,6 +129,11 @@ const STEP_TWO_ERROR_KEYS = new Set([
 
 const extractPin = (address?: string | null): string => /\b([1-9][0-9]{5})\b/.exec(address || "")?.[1] ?? "";
 
+const isUnmappedBoqRow = (item: any): boolean =>
+    item != null &&
+    item.inventoryId == null &&
+    (item.purchaseOrderProductId == null || Number(item.purchaseOrderProductId) <= 0);
+
 const getApiErrorMessage = (error: any, fallback: string): string => {
     const data = error?.response?.data;
     const message = data?.message ?? data?.error;
@@ -281,7 +286,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         mode: "onChange",
     });
 
-    const { fields, append, remove } = useFieldArray({
+    const { fields, append, remove, replace } = useFieldArray({
         control: form.control,
         name: "items",
     });
@@ -566,7 +571,30 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
     const toggleLine = (srNo: number, checked: boolean) => {
         const current = (form.getValues("selectedLineSrNos") || []) as number[];
         if (checked) {
-            if (!current.includes(srNo)) form.setValue("selectedLineSrNos", [...current, srNo]);
+            if (!current.includes(srNo)) {
+                form.setValue("selectedLineSrNos", [...current, srNo]);
+                const boq = boqRows.find((row) => Number(row.srNo) === Number(srNo));
+                const rows = (form.getValues("items") as any[]) || [];
+                if (boq && !rows.some((it) => Number(it?.lineItemSrNo) === Number(srNo))) {
+                    const qty = Number(boq.quantity || 0);
+                    append({
+                        lineItemSrNo: Number(srNo),
+                        itemDescription: boq.itemDescription || "BOQ Item",
+                        itemCode: boq.itemCode || "",
+                        qty,
+                        isBillable: true,
+                        conversionFactor: 1,
+                        inventoryUnit: boq.unit || undefined,
+                        rate: Number(boq.rate || 0),
+                        gstRate: Number(boq.gstRate || 0),
+                        discountPercent: 0,
+                        purchaseOrderProductId: undefined,
+                        inventoryId: undefined,
+                        unit: boq.unit || undefined,
+                        hsnSac: boq.hsnSac || undefined,
+                    } as any);
+                }
+            }
         } else {
             form.setValue("selectedLineSrNos", current.filter((s) => s !== srNo));
             const rows = (form.getValues("items") as any[]) || [];
@@ -586,36 +614,61 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
         const itemCode = (item.itemCode || boq?.itemCode || "").trim();
         const hsnSac = (item.hsnSac || boq?.hsnSac || "").trim();
         const existingRows = form.getValues("items") as any[];
+        const placeholderRow = boq
+            ? existingRows.find((it) => Number(it?.lineItemSrNo) === srNo && isUnmappedBoqRow(it))
+            : undefined;
         const existingDiscount = existingRows.find(
             (it) => Number(it?.lineItemSrNo) === srNo,
         )?.discountPercent;
         const primaryRow = boq
             ? existingRows.find(
-                  (it) => Number(it?.lineItemSrNo) === srNo && it?.isBillable !== false,
+                  (it) =>
+                      Number(it?.lineItemSrNo) === srNo &&
+                      it?.isBillable !== false &&
+                      !isUnmappedBoqRow(it),
               )
             : undefined;
         const isComponent = Boolean(boq && primaryRow);
+        const preservedRate = Number(
+            placeholderRow?.rate ?? primaryRow?.rate ?? (boq ? Number(boq.rate || 0) : item.rate),
+        );
         const defaultInvoiceQty = isComponent
             ? Number(primaryRow?.qty ?? boq?.quantity ?? 0)
             : boq
-              ? Math.min(Number(boq.quantity || 0), item.remainingQty)
+              ? Math.min(
+                    Number(placeholderRow?.qty ?? boq.quantity ?? 0),
+                    item.remainingQty,
+                    Number(boq.quantity || 0),
+                )
               : item.remainingQty;
-        append({
-            lineItemSrNo: srNo,
-            itemDescription: boq?.itemDescription ?? item.description,
-            itemCode,
-            qty: defaultInvoiceQty,
-            isBillable: !isComponent,
-            conversionFactor: 1,
-            inventoryUnit: item.unit || "NOS",
-            rate: boq ? Number(boq.rate || 0) : item.rate,
-            gstRate: boq ? Number(boq.gstRate || 0) : item.gstRate,
-            discountPercent: Number(existingDiscount) || 0,
-            purchaseOrderProductId: Number(item.purchaseOrderProductId ?? item.id),
-            inventoryId: Number(item.id),
-            unit: boq?.unit || item.unit || "NOS",
-            hsnSac: hsnSac || undefined,
-        } as any);
+        const remainingRows = placeholderRow
+            ? existingRows.filter(
+                  (it) =>
+                      !(
+                          Number(it?.lineItemSrNo) === srNo &&
+                          isUnmappedBoqRow(it)
+                      ),
+              )
+            : existingRows;
+        replace([
+            ...remainingRows,
+            {
+                lineItemSrNo: srNo,
+                itemDescription: boq?.itemDescription ?? item.description,
+                itemCode,
+                qty: defaultInvoiceQty,
+                isBillable: !isComponent,
+                conversionFactor: 1,
+                inventoryUnit: item.unit || "NOS",
+                rate: preservedRate,
+                gstRate: boq ? Number(boq.gstRate || 0) : item.gstRate,
+                discountPercent: Number(existingDiscount) || 0,
+                purchaseOrderProductId: Number(item.purchaseOrderProductId ?? item.id),
+                inventoryId: Number(item.id),
+                unit: boq?.unit || item.unit || "NOS",
+                hsnSac: hsnSac || undefined,
+            } as any,
+        ]);
         void form.trigger([...stepOneFields]);
     };
 
@@ -1126,6 +1179,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                         )}
                                                         {g.indexes.map((index, rowIndex) => {
                                                             const item = items[index] ?? {};
+                                                            const isDraftBoqRow = isUnmappedBoqRow(item);
                                                             const linkedItem = item.inventoryId
                                                                 ? inventoryItems.find((i) => i.id === Number(item.inventoryId))
                                                                 : item.purchaseOrderProductId
@@ -1149,10 +1203,10 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                             const maxInvoiceQtyLabel = Number.isFinite(maxInvoiceQty)
                                                                 ? Number(maxInvoiceQty.toFixed(4))
                                                                 : null;
-                                                            const rate = Number(item?.rate ?? 0);
+                                                            const rate = Number(item?.rate ?? g.boq?.rate ?? 0);
                                                             const issueQty = qty * conversionFactor;
-                                                            const poRate = Number(linkedItem?.rate ?? rate);
-                                                            const poAmount = issueQty * poRate;
+                                                            const boqRate = g.boq ? Number(g.boq.rate || 0) : null;
+                                                            const boqAmount = issueQty * rate;
                                                             const rowCalc = calculations.rowCalcs.get(index);
                                                             const rowAmount = rowCalc?.taxable ?? 0;
                                                             const rowIssues = rowErrorMessages(index);
@@ -1216,8 +1270,8 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                                             onChange={(v) => {
                                                                                                 const next = Number(v ?? 0);
                                                                                                 const issueQty = next * conversionFactor;
-                                                                                                const overBoq = g.boq && next > Number(g.boq.quantity || 0);
-                                                                                                const overStock = linkedItem && issueQty > linkedItem.remainingQty;
+                                                                                                const overBoq = !isDraftBoqRow && g.boq && next > Number(g.boq.quantity || 0);
+                                                                                                const overStock = !isDraftBoqRow && linkedItem && issueQty > linkedItem.remainingQty;
 
                                                                                                 if (overBoq || overStock) {
                                                                                                     const maxLabel =
@@ -1261,7 +1315,12 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                                             placeholder="0"
                                                                                             className="h-9 text-right"
                                                                                         />
-                                                                                        {maxInvoiceQtyLabel != null && (
+                                                                                        {isDraftBoqRow && g.boq ? (
+                                                                                            <p className="text-[10px] text-right text-muted-foreground">
+                                                                                                BOQ Qty: {g.boq.quantity}{" "}
+                                                                                                {invoiceUnit}
+                                                                                            </p>
+                                                                                        ) : maxInvoiceQtyLabel != null && (
                                                                                             <p className="text-[10px] text-right text-muted-foreground">
                                                                                                 Max: {maxInvoiceQtyLabel}{" "}
                                                                                                 {invoiceUnit}
@@ -1326,17 +1385,13 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                         </TableCell>
                                                                     )}
                                                                     <TableCell className="p-1 align-top pt-2">
-                                                                        {hasBoq ? (
-                                                                            <div className="pt-2 text-right text-sm">
-                                                                                {formatCurrency(poRate)}
-                                                                            </div>
-                                                                        ) : (
-                                                                            <FieldWrapper
-                                                                                control={form.control}
-                                                                                name={`items.${index}.rate` as any}
-                                                                                label=""
-                                                                            >
-                                                                                {(fieldProps) => (
+                                                                        <FieldWrapper
+                                                                            control={form.control}
+                                                                            name={`items.${index}.rate` as any}
+                                                                            label=""
+                                                                        >
+                                                                            {(fieldProps) => (
+                                                                                <div className="space-y-1">
                                                                                     <NumberInput
                                                                                         value={fieldProps.value}
                                                                                         onChange={fieldProps.onChange}
@@ -1345,9 +1400,14 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                                         placeholder="0"
                                                                                         className="h-9 text-right"
                                                                                     />
-                                                                                )}
-                                                                            </FieldWrapper>
-                                                                        )}
+                                                                                    {hasBoq && boqRate != null && (
+                                                                                        <p className="text-[10px] text-right text-muted-foreground">
+                                                                                            BOQ: {formatCurrency(boqRate)}
+                                                                                        </p>
+                                                                                    )}
+                                                                                </div>
+                                                                            )}
+                                                                        </FieldWrapper>
                                                                     </TableCell>
                                                                     <TableCell className="p-1 align-top pt-2">
                                                                         {hasBoq ? (
@@ -1366,8 +1426,8 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                     </TableCell>
                                                                     <TableCell colSpan={3} className="p-1 text-right align-top pt-4 font-medium">
                                                                         {hasBoq
-                                                                            ? issueQty > 0 && poRate > 0
-                                                                                ? formatCurrency(poAmount)
+                                                                            ? issueQty > 0 && rate > 0
+                                                                                ? formatCurrency(boqAmount)
                                                                                 : "-"
                                                                             : qty > 0 && rate > 0
                                                                               ? formatCurrency(rowAmount)
@@ -1940,11 +2000,10 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                               ? inventoryItems.find((i) => i.purchaseOrderProductId === Number(item.purchaseOrderProductId))
                                                               : undefined;
                                                         const qty = Number(item?.qty ?? 0);
-                                                        const rate = Number(item?.rate ?? 0);
+                                                        const rate = Number(item?.rate ?? g.boq?.rate ?? 0);
                                                         const issueQty =
                                                             qty * Number(item?.conversionFactor ?? 1);
-                                                        const poRate = Number(linkedItem?.rate ?? rate);
-                                                        const poAmount = issueQty * poRate;
+                                                        const boqAmount = issueQty * rate;
                                                         const discountPercent = Number(item?.discountPercent ?? 0);
                                                         const rowCalc = calculations.rowCalcs.get(index);
                                                         const rowDiscount = rowCalc?.discount ?? 0;
@@ -1975,7 +2034,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                     </TableCell>
                                                                 )}
                                                                 <TableCell className="text-right">
-                                                                    {formatCurrency(hasBoq ? poRate : rate)}
+                                                                    {formatCurrency(rate)}
                                                                 </TableCell>
                                                                 <TableCell className="text-right">
                                                                     {Number(item?.gstRate || 0)}%
@@ -1991,7 +2050,7 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
                                                                     </TableCell>
                                                                 )}
                                                                 <TableCell className="text-right font-medium">
-                                                                    {formatCurrency(hasBoq ? poAmount : (rowCalc?.taxable ?? 0))}
+                                                                    {formatCurrency(hasBoq ? boqAmount : (rowCalc?.taxable ?? 0))}
                                                                 </TableCell>
                                                             </TableRow>
                                                         );

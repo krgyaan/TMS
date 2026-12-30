@@ -173,7 +173,7 @@ export const aggregateSaleInvoiceItemsByBoq = (
 
         const quantity = Number(item.quantity ?? 0);
         const billableQuantity = (item as any).isBillable === false ? 0 : quantity;
-        const rate = Number(boq.rate ?? item.rate ?? 0);
+        const rate = Number(item.rate ?? boq.rate ?? 0);
         const gstRate = Number(boq.gstRate ?? item.gstRate ?? 0);
         const grossAmount = Number(item.amount ?? quantity * rate);
         const discountPercent = Number(item.discountPercent ?? 0);
@@ -387,7 +387,9 @@ export const resolveSaleInvoiceItems = (
                 });
                 return;
             }
-            const grossAmount = roundCurrency(item.qty * boqRate);
+            const itemRate = Number((item as any).rate ?? boqRate);
+            const rowRate = Number.isFinite(itemRate) ? itemRate : boqRate;
+            const grossAmount = roundCurrency(item.qty * rowRate);
             const discountAmount = roundCurrency((grossAmount * discountPercent) / 100);
             const taxableAmount = roundCurrency(grossAmount - discountAmount);
             const gstAmount = roundCurrency((taxableAmount * boqGstRate) / 100);
@@ -400,7 +402,7 @@ export const resolveSaleInvoiceItems = (
 
             resolved.push({
                 ...item,
-                rate: boqRate,
+                rate: rowRate,
                 gstRate: boqGstRate,
                 discountPercent,
                 inventoryId: item.inventoryId ?? null,
@@ -1890,7 +1892,10 @@ export class SaleInvoiceService {
             .from(projects)
             .where(eq(projects.id, si.projectId));
         const [creator] = si.raisedBy
-            ? await this.db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, si.raisedBy))
+            ? await this.db.select({ name: users.name, email: users.email, mobile: users.mobile }).from(users).where(eq(users.id, si.raisedBy))
+            : [];
+        const [approver] = si.approvedBy
+            ? await this.db.select({ name: users.name, email: users.email, mobile: users.mobile }).from(users).where(eq(users.id, si.approvedBy))
             : [];
         const billingBoqRows = si.woDetailId
             ? await this.db
@@ -2075,10 +2080,10 @@ export class SaleInvoiceService {
             bank_branch_ifsc: "",
             prepared_by_name: creator?.name || "",
             prepared_by_email: creator?.email || "",
-            prepared_by_phone: "",
-            approved_by_name: "",
-            approved_by_email: "",
-            approved_by_phone: "",
+            prepared_by_phone: creator?.mobile || "",
+            approved_by_name: approver?.name || "",
+            approved_by_email: approver?.email || "",
+            approved_by_phone: approver?.mobile || "",
             remarks: si.remarks || "",
         };
 
@@ -2666,6 +2671,16 @@ export class SaleInvoiceService {
                     }
                 }
                 if (boqBySrNo.size > 0) {
+                    for (const item of enrichedItems) {
+                        const boqRow = boqBySrNo.get(item.lineItemSrNo);
+                        if (!boqRow) continue;
+                        const boqQty = Number(boqRow.quantity ?? 0);
+                        if (Number.isFinite(boqQty) && Number(item.qty) > boqQty + 0.0001) {
+                            throw new BadRequestException(
+                                `Invoice quantity for BOQ line ${item.lineItemSrNo} cannot exceed BOQ quantity (${boqQty})`,
+                            );
+                        }
+                    }
                     const checkedSrNos = new Set<number>();
                     for (const item of enrichedItems) {
                         if (checkedSrNos.has(item.lineItemSrNo)) continue;
@@ -2783,7 +2798,7 @@ export class SaleInvoiceService {
                     isBillable: old.isBillable !== false,
                     purchaseRate,
                     qty,
-                    rate: Number(old.rate ?? 0),
+                    rate: Number(submitted.rate ?? old.rate ?? 0),
                     gstRate: Number(old.gstRate ?? 0),
                     discountPercent: Number(old.discountPercent ?? 0),
                     itemDescription: old.itemDescription || "",
