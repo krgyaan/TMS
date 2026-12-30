@@ -11,23 +11,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { NumberInput } from "@/components/form/NumberInput";
 import { handleQueryError } from "@/lib/react-query";
-import { useCreateCreditCardExpense, useCreditCards } from "@/hooks/api/useCreditCardExpenses";
+import { useCreateCreditCardExpense, useCreditCards, useUpdateCreditCardExpense } from "@/hooks/api/useCreditCardExpenses";
 import {
     addVoucherFormSchema,
     formatCreditCardLabel,
     type AddVoucherFormValues,
 } from "../helpers/creditCardExpenses.schema";
+import type { CreditCardExpenseRow } from "../helpers/creditCardExpenses.types";
 
 interface AddVoucherModalProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    editingVoucherExpense?: CreditCardExpenseRow | null;
     onAddCardClick?: () => void;
 }
 
 const getTodayIso = () => new Date().toISOString().slice(0, 10);
 
-export function AddVoucherModal({ open, onOpenChange, onAddCardClick }: AddVoucherModalProps) {
+export function AddVoucherModal({ open, onOpenChange, editingVoucherExpense = null, onAddCardClick }: AddVoucherModalProps) {
+    const isEdit = editingVoucherExpense !== null;
     const createExpenseMutation = useCreateCreditCardExpense();
+    const updateExpenseMutation = useUpdateCreditCardExpense();
     const { data: cards = [], isLoading: isCardsLoading } = useCreditCards();
 
     const form = useForm<AddVoucherFormValues>({
@@ -43,33 +47,58 @@ export function AddVoucherModal({ open, onOpenChange, onAddCardClick }: AddVouch
 
     useEffect(() => {
         if (open) {
-            form.reset({
-                creditCardId: null,
-                expenseDate: getTodayIso(),
-                amount: null,
-                voucherName: "",
-                remarks: "",
-            });
+            if (editingVoucherExpense) {
+                form.reset({
+                    creditCardId: editingVoucherExpense.creditCardId,
+                    expenseDate: String(editingVoucherExpense.expenseDate).slice(0, 10),
+                    amount: editingVoucherExpense.amount,
+                    voucherName: editingVoucherExpense.voucherName ?? "",
+                    remarks: editingVoucherExpense.remarks ?? "",
+                });
+            } else {
+                form.reset({
+                    creditCardId: null,
+                    expenseDate: getTodayIso(),
+                    amount: null,
+                    voucherName: "",
+                    remarks: "",
+                });
+            }
             createExpenseMutation.reset();
+            updateExpenseMutation.reset();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open]);
+    }, [open, editingVoucherExpense]);
 
-    const saving = createExpenseMutation.isPending;
+    const saving = createExpenseMutation.isPending || updateExpenseMutation.isPending;
+    const mutationError = isEdit ? updateExpenseMutation.error : createExpenseMutation.error;
 
     const handleSubmit = async (values: AddVoucherFormValues) => {
         if (!values.creditCardId || values.amount === null) return;
         try {
-            await createExpenseMutation.mutateAsync({
-                creditCardId: values.creditCardId,
-                expenseType: "VOUCHER_PURCHASE",
-                expenseDate: values.expenseDate,
-                amount: values.amount,
-                projectId: null,
-                invoiceFile: null,
-                voucherName: values.voucherName.trim(),
-                remarks: values.remarks?.trim() || null,
-            });
+            if (isEdit && editingVoucherExpense) {
+                await updateExpenseMutation.mutateAsync({
+                    id: editingVoucherExpense.id,
+                    data: {
+                        creditCardId: values.creditCardId,
+                        expenseDate: values.expenseDate,
+                        amount: values.amount,
+                        voucherName: values.voucherName.trim(),
+                        remarks: values.remarks?.trim() || null,
+                    },
+                });
+            } else {
+                await createExpenseMutation.mutateAsync({
+                    creditCardId: values.creditCardId,
+                    expenseType: "VOUCHER_PURCHASE",
+                    expenseDate: values.expenseDate,
+                    amount: values.amount,
+                    projectId: null,
+                    invoiceFile: null,
+                    voucherName: values.voucherName.trim(),
+                    remarks: values.remarks?.trim() || null,
+                });
+            }
             onOpenChange(false);
         } catch {
             // Toast and inline Alert display the error
@@ -82,17 +111,17 @@ export function AddVoucherModal({ open, onOpenChange, onAddCardClick }: AddVouch
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Ticket className="h-5 w-5 text-primary" />
-                        Add Voucher
+                        {isEdit ? "Edit Voucher Purchase" : "Add Voucher"}
                     </DialogTitle>
                     <DialogDescription>
                         Purchase a voucher on a credit card (no project code or invoice required). Counted once in Card Spend.
                     </DialogDescription>
                 </DialogHeader>
 
-                {createExpenseMutation.error && (
+                {mutationError && (
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>{handleQueryError(createExpenseMutation.error)}</AlertDescription>
+                        <AlertDescription>{handleQueryError(mutationError)}</AlertDescription>
                     </Alert>
                 )}
 
@@ -202,7 +231,7 @@ export function AddVoucherModal({ open, onOpenChange, onAddCardClick }: AddVouch
                             </Button>
                             <Button type="submit" disabled={saving || cards.length === 0}>
                                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Voucher
+                                {isEdit ? "Update Voucher" : "Save Voucher"}
                             </Button>
                         </DialogFooter>
                     </form>

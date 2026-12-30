@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ColDef, GridOptions } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { AlertCircle, CreditCard, ExternalLink, FileX2, Plus, Search, Ticket } from "lucide-react";
+import { AlertCircle, CreditCard, ExternalLink, FileX2, Pencil, Plus, Search, Ticket, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DataTable from "@/components/ui/data-table";
+import { ConfirmDeleteModal } from "@/components/ui/ConfirmDeleteModal";
+import type { ActionItem } from "@/components/ui/ActionMenu";
+import { createActionColumnRenderer } from "@/components/data-grid/renderers/ActionColumnRenderer";
 import { currencyCol, dateOnlyCol } from "@/components/data-grid";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
@@ -20,6 +23,8 @@ import {
     useCreditCardExpenses,
     useCreditCardVouchers,
     useCreditCardVoucherUsages,
+    useDeleteCreditCardExpense,
+    useDeleteVoucherUsage,
     useProjectCostReport,
 } from "@/hooks/api/useCreditCardExpenses";
 import { AddCardModal } from "./components/AddCardModal";
@@ -61,8 +66,13 @@ const InvoiceLinkCell = ({ value }: { value?: string | null }) => {
 };
 
 const CreditCardExpensesPage = () => {
-    const { canCreate } = useAuth();
+    const { canCreate, isAdmin, isSuperUser } = useAuth();
     const allowCreate = canCreate(PERMISSION_MODULE);
+    // Edit and Delete are strictly restricted to Admin and Super User roles
+    const canEditOrDelete = isAdmin || isSuperUser;
+
+    const deleteExpenseMutation = useDeleteCreditCardExpense();
+    const deleteUsageMutation = useDeleteVoucherUsage();
 
     const {
         activeTab,
@@ -82,16 +92,28 @@ const CreditCardExpensesPage = () => {
 
     const [expenseTypeFilter, setExpenseTypeFilter] = useState<ExpenseTypeFilter>("ALL");
     const [cardModalOpen, setCardModalOpen] = useState(false);
-    const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+    const [voucherModalState, setVoucherModalState] = useState<{
+        open: boolean;
+        editing: CreditCardExpenseRow | null;
+    }>({ open: false, editing: null });
     const [expenseModalState, setExpenseModalState] = useState<{
         open: boolean;
         initialExpenseType: AddExpenseModalType;
         initialVoucherId: number | null;
+        editingProjectExpense: CreditCardExpenseRow | null;
+        editingVoucherUsage: CreditCardVoucherUsageRow | null;
     }>({
         open: false,
         initialExpenseType: "PROJECT_EXPENSE",
         initialVoucherId: null,
+        editingProjectExpense: null,
+        editingVoucherUsage: null,
     });
+    const [deleteTarget, setDeleteTarget] = useState<
+        | { kind: "expense"; row: CreditCardExpenseRow }
+        | { kind: "usage"; row: CreditCardVoucherUsageRow }
+        | null
+    >(null);
 
     const {
         data: expensesResponse,
@@ -174,6 +196,64 @@ const CreditCardExpensesPage = () => {
     // -------------------------------------------------------------------------
     // AG Grid Column Definitions & Options (memoized for zero flicker)
     // -------------------------------------------------------------------------
+
+    const expenseRowActions = useMemo<ActionItem<CreditCardExpenseRow>[]>(
+        () => [
+            {
+                label: "Edit",
+                icon: <Pencil className="h-4 w-4" />,
+                visible: () => canEditOrDelete,
+                onClick: row => {
+                    if (row.expenseType === "VOUCHER_PURCHASE") {
+                        setVoucherModalState({ open: true, editing: row });
+                    } else {
+                        setExpenseModalState({
+                            open: true,
+                            initialExpenseType: "PROJECT_EXPENSE",
+                            initialVoucherId: null,
+                            editingProjectExpense: row,
+                            editingVoucherUsage: null,
+                        });
+                    }
+                },
+            },
+            {
+                label: "Delete",
+                icon: <Trash2 className="h-4 w-4 text-red-500" />,
+                className: "text-red-600",
+                visible: () => canEditOrDelete,
+                onClick: row => setDeleteTarget({ kind: "expense", row }),
+            },
+        ],
+        [canEditOrDelete],
+    );
+
+    const usageRowActions = useMemo<ActionItem<CreditCardVoucherUsageRow>[]>(
+        () => [
+            {
+                label: "Edit",
+                icon: <Pencil className="h-4 w-4" />,
+                visible: () => canEditOrDelete,
+                onClick: row => {
+                    setExpenseModalState({
+                        open: true,
+                        initialExpenseType: "VOUCHER_EXPENSE",
+                        initialVoucherId: row.voucherId,
+                        editingProjectExpense: null,
+                        editingVoucherUsage: row,
+                    });
+                },
+            },
+            {
+                label: "Delete",
+                icon: <Trash2 className="h-4 w-4 text-red-500" />,
+                className: "text-red-600",
+                visible: () => canEditOrDelete,
+                onClick: row => setDeleteTarget({ kind: "usage", row }),
+            },
+        ],
+        [canEditOrDelete],
+    );
 
     const expenseColumnDefs = useMemo<ColDef<CreditCardExpenseRow>[]>(
         () => [
@@ -273,8 +353,25 @@ const CreditCardExpensesPage = () => {
                 cellClass: "flex items-center text-muted-foreground",
                 valueFormatter: params => params.value || "—",
             },
+            ...(canEditOrDelete
+                ? [
+                      {
+                          colId: "actions",
+                          headerName: "Actions",
+                          width: 76,
+                          minWidth: 68,
+                          maxWidth: 84,
+                          sortable: false,
+                          filter: false,
+                          resizable: false,
+                          pinned: "right" as const,
+                          cellClass: "flex items-center justify-center",
+                          cellRenderer: createActionColumnRenderer(expenseRowActions),
+                      },
+                  ]
+                : []),
         ],
-        [],
+        [canEditOrDelete, expenseRowActions],
     );
 
     const voucherColumnDefs = useMemo<ColDef<CreditCardVoucherRow>[]>(
@@ -283,22 +380,27 @@ const CreditCardExpensesPage = () => {
                 field: "voucherName",
                 headerName: "Voucher Name",
                 flex: 1.3,
-                minWidth: 170,
+                minWidth: 180,
                 wrapText: true,
                 autoHeight: true,
                 cellClass: "flex items-center font-medium",
+                cellRenderer: (params: CustomCellRendererProps<CreditCardVoucherRow>) => (
+                    <div className="py-1.5 leading-snug break-words whitespace-normal">
+                        {params.data?.voucherName || "—"}
+                    </div>
+                ),
             },
             dateOnlyCol<CreditCardVoucherRow>("purchaseDate", {
                 headerName: "Purchased On",
-                width: 125,
-                minWidth: 115,
+                width: 145,
+                minWidth: 135,
                 cellClass: "flex items-center whitespace-nowrap",
             }),
             {
                 colId: "card",
                 headerName: "Card",
-                flex: 1.1,
-                minWidth: 165,
+                flex: 1.2,
+                minWidth: 185,
                 cellClass: "flex items-center text-xs text-muted-foreground",
                 valueGetter: params =>
                     params.data?.creditCardName && params.data?.creditCardLast4
@@ -307,28 +409,31 @@ const CreditCardExpensesPage = () => {
             },
             currencyCol<CreditCardVoucherRow>("purchaseAmount", {
                 headerName: "Original",
-                width: 125,
-                minWidth: 110,
+                width: 140,
+                minWidth: 130,
+                filter: false,
                 headerClass: "ag-right-aligned-header",
                 cellClass: "flex items-center justify-end tabular-nums whitespace-nowrap",
             }),
             currencyCol<CreditCardVoucherRow>("usedAmount", {
                 headerName: "Used",
-                width: 120,
-                minWidth: 105,
+                width: 130,
+                minWidth: 120,
+                filter: false,
                 headerClass: "ag-right-aligned-header",
                 cellClass: "flex items-center justify-end tabular-nums text-muted-foreground whitespace-nowrap",
             }),
             currencyCol<CreditCardVoucherRow>("remainingBalance", {
                 headerName: "Remaining Balance",
-                width: 155,
-                minWidth: 140,
+                width: 195,
+                minWidth: 185,
+                filter: false,
                 headerClass: "ag-right-aligned-header",
                 cellClass: "flex items-center justify-end whitespace-nowrap",
                 cellRenderer: (params: CustomCellRendererProps<CreditCardVoucherRow>) => {
                     const bal = params.data?.remainingBalance ?? 0;
                     return (
-                        <Badge variant={bal > 0 ? "secondary" : "outline"} className="tabular-nums">
+                        <Badge variant={bal > 0 ? "secondary" : "outline"} className="tabular-nums whitespace-nowrap">
                             {formatINR(bal)}
                         </Badge>
                     );
@@ -337,8 +442,9 @@ const CreditCardExpensesPage = () => {
             {
                 colId: "action",
                 headerName: "Action",
-                width: 105,
-                minWidth: 95,
+                width: 145,
+                minWidth: 140,
+                maxWidth: 160,
                 sortable: false,
                 filter: false,
                 resizable: false,
@@ -352,13 +458,15 @@ const CreditCardExpensesPage = () => {
                             <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 px-2.5 text-xs"
+                                className="h-7 px-3 text-xs whitespace-nowrap shrink-0"
                                 onClick={e => {
                                     e.stopPropagation();
                                     setExpenseModalState({
                                         open: true,
                                         initialExpenseType: "VOUCHER_EXPENSE",
                                         initialVoucherId: row.id,
+                                        editingProjectExpense: null,
+                                        editingVoucherUsage: null,
                                     });
                                 }}
                             >
@@ -366,7 +474,7 @@ const CreditCardExpensesPage = () => {
                             </Button>
                         );
                     }
-                    return <span className="text-xs text-muted-foreground">Exhausted</span>;
+                    return <span className="text-xs text-muted-foreground whitespace-nowrap">Exhausted</span>;
                 },
             },
         ],
@@ -377,22 +485,29 @@ const CreditCardExpensesPage = () => {
         () => [
             dateOnlyCol<CreditCardVoucherUsageRow>("usageDate", {
                 headerName: "Date Used",
-                width: 120,
-                minWidth: 110,
+                width: 135,
+                minWidth: 125,
                 cellClass: "flex items-center whitespace-nowrap",
             }),
             {
                 field: "voucherName",
                 headerName: "Voucher",
                 flex: 1.1,
-                minWidth: 150,
+                minWidth: 155,
+                wrapText: true,
+                autoHeight: true,
                 cellClass: "flex items-center font-medium",
+                cellRenderer: (params: CustomCellRendererProps<CreditCardVoucherUsageRow>) => (
+                    <div className="py-1.5 leading-snug break-words whitespace-normal">
+                        {params.data?.voucherName || "—"}
+                    </div>
+                ),
             },
             {
                 colId: "project",
                 headerName: "Project Code",
-                flex: 1.6,
-                minWidth: 190,
+                flex: 1.9,
+                minWidth: 240,
                 wrapText: true,
                 autoHeight: true,
                 cellClass: "flex items-center",
@@ -401,19 +516,26 @@ const CreditCardExpensesPage = () => {
                     if (!r) return "";
                     return [r.projectCode, r.projectName].filter(Boolean).join(" — ") || `Project #${r.projectId}`;
                 },
+                cellRenderer: (params: CustomCellRendererProps<CreditCardVoucherUsageRow>) => {
+                    const r = params.data;
+                    if (!r) return null;
+                    const label = [r.projectCode, r.projectName].filter(Boolean).join(" — ") || `Project #${r.projectId}`;
+                    return <div className="py-1.5 leading-snug break-words whitespace-normal">{label}</div>;
+                },
             },
             currencyCol<CreditCardVoucherUsageRow>("amountUsed", {
                 headerName: "Amount Used",
-                width: 135,
-                minWidth: 120,
+                width: 155,
+                minWidth: 145,
+                filter: false,
                 headerClass: "ag-right-aligned-header",
                 cellClass: "flex items-center justify-end font-semibold tabular-nums whitespace-nowrap",
             }),
             {
                 field: "invoiceFile",
                 headerName: "Invoice",
-                width: 95,
-                minWidth: 85,
+                width: 100,
+                minWidth: 90,
                 sortable: false,
                 filter: false,
                 cellClass: "flex items-center",
@@ -425,14 +547,36 @@ const CreditCardExpensesPage = () => {
                 field: "remarks",
                 headerName: "Remarks",
                 flex: 1,
-                minWidth: 130,
+                minWidth: 140,
                 wrapText: true,
                 autoHeight: true,
                 cellClass: "flex items-center text-xs text-muted-foreground",
                 valueFormatter: params => params.value || "—",
+                cellRenderer: (params: CustomCellRendererProps<CreditCardVoucherUsageRow>) => (
+                    <div className="py-1.5 leading-snug break-words whitespace-normal">
+                        {params.data?.remarks || "—"}
+                    </div>
+                ),
             },
+            ...(canEditOrDelete
+                ? [
+                      {
+                          colId: "actions",
+                          headerName: "Actions",
+                          width: 84,
+                          minWidth: 78,
+                          maxWidth: 92,
+                          sortable: false,
+                          filter: false,
+                          resizable: false,
+                          pinned: "right" as const,
+                          cellClass: "flex items-center justify-center",
+                          cellRenderer: createActionColumnRenderer(usageRowActions),
+                      },
+                  ]
+                : []),
         ],
-        [],
+        [canEditOrDelete, usageRowActions],
     );
 
     const cardSpendColumnDefs = useMemo<ColDef<CardSpendReportRow>[]>(
@@ -534,6 +678,13 @@ const CreditCardExpensesPage = () => {
         () => ({
             rowHeight: 44,
             getRowId: params => String(params.data.id),
+            defaultColDef: {
+                editable: false,
+                sortable: true,
+                resizable: true,
+                wrapHeaderText: true,
+                autoHeaderHeight: true,
+            },
             overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No vouchers found</span>',
         }),
         [],
@@ -543,6 +694,13 @@ const CreditCardExpensesPage = () => {
         () => ({
             rowHeight: 44,
             getRowId: params => String(params.data.id),
+            defaultColDef: {
+                editable: false,
+                sortable: true,
+                resizable: true,
+                wrapHeaderText: true,
+                autoHeaderHeight: true,
+            },
             overlayNoRowsTemplate: '<span style="padding: 10px; text-align: center;">No voucher usages found</span>',
         }),
         [],
@@ -588,7 +746,12 @@ const CreditCardExpensesPage = () => {
                                 <CreditCard className="mr-1.5 h-4 w-4" />
                                 Add Card
                             </Button>
-                            <Button variant="outline" size="sm" className="h-10 sm:h-9" onClick={() => setVoucherModalOpen(true)}>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-10 sm:h-9"
+                                onClick={() => setVoucherModalState({ open: true, editing: null })}
+                            >
                                 <Ticket className="mr-1.5 h-4 w-4" />
                                 Add Voucher
                             </Button>
@@ -600,6 +763,8 @@ const CreditCardExpensesPage = () => {
                                         open: true,
                                         initialExpenseType: "PROJECT_EXPENSE",
                                         initialVoucherId: null,
+                                        editingProjectExpense: null,
+                                        editingVoucherUsage: null,
                                     })
                                 }
                             >
@@ -816,8 +981,9 @@ const CreditCardExpensesPage = () => {
 
             <AddCardModal open={cardModalOpen} onOpenChange={setCardModalOpen} />
             <AddVoucherModal
-                open={voucherModalOpen}
-                onOpenChange={setVoucherModalOpen}
+                open={voucherModalState.open}
+                onOpenChange={open => setVoucherModalState(prev => ({ ...prev, open }))}
+                editingVoucherExpense={voucherModalState.editing}
                 onAddCardClick={() => setCardModalOpen(true)}
             />
             <AddExpenseModal
@@ -825,8 +991,35 @@ const CreditCardExpensesPage = () => {
                 onOpenChange={open => setExpenseModalState(prev => ({ ...prev, open }))}
                 initialExpenseType={expenseModalState.initialExpenseType}
                 initialVoucherId={expenseModalState.initialVoucherId}
+                editingProjectExpense={expenseModalState.editingProjectExpense}
+                editingVoucherUsage={expenseModalState.editingVoucherUsage}
                 onAddCardClick={() => setCardModalOpen(true)}
-                onAddVoucherClick={() => setVoucherModalOpen(true)}
+                onAddVoucherClick={() => setVoucherModalState({ open: true, editing: null })}
+            />
+            <ConfirmDeleteModal
+                open={deleteTarget !== null}
+                onOpenChange={open => !open && setDeleteTarget(null)}
+                title={deleteTarget?.kind === "usage" ? "Delete Voucher Usage" : "Delete Credit Card Expense"}
+                description={
+                    deleteTarget?.kind === "usage"
+                        ? "This will delete the voucher usage entry and refund its amount back to the voucher balance."
+                        : "This will permanently delete this credit card expense entry."
+                }
+                itemName={
+                    deleteTarget?.kind === "usage"
+                        ? `${deleteTarget.row.voucherName} — ${formatINR(deleteTarget.row.amountUsed)}`
+                        : deleteTarget
+                          ? `${deleteTarget.row.voucherName || EXPENSE_TYPE_LABELS[deleteTarget.row.expenseType]} — ${formatINR(deleteTarget.row.amount)}`
+                          : undefined
+                }
+                onConfirm={async () => {
+                    if (!deleteTarget) return;
+                    if (deleteTarget.kind === "usage") {
+                        await deleteUsageMutation.mutateAsync(deleteTarget.row.id);
+                    } else {
+                        await deleteExpenseMutation.mutateAsync(deleteTarget.row.id);
+                    }
+                }}
             />
         </>
     );

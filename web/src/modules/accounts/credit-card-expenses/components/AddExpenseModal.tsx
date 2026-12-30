@@ -21,6 +21,8 @@ import {
     useCreditCards,
     useCreditCardVouchers,
     useRedeemVoucher,
+    useUpdateCreditCardExpense,
+    useUpdateVoucherUsage,
 } from "@/hooks/api/useCreditCardExpenses";
 import {
     ADD_EXPENSE_MODAL_LABELS,
@@ -29,12 +31,15 @@ import {
     type AddExpenseFormValues,
     type AddExpenseModalType,
 } from "../helpers/creditCardExpenses.schema";
+import type { CreditCardExpenseRow, CreditCardVoucherUsageRow } from "../helpers/creditCardExpenses.types";
 
 interface AddExpenseModalProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     initialExpenseType?: AddExpenseModalType;
     initialVoucherId?: number | null;
+    editingProjectExpense?: CreditCardExpenseRow | null;
+    editingVoucherUsage?: CreditCardVoucherUsageRow | null;
     onAddCardClick?: () => void;
     onAddVoucherClick?: () => void;
 }
@@ -46,14 +51,22 @@ export function AddExpenseModal({
     onOpenChange,
     initialExpenseType = "PROJECT_EXPENSE",
     initialVoucherId = null,
+    editingProjectExpense = null,
+    editingVoucherUsage = null,
     onAddCardClick,
     onAddVoucherClick,
 }: AddExpenseModalProps) {
+    const isEditProject = editingProjectExpense !== null;
+    const isEditUsage = editingVoucherUsage !== null;
+    const isEdit = isEditProject || isEditUsage;
+
     const createExpenseMutation = useCreateCreditCardExpense();
+    const updateExpenseMutation = useUpdateCreditCardExpense();
     const redeemVoucherMutation = useRedeemVoucher();
+    const updateUsageMutation = useUpdateVoucherUsage();
 
     const { data: cards = [], isLoading: isCardsLoading } = useCreditCards();
-    const { data: vouchers = [], isLoading: isVouchersLoading } = useCreditCardVouchers(true);
+    const { data: vouchers = [], isLoading: isVouchersLoading } = useCreditCardVouchers(!isEditUsage);
     const { data: projects = [], isLoading: isProjectsLoading } = useAllProjectMasters(open);
 
     const form = useForm<AddExpenseFormValues>({
@@ -78,21 +91,47 @@ export function AddExpenseModal({
 
     useEffect(() => {
         if (open) {
-            form.reset({
-                expenseType: initialExpenseType,
-                creditCardId: null,
-                voucherId: initialExpenseType === "VOUCHER_EXPENSE" ? initialVoucherId : null,
-                expenseDate: getTodayIso(),
-                amount: null,
-                projectId: null,
-                invoiceFile: "",
-                remarks: "",
-            });
+            if (editingProjectExpense) {
+                form.reset({
+                    expenseType: "PROJECT_EXPENSE",
+                    creditCardId: editingProjectExpense.creditCardId,
+                    voucherId: null,
+                    expenseDate: String(editingProjectExpense.expenseDate).slice(0, 10),
+                    amount: editingProjectExpense.amount,
+                    projectId: editingProjectExpense.projectId,
+                    invoiceFile: editingProjectExpense.invoiceFile ?? "",
+                    remarks: editingProjectExpense.remarks ?? "",
+                });
+            } else if (editingVoucherUsage) {
+                form.reset({
+                    expenseType: "VOUCHER_EXPENSE",
+                    creditCardId: null,
+                    voucherId: editingVoucherUsage.voucherId,
+                    expenseDate: String(editingVoucherUsage.usageDate).slice(0, 10),
+                    amount: editingVoucherUsage.amountUsed,
+                    projectId: editingVoucherUsage.projectId,
+                    invoiceFile: editingVoucherUsage.invoiceFile ?? "",
+                    remarks: editingVoucherUsage.remarks ?? "",
+                });
+            } else {
+                form.reset({
+                    expenseType: initialExpenseType,
+                    creditCardId: null,
+                    voucherId: initialExpenseType === "VOUCHER_EXPENSE" ? initialVoucherId : null,
+                    expenseDate: getTodayIso(),
+                    amount: null,
+                    projectId: null,
+                    invoiceFile: "",
+                    remarks: "",
+                });
+            }
             createExpenseMutation.reset();
+            updateExpenseMutation.reset();
             redeemVoucherMutation.reset();
+            updateUsageMutation.reset();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, initialExpenseType, initialVoucherId]);
+    }, [open, initialExpenseType, initialVoucherId, editingProjectExpense, editingVoucherUsage]);
 
     // Clear opposite source selector when switching between Project Expense and Voucher Expense
     useEffect(() => {
@@ -119,15 +158,33 @@ export function AddExpenseModal({
         [projects],
     );
 
+    const availableBalanceForCurrentUsage = useMemo(() => {
+        if (!selectedVoucher) return 0;
+        const base = Math.round(selectedVoucher.remainingBalance * 100);
+        const refunded = editingVoucherUsage ? Math.round(editingVoucherUsage.amountUsed * 100) : 0;
+        return (base + refunded) / 100;
+    }, [selectedVoucher, editingVoucherUsage]);
+
     const isOverdraft =
         !isProjectExpense &&
         selectedVoucher !== null &&
         amount !== null &&
         Number.isFinite(amount) &&
-        Math.round(amount * 100) > Math.round(selectedVoucher.remainingBalance * 100);
+        Math.round(amount * 100) > Math.round(availableBalanceForCurrentUsage * 100);
 
-    const saving = createExpenseMutation.isPending || redeemVoucherMutation.isPending;
-    const mutationError = isProjectExpense ? createExpenseMutation.error : redeemVoucherMutation.error;
+    const saving =
+        createExpenseMutation.isPending ||
+        updateExpenseMutation.isPending ||
+        redeemVoucherMutation.isPending ||
+        updateUsageMutation.isPending;
+
+    const mutationError = isEditProject
+        ? updateExpenseMutation.error
+        : isEditUsage
+          ? updateUsageMutation.error
+          : isProjectExpense
+            ? createExpenseMutation.error
+            : redeemVoucherMutation.error;
 
     const handleSubmit = async (values: AddExpenseFormValues) => {
         if (values.amount === null || !values.projectId) return;
@@ -135,15 +192,29 @@ export function AddExpenseModal({
         if (values.expenseType === "PROJECT_EXPENSE") {
             if (!values.creditCardId) return;
             try {
-                await createExpenseMutation.mutateAsync({
-                    creditCardId: values.creditCardId,
-                    expenseType: "PROJECT_EXPENSE",
-                    expenseDate: values.expenseDate,
-                    amount: values.amount,
-                    projectId: values.projectId,
-                    invoiceFile: values.invoiceFile.trim(),
-                    remarks: values.remarks?.trim() || null,
-                });
+                if (isEditProject && editingProjectExpense) {
+                    await updateExpenseMutation.mutateAsync({
+                        id: editingProjectExpense.id,
+                        data: {
+                            creditCardId: values.creditCardId,
+                            expenseDate: values.expenseDate,
+                            amount: values.amount,
+                            projectId: values.projectId,
+                            invoiceFile: values.invoiceFile.trim(),
+                            remarks: values.remarks?.trim() || null,
+                        },
+                    });
+                } else {
+                    await createExpenseMutation.mutateAsync({
+                        creditCardId: values.creditCardId,
+                        expenseType: "PROJECT_EXPENSE",
+                        expenseDate: values.expenseDate,
+                        amount: values.amount,
+                        projectId: values.projectId,
+                        invoiceFile: values.invoiceFile.trim(),
+                        remarks: values.remarks?.trim() || null,
+                    });
+                }
                 onOpenChange(false);
             } catch {
                 // Toast and inline Alert display the error
@@ -153,23 +224,36 @@ export function AddExpenseModal({
 
         // VOUCHER_EXPENSE -> redeems from purchased voucher (counts as Project Cost only)
         if (!values.voucherId) return;
-        if (selectedVoucher && Math.round(values.amount * 100) > Math.round(selectedVoucher.remainingBalance * 100)) {
+        if (selectedVoucher && Math.round(values.amount * 100) > Math.round(availableBalanceForCurrentUsage * 100)) {
             form.setError("amount", {
                 type: "manual",
-                message: `Exceeds remaining balance (${formatINR(selectedVoucher.remainingBalance)})`,
+                message: `Exceeds available balance (${formatINR(availableBalanceForCurrentUsage)})`,
             });
             return;
         }
 
         try {
-            await redeemVoucherMutation.mutateAsync({
-                voucherId: values.voucherId,
-                usageDate: values.expenseDate,
-                amountUsed: values.amount,
-                projectId: values.projectId,
-                invoiceFile: values.invoiceFile.trim(),
-                remarks: values.remarks?.trim() || null,
-            });
+            if (isEditUsage && editingVoucherUsage) {
+                await updateUsageMutation.mutateAsync({
+                    id: editingVoucherUsage.id,
+                    data: {
+                        usageDate: values.expenseDate,
+                        amountUsed: values.amount,
+                        projectId: values.projectId,
+                        invoiceFile: values.invoiceFile.trim(),
+                        remarks: values.remarks?.trim() || null,
+                    },
+                });
+            } else {
+                await redeemVoucherMutation.mutateAsync({
+                    voucherId: values.voucherId,
+                    usageDate: values.expenseDate,
+                    amountUsed: values.amount,
+                    projectId: values.projectId,
+                    invoiceFile: values.invoiceFile.trim(),
+                    remarks: values.remarks?.trim() || null,
+                });
+            }
             onOpenChange(false);
         } catch {
             // Toast and inline Alert display the error
@@ -186,7 +270,11 @@ export function AddExpenseModal({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <CreditCard className="h-5 w-5 text-primary" />
-                        Add Credit Card Expense
+                        {isEditProject
+                            ? "Edit Project Expense"
+                            : isEditUsage
+                              ? "Edit Voucher Expense"
+                              : "Add Credit Card Expense"}
                     </DialogTitle>
                     <DialogDescription>
                         Record a direct Project Expense or a Voucher Expense (redeemed from a purchased voucher).
@@ -251,7 +339,7 @@ export function AddExpenseModal({
                                 <Select
                                     value={field.value}
                                     onValueChange={val => field.onChange(val as AddExpenseModalType)}
-                                    disabled={saving}
+                                    disabled={saving || isEdit}
                                 >
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select expense type" />
@@ -292,7 +380,7 @@ export function AddExpenseModal({
                                         <Select
                                             value={field.value ? String(field.value) : ""}
                                             onValueChange={val => field.onChange(Number(val) || null)}
-                                            disabled={saving || isVouchersLoading || vouchers.length === 0}
+                                            disabled={saving || isEditUsage || isVouchersLoading || vouchers.length === 0}
                                         >
                                             <SelectTrigger className="w-full">
                                                 <SelectValue placeholder={isVouchersLoading ? "Loading vouchers..." : "Select available voucher"} />
@@ -413,7 +501,13 @@ export function AddExpenseModal({
                             </Button>
                             <Button type="submit" disabled={submitDisabled}>
                                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                {isProjectExpense ? "Save Expense" : "Save Voucher Expense"}
+                                {isEdit
+                                    ? isProjectExpense
+                                        ? "Update Expense"
+                                        : "Update Voucher Expense"
+                                    : isProjectExpense
+                                      ? "Save Expense"
+                                      : "Save Voucher Expense"}
                             </Button>
                         </DialogFooter>
                     </form>
