@@ -211,6 +211,13 @@
       "when": 1798528035701,
       "tag": "0192_emi_maker_done_breakdown",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798618446019,
+      "tag": "0193_ho_packaging_list",
+      "breakpoints": true
     }
   ]
 }
