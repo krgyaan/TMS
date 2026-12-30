@@ -242,7 +242,9 @@ export function SaleInvoiceForm({ mode = "create", saleInvoice }: SaleInvoiceFor
     const existingInvoice = saleInvoice;
     const isEdit = mode === "edit" && Boolean(existingInvoice);
     const editingDraft = isEdit && existingInvoice?.status === "draft";
-    const itemMappingLocked = isEdit && !editingDraft;
+    const editingFullAllowed =
+        editingDraft || ["tl_pending", "rejected"].includes(existingInvoice?.status ?? "");
+    const itemMappingLocked = isEdit && !editingFullAllowed;
     const requireItemMapping = isEdit && !editingDraft;
     const saleInvoiceId = existingInvoice?.id != null ? Number(existingInvoice.id) : undefined;
     const projectId = isEdit ? Number(existingInvoice?.projectId ?? 0) : Number(projectIdParam);
