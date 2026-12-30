@@ -14,9 +14,11 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import type { AuthUser } from "@/types/auth.types";
 import { isAdminOrAbove } from "@/types/auth.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
-import { Eye, Search, ShieldCheck } from "lucide-react";
+import { Eye, Plus, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { ProjectPickerDialog, type BiInstrumentType } from "@/modules/operations/components/ProjectPickerDialog";
 import {
     formatInstrumentStatus,
     shortDocNumber,
@@ -53,6 +55,7 @@ const BiRequestListPage: React.FC = () => {
     const { user } = useAuth();
     const { data, isLoading } = useAllProjectBiRequests();
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
 
@@ -265,10 +268,28 @@ const BiRequestListPage: React.FC = () => {
         gridApi?.setGridOption("quickFilterText", debouncedSearch || undefined);
     }, [debouncedSearch, gridApi]);
 
+    const handlePickerConfirm = (projectId: number, instrumentType?: BiInstrumentType) => {
+        setPickerOpen(false);
+        if (instrumentType === "BG") {
+            navigate(paths.operations.biRequestBgCreate(projectId));
+        } else if (instrumentType === "FDR") {
+            navigate(paths.operations.biRequestFdrCreate(projectId));
+        } else if (instrumentType === "DD") {
+            navigate(paths.operations.biRequestDdCreate(projectId));
+        }
+    };
+
     return (
+        <>
         <Card>
             <CardHeader className="pb-4">
-                <CardTitle className="text-base font-semibold">BI Requests</CardTitle>
+                <div className="flex justify-between items-center gap-2">
+                    <CardTitle className="text-base font-semibold">BI Requests</CardTitle>
+                    <Button size="sm" onClick={() => setPickerOpen(true)}>
+                        <Plus className="h-4 w-4" />
+                        Add BI Request
+                    </Button>
+                </div>
                 <CardDescription>
                     {filteredRows.length} instrument{filteredRows.length !== 1 ? "s" : ""} found
                 </CardDescription>
@@ -352,6 +373,13 @@ const BiRequestListPage: React.FC = () => {
                 )}
             </CardContent>
         </Card>
+        <ProjectPickerDialog
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            kind="bi"
+            onConfirm={handlePickerConfirm}
+        />
+        </>
     );
 };
 
