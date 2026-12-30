@@ -157,18 +157,20 @@ export const hoInRowSchema = z
                 message: "Quantity must be greater than 0",
             });
         }
-        if (values.rate === null || !Number.isFinite(values.rate)) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["rate"],
-                message: "Rate is required",
-            });
-        } else if (values.rate < 0) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["rate"],
-                message: "Rate cannot be negative",
-            });
+        if (values.rate !== null && values.rate !== undefined) {
+            if (!Number.isFinite(values.rate)) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate must be a valid number",
+                });
+            } else if (values.rate < 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate cannot be negative",
+                });
+            }
         }
     });
 
@@ -252,18 +254,20 @@ export const hoOutRowSchema = z
                 message: "Quantity must be greater than 0",
             });
         }
-        if (values.rate === null || !Number.isFinite(values.rate)) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["rate"],
-                message: "Rate is required",
-            });
-        } else if (values.rate < 0) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["rate"],
-                message: "Rate cannot be negative",
-            });
+        if (values.rate !== null && values.rate !== undefined) {
+            if (!Number.isFinite(values.rate)) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate must be a valid number",
+                });
+            } else if (values.rate < 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate cannot be negative",
+                });
+            }
         }
     });
 

@@ -460,7 +460,7 @@ const HoInPage = () => {
                                             </div>
 
                                             <div className={hasMultipleUnits ? "md:col-span-2" : "md:col-span-3"}>
-                                                <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹) *">
+                                                <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹)">
                                                     {fieldProps => (
                                                         <NumberInput
                                                             value={fieldProps.value}

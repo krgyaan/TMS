@@ -367,7 +367,7 @@ const HoOutPage = () => {
                                             </div>
 
                                             <div className="md:col-span-3">
-                                                <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹) *">
+                                                <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹)">
                                                     {fieldProps => (
                                                         <NumberInput
                                                             value={fieldProps.value}
