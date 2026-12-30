@@ -6,6 +6,7 @@ import { AlertCircle, ArrowDownLeft, ArrowLeft, Calculator, Copy, Loader2, Plus,
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,17 +21,27 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { useRecordHoIn } from "@/hooks/api/useHoItems";
 import { useVendorOrganizations } from "@/hooks/api/useVendorOrganizations";
 import { useAllProjectMasters } from "@/hooks/api/useProjectMaster";
-import { HO_WAREHOUSE_LABELS, HO_WAREHOUSE_OPTIONS, hoInFormSchema, type HoInFormValues, type HoInRowFormValues } from "./helpers/itemEntry.schema";
+import {
+    HO_WAREHOUSE_LABELS,
+    HO_WAREHOUSE_OPTIONS,
+    hoInFormSchema,
+    parseUnitOptions,
+    type HoInFormValues,
+    type HoInRowFormValues,
+} from "./helpers/itemEntry.schema";
 import type { CreateHoInBatchPayload, HoPartyType, HoWarehouse } from "./helpers/itemEntry.types";
 
 const EMPTY_ROW: HoInRowFormValues = {
     inventoryItemId: null,
     itemLabel: "",
     uom: "",
+    availableUnits: [],
     qty: null,
     rate: null,
     gstPercent: 0,
     amount: null,
+    make: "",
+    model: "",
 };
 
 const HoInPage = () => {
@@ -118,6 +129,8 @@ const HoInPage = () => {
                     rate,
                     gstPercent: 0,
                     amount: lineTotal,
+                    make: row.make?.trim() || null,
+                    model: row.model?.trim() || null,
                     proof: batchProof,
                 };
             }),
@@ -333,6 +346,8 @@ const HoInPage = () => {
                                 const row = watchedItems[index];
                                 const qty = row?.qty ?? 0;
                                 const rate = row?.rate ?? 0;
+                                const availableUnits = row?.availableUnits ?? [];
+                                const hasMultipleUnits = availableUnits.length > 1;
                                 const rowUom = row?.uom?.trim();
                                 const lineTotal = qty * rate;
 
@@ -371,9 +386,9 @@ const HoInPage = () => {
                                             </div>
                                         </div>
 
-                                        {/* Item Code / Qty / Rate */}
+                                        {/* Item Code / Qty / Rate (plus conditional Unit dropdown for multi-unit items) */}
                                         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-                                            <div className="md:col-span-6">
+                                            <div className={hasMultipleUnits ? "md:col-span-5" : "md:col-span-6"}>
                                                 <FieldWrapper control={form.control} name={`items.${index}.inventoryItemId`} label="Item Code *">
                                                     {field => (
                                                         <ItemCodeCombobox
@@ -383,22 +398,52 @@ const HoInPage = () => {
                                                             disabled={saving}
                                                             onSelect={selected => {
                                                                 if (!selected) return;
+                                                                const units = parseUnitOptions(selected.unit);
                                                                 field.onChange(selected.id);
                                                                 form.setValue(`items.${index}.itemLabel`, selected.itemCode, { shouldDirty: true });
-                                                                form.setValue(`items.${index}.uom`, selected.unit?.trim() || "", {
+                                                                form.setValue(`items.${index}.availableUnits`, units, { shouldDirty: true });
+                                                                // Never auto-select when multiple comma-separated units exist
+                                                                form.setValue(`items.${index}.uom`, units.length === 1 ? units[0] : "", {
                                                                     shouldDirty: true,
+                                                                    shouldValidate: false,
                                                                 });
+                                                                form.clearErrors(`items.${index}.uom`);
                                                             }}
                                                         />
                                                     )}
                                                 </FieldWrapper>
                                             </div>
 
-                                            <div className="md:col-span-3">
+                                            {hasMultipleUnits && (
+                                                <div className="md:col-span-3">
+                                                    <FieldWrapper control={form.control} name={`items.${index}.uom`} label="Unit *">
+                                                        {fieldProps => (
+                                                            <Select
+                                                                value={fieldProps.value ?? ""}
+                                                                onValueChange={val => fieldProps.onChange(val)}
+                                                                disabled={saving}
+                                                            >
+                                                                <SelectTrigger className="min-h-[44px] sm:min-h-[40px] sm:h-10 w-full">
+                                                                    <SelectValue placeholder="Select unit" />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    {availableUnits.map(unitOpt => (
+                                                                        <SelectItem key={unitOpt} value={unitOpt}>
+                                                                            {unitOpt}
+                                                                        </SelectItem>
+                                                                    ))}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        )}
+                                                    </FieldWrapper>
+                                                </div>
+                                            )}
+
+                                            <div className={hasMultipleUnits ? "md:col-span-2" : "md:col-span-3"}>
                                                 <FieldWrapper
                                                     control={form.control}
                                                     name={`items.${index}.qty`}
-                                                    label={rowUom ? `Qty (${rowUom}) *` : "Qty *"}
+                                                    label={!hasMultipleUnits && rowUom ? `Qty (${rowUom}) *` : "Qty *"}
                                                 >
                                                     {fieldProps => (
                                                         <NumberInput
@@ -407,14 +452,14 @@ const HoInPage = () => {
                                                             min={0.01}
                                                             step={0.01}
                                                             placeholder="0"
-                                                            className="h-11 sm:h-10"
+                                                            className="min-h-[44px] sm:min-h-[40px] sm:h-10"
                                                             disabled={saving}
                                                         />
                                                     )}
                                                 </FieldWrapper>
                                             </div>
 
-                                            <div className="md:col-span-3">
+                                            <div className={hasMultipleUnits ? "md:col-span-2" : "md:col-span-3"}>
                                                 <FieldWrapper control={form.control} name={`items.${index}.rate`} label="Rate (₹) *">
                                                     {fieldProps => (
                                                         <NumberInput
@@ -423,12 +468,41 @@ const HoInPage = () => {
                                                             min={0}
                                                             step={0.01}
                                                             placeholder="0.00"
-                                                            className="h-11 sm:h-10"
+                                                            className="min-h-[44px] sm:min-h-[40px] sm:h-10"
                                                             disabled={saving}
                                                         />
                                                     )}
                                                 </FieldWrapper>
                                             </div>
+                                        </div>
+
+                                        {/* Optional Make & Model */}
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <FieldWrapper control={form.control} name={`items.${index}.make`} label="Make (Optional)">
+                                                {fieldProps => (
+                                                    <Input
+                                                        value={fieldProps.value ?? ""}
+                                                        onChange={e => fieldProps.onChange(e.target.value)}
+                                                        placeholder="e.g., Carrier, Finolex"
+                                                        maxLength={255}
+                                                        className="min-h-[44px] sm:min-h-[40px] sm:h-10"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+
+                                            <FieldWrapper control={form.control} name={`items.${index}.model`} label="Model (Optional)">
+                                                {fieldProps => (
+                                                    <Input
+                                                        value={fieldProps.value ?? ""}
+                                                        onChange={e => fieldProps.onChange(e.target.value)}
+                                                        placeholder="e.g., CAI24XD5R36WO"
+                                                        maxLength={255}
+                                                        className="min-h-[44px] sm:min-h-[40px] sm:h-10"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
                                         </div>
 
                                         {/* Per-Item Live Total Footer */}

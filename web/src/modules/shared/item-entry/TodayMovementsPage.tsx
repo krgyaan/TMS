@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import DataTable from "@/components/ui/data-table";
 import { paths } from "@/app/routes/paths";
-import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
+import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { formatDateTime } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { useHoPackagingLists } from "@/hooks/api/useHoItems";
@@ -113,32 +113,36 @@ const buildPackagingListPdfHtml = (batches: HoPackagingListBatchRow[], dateLabel
 };
 
 const TodayMovementsPage = () => {
-    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 50 });
+    const {
+        activeTab: directionTab,
+        setActiveTab: setDirectionTab,
+        search,
+        setSearch,
+        debouncedSearch,
+        pagination,
+        setPagination,
+        handlePageSizeChange,
+    } = usePersistentTableState<DirectionTab>({
+        storageKey: "shared-ho-packaging-lists",
+        defaultTab: "all",
+        defaultPageSize: 50,
+    });
     const [selectedDate, setSelectedDate] = useState("");
-    const [directionTab, setDirectionTab] = useState<DirectionTab>("all");
-    const [search, setSearch] = useState("");
     const [detailBatch, setDetailBatch] = useState<HoPackagingListBatchRow | null>(null);
     const [exportingPdf, setExportingPdf] = useState(false);
-    const debouncedSearch = useDebouncedSearch(search, 300);
 
     const handleDateChange = useCallback((nextDate: string) => {
         setSelectedDate(nextDate);
         setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
+    }, [setPagination]);
 
     const handleDirectionChange = useCallback((val: string) => {
         setDirectionTab(val as DirectionTab);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
+    }, [setDirectionTab]);
 
     const handleSearchChange = useCallback((nextValue: string) => {
         setSearch(nextValue);
-        setPagination(prev => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }));
-    }, []);
-
-    const handlePageSizeChange = useCallback((newPageSize: number) => {
-        setPagination({ pageIndex: 0, pageSize: newPageSize });
-    }, []);
+    }, [setSearch]);
 
     const {
         data: apiResponse,

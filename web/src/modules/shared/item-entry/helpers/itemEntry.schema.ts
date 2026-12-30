@@ -17,6 +17,25 @@ export function formatQtyWithUnit(qty: number | null | undefined, uom?: string |
     return unit ? `${formatted} ${unit}` : formatted;
 }
 
+/**
+ * Splits a comma-separated unit string (e.g. "Kgs, Mtrs" or "Nos, Box")
+ * into trimmed, deduplicated options while preserving original casing.
+ */
+export function parseUnitOptions(rawUnit?: string | null): string[] {
+    if (!rawUnit) return [];
+    const seen = new Set<string>();
+    const options: string[] = [];
+    for (const part of rawUnit.split(",")) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        options.push(trimmed);
+    }
+    return options;
+}
+
 export const HO_WAREHOUSE_OPTIONS = [
     { id: "HO", name: HO_WAREHOUSE_LABELS.HO },
     { id: "Project", name: HO_WAREHOUSE_LABELS.Project },
@@ -100,6 +119,7 @@ export const hoInRowSchema = z
         description: z.string().trim().max(500).optional(),
         hsnSac: z.string().trim().max(100).optional(),
         uom: z.string().trim().max(40).optional(),
+        availableUnits: z.array(z.string()).optional(),
         qty: z.number().nullable(),
         rate: z.number().nullable(),
         gstPercent: z.number().min(0).max(100).optional(),
@@ -115,6 +135,13 @@ export const hoInRowSchema = z
                 code: "custom",
                 path: ["inventoryItemId"],
                 message: "Item is required",
+            });
+        }
+        if ((values.availableUnits?.length ?? 0) > 1 && (!values.uom || !values.uom.trim())) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["uom"],
+                message: "Unit is required",
             });
         }
         if (values.qty === null || !Number.isFinite(values.qty)) {
@@ -195,10 +222,13 @@ export const hoOutRowSchema = z
         description: z.string().trim().max(500).optional(),
         hsnSac: z.string().trim().max(100).optional(),
         uom: z.string().trim().max(40).optional(),
+        availableUnits: z.array(z.string()).optional(),
         qty: z.number().nullable(),
         rate: z.number().nullable(),
         gstPercent: z.number().min(0).max(100).optional(),
         amount: z.number().nullable().optional(),
+        make: z.string().trim().max(255, "Make must be at most 255 characters").optional(),
+        model: z.string().trim().max(255, "Model must be at most 255 characters").optional(),
         remark: z.string().trim().max(500, "Remark must be at most 500 characters").optional(),
     })
     .superRefine((values, ctx) => {

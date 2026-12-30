@@ -1533,6 +1533,8 @@ export class HoItemsService {
                     taxableAmount: pricing.taxable,
                     gstAmount: pricing.gst,
                     totalAmount: pricing.total,
+                    make: item.make?.trim() || null,
+                    model: item.model?.trim() || null,
                     remark: item.remark?.trim() || null,
                     createdBy: userId,
                 };

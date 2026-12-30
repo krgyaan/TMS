@@ -77,6 +77,8 @@ export interface CreateHoOutPayload {
     rate?: number;
     gstPercent?: number;
     amount?: number;
+    make?: string | null;
+    model?: string | null;
     remark?: string | null;
 }
 

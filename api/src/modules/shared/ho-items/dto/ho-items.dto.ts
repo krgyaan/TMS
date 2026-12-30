@@ -150,6 +150,8 @@ export const CreateHoOutMovementSchema = z.object({
     rate: z.number({ invalid_type_error: "Rate must be a number" }).finite("Rate must be a valid number").min(0, "Rate cannot be negative").optional(),
     gstPercent: z.number({ invalid_type_error: "GST % must be a number" }).finite("GST % must be a valid number").min(0).max(100).optional().default(0),
     amount: z.number({ invalid_type_error: "Amount must be a number" }).finite("Amount must be a valid number").min(0, "Amount cannot be negative").optional().default(0),
+    make: z.string().trim().max(255, "Make must be at most 255 characters").nullable().optional(),
+    model: z.string().trim().max(255, "Model must be at most 255 characters").nullable().optional(),
     remark: z.string().trim().max(500, "Remark must be at most 500 characters").nullable().optional(),
 });
 

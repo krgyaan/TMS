@@ -6,6 +6,7 @@ import { AlertCircle, ArrowLeft, ArrowUpRight, Calculator, Copy, Loader2, Plus, 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
@@ -26,6 +27,8 @@ const EMPTY_ROW: HoOutRowFormValues = {
     rate: null,
     gstPercent: 0,
     amount: null,
+    make: "",
+    model: "",
 };
 
 const HoOutPage = () => {
@@ -154,6 +157,8 @@ const HoOutPage = () => {
                     rate,
                     gstPercent: 0,
                     amount: lineTotal,
+                    make: row.make?.trim() || null,
+                    model: row.model?.trim() || null,
                 };
             }),
         };
@@ -376,6 +381,35 @@ const HoOutPage = () => {
                                                     )}
                                                 </FieldWrapper>
                                             </div>
+                                        </div>
+
+                                        {/* Optional Make & Model */}
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <FieldWrapper control={form.control} name={`items.${index}.make`} label="Make (Optional)">
+                                                {fieldProps => (
+                                                    <Input
+                                                        value={fieldProps.value ?? ""}
+                                                        onChange={e => fieldProps.onChange(e.target.value)}
+                                                        placeholder="e.g., Carrier, Finolex"
+                                                        maxLength={255}
+                                                        className="min-h-[44px] sm:min-h-[40px] sm:h-10"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
+
+                                            <FieldWrapper control={form.control} name={`items.${index}.model`} label="Model (Optional)">
+                                                {fieldProps => (
+                                                    <Input
+                                                        value={fieldProps.value ?? ""}
+                                                        onChange={e => fieldProps.onChange(e.target.value)}
+                                                        placeholder="e.g., CAI24XD5R36WO"
+                                                        maxLength={255}
+                                                        className="min-h-[44px] sm:min-h-[40px] sm:h-10"
+                                                        disabled={saving}
+                                                    />
+                                                )}
+                                            </FieldWrapper>
                                         </div>
 
                                         {/* Per-Item Live Total Footer */}
