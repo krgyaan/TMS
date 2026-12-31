@@ -7,7 +7,7 @@ export type HoWarehouse = (typeof HO_WAREHOUSE_VALUES)[number];
 export const HO_MOVEMENT_TYPES = ["IN", "OUT"] as const;
 export type HoMovementType = (typeof HO_MOVEMENT_TYPES)[number];
 
-export const HO_PARTY_TYPES = ["VENDOR", "PROJECT"] as const;
+export const HO_PARTY_TYPES = ["VENDOR", "PROJECT", "OLD_STOCK"] as const;
 export type HoPartyType = (typeof HO_PARTY_TYPES)[number];
 
 export const CreateHoItemSchema = z

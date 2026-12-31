@@ -179,7 +179,7 @@ export const hoInRowSchema = z
 export const hoInFormSchema = z
     .object({
         destinationWarehouse: z.enum(["HO", "Project"]).nullable(),
-        partyType: z.enum(["VENDOR", "PROJECT"]).nullable(),
+        partyType: z.enum(["VENDOR", "PROJECT", "OLD_STOCK"]).nullable(),
         vendorId: z.number().int().positive().nullable().optional(),
         projectId: z.number().int().positive().nullable().optional(),
         partyAddress: z.string().max(1000).optional(),

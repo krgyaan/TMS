@@ -164,6 +164,7 @@ export interface HoWarehouseInItemData {
 
 export interface HoWarehouseInNotificationData {
   plNumber?: string | null;
+  partyLabel?: string | null;
   items: HoWarehouseInItemData[];
   createdBy?: number | null;
   createdByName?: string | null;
@@ -3044,6 +3045,7 @@ export class OperationNotificationSender {
         `*HO Warehouse - Stock IN*`,
         '',
         ...(data.plNumber ? [`PL No: ${data.plNumber}`] : []),
+        ...(data.partyLabel ? [`From: ${data.partyLabel}`] : []),
         `Warehouse: ${uniqueWarehouses.join(', ')}`,
         `Date/Time: ${istTime} IST`,
       ];

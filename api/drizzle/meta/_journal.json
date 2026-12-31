@@ -225,6 +225,13 @@
       "when": 1798630852419,
       "tag": "0194_credit_card_expenses_vouchers",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1798703053080,
+      "tag": "0195_ho_packaging_list_old_stock",
+      "breakpoints": true
     }
   ]
 }
