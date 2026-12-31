@@ -14,7 +14,6 @@ import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { SelectField } from "@/components/form/SelectField";
-import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { useUpdateWoBasicDetail } from "@/hooks/api/useWoBasicDetails";
 import { parseFileArray } from "@/lib/utils";
 import { resolveFileUrl } from "@/modules/operations/helpers/resolveFileUrl";
@@ -23,7 +22,6 @@ import { WizardNavigation } from "@/modules/operations/wo-details/components/Wiz
 import { WIZARD_CONFIG, GST_OPTIONS, ORDER_NATURE_OPTIONS, YES_NO_OPTIONS } from "@/modules/operations/wo-details/helpers/constants";
 import { Page4FormSchema } from "@/modules/operations/wo-details/helpers/woDetail.schema";
 import type { WoBasicDetail } from "@/modules/operations/types/wo.types";
-import { formToApi } from "../../helpers/woDetail.mapper";
 
 import NumberInput from "@/components/form/NumberInput";
 import type { BOQItem, Page4FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
@@ -91,7 +89,7 @@ const calculateBoqTotals = (items: BOQItem[] | undefined): BoqTotals =>
 const formatAmount = (value: number): string =>
     `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page4BillingProps) {
+export function Page4Billing({ initialData, basicDetail, onSaveDraft, onSaveDraftOnly, onSkip, onBack, isSaving }: Page4BillingProps) {
     const [csvOpenFor, setCsvOpenFor] = useState<"billingBoq" | "buybackBoq" | null>(null);
     const hasInitializedRef = useRef(Boolean(initialData));
     const form = useForm<Page4FormValues>({
@@ -155,8 +153,6 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
         remove: removeShippingAddress,
     } = useFieldArray({ control: form.control, name: "shippingAddresses" });
 
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 4, true, 4000, formToApi.page4);
-
     const watchBillingBoq = useWatch({ control: form.control, name: "billingBoq" });
     const watchBuybackBoq = useWatch({ control: form.control, name: "buybackBoq" });
     const watchBuybackBoqApplicable = useWatch({ control: form.control, name: "buybackBoqApplicable" });
@@ -181,13 +177,6 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
             appendBuybackBoq(importedItems);
         }
     };
-
-    useEffect(() => {
-        const subscription = form.watch((values) => {
-            if (values) autoSave(values);
-        });
-        return () => subscription.unsubscribe();
-    }, [form, autoSave]);
 
     useEffect(() => {
         if (!initialData || hasInitializedRef.current) return;
@@ -662,7 +651,6 @@ export function Page4Billing({ woDetailId, initialData, basicDetail, onSaveDraft
                     canSkip={true}
                     isSubmitting={isSaving}
                     isSaving={isSaving}
-                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

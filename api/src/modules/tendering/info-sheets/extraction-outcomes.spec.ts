@@ -115,7 +115,7 @@ describe('AI Extraction Reliability & Observability Outcomes', () => {
         );
 
         expect(global.fetch).toHaveBeenCalledWith(
-            'http://localhost:8001/extract',
+            'http://localhost:8001/extract/jobs',
             expect.objectContaining({
                 headers: { 'X-Request-ID': 'extract-tender-5351' },
             }),

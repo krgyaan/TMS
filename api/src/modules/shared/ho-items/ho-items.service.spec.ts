@@ -562,6 +562,44 @@ describe("HoItemsService", () => {
             ).rejects.toThrow(BadRequestException);
         });
 
+        it("persists explicit chosen unit 'Mtrs' from comma-separated master unit 'Kgs, Mtrs' and rejects raw comma-separated unit", async () => {
+            selectQueue.push(
+                [{ id: 77, itemCode: "CU-PIPE-18", itemName: "Copper Pipe", unit: "Kgs, Mtrs" }],
+                [{ id: 205, itemCode: 77 }],
+                [{ plNumber: "PLI002" }]
+            );
+
+            const res = await service.recordInBatch(
+                {
+                    destinationWarehouse: "HO",
+                    partyType: "VENDOR",
+                    vendorId: 12,
+                    items: [{ inventoryItemId: 77, unit: "Mtrs", qty: 54, rate: 0, gstPercent: 0, amount: 0 }],
+                },
+                22
+            );
+
+            expect(res.plNumber).toBe("PLI003");
+            expect(insertedLedgerEntries[0]).toMatchObject({ packagingListId: 501, movementType: "IN", qty: "54.00", unit: "Mtrs" });
+
+            selectQueue.push(
+                [{ id: 77, itemCode: "CU-PIPE-18", itemName: "Copper Pipe", unit: "Kgs, Mtrs" }],
+                [{ id: 205, itemCode: 77 }]
+            );
+
+            await expect(
+                service.recordInBatch(
+                    {
+                        destinationWarehouse: "HO",
+                        partyType: "VENDOR",
+                        vendorId: 12,
+                        items: [{ inventoryItemId: 77, unit: "Kgs, Mtrs", qty: 10, rate: 0, gstPercent: 0, amount: 0 }],
+                    },
+                    22
+                )
+            ).rejects.toThrow(BadRequestException);
+        });
+
         it("throws NotFoundException when deleting a non-existent item", async () => {
             deleteReturningRows = [];
             await expect(service.remove(999)).rejects.toThrow(NotFoundException);

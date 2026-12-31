@@ -82,11 +82,23 @@ export type ExtractionOutcome =
     | 'DETERMINISTIC_FALLBACK'
     | 'FAILED';
 
+export interface DocumentExtractionStatus {
+    filename: string;
+    role: string;
+    status: 'pending' | 'done' | 'failed';
+    pages?: number;
+    elapsed_ms?: number;
+    reason?: string | null;
+}
+
 export interface PdfExtractionJobResult {
     extraction_version: string;
     fields: Record<string, PdfExtractionFieldValue>;
     missing_fields: string[];
     processing_time_ms: number;
+    documents?: DocumentExtractionStatus[];
+    partial?: boolean;
+    skipped_stages?: string[];
     llm_usage?: Record<string, any>;
     llm_status?: string;
     extraction_outcome?: ExtractionOutcome;

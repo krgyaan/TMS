@@ -8,14 +8,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useInfoSheet } from "@/hooks/api/useInfoSheets";
-import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Info, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { WIZARD_CONFIG, YES_NO_OPTIONS } from "../../helpers/constants";
 import { calculateMaxLdDate } from "../../helpers/ldDate";
-import { formToApi } from "../../helpers/woDetail.mapper";
 import { Page2FormSchema } from "../../helpers/woDetail.schema";
 import { WizardNavigation } from "../WizardNavigation";
 
@@ -39,7 +37,6 @@ const defaultValues: Page2FormValues = {
 };
 
 export function Page2Compliance({
-    woDetailId,
     tenderId,
     initialData,
     onSaveDraft,
@@ -58,21 +55,12 @@ export function Page2Compliance({
     const hasInitializedRef = useRef(Boolean(initialData));
     const lastLdStartRef = useRef<string | null>(null);
 
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 2, true, 4000, formToApi.page2);
-
     const watchLdApplicable = form.watch("ldApplicable");
     const watchLdStartDate = form.watch("ldStartDate");
     const watchMaxLd = form.watch("maxLd");
     const watchPbgApplicable = form.watch("isPbgApplicable");
     const watchContractAgreement = form.watch("isContractAgreement");
     const { dirtyFields } = form.formState;
-
-    useEffect(() => {
-        const subscription = form.watch((values) => {
-            if (values) autoSave(values);
-        });
-        return () => subscription.unsubscribe();
-    }, [form, autoSave]);
 
     useEffect(() => {
         if (!initialData || hasInitializedRef.current) return;
@@ -300,7 +288,6 @@ export function Page2Compliance({
                     canSkip={true}
                     isSubmitting={isSaving}
                     isSaving={isSaving}
-                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

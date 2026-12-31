@@ -42,6 +42,11 @@ function getPermissionModule(title: string, parentMenuTitle?: string): string | 
         }
     }
 
+    if (title === 'Purchase Invoices') {
+        if (parentMenuTitle === 'Operations') return 'ops.purchase-invoices';
+        if (parentMenuTitle === 'Accounts') return 'accounts.purchase-invoices';
+    }
+
     if (title === 'Payment Requests') {
         if (parentMenuTitle === 'Operations') {
             return 'ops.payment-requests';

@@ -7,7 +7,6 @@ import { useCallback, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 
 import { FieldWrapper } from "@/components/form/FieldWrapper";
-import { useAutoSave } from "@/hooks/api/useWoDetails";
 import { WIZARD_CONFIG } from "../../helpers/constants";
 import { Page3FormSchema } from "../../helpers/woDetail.schema";
 import { WizardNavigation } from "../WizardNavigation";
@@ -26,7 +25,6 @@ const defaultValues: Page3FormValues = {
 };
 
 export function Page3Swot({
-    woDetailId,
     initialData,
     onSaveDraft,
     onSaveDraftOnly,
@@ -38,15 +36,6 @@ export function Page3Swot({
         resolver: zodResolver(Page3FormSchema),
         defaultValues: { ...defaultValues, ...initialData },
     });
-
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 3);
-
-    useEffect(() => {
-        const subscription = form.watch((values) => {
-            if (values) autoSave(values);
-        });
-        return () => subscription.unsubscribe();
-    }, [form, autoSave]);
 
     const hasAppliedInitialData = useRef(Boolean(initialData));
     useEffect(() => {
@@ -142,7 +131,6 @@ export function Page3Swot({
                     canSkip={true}
                     isSubmitting={isSaving}
                     isSaving={isSaving}
-                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

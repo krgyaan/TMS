@@ -16,9 +16,11 @@ import { getShortId } from "@/lib/id-utils";
 import type { PurchaseOrderRow } from "@/modules/operations/purchase-orders/helpers/purchaseOrder.types";
 import type { ColDef, GridApi, GridReadyEvent, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Eye, FileText, FileUp, Lock, Search, ShieldCheck } from "lucide-react";
+import { Eye, FileText, FileUp, Lock, Plus, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { ProjectPickerDialog } from "@/modules/operations/components/ProjectPickerDialog";
 
 interface PurchaseOrderListPageProps {
     purchaseOrders?: PurchaseOrderRow[];
@@ -34,6 +36,7 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
     const navigate = useNavigate();
     const location = useLocation();
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
     const [internalSearch, setInternalSearch] = useState("");
     const search = propSearch !== undefined ? propSearch : internalSearch;
     const setSearch = propOnSearchChange ?? setInternalSearch;
@@ -397,12 +400,17 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
     ], [navigate, poActions]);
 
     return (
+        <>
         <Card>
             <CardHeader className="pb-4">
                 <div className="flex justify-between items-center gap-2">
                     <CardTitle className="text-base font-semibold">
                         Purchase Orders
                     </CardTitle>
+                    <Button size="sm" onClick={() => setPickerOpen(true)}>
+                        <Plus className="h-4 w-4" />
+                        Add PO
+                    </Button>
                 </div>
                 <CardDescription>
                     {purchaseOrders.length} order{purchaseOrders.length !== 1 ? "s" : ""} found
@@ -433,6 +441,16 @@ const PurchaseOrderListPage: React.FC<PurchaseOrderListPageProps> = ({
                 />
             </CardContent>
         </Card>
+        <ProjectPickerDialog
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            kind="po"
+            onConfirm={(projectId) => {
+                setPickerOpen(false);
+                navigate(paths.operations.raisePoForm(projectId));
+            }}
+        />
+        </>
     );
 };
 

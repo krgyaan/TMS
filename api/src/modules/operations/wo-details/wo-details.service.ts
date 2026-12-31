@@ -1851,21 +1851,23 @@ export class WoDetailsService {
     inventoryMeta: Map<number, { itemCode: string; hsnCode: string | null }>,
   ) {
     return items.map((item, index) => {
-      const basicAmount = parseFloat(item.quantity) * parseFloat(item.rate);
+      const quantity = item.quantity || "0";
+      const rate = item.rate || "0";
+      const basicAmount = parseFloat(quantity) * parseFloat(rate);
       const gstRate = item.gstRate ? parseFloat(item.gstRate) : 0;
       const gstAmount = (basicAmount * gstRate) / 100;
       const meta = item.inventoryItemId ? inventoryMeta.get(item.inventoryItemId) : undefined;
 
       return {
         woDetailId,
-        srNo: item.srNo,
+        srNo: item.srNo ?? index + 1,
         inventoryItemId: item.inventoryItemId ?? null,
         itemCode: meta?.itemCode ?? item.itemCode?.trim() ?? null,
-        itemDescription: item.itemDescription,
+        itemDescription: item.itemDescription ?? "",
         hsnSac: meta?.hsnCode || item.hsnSac?.trim() || null,
         unit: item.unit?.trim() || null,
-        quantity: item.quantity,
-        rate: item.rate,
+        quantity,
+        rate,
         amount: basicAmount.toFixed(2),
         gstRate: gstRate.toFixed(2),
         gstAmount: gstAmount.toFixed(2),

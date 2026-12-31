@@ -25,7 +25,7 @@ import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseInvoiceItems } from "@/db/schemas/operations/purchase-invoice-items.schema";
 import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
-import { tryMaterializePoInventory, assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
+import { assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
 import { woBasicDetails } from "@/db/schemas/operations/work-order.schema";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -844,6 +844,7 @@ export class PurchaseOrderService {
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
                 uploadedByName: users.name,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .leftJoin(users, eq(purchaseInvoices.uploadedBy, users.id))
@@ -1550,6 +1551,7 @@ export class PurchaseOrderService {
                 gstAmount: purchaseInvoices.gstAmount,
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .where(eq(purchaseInvoices.purchaseOrderId, id))
@@ -1689,7 +1691,13 @@ export class PurchaseOrderService {
                 const duplicate = await tx
                     .select({ id: purchaseInvoices.id })
                     .from(purchaseInvoices)
-                    .where(and(eq(purchaseInvoices.projectId, po.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
+                    .where(
+                        and(
+                            eq(purchaseInvoices.projectId, po.projectId),
+                            eq(purchaseInvoices.invoiceNo, invoiceNo),
+                            ne(purchaseInvoices.approvalStatus, "rejected"),
+                        ),
+                    )
                     .limit(1)
                     .then(rows => rows[0]);
                 if (duplicate) {
@@ -1710,6 +1718,7 @@ export class PurchaseOrderService {
                             invoiceDate,
                             invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
                             uploadedBy: userId,
+                            approvalStatus: "pending",
                         })
                         .returning()
                 )[0];
@@ -1717,18 +1726,6 @@ export class PurchaseOrderService {
                 const valuePreGst = Number(pi.valuePreGst ?? 0);
                 const gstAmount = Number(pi.gstAmount ?? 0);
                 const totalAmount = valuePreGst + gstAmount;
-
-                if (gstAmount > 0) {
-                    await tx.insert(gst2bReco).values({
-                        projectId: pi.projectId,
-                        source: "po",
-                        sourceId: id,
-                        invoiceId: pi.id,
-                        invoiceDate,
-                        invoiceUploadedAt: new Date(),
-                        gstAmount: gstAmount.toFixed(2),
-                    });
-                }
 
                 await this.cashFlowService.createInTransaction(tx, {
                     projectId: pi.projectId,
@@ -1760,8 +1757,6 @@ export class PurchaseOrderService {
 
                 created.push(pi);
             }
-
-            await tryMaterializePoInventory(tx, id, userId);
         });
 
         this.logger.info(`Bulk created ${created.length} purchase invoices for PO #${id}`);
@@ -1835,6 +1830,9 @@ export class PurchaseOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.purchaseOrderId, poId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be edited");
+        }
 
         const [updated] = await this.db
             .update(purchaseInvoices)
@@ -1858,6 +1856,9 @@ export class PurchaseOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.purchaseOrderId, poId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be deleted");
+        }
 
         await this.db.transaction(async tx => {
             await assertPoInvoiceRemovable(tx, poId, piId);

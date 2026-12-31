@@ -550,6 +550,7 @@ export class VendorWorkOrderService {
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
                 uploadedByName: users.name,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .leftJoin(users, eq(purchaseInvoices.uploadedBy, users.id))
@@ -1079,6 +1080,7 @@ export class VendorWorkOrderService {
                 gstAmount: purchaseInvoices.gstAmount,
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .where(eq(purchaseInvoices.vendorWorkOrderId, id))
@@ -1226,7 +1228,13 @@ export class VendorWorkOrderService {
                 const duplicate = await tx
                     .select({ id: purchaseInvoices.id })
                     .from(purchaseInvoices)
-                    .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
+                    .where(
+                        and(
+                            eq(purchaseInvoices.projectId, wo.projectId),
+                            eq(purchaseInvoices.invoiceNo, invoiceNo),
+                            ne(purchaseInvoices.approvalStatus, "rejected"),
+                        ),
+                    )
                     .limit(1)
                     .then(rows => rows[0]);
                 if (duplicate) {
@@ -1247,6 +1255,7 @@ export class VendorWorkOrderService {
                             invoiceDate,
                             invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
                             uploadedBy: userId,
+                            approvalStatus: "pending",
                         })
                         .returning()
                 )[0];
@@ -1254,18 +1263,6 @@ export class VendorWorkOrderService {
                 const valuePreGst = Number(pi.valuePreGst ?? 0);
                 const gstAmount = Number(pi.gstAmount ?? 0);
                 const totalAmount = valuePreGst + gstAmount;
-
-                if (gstAmount > 0) {
-                    await tx.insert(gst2bReco).values({
-                        projectId: pi.projectId,
-                        source: "vwo",
-                        sourceId: id,
-                        invoiceId: pi.id,
-                        invoiceDate,
-                        invoiceUploadedAt: new Date(),
-                        gstAmount: gstAmount.toFixed(2),
-                    });
-                }
 
                 await this.cashFlowService.createInTransaction(tx, {
                     projectId: pi.projectId,
@@ -1370,6 +1367,9 @@ export class VendorWorkOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.vendorWorkOrderId, vwoId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be edited");
+        }
 
         const [updated] = await this.db
             .update(purchaseInvoices)
@@ -1442,6 +1442,9 @@ export class VendorWorkOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.vendorWorkOrderId, vwoId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be deleted");
+        }
 
         await this.db.transaction(async tx => {
             await tx.delete(purchaseInvoices).where(eq(purchaseInvoices.id, piId));

@@ -1,5 +1,7 @@
 import React, { useMemo, useState, useCallback, useEffect } from "react";
-import { Eye, FileText, FileUp, Search, Lock, ShieldCheck } from "lucide-react";
+import { Eye, FileText, FileUp, Search, Lock, Plus, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ProjectPickerDialog } from "@/modules/operations/components/ProjectPickerDialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import DataTable from "@/components/ui/data-table";
@@ -33,6 +35,7 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
 }) => {
     const navigate = useNavigate();
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
     const [internalSearch, setInternalSearch] = useState("");
     const search = propSearch !== undefined ? propSearch : internalSearch;
     const setSearch = propOnSearchChange ?? setInternalSearch;
@@ -407,12 +410,17 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
     ], [navigate, woActions]);
 
     return (
+        <>
         <Card>
             <CardHeader className="pb-4">
                 <div className="flex justify-between items-center gap-2">
                     <CardTitle className="text-base font-semibold">
                         Vendor Work Orders
                     </CardTitle>
+                    <Button size="sm" onClick={() => setPickerOpen(true)}>
+                        <Plus className="h-4 w-4" />
+                        Add VWO
+                    </Button>
                 </div>
                 <CardDescription>
                     {workOrders.length} order{workOrders.length !== 1 ? "s" : ""} found
@@ -443,6 +451,16 @@ const VendorWorkOrderListPage: React.FC<VendorWorkOrderListPageProps> = ({
                 />
             </CardContent>
         </Card>
+        <ProjectPickerDialog
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            kind="vwo"
+            onConfirm={(projectId) => {
+                setPickerOpen(false);
+                navigate(paths.operations.raiseVendorWoForm(projectId));
+            }}
+        />
+        </>
     );
 };
 

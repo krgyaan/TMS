@@ -6,10 +6,17 @@ import {
     projectIdFromPayload,
 } from "./projectDashboard.keys";
 
-export function useAllPurchaseInvoices() {
+export function useAllPurchaseInvoices(status?: string) {
     return useQuery({
-        queryKey: ["purchase-invoices", "all"],
-        queryFn: () => purchaseInvoiceApi.getAll(),
+        queryKey: ["purchase-invoices", "all", status ?? "all"],
+        queryFn: () => purchaseInvoiceApi.getAll(status),
+    });
+}
+
+export function usePurchaseInvoiceTabCounts() {
+    return useQuery({
+        queryKey: ["purchase-invoices", "tab-counts"],
+        queryFn: () => purchaseInvoiceApi.getTabCounts(),
     });
 }
 
@@ -29,22 +36,30 @@ export function useProjectPurchaseInvoices(projectId: number) {
     });
 }
 
+function invalidatePurchaseInvoiceQueries(
+    queryClient: ReturnType<typeof useQueryClient>,
+    data: any,
+    variables: any,
+) {
+    queryClient.invalidateQueries({ queryKey: ["purchase-invoices"] });
+    queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
+    queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    queryClient.invalidateQueries({
+        queryKey: overviewInvalidationKey(
+            projectIdFromPayload(data) ??
+                projectIdFromPayload(variables?.data ?? variables),
+        ),
+    });
+}
+
 export function useCreatePurchaseInvoice() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (data: any) => purchaseInvoiceApi.create(data),
         onSuccess: (data, variables) => {
-            queryClient.invalidateQueries({ queryKey: ["purchase-invoices"] });
-            queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
-            queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
             // Invoice creation can rewrite the order's items and extra charges,
             // which changes approved procurement totals and category amounts.
-            queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    projectIdFromPayload(data) ??
-                        projectIdFromPayload(variables),
-                ),
-            });
+            invalidatePurchaseInvoiceQueries(queryClient, data, variables);
         },
     });
 }
@@ -54,15 +69,22 @@ export function useUpdatePurchaseInvoice() {
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: any }) => purchaseInvoiceApi.update(id, data),
         onSuccess: (data, variables) => {
-            queryClient.invalidateQueries({ queryKey: ["purchase-invoices"] });
-            queryClient.invalidateQueries({ queryKey: ["vendor-work-orders"] });
-            queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
-            queryClient.invalidateQueries({
-                queryKey: overviewInvalidationKey(
-                    projectIdFromPayload(data) ??
-                        projectIdFromPayload(variables.data),
-                ),
-            });
+            invalidatePurchaseInvoiceQueries(queryClient, data, variables);
+        },
+    });
+}
+
+export function usePurchaseInvoiceApproval() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, data }: { id: number; data: { approve: boolean; remark?: string } }) =>
+            purchaseInvoiceApi.setApproval(id, data),
+        onSuccess: (data, variables) => {
+            invalidatePurchaseInvoiceQueries(queryClient, data, variables);
+            queryClient.invalidateQueries({ queryKey: ["inventory"] });
+            queryClient.invalidateQueries({ queryKey: ["gst-checklist"] });
+            queryClient.invalidateQueries({ queryKey: ["gst-checklists"] });
+            queryClient.invalidateQueries({ queryKey: ["gst-2b-reco"] });
         },
     });
 }
