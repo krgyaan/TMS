@@ -5,6 +5,8 @@ import type { DbInstance } from "@db";
 import { inventoryItems, itemTemplates } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
+import { inventory } from "@db/schemas/operations/inventory.schema";
+import { warehouses } from "@db/schemas/operations/warehouses.schema";
 import { projects } from "@db/schemas/master/projects.schema";
 import { vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
 import { GROUPS } from "@/config/groups";
@@ -146,12 +148,19 @@ export function resolveIstDayBounds(date?: string): { start: Date | SQL; end: Da
 
 export interface HoItemRow {
     id: number;
+    source?: "ho_item" | "inventory";
     itemCode: number;
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
     uom: string | null;
     warehouse: HoWarehouse;
+    warehouseId?: number | null;
+    warehouseName?: string | null;
+    warehouseType?: string | null;
+    hsn?: string | null;
+    remainingQty?: number | null;
+    lineItem?: number | null;
     projectId: number | null;
     projectName: string | null;
     projectCode: string | null;
@@ -742,12 +751,15 @@ export class HoItemsService {
     private mapRow(row: RawJoinedHoItemRow): HoItemRow {
         return {
             id: Number(row.id),
+            source: "ho_item",
             itemCode: Number(row.itemCode),
             itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
             itemName: row.itemName ?? null,
             itemDescription: row.itemDescription,
             uom: normalizeUom(row.uom),
             warehouse: row.warehouse === "Project" ? "Project" : "HO",
+            warehouseType: row.warehouse === "Project" ? "ho_sub" : "ho_main",
+            warehouseName: row.warehouse === "Project" ? "HO Project WH" : "HO Central WH",
             projectId: row.projectId !== null ? Number(row.projectId) : null,
             projectName: row.projectName ?? null,
             projectCode: row.projectCode ?? null,
@@ -758,6 +770,117 @@ export class HoItemsService {
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
         };
+    }
+
+    private async findInventoryWarehouseRows(
+        filters: HoItemListQueryDto,
+        warehouseTypes: ReadonlyArray<"ho_sub" | "project_location">,
+        applyPagination: boolean
+    ): Promise<{ total: number; rows: HoItemRow[] }> {
+        const conditions: SQL[] = [inArray(warehouses.type, [...warehouseTypes])];
+        if (filters.projectId) conditions.push(eq(inventory.projectId, filters.projectId));
+
+        const search = filters.search?.trim();
+        if (search) {
+            const pattern = `%${search}%`;
+            const searchClause = or(
+                ilike(inventory.itemCode, pattern),
+                ilike(inventory.itemName, pattern),
+                ilike(inventory.hsn, pattern),
+                ilike(warehouses.name, pattern),
+                ilike(projects.projectCode, pattern),
+                ilike(projects.projectName, pattern)
+            );
+            if (searchClause) conditions.push(searchClause);
+        }
+
+        const whereClause = and(...conditions);
+        const orderFn = filters.sortOrder === "asc" ? asc : desc;
+        const orderColumn =
+            filters.sortBy === "id"
+                ? inventory.id
+                : filters.sortBy === "itemCode"
+                  ? inventory.itemCode
+                  : filters.sortBy === "itemDescription"
+                    ? inventory.itemName
+                    : filters.sortBy === "warehouse"
+                      ? warehouses.type
+                      : filters.sortBy === "projectName"
+                        ? projects.projectName
+                        : filters.sortBy === "qty"
+                          ? inventory.remainingQty
+                          : filters.sortBy === "price"
+                            ? inventory.price
+                            : filters.sortBy === "updatedAt"
+                              ? inventory.updatedAt
+                              : inventory.createdAt;
+
+        const baseQuery = this.db
+            .select({
+                id: inventory.id,
+                projectId: inventory.projectId,
+                warehouseId: inventory.warehouseId,
+                warehouseName: warehouses.name,
+                warehouseType: warehouses.type,
+                inventoryItemId: inventory.inventoryItemId,
+                itemCode: inventory.itemCode,
+                itemName: inventory.itemName,
+                hsn: inventory.hsn,
+                unit: inventory.unit,
+                qty: inventory.qty,
+                remainingQty: inventory.remainingQty,
+                price: inventory.price,
+                lineItem: inventory.lineItem,
+                projectCode: projects.projectCode,
+                projectName: projects.projectName,
+                createdAt: inventory.createdAt,
+                updatedAt: inventory.updatedAt,
+            })
+            .from(inventory)
+            .innerJoin(warehouses, eq(inventory.warehouseId, warehouses.id))
+            .leftJoin(projects, eq(projects.id, inventory.projectId))
+            .where(whereClause)
+            .orderBy(orderFn(orderColumn), desc(inventory.id));
+
+        const [countRows, invRows] = await Promise.all([
+            this.db
+                .select({ total: sql<number>`count(*)::int` })
+                .from(inventory)
+                .innerJoin(warehouses, eq(inventory.warehouseId, warehouses.id))
+                .leftJoin(projects, eq(projects.id, inventory.projectId))
+                .where(whereClause),
+            applyPagination
+                ? baseQuery.limit(filters.limit).offset((filters.page - 1) * filters.limit)
+                : baseQuery,
+        ]);
+
+        const rows: HoItemRow[] = invRows.map(row => ({
+            id: Number(row.id),
+            source: "inventory",
+            itemCode: row.inventoryItemId !== null ? Number(row.inventoryItemId) : Number(row.id),
+            itemCodeLabel: row.itemCode?.trim() || row.hsn?.trim() || `INV-${row.id}`,
+            itemName: row.itemName,
+            itemDescription: row.itemName,
+            uom: normalizeUom(row.unit),
+            warehouse: "Project",
+            warehouseId: row.warehouseId !== null ? Number(row.warehouseId) : null,
+            warehouseName: row.warehouseName,
+            warehouseType: row.warehouseType,
+            hsn: row.hsn ?? null,
+            remainingQty: roundQty(row.remainingQty),
+            lineItem: row.lineItem !== null ? Number(row.lineItem) : null,
+            projectId: row.projectId !== null ? Number(row.projectId) : null,
+            projectName: row.projectName ?? null,
+            projectCode: row.projectCode ?? null,
+            qty: roundQty(row.remainingQty ?? row.qty),
+            price: Number(row.price),
+            createdBy: null,
+            updatedBy: null,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+        }));
+
+        return { total: Number(countRows[0]?.total ?? rows.length), rows };
     }
 
     private async requireInventoryItem(itemId: number): Promise<{ id: number; itemCode: string; itemName: string; unit: string }> {
@@ -796,10 +919,28 @@ export class HoItemsService {
     }
 
     async findAll(filters: HoItemListQueryDto): Promise<PaginatedHoItemsResult> {
+        if (filters.warehouse === "ho_sub" || filters.warehouse === "project_location") {
+            const { total, rows } = await this.findInventoryWarehouseRows(filters, [filters.warehouse], true);
+            return {
+                data: rows,
+                meta: {
+                    total,
+                    page: filters.page,
+                    limit: filters.limit,
+                    totalPages: Math.max(1, Math.ceil(total / filters.limit)),
+                },
+            };
+        }
+
+        const isCombinedAll = !filters.warehouse;
         const offset = (filters.page - 1) * filters.limit;
         const conditions: SQL[] = [];
 
-        if (filters.warehouse) conditions.push(eq(hoItem.warehouse, filters.warehouse));
+        if (filters.warehouse === "ho_main" || filters.warehouse === "HO") {
+            conditions.push(eq(hoItem.warehouse, "HO"));
+        } else if (filters.warehouse === "Project") {
+            conditions.push(eq(hoItem.warehouse, "Project"));
+        }
         if (filters.projectId) conditions.push(eq(hoItem.projectId, filters.projectId));
 
         const search = filters.search?.trim();
@@ -864,13 +1005,43 @@ export class HoItemsService {
                 .leftJoin(qtyAgg, eq(qtyAgg.hoItemId, hoItem.id))
                 .where(whereClause)
                 .orderBy(orderFn(orderColumn), desc(hoItem.id))
-                .limit(filters.limit)
-                .offset(offset),
+                .limit(isCombinedAll ? 1000 : filters.limit)
+                .offset(isCombinedAll ? 0 : offset),
         ]);
 
-        const total = Number(countRows[0]?.total ?? 0);
+        const hoTotal = Number(countRows[0]?.total ?? 0);
+        const mappedHoRows = rows.map(row => this.mapRow(row));
+
+        if (!isCombinedAll) {
+            return {
+                data: mappedHoRows,
+                meta: {
+                    total: hoTotal,
+                    page: filters.page,
+                    limit: filters.limit,
+                    totalPages: Math.max(1, Math.ceil(hoTotal / filters.limit)),
+                },
+            };
+        }
+
+        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub", "project_location"], false);
+        const combined = [...mappedHoRows, ...invResult.rows];
+        const dir = filters.sortOrder === "asc" ? 1 : -1;
+        combined.sort((a, b) => {
+            if (filters.sortBy === "id") return (a.id - b.id) * dir;
+            if (filters.sortBy === "qty") return (a.qty - b.qty) * dir;
+            if (filters.sortBy === "price") return (a.price - b.price) * dir;
+            if (filters.sortBy === "itemCode") return a.itemCodeLabel.localeCompare(b.itemCodeLabel) * dir;
+            if (filters.sortBy === "itemDescription") return a.itemDescription.localeCompare(b.itemDescription) * dir;
+            if (filters.sortBy === "warehouse") return (a.warehouseType ?? "").localeCompare(b.warehouseType ?? "") * dir;
+            if (filters.sortBy === "projectName") return (a.projectName ?? "").localeCompare(b.projectName ?? "") * dir;
+            if (filters.sortBy === "updatedAt") return (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) * dir;
+            return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
+        });
+
+        const total = hoTotal + invResult.total;
         return {
-            data: rows.map(row => this.mapRow(row)),
+            data: combined.slice(offset, offset + filters.limit),
             meta: {
                 total,
                 page: filters.page,
