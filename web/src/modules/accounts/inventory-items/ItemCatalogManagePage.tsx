@@ -34,10 +34,12 @@ type ConversionDraft = {
 };
 const compactControlClass = "h-8 rounded-md border border-slate-400 bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600";
 
+type HsnOverrideDraft = { fieldKey: string; fieldValue: string; hsnCode: string };
 type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[]; showCondition?: boolean };
 type TemplateFormState = Omit<ItemTemplatePayload, "fields"> & {
     fields: FieldDraft[];
     conversionDrafts: ConversionDraft[];
+    hsnOverrideDrafts: HsnOverrideDraft[];
 };
 
 const emptyConversionDraft = (defaultFrom = ""): ConversionDraft => ({
@@ -227,12 +229,53 @@ const emptyField = (): FieldDraft => ({
     showCondition: false,
 });
 
+const parseHsnOverridesToDrafts = (
+    byField?: Record<string, Record<string, string>> | null,
+): HsnOverrideDraft[] => {
+    if (!byField) return [];
+    const drafts: HsnOverrideDraft[] = [];
+    for (const [fieldKey, values] of Object.entries(byField)) {
+        for (const [fieldValue, hsnCode] of Object.entries(values || {})) {
+            if (fieldKey.trim() && fieldValue.trim()) {
+                drafts.push({ fieldKey: fieldKey.trim(), fieldValue: fieldValue.trim(), hsnCode: hsnCode || "" });
+            }
+        }
+    }
+    return drafts;
+};
+
+const serializeHsnOverrideDrafts = (
+    drafts: HsnOverrideDraft[],
+): { defaultHsnByField: Record<string, Record<string, string>> | null; error?: string } => {
+    const active = drafts.filter(d => d.fieldKey.trim() || d.fieldValue.trim() || d.hsnCode.trim());
+    if (!active.length) return { defaultHsnByField: null };
+    const result: Record<string, Record<string, string>> = {};
+    for (const d of active) {
+        const key = d.fieldKey.trim();
+        const val = d.fieldValue.trim();
+        const hsn = d.hsnCode.trim();
+        if (!key || !val) {
+            return { defaultHsnByField: null, error: "Each conditional HSN override needs a selected option (FOR)." };
+        }
+        if (!/^\d{4,8}$/.test(hsn)) {
+            return { defaultHsnByField: null, error: `Conditional HSN for "${val}" must contain 4 to 8 digits.` };
+        }
+        if (!result[key]) result[key] = {};
+        if (result[key][val]) {
+            return { defaultHsnByField: null, error: `Duplicate conditional HSN override for "${val}".` };
+        }
+        result[key][val] = hsn;
+    }
+    return { defaultHsnByField: result };
+};
+
 const emptyForm = (): TemplateFormState => ({
     itemGroup: "Common",
     category: "",
     itemName: "",
     codeTemplate: "",
     defaultHsn: "",
+    defaultHsnByField: null,
     defaultUnit: "Nos.",
     unitOptions: "Nos.",
     conversionPairs: "NONE",
@@ -242,6 +285,7 @@ const emptyForm = (): TemplateFormState => ({
     isActive: true,
     fields: [],
     conversionDrafts: [],
+    hsnOverrideDrafts: [],
 });
 
 export default function ItemCatalogManagePage() {
@@ -356,7 +400,7 @@ export default function ItemCatalogManagePage() {
                 const matches = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)];
                 if (!matches.length) return [segment];
                 let omittedCount = 0;
-                const replaced = segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
+                const replaced = segment.replace(/\{([A-Za-z0-9_]+)\}/g, (fullMatch, key: string, offset: number) => {
                     const field = findField(key);
                     if (!field) return `{${key}}`;
                     if (!fieldVisibleInSample(field)) {
@@ -365,12 +409,22 @@ export default function ItemCatalogManagePage() {
                     }
                     const realKey = field.fieldKey.trim();
                     const chosen = sampleValues[realKey];
+                    let token: string;
                     if (field.kind === "select") {
                         const opt = field.optionDrafts.find(o => o.value.trim() === chosen) || field.optionDrafts.find(o => o.value.trim());
                         const rawToken = opt?.codeToken?.trim() || opt?.value?.trim() || `{${key}}`;
-                        return rawToken.replace(/\s+/g, "-").replace(/[^A-Za-z0-9.+%:_-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "") || `{${key}}`;
+                        token = rawToken.replace(/\s+/g, "-").replace(/[^A-Za-z0-9.+%:_-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "") || `{${key}}`;
+                    } else {
+                        token = chosen || (field.kind === "number" ? "100" : "STD");
                     }
-                    return chosen || (field.kind === "number" ? "100" : "STD");
+                    const cleanSuffix = field.suffix?.trim().replace(/\s+/g, "");
+                    if (cleanSuffix) {
+                        const afterText = segment.slice(offset + fullMatch.length);
+                        if (!afterText.toLowerCase().startsWith(cleanSuffix.toLowerCase()) && !token.toLowerCase().endsWith(cleanSuffix.toLowerCase())) {
+                            token = `${token}${cleanSuffix}`;
+                        }
+                    }
+                    return token;
                 });
                 if (omittedCount === matches.length) return [];
                 if (omittedCount === 0) return [replaced];
@@ -445,6 +499,7 @@ export default function ItemCatalogManagePage() {
             itemName: asClone ? `${template.itemName} Copy` : template.itemName,
             codeTemplate: template.codeTemplate || "",
             defaultHsn: template.defaultHsn || "",
+            defaultHsnByField: template.defaultHsnByField ?? null,
             defaultUnit: template.defaultUnit || "Nos.",
             unitOptions: template.unitOptions || template.defaultUnit || "Nos.",
             conversionPairs: template.conversionPairs ?? "NONE",
@@ -454,6 +509,7 @@ export default function ItemCatalogManagePage() {
             sortOrder: template.sortOrder,
             isActive: template.isActive,
             conversionDrafts: parseConversionsToDrafts(template.conversionPairs, template.conversionPairsByField),
+            hsnOverrideDrafts: parseHsnOverridesToDrafts(template.defaultHsnByField),
             fields: template.fields.map(f => ({
                 fieldKey: f.fieldKey,
                 label: f.label,
@@ -534,12 +590,18 @@ export default function ItemCatalogManagePage() {
             setFormError(serializedConversions.error);
             return;
         }
+        const serializedHsnOverrides = serializeHsnOverrideDrafts(form.hsnOverrideDrafts);
+        if (serializedHsnOverrides.error) {
+            setFormError(serializedHsnOverrides.error);
+            return;
+        }
         const payload: ItemTemplatePayload = {
             itemGroup: form.itemGroup,
             category: form.category.trim(),
             itemName: form.itemName.trim(),
             codeTemplate: form.codeTemplate?.trim() || null,
             defaultHsn: form.defaultHsn?.trim() || null,
+            defaultHsnByField: serializedHsnOverrides.defaultHsnByField,
             defaultUnit: form.defaultUnit?.trim() || null,
             unitOptions: (form.unitOptions?.trim() || form.defaultUnit?.trim() || null),
             conversionPairs: serializedConversions.conversionPairs,
@@ -669,6 +731,124 @@ export default function ItemCatalogManagePage() {
                                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.hsnNotApplicable} onChange={e => setForm(f => ({ ...f, hsnNotApplicable: e.target.checked }))} />No HSN</label>
                             </div>
                         </div>
+
+                        {!form.hsnNotApplicable && (() => {
+                            const selectFields = form.fields.filter(f => f.kind === "select" && f.fieldKey.trim() && f.optionDrafts.some(o => o.value.trim()));
+                            const hsnChoices = selectFields.flatMap(f =>
+                                f.optionDrafts
+                                    .map(o => o.value.trim())
+                                    .filter(Boolean)
+                                    .map(value => ({
+                                        key: `${f.fieldKey.trim()}::${value}`,
+                                        fieldKey: f.fieldKey.trim(),
+                                        fieldValue: value,
+                                        label: selectFields.length > 1 ? `${f.label.trim() || f.fieldKey.trim()}: ${value}` : value,
+                                    })),
+                            );
+                            return (
+                                <div className="space-y-2 border-t pt-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <h3 className="text-sm font-semibold">Conditional HSN Overrides ({form.hsnOverrideDrafts.length || "None"})</h3>
+                                            <p className="text-xs text-muted-foreground">Set a different HSN code for specific dropdown options (e.g., U-Bend or Tee). Unlisted options fall back to the Default HSN above.</p>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setForm(f => {
+                                                const used = new Set(f.hsnOverrideDrafts.map(d => `${d.fieldKey}::${d.fieldValue}`));
+                                                const nextChoice = hsnChoices.find(c => !used.has(c.key));
+                                                return {
+                                                    ...f,
+                                                    hsnOverrideDrafts: [
+                                                        ...f.hsnOverrideDrafts,
+                                                        {
+                                                            fieldKey: nextChoice?.fieldKey || "",
+                                                            fieldValue: nextChoice?.fieldValue || "",
+                                                            hsnCode: "",
+                                                        },
+                                                    ],
+                                                };
+                                            })}
+                                        >
+                                            <Plus className="mr-1 h-3.5 w-3.5" />Add Conditional HSN
+                                        </Button>
+                                    </div>
+                                    {form.hsnOverrideDrafts.length > 0 && (
+                                        <div className="space-y-2">
+                                            {hsnChoices.length === 0 && (
+                                                <p className="text-xs text-muted-foreground">Add a Dropdown (select) field with options below first to populate the FOR list.</p>
+                                            )}
+                                            {form.hsnOverrideDrafts.map((row, rowIdx) => {
+                                                const encoded = row.fieldKey && row.fieldValue ? `${row.fieldKey}::${row.fieldValue}` : "";
+                                                const hasMissingChoice = Boolean(encoded && !hsnChoices.some(c => c.key === encoded));
+                                                return (
+                                                    <div key={rowIdx} className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/20 p-2.5">
+                                                        <div className="min-w-[12rem] flex-1 space-y-1">
+                                                            <Label className="text-[11px] text-muted-foreground">FOR *</Label>
+                                                            <select
+                                                                className={controlClass}
+                                                                value={encoded}
+                                                                onChange={e => {
+                                                                    const val = e.target.value;
+                                                                    const sepIdx = val.indexOf("::");
+                                                                    const nextKey = sepIdx >= 0 ? val.slice(0, sepIdx) : "";
+                                                                    const nextVal = sepIdx >= 0 ? val.slice(sepIdx + 2) : "";
+                                                                    setForm(f => ({
+                                                                        ...f,
+                                                                        hsnOverrideDrafts: f.hsnOverrideDrafts.map((d, j) =>
+                                                                            j === rowIdx ? { ...d, fieldKey: nextKey, fieldValue: nextVal } : d,
+                                                                        ),
+                                                                    }));
+                                                                }}
+                                                            >
+                                                                <option value="">Select option…</option>
+                                                                {hasMissingChoice && (
+                                                                    <option value={encoded}>{row.fieldValue} ({row.fieldKey})</option>
+                                                                )}
+                                                                {hsnChoices.map(c => (
+                                                                    <option key={c.key} value={c.key}>{c.label}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                        <div className="w-44 space-y-1">
+                                                            <Label className="text-[11px] text-muted-foreground">HSN (4–8 digits) *</Label>
+                                                            <Input
+                                                                className={controlClass}
+                                                                inputMode="numeric"
+                                                                maxLength={8}
+                                                                placeholder="e.g. 74121000"
+                                                                value={row.hsnCode}
+                                                                onChange={e => setForm(f => ({
+                                                                    ...f,
+                                                                    hsnOverrideDrafts: f.hsnOverrideDrafts.map((d, j) =>
+                                                                        j === rowIdx ? { ...d, hsnCode: e.target.value } : d,
+                                                                    ),
+                                                                }))}
+                                                            />
+                                                        </div>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="h-9 px-2 text-destructive"
+                                                            title="Remove conditional HSN"
+                                                            onClick={() => setForm(f => ({
+                                                                ...f,
+                                                                hsnOverrideDrafts: f.hsnOverrideDrafts.filter((_, j) => j !== rowIdx),
+                                                            }))}
+                                                        >
+                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                        </Button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
 
                         <div className="space-y-2 border-t pt-3">
                             <div className="flex items-center justify-between">
