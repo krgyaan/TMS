@@ -4,6 +4,8 @@ import { DRIZZLE } from "@/db/database.module";
 import type { DbInstance } from "@/db";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseInvoiceItems } from "@/db/schemas/operations/purchase-invoice-items.schema";
+import { projects } from "@/db/schemas/master/projects.schema";
+import { users } from "@/db/schemas";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
@@ -44,7 +46,13 @@ export class PurchaseInvoiceService {
         const duplicate = await this.db
             .select({ id: purchaseInvoices.id })
             .from(purchaseInvoices)
-            .where(and(eq(purchaseInvoices.projectId, projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
+            .where(
+                and(
+                    eq(purchaseInvoices.projectId, projectId),
+                    eq(purchaseInvoices.invoiceNo, invoiceNo),
+                    ne(purchaseInvoices.approvalStatus, "rejected"),
+                ),
+            )
             .limit(1)
             .then(rows => rows[0]);
         if (duplicate) {
@@ -174,6 +182,7 @@ export class PurchaseInvoiceService {
                     invoiceFile: body.invoiceFile,
                     purchaseOrderId: isPoInvoice ? Number(body.purchaseOrderId) : null,
                     vendorWorkOrderId: isVwoInvoice ? Number(body.vendorWorkOrderId) : null,
+                    approvalStatus: "pending",
                 })
                 .returning();
 
@@ -184,35 +193,6 @@ export class PurchaseInvoiceService {
                         purchaseInvoiceId: row.id,
                     })),
                 );
-            }
-
-            if (isPoInvoice) {
-                await tryMaterializePoInventory(tx, Number(body.purchaseOrderId), userId, row.id);
-            }
-
-            // Create GST 2B reconciliation record for the invoice (PO or VWO)
-            if (gstAmount > 0) {
-                const existingGst2b = await tx
-                    .select()
-                    .from(gst2bReco)
-                    .where(eq(gst2bReco.invoiceId, row.id))
-                    .limit(1)
-                    .then(rows => rows[0]);
-
-                if (!existingGst2b) {
-                    await tx
-                        .insert(gst2bReco)
-                        .values({
-                            projectId: row.projectId,
-                            source: isPoInvoice ? "po" : "vwo",
-                            sourceId: isPoInvoice ? Number(body.purchaseOrderId) : Number(body.vendorWorkOrderId),
-                            invoiceId: row.id,
-                            invoiceDate: body.invoiceDate,
-                            invoiceUploadedAt: new Date(),
-                            gstAmount: gstAmount.toFixed(2),
-                        })
-                        .catch(err => this.logger.warn(`GST 2B reconciliation creation failed for invoice #${row.id}: ${err}`));
-                }
             }
 
             return row;
@@ -281,6 +261,9 @@ export class PurchaseInvoiceService {
             .where(eq(purchaseInvoices.id, id))
             .then(rows => rows[0]);
         if (!existing) throw new NotFoundException("Purchase Invoice not found");
+        if (existing.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be edited");
+        }
 
         const invoiceNo = body.invoiceNo != null ? (body.invoiceNo ?? "").toString().trim() : (existing.invoiceNo ?? "");
         if (!invoiceNo) {
@@ -290,7 +273,13 @@ export class PurchaseInvoiceService {
         const duplicate = await this.db
             .select({ id: purchaseInvoices.id })
             .from(purchaseInvoices)
-            .where(and(eq(purchaseInvoices.projectId, existing.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
+            .where(
+                and(
+                    eq(purchaseInvoices.projectId, existing.projectId),
+                    eq(purchaseInvoices.invoiceNo, invoiceNo),
+                    ne(purchaseInvoices.approvalStatus, "rejected"),
+                ),
+            )
             .limit(1)
             .then(rows => rows[0]);
         if (duplicate && duplicate.id !== id) {
@@ -413,23 +402,91 @@ export class PurchaseInvoiceService {
         return updated;
     }
 
-    async getById(id: number) {
-        const pi = await this.db
-            .select()
-            .from(purchaseInvoices)
-            .where(eq(purchaseInvoices.id, id))
-            .then(rows => rows[0]);
-        if (!pi) throw new NotFoundException("Purchase Invoice not found");
-        const items = await this.db
-            .select()
-            .from(purchaseInvoiceItems)
-            .where(eq(purchaseInvoiceItems.purchaseInvoiceId, id))
-            .orderBy(purchaseInvoiceItems.id);
-        return { ...pi, items };
+    async setApproval(id: number, body: { approve?: boolean; remark?: string }, userId: number) {
+        if (typeof body?.approve !== "boolean") {
+            throw new BadRequestException("An approval decision is required");
+        }
+        const approve = body.approve;
+        const remark = (body.remark ?? "").toString().trim();
+        if (!approve && !remark) {
+            throw new BadRequestException("A rejection remark is required");
+        }
+
+        const updated = await this.db.transaction(async tx => {
+            const [existing] = await tx
+                .select()
+                .from(purchaseInvoices)
+                .where(eq(purchaseInvoices.id, id))
+                .for("update");
+            if (!existing) throw new NotFoundException("Purchase Invoice not found");
+            if (existing.approvalStatus !== "pending") {
+                throw new BadRequestException(`Purchase invoice is already ${existing.approvalStatus}`);
+            }
+
+            const [row] = await tx
+                .update(purchaseInvoices)
+                .set({
+                    approvalStatus: approve ? "approved" : "rejected",
+                    approvedBy: userId,
+                    approvedAt: new Date(),
+                    approvalRemark: remark || null,
+                    updatedAt: new Date(),
+                })
+                .where(eq(purchaseInvoices.id, id))
+                .returning();
+
+            if (!approve) return row;
+
+            const gstAmount = Number(row.gstAmount ?? 0);
+            const vwoId = row.vendorWorkOrderId;
+            const poId = row.purchaseOrderId;
+            const source = vwoId != null ? "vwo" : "po";
+            const sourceId = vwoId ?? poId;
+
+            if (gstAmount > 0 && sourceId != null) {
+                const existingGst2b = await tx
+                    .select()
+                    .from(gst2bReco)
+                    .where(eq(gst2bReco.invoiceId, row.id))
+                    .limit(1)
+                    .then(rows => rows[0]);
+
+                if (existingGst2b) {
+                    await tx
+                        .update(gst2bReco)
+                        .set({
+                            source,
+                            sourceId: Number(sourceId),
+                            gstAmount: gstAmount.toFixed(2),
+                            invoiceDate: row.invoiceDate,
+                        })
+                        .where(eq(gst2bReco.id, existingGst2b.id));
+                } else {
+                    await tx.insert(gst2bReco).values({
+                        projectId: row.projectId,
+                        source,
+                        sourceId: Number(sourceId),
+                        invoiceId: row.id,
+                        invoiceDate: row.invoiceDate,
+                        invoiceUploadedAt: new Date(),
+                        gstAmount: gstAmount.toFixed(2),
+                    });
+                }
+            }
+
+            if (poId != null) {
+                await tryMaterializePoInventory(tx, Number(poId), userId, row.id);
+            }
+
+            return row;
+        });
+
+        this.logger.info(`Purchase Invoice #${id} ${approve ? "approved" : "rejected"} by user #${userId}`);
+        return updated;
     }
 
-    async getAll() {
-        return this.db
+    async getById(id: number) {
+        const pi = await this.db
             .select({
                 id: purchaseInvoices.id,
                 projectId: purchaseInvoices.projectId,
@@ -445,11 +502,84 @@ export class PurchaseInvoiceService {
                 poNumber: sql<string>`COALESCE((SELECT po_number FROM purchase_orders WHERE id = ${purchaseInvoices.purchaseOrderId}), '')`,
                 vendorWorkOrderId: purchaseInvoices.vendorWorkOrderId,
                 woNumber: sql<string>`COALESCE((SELECT wo_number FROM vendor_work_orders WHERE id = ${purchaseInvoices.vendorWorkOrderId}), '')`,
+                approvalStatus: purchaseInvoices.approvalStatus,
+                approvedBy: purchaseInvoices.approvedBy,
+                approvedAt: purchaseInvoices.approvedAt,
+                approvalRemark: purchaseInvoices.approvalRemark,
+                createdAt: purchaseInvoices.createdAt,
+                updatedAt: purchaseInvoices.updatedAt,
+                projectName: projects.projectName,
+                projectCode: projects.projectCode,
+                uploadedByName: users.name,
+                approvedByName: sql<string>`COALESCE((SELECT name FROM users WHERE id = ${purchaseInvoices.approvedBy}), '')`,
+            })
+            .from(purchaseInvoices)
+            .leftJoin(projects, eq(projects.id, purchaseInvoices.projectId))
+            .leftJoin(users, eq(users.id, purchaseInvoices.uploadedBy))
+            .where(eq(purchaseInvoices.id, id))
+            .then(rows => rows[0]);
+        if (!pi) throw new NotFoundException("Purchase Invoice not found");
+        const items = await this.db
+            .select()
+            .from(purchaseInvoiceItems)
+            .where(eq(purchaseInvoiceItems.purchaseInvoiceId, id))
+            .orderBy(purchaseInvoiceItems.id);
+        return { ...pi, items };
+    }
+
+    async getAll(status?: string) {
+        const validStatus = ["pending", "approved", "rejected"].includes(status ?? "") ? status : undefined;
+        const base = this.db
+            .select({
+                id: purchaseInvoices.id,
+                projectId: purchaseInvoices.projectId,
+                projectName: projects.projectName,
+                projectCode: projects.projectCode,
+                invoiceNo: purchaseInvoices.invoiceNo,
+                category: purchaseInvoices.category,
+                partyName: purchaseInvoices.partyName,
+                valuePreGst: purchaseInvoices.valuePreGst,
+                gstAmount: purchaseInvoices.gstAmount,
+                invoiceDate: purchaseInvoices.invoiceDate,
+                uploadedBy: purchaseInvoices.uploadedBy,
+                uploadedByName: users.name,
+                invoiceFile: purchaseInvoices.invoiceFile,
+                purchaseOrderId: purchaseInvoices.purchaseOrderId,
+                poNumber: sql<string>`COALESCE((SELECT po_number FROM purchase_orders WHERE id = ${purchaseInvoices.purchaseOrderId}), '')`,
+                vendorWorkOrderId: purchaseInvoices.vendorWorkOrderId,
+                woNumber: sql<string>`COALESCE((SELECT wo_number FROM vendor_work_orders WHERE id = ${purchaseInvoices.vendorWorkOrderId}), '')`,
+                approvalStatus: purchaseInvoices.approvalStatus,
+                approvedBy: purchaseInvoices.approvedBy,
+                approvedAt: purchaseInvoices.approvedAt,
+                approvalRemark: purchaseInvoices.approvalRemark,
                 createdAt: purchaseInvoices.createdAt,
                 updatedAt: purchaseInvoices.updatedAt,
             })
             .from(purchaseInvoices)
-            .orderBy(sql`${purchaseInvoices.id} DESC`);
+            .leftJoin(projects, eq(projects.id, purchaseInvoices.projectId))
+            .leftJoin(users, eq(users.id, purchaseInvoices.uploadedBy));
+
+        if (validStatus) {
+            return base.where(eq(purchaseInvoices.approvalStatus, validStatus)).orderBy(sql`${purchaseInvoices.id} DESC`);
+        }
+        return base.orderBy(sql`${purchaseInvoices.id} DESC`);
+    }
+
+    async getTabCounts() {
+        const rows = await this.db
+            .select({
+                status: purchaseInvoices.approvalStatus,
+                count: sql<number>`count(*)::int`,
+            })
+            .from(purchaseInvoices)
+            .groupBy(purchaseInvoices.approvalStatus);
+        const counts = { pending: 0, approved: 0, rejected: 0 };
+        for (const row of rows) {
+            if (row.status in counts) {
+                counts[row.status as keyof typeof counts] = Number(row.count);
+            }
+        }
+        return counts;
     }
 
     async getByProject(projectId: number) {
@@ -469,6 +599,10 @@ export class PurchaseInvoiceService {
                 poNumber: sql<string>`COALESCE((SELECT po_number FROM purchase_orders WHERE id = ${purchaseInvoices.purchaseOrderId}), '')`,
                 vendorWorkOrderId: purchaseInvoices.vendorWorkOrderId,
                 woNumber: sql<string>`COALESCE((SELECT wo_number FROM vendor_work_orders WHERE id = ${purchaseInvoices.vendorWorkOrderId}), '')`,
+                approvalStatus: purchaseInvoices.approvalStatus,
+                approvedBy: purchaseInvoices.approvedBy,
+                approvedAt: purchaseInvoices.approvedAt,
+                approvalRemark: purchaseInvoices.approvalRemark,
                 createdAt: purchaseInvoices.createdAt,
                 updatedAt: purchaseInvoices.updatedAt,
             })
