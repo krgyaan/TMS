@@ -437,6 +437,11 @@ export class PurchaseInvoiceService {
 
             if (!approve) return row;
 
+            const invoiceDate = row.invoiceDate;
+            if (!invoiceDate) {
+                throw new BadRequestException("Purchase invoice date is required before approval");
+            }
+
             const gstAmount = Number(row.gstAmount ?? 0);
             const vwoId = row.vendorWorkOrderId;
             const poId = row.purchaseOrderId;
@@ -458,7 +463,7 @@ export class PurchaseInvoiceService {
                             source,
                             sourceId: Number(sourceId),
                             gstAmount: gstAmount.toFixed(2),
-                            invoiceDate: row.invoiceDate,
+                            invoiceDate,
                         })
                         .where(eq(gst2bReco.id, existingGst2b.id));
                 } else {
@@ -467,7 +472,7 @@ export class PurchaseInvoiceService {
                         source,
                         sourceId: Number(sourceId),
                         invoiceId: row.id,
-                        invoiceDate: row.invoiceDate,
+                        invoiceDate,
                         invoiceUploadedAt: new Date(),
                         gstAmount: gstAmount.toFixed(2),
                     });
