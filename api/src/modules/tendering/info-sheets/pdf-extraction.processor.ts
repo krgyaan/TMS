@@ -198,7 +198,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
             asyncMaxWaitMs ??
             (Number(process.env.VOLKSAI_ASYNC_MAX_WAIT_MS) || 15 * 60 * 1000);
         const deadline = Date.now() + maxWaitMs;
-        const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+        const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
         this.logger.info(`[PdfExtractionProcessor] Submitting async extraction job to ${jobsEndpoint} (maxWaitMs=${maxWaitMs}ms)...`, {
             tenderId,
