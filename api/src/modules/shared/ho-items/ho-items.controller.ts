@@ -12,6 +12,7 @@ import {
     HoPackagingListQuerySchema,
     HoTodayMovementsQuerySchema,
     UpdateHoItemSchema,
+    UpdatePackagingListItemSchema,
     parseHoSchema,
 } from "./dto/ho-items.dto";
 
@@ -91,6 +92,28 @@ export class HoItemsController {
             date: date || undefined,
         });
         return this.hoItemsService.findPackagingLists(query);
+    }
+
+    @Patch("packaging-list/:plId/items/:movementId")
+    @CanUpdate(HO_ITEMS_PERMISSION_MODULE)
+    updatePackagingListItem(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Param("movementId", ParseIntPipe) movementId: number,
+        @Body() body: unknown,
+        @CurrentUser("id") userId?: number
+    ) {
+        const dto = parseHoSchema(UpdatePackagingListItemSchema, body);
+        return this.hoItemsService.updatePackagingListItem(plId, movementId, dto, userId ?? null);
+    }
+
+    @Delete("packaging-list/:plId/items/:movementId")
+    @CanDelete(HO_ITEMS_PERMISSION_MODULE)
+    deletePackagingListItem(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Param("movementId", ParseIntPipe) movementId: number,
+        @CurrentUser("id") userId?: number
+    ) {
+        return this.hoItemsService.deletePackagingListItem(plId, movementId, userId ?? null);
     }
 
     @Get(":id")

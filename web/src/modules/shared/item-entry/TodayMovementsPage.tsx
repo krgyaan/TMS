@@ -4,27 +4,39 @@ import html2pdf from "html2pdf.js";
 import { toast } from "sonner";
 import type { ColDef, GridOptions, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Download, ExternalLink, Eye, FileX2, Loader2, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, Download, ExternalLink, Eye, FileX2, Loader2, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import DataTable from "@/components/ui/data-table";
 import { paths } from "@/app/routes/paths";
+import { handleQueryError } from "@/lib/react-query";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { formatDateTime } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
-import { useHoPackagingLists } from "@/hooks/api/useHoItems";
+import { useDeletePackagingListItem, useHoPackagingLists, useUpdatePackagingListItem } from "@/hooks/api/useHoItems";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { cn } from "@/lib/utils";
 import { HO_WAREHOUSE_LABELS, formatQtyWithUnit, getHoWarehouseLabel } from "./helpers/itemEntry.schema";
-import type { HoMovementType, HoPackagingListBatchRow } from "./helpers/itemEntry.types";
+import type { HoMovementType, HoPackagingListBatchRow, HoPackagingListLineItem } from "./helpers/itemEntry.types";
 
 type DirectionTab = "all" | HoMovementType;
 
@@ -135,6 +147,135 @@ const TodayMovementsPage = () => {
     const [selectedDate, setSelectedDate] = useState("");
     const [detailBatch, setDetailBatch] = useState<HoPackagingListBatchRow | null>(null);
     const [exportingPdf, setExportingPdf] = useState(false);
+
+    const updateItemMutation = useUpdatePackagingListItem();
+    const deleteItemMutation = useDeletePackagingListItem();
+
+    const [editingItemId, setEditingItemId] = useState<number | null>(null);
+    const [editDraft, setEditDraft] = useState<{
+        qty: string;
+        rate: string;
+        unit: string;
+        make: string;
+        model: string;
+    }>({ qty: "", rate: "", unit: "", make: "", model: "" });
+    const [editError, setEditError] = useState<string | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<HoPackagingListLineItem | null>(null);
+
+    const resetEditState = useCallback(() => {
+        setEditingItemId(null);
+        setEditError(null);
+    }, []);
+
+    const startEditingItem = useCallback((item: HoPackagingListLineItem) => {
+        setEditingItemId(item.id);
+        setEditDraft({
+            qty: String(item.qty),
+            rate: String(item.rate),
+            unit: item.unit ?? "",
+            make: item.make ?? "",
+            model: item.model ?? "",
+        });
+        setEditError(null);
+    }, []);
+
+    const handleSaveEdit = async (item: HoPackagingListLineItem) => {
+        if (!detailBatch) return;
+        const parsedQty = Number(editDraft.qty);
+        const parsedRate = editDraft.rate.trim() === "" ? 0 : Number(editDraft.rate);
+        if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+            setEditError("Quantity must be greater than 0.");
+            return;
+        }
+        if (!Number.isFinite(parsedRate) || parsedRate < 0) {
+            setEditError("Rate cannot be negative.");
+            return;
+        }
+        const availableUnits = item.availableUnits ?? [];
+        if (availableUnits.length > 1 && !editDraft.unit.trim()) {
+            setEditError("Please select a unit.");
+            return;
+        }
+
+        setEditError(null);
+        try {
+            const updated = await updateItemMutation.mutateAsync({
+                plId: detailBatch.id,
+                movementId: item.id,
+                data: {
+                    qty: parsedQty,
+                    rate: parsedRate,
+                    unit: editDraft.unit.trim() || null,
+                    make: editDraft.make.trim() || null,
+                    model: editDraft.model.trim() || null,
+                },
+            });
+            setDetailBatch(prev => {
+                if (!prev) return null;
+                const nextItems = prev.items.map(row =>
+                    row.id === updated.id
+                        ? {
+                              ...row,
+                              qty: updated.qty,
+                              unit: updated.unit,
+                              rate: updated.rate,
+                              taxableAmount: updated.taxableAmount,
+                              gstAmount: updated.gstAmount,
+                              totalAmount: updated.totalAmount,
+                              make: updated.make,
+                              model: updated.model,
+                          }
+                        : row,
+                );
+                return {
+                    ...prev,
+                    items: nextItems,
+                    subtotalTaxable: updated.batchTotals.subtotalTaxable,
+                    totalGst: updated.batchTotals.totalGst,
+                    grandTotal: updated.batchTotals.grandTotal,
+                    totalQty: nextItems.reduce((sum, row) => sum + row.qty, 0),
+                };
+            });
+            resetEditState();
+        } catch (err) {
+            setEditError(handleQueryError(err));
+        }
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!detailBatch || !deleteTarget) return;
+        try {
+            const res = await deleteItemMutation.mutateAsync({
+                plId: detailBatch.id,
+                movementId: deleteTarget.id,
+            });
+            if (res.batchDeleted) {
+                setDetailBatch(null);
+                resetEditState();
+            } else {
+                setDetailBatch(prev => {
+                    if (!prev) return null;
+                    const nextItems = prev.items.filter(row => row.id !== deleteTarget.id);
+                    return {
+                        ...prev,
+                        items: nextItems,
+                        itemCount: nextItems.length,
+                        totalQty: nextItems.reduce((sum, row) => sum + row.qty, 0),
+                        subtotalTaxable: res.subtotalTaxable,
+                        totalGst: res.totalGst,
+                        grandTotal: res.grandTotal,
+                    };
+                });
+                if (editingItemId === deleteTarget.id) {
+                    resetEditState();
+                }
+            }
+            setDeleteTarget(null);
+        } catch {
+            // Error toast is handled by the mutation hook
+            setDeleteTarget(null);
+        }
+    };
 
     const handleDateChange = useCallback((nextDate: string) => {
         setSelectedDate(nextDate);
@@ -552,8 +693,17 @@ const TodayMovementsPage = () => {
                 </CardContent>
             </Card>
 
-            <Dialog open={detailBatch !== null} onOpenChange={open => !open && setDetailBatch(null)}>
-                <DialogContent className="sm:max-w-[920px] max-h-[85vh] overflow-y-auto">
+            <Dialog
+                open={detailBatch !== null}
+                onOpenChange={open => {
+                    if (!open) {
+                        setDetailBatch(null);
+                        resetEditState();
+                        setDeleteTarget(null);
+                    }
+                }}
+            >
+                <DialogContent className="w-[95vw] sm:max-w-[920px] max-h-[85vh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="flex flex-wrap items-center gap-2">
                             <span className="font-mono">{detailBatch?.plNumber}</span>
@@ -601,8 +751,15 @@ const TodayMovementsPage = () => {
                         </DialogDescription>
                     </DialogHeader>
 
+                    {editError && (
+                        <Alert variant="destructive" className="mt-2">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>{editError}</AlertDescription>
+                        </Alert>
+                    )}
+
                     <div className="rounded-md border overflow-x-auto mt-2">
-                        <Table className="min-w-[560px]">
+                        <Table className="min-w-[660px]">
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="w-[44px]">#</TableHead>
@@ -611,30 +768,180 @@ const TodayMovementsPage = () => {
                                     <TableHead className="text-right">Qty</TableHead>
                                     <TableHead className="text-right">Rate (₹)</TableHead>
                                     <TableHead className="text-right">Total</TableHead>
+                                    <TableHead className="w-[96px] text-center">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {(detailBatch?.items ?? []).map((item, idx) => (
-                                    <TableRow key={item.id}>
-                                        <TableCell>{idx + 1}</TableCell>
-                                        <TableCell className="font-mono text-xs whitespace-nowrap">
-                                            {item.itemCodeLabel || "—"}
-                                        </TableCell>
-                                        <TableCell>
-                                            <div>{item.itemName?.trim() || (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription : "—")}</div>
-                                            {(item.make || item.model) && (
-                                                <div className="text-[11px] text-muted-foreground">
-                                                    {[item.make, item.model].filter(Boolean).join(" / ")}
+                                {(detailBatch?.items ?? []).map((item, idx) => {
+                                    const isEditing = editingItemId === item.id;
+                                    const availableUnits = item.availableUnits ?? [];
+                                    const hasMultipleUnits = availableUnits.length > 1;
+                                    const draftQty = Number(editDraft.qty);
+                                    const draftRate = editDraft.rate.trim() === "" ? 0 : Number(editDraft.rate);
+                                    const previewTotal =
+                                        Number.isFinite(draftQty) && Number.isFinite(draftRate) && draftQty > 0 && draftRate >= 0
+                                            ? Math.round(draftQty * draftRate * 100) / 100
+                                            : 0;
+                                    const isBusy = updateItemMutation.isPending || deleteItemMutation.isPending;
+
+                                    if (isEditing) {
+                                        return (
+                                            <TableRow key={item.id} className="bg-muted/20">
+                                                <TableCell className="align-top pt-3">{idx + 1}</TableCell>
+                                                <TableCell className="font-mono text-xs whitespace-nowrap align-top pt-3">
+                                                    {item.itemCodeLabel || "—"}
+                                                </TableCell>
+                                                <TableCell className="align-top space-y-2 min-w-[180px]">
+                                                    <div className="text-sm font-medium">
+                                                        {item.itemName?.trim() || (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription : "—")}
+                                                    </div>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                                        <Input
+                                                            type="text"
+                                                            placeholder="Make"
+                                                            value={editDraft.make}
+                                                            onChange={e => setEditDraft(prev => ({ ...prev, make: e.target.value }))}
+                                                            className="h-9 text-xs"
+                                                            disabled={isBusy}
+                                                        />
+                                                        <Input
+                                                            type="text"
+                                                            placeholder="Model"
+                                                            value={editDraft.model}
+                                                            onChange={e => setEditDraft(prev => ({ ...prev, model: e.target.value }))}
+                                                            className="h-9 text-xs"
+                                                            disabled={isBusy}
+                                                        />
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="align-top space-y-1.5 min-w-[120px]">
+                                                    <Input
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        aria-label="Quantity"
+                                                        value={editDraft.qty}
+                                                        onChange={e => setEditDraft(prev => ({ ...prev, qty: e.target.value }))}
+                                                        className="h-9 text-right text-xs"
+                                                        disabled={isBusy}
+                                                    />
+                                                    {hasMultipleUnits ? (
+                                                        <Select
+                                                            value={editDraft.unit}
+                                                            onValueChange={val => setEditDraft(prev => ({ ...prev, unit: val }))}
+                                                            disabled={isBusy}
+                                                        >
+                                                            <SelectTrigger className="h-9 text-xs w-full">
+                                                                <SelectValue placeholder="Unit" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {availableUnits.map(unitOpt => (
+                                                                    <SelectItem key={unitOpt} value={unitOpt}>
+                                                                        {unitOpt}
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    ) : (
+                                                        editDraft.unit && (
+                                                            <div className="text-[11px] text-muted-foreground text-right">{editDraft.unit}</div>
+                                                        )
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="align-top min-w-[100px]">
+                                                    <Input
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        aria-label="Rate"
+                                                        value={editDraft.rate}
+                                                        onChange={e => setEditDraft(prev => ({ ...prev, rate: e.target.value }))}
+                                                        className="h-9 text-right text-xs"
+                                                        disabled={isBusy}
+                                                    />
+                                                </TableCell>
+                                                <TableCell className="text-right font-semibold whitespace-nowrap align-top pt-3">
+                                                    {formatINR(previewTotal)}
+                                                </TableCell>
+                                                <TableCell className="align-top pt-2">
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        <Button
+                                                            type="button"
+                                                            size="icon"
+                                                            className="h-8 w-8"
+                                                            aria-label="Save changes"
+                                                            onClick={() => void handleSaveEdit(item)}
+                                                            disabled={isBusy}
+                                                        >
+                                                            {updateItemMutation.isPending ? (
+                                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                            ) : (
+                                                                <Check className="h-3.5 w-3.5" />
+                                                            )}
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-8 w-8"
+                                                            aria-label="Cancel edit"
+                                                            onClick={resetEditState}
+                                                            disabled={isBusy}
+                                                        >
+                                                            <X className="h-3.5 w-3.5" />
+                                                        </Button>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    }
+
+                                    return (
+                                        <TableRow key={item.id}>
+                                            <TableCell>{idx + 1}</TableCell>
+                                            <TableCell className="font-mono text-xs whitespace-nowrap">
+                                                {item.itemCodeLabel || "—"}
+                                            </TableCell>
+                                            <TableCell>
+                                                <div>{item.itemName?.trim() || (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription : "—")}</div>
+                                                {(item.make || item.model) && (
+                                                    <div className="text-[11px] text-muted-foreground">
+                                                        {[item.make, item.model].filter(Boolean).join(" / ")}
+                                                    </div>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right whitespace-nowrap">
+                                                {formatQtyWithUnit(item.qty, item.unit)}
+                                            </TableCell>
+                                            <TableCell className="text-right whitespace-nowrap">{formatINR(item.rate)}</TableCell>
+                                            <TableCell className="text-right font-semibold whitespace-nowrap">{formatINR(item.totalAmount)}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center justify-center gap-1">
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                                        aria-label="Edit item"
+                                                        onClick={() => startEditingItem(item)}
+                                                        disabled={isBusy}
+                                                    >
+                                                        <Pencil className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                                        aria-label="Delete item"
+                                                        onClick={() => setDeleteTarget(item)}
+                                                        disabled={isBusy}
+                                                    >
+                                                        <Trash2 className="h-3.5 w-3.5" />
+                                                    </Button>
                                                 </div>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-right whitespace-nowrap">
-                                            {formatQtyWithUnit(item.qty, item.unit)}
-                                        </TableCell>
-                                        <TableCell className="text-right whitespace-nowrap">{formatINR(item.rate)}</TableCell>
-                                        <TableCell className="text-right font-semibold whitespace-nowrap">{formatINR(item.totalAmount)}</TableCell>
-                                    </TableRow>
-                                ))}
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
                             </TableBody>
                             {detailBatch && (
                                 <TableFooter>
@@ -645,6 +952,7 @@ const TodayMovementsPage = () => {
                                         <TableCell className="text-right font-bold whitespace-nowrap">
                                             {formatINR(detailBatch.grandTotal)}
                                         </TableCell>
+                                        <TableCell />
                                     </TableRow>
                                 </TableFooter>
                             )}
@@ -652,6 +960,36 @@ const TodayMovementsPage = () => {
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={deleteTarget !== null} onOpenChange={open => !open && !deleteItemMutation.isPending && setDeleteTarget(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Remove item from {detailBatch?.plNumber}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Remove{" "}
+                            <span className="font-medium text-foreground">
+                                {deleteTarget?.itemCodeLabel || deleteTarget?.itemName || "this item"}
+                            </span>{" "}
+                            from {detailBatch?.plNumber}? Stock balance will be updated.
+                            {detailBatch?.items.length === 1 && " Since this is the last item, the empty batch will also be removed."}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={deleteItemMutation.isPending}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            disabled={deleteItemMutation.isPending}
+                            onClick={e => {
+                                e.preventDefault();
+                                void handleConfirmDelete();
+                            }}
+                        >
+                            {deleteItemMutation.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                            Remove
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 };

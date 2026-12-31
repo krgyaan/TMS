@@ -4,6 +4,7 @@ import type {
     CreateHoInBatchPayload,
     CreateHoItemPayload,
     CreateHoOutBatchPayload,
+    DeletePackagingListItemResult,
     HoBatchMovementResult,
     HoItemListParams,
     HoItemRow,
@@ -12,6 +13,8 @@ import type {
     HoTodayMovementsParams,
     HoTodayMovementsResult,
     UpdateHoItemPayload,
+    UpdatePackagingListItemPayload,
+    UpdatePackagingListItemResult,
 } from "@/modules/shared/item-entry/helpers/itemEntry.types";
 
 class HoItemsApiService extends BaseApiService {
@@ -82,6 +85,21 @@ class HoItemsApiService extends BaseApiService {
 
         const qs = searchParams.toString();
         return this.get<HoPackagingListResult>(qs ? `/packaging-lists?${qs}` : "/packaging-lists");
+    }
+
+    async updatePackagingListItem(
+        plId: number,
+        movementId: number,
+        payload: UpdatePackagingListItemPayload,
+    ): Promise<UpdatePackagingListItemResult> {
+        return this.patch<UpdatePackagingListItemResult, UpdatePackagingListItemPayload>(
+            `/packaging-list/${plId}/items/${movementId}`,
+            payload,
+        );
+    }
+
+    async deletePackagingListItem(plId: number, movementId: number): Promise<DeletePackagingListItemResult> {
+        return this.delete<DeletePackagingListItemResult>(`/packaging-list/${plId}/items/${movementId}`);
     }
 }
 
