@@ -6,15 +6,46 @@ import { currencyCol, dateOnlyCol } from '@/components/data-grid';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
 import { useYearMonthFilter } from '@/hooks/useYearMonthFilter';
 import { useTdsReturns } from '@/hooks/api/useTdsReturn';
-import type { TdsReturnRow } from '@/services/api/tds-return.api';
+import { tdsReturnApi } from '@/services/api/tds-return.api';
+import type { TdsReturnRow, TdsReturnSummary } from '@/services/api/tds-return.api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, FileX2, Search } from 'lucide-react';
+import { AlertCircle, Download, FileX2, Loader2, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatINR } from '@/hooks/useINRFormatter';
 import { TDS_SECTIONS, findSectionEntry } from '@/modules/operations/helpers/tds-sections';
+import { toast } from 'sonner';
+import { ExportPeriodDialog, formatExportPeriod, type ExportPeriod } from '@/components/export-period-dialog';
+import {
+    buildRowsSheet,
+    buildTableSheet,
+    downloadExcelWorkbook,
+    getExportFilename,
+    type ExcelColumn,
+    type ExcelValue,
+} from '@/utils/excel-export';
+
+const EXPORT_PAGE_SIZE = 200;
+
+function getTdsSectionDisplay(value: string | null): string {
+    if (!value || value === 'null') return 'Unspecified';
+    return findSectionEntry(value)?.label ?? value;
+}
+
+const TDS_EXPORT_COLUMNS: ExcelColumn<TdsReturnRow>[] = [
+    { header: 'TDS Return On', value: (row) => row.tdsReturnDate, type: 'date', width: 14 },
+    { header: 'Project', value: (row) => row.projectName, width: 32 },
+    { header: 'TDS Section', value: (row) => getTdsSectionDisplay(row.tdsSection), width: 28 },
+    { header: 'TDS %', value: (row) => (row.tdsPercentage === 'null' ? null : row.tdsPercentage), type: 'percent', width: 10 },
+    { header: 'Party Name', value: (row) => row.partyName, width: 28 },
+    { header: 'PR Amount', value: (row) => row.amount, type: 'number', width: 16 },
+    { header: 'TDS Amount', value: (row) => row.tdsAmount, type: 'number', width: 16 },
+    { header: 'PO / WO Number', value: (row) => row.poNumber, width: 24 },
+    { header: 'Invoice Date', value: (row) => row.invoiceDate, type: 'date', width: 14 },
+];
 
 const TdsReturnListPage = () => {
     const {
@@ -75,6 +106,105 @@ const TdsReturnListPage = () => {
         totalAmount: s.totalAmount,
         totalTds: s.totalTdsAmount,
     })) ?? [];
+
+    const [exporting, setExporting] = useState(false);
+    const [exportDialogOpen, setExportDialogOpen] = useState(false);
+
+    const handleExport = async (period: ExportPeriod) => {
+        if (exporting) return;
+
+        setExporting(true);
+        try {
+            const rows: TdsReturnRow[] = [];
+            const seenIds = new Set<number>();
+            let totalPages = 1;
+            let exportSummary: TdsReturnSummary | undefined;
+            const periodParams =
+                period.mode === 'month-year'
+                    ? { year: period.year, month: period.month }
+                    : { fromDate: period.fromDate, toDate: period.toDate };
+
+            for (let page = 1; page <= totalPages; page++) {
+                const response = await tdsReturnApi.getAll({
+                    page,
+                    limit: EXPORT_PAGE_SIZE,
+                    search: debouncedSearch || undefined,
+                    tdsSection: selectedSectionFilter === 'all' ? undefined : selectedSectionFilter,
+                    sortBy: sortModel[0]?.colId,
+                    sortOrder: sortModel[0]?.sort,
+                    ...periodParams,
+                });
+
+                if (page === 1) {
+                    totalPages = Math.max(1, response.meta?.totalPages ?? 1);
+                    exportSummary = response.summary;
+                }
+
+                const pageRows = response.data ?? [];
+                for (const row of pageRows) {
+                    if (!seenIds.has(row.id)) {
+                        seenIds.add(row.id);
+                        rows.push(row);
+                    }
+                }
+
+                if (pageRows.length === 0) break;
+            }
+
+            if (rows.length === 0) {
+                toast.info('No TDS return rows to export');
+                return;
+            }
+
+            const sectionRows: ExcelValue[][] = (exportSummary?.sectionWise ?? []).map((entry) => [
+                getTdsSectionDisplay(entry.section),
+                entry.percentage ?? 0,
+                entry.count,
+                entry.totalAmount,
+                entry.totalTdsAmount,
+            ]);
+
+            const summaryRows: ExcelValue[][] = [
+                ['TDS Returns Export Summary'],
+                [],
+                ['Generated At', new Date().toLocaleString('en-IN')],
+                ['Rows Exported', rows.length],
+                ['Total PR Amount', exportSummary?.totalAmount ?? 0],
+                ['Total TDS Amount', exportSummary?.totalTdsAmount ?? 0],
+                [],
+                ['Applied Filters'],
+                ['Period', formatExportPeriod(period)],
+                ['Period Mode', period.mode === 'month-year' ? 'Month & Year' : 'Date Range'],
+                ['Date Field', 'TDS Return On'],
+                [
+                    'TDS Section',
+                    selectedSectionFilter === 'all'
+                        ? 'All'
+                        : selectedSectionFilter === '__unspecified__'
+                          ? 'Unspecified'
+                          : getTdsSectionDisplay(selectedSectionFilter),
+                ],
+                ['Search', debouncedSearch || '—'],
+                ['Sort', sortModel[0] ? `${sortModel[0].colId} (${sortModel[0].sort})` : 'Default'],
+                [],
+                ['Section-wise Summary'],
+                ['Section', 'TDS %', 'Count', 'Amount', 'TDS'],
+                ...sectionRows,
+            ];
+
+            downloadExcelWorkbook(getExportFilename('TDS_Returns'), [
+                { name: 'TDS Returns', sheet: buildTableSheet(TDS_EXPORT_COLUMNS, rows) },
+                { name: 'Summary', sheet: buildRowsSheet(summaryRows, [28, 14, 12, 18, 18]) },
+            ]);
+
+            toast.success(`Exported ${rows.length} TDS return rows`);
+        } catch (err) {
+            console.error('TDS returns export failed:', err);
+            toast.error('Failed to export TDS returns data');
+        } finally {
+            setExporting(false);
+        }
+    };
 
     const colDefs = useMemo<ColDef<TdsReturnRow>[]>(
         () => [
@@ -294,15 +424,30 @@ const TdsReturnListPage = () => {
                         <p className="text-xs text-muted-foreground">{yearMonth.description}</p>
                     </div>
                     <div className="flex-1 flex justify-end">
-                        <div className="relative">
-                            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search by project, PO number, section..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="pl-8 w-80"
-                            />
+                        <div className="flex items-center gap-2">
+                            <div className="relative">
+                                <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    type="text"
+                                    placeholder="Search by project, PO number, section..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className="pl-8 w-80"
+                                />
+                            </div>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setExportDialogOpen(true)}
+                                disabled={exporting}
+                            >
+                                {exporting ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Download className="mr-2 h-4 w-4" />
+                                )}
+                                {exporting ? 'Exporting...' : 'Export Excel'}
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -338,6 +483,17 @@ const TdsReturnListPage = () => {
                     />
                 )}
             </CardContent>
+
+            <ExportPeriodDialog
+                open={exportDialogOpen}
+                onOpenChange={setExportDialogOpen}
+                title="Export TDS Returns to Excel"
+                dateFieldLabel="TDS Return On"
+                initialYear={yearMonth.filterYear}
+                initialMonth={yearMonth.filterMonth}
+                exporting={exporting}
+                onExport={(period) => void handleExport(period)}
+            />
         </Card>
     );
 };
