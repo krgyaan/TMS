@@ -253,6 +253,13 @@
       "when": 1798704100000,
       "tag": "0233_add_missing_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1798719802456,
+      "tag": "0199_demonic_lionheart",
+      "breakpoints": true
     }
   ]
 }
