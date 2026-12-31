@@ -10,9 +10,10 @@ export default defineConfig(({ command }) => ({
         react(),
         tailwindcss(),
         VitePWA({
-            registerType: "autoUpdate",
-            // Registered manually in src/lib/pwa.ts so new deployments reload
-            // already-open tabs and periodically check for updates.
+            registerType: "prompt",
+            // Registered manually in src/lib/pwa.ts so new deployments show an
+            // update banner instead of forcing open tabs to reload. A new
+            // service worker waits until the user chooses to reload.
             injectRegister: false,
             includeAssets: ["ve_favicon.png", "pwa-icons/*.png"],
             manifest: {
@@ -55,8 +56,6 @@ export default defineConfig(({ command }) => ({
                 // precache.
                 globPatterns: command === "build" ? ["index.html", "manifest.webmanifest"] : [],
                 cleanupOutdatedCaches: true,
-                skipWaiting: true,
-                clientsClaim: true,
                 navigateFallback: "/index.html",
                 navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
                 runtimeCaching: [
