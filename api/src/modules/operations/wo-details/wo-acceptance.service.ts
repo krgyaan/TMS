@@ -3,7 +3,7 @@ import { PaymentRequestsCommandService } from '@/modules/tendering/payment-reque
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
 import { projects } from '@db/schemas/master/projects.schema';
-import { woAcceptance, woAmendments, woBasicDetails, woContacts, woDetails } from '@db/schemas/operations';
+import { woAcceptance, woAmendments, woBasicDetails, woContacts, woDetails, woDetailsHistory } from '@db/schemas/operations';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import type { WoAcceptanceDecisionDto } from './dto/wo-acceptance.dto';
@@ -91,6 +91,10 @@ export class WoAcceptanceService {
       const result = await this.handleAmendmentNeeded(woDetailId, acceptance.id, data, userId, now);
       await recomputeWorkflowStage(this.db, woDetailId);
       return result;
+    } else if (decision === 'rejected') {
+      const result = await this.handleRejected(woDetailId, acceptance.id, data, userId, now);
+      await recomputeWorkflowStage(this.db, woDetailId);
+      return result;
     } else {
       const result = await this.handleAccepted(woDetailId, acceptance.id, data, userId, now);
       await recomputeWorkflowStage(this.db, woDetailId);
@@ -139,12 +143,67 @@ export class WoAcceptanceService {
       await tx
         .update(woDetails)
         .set({
-          status: 'in_progress', // Move back to in progress for OE to fix
+          status: 'in_progress', // Move back in progress for OE to fix
           updatedAt: now,
         })
         .where(eq(woDetails.id, woDetailId));
 
+      await tx.insert(woDetailsHistory).values({
+        woDetailId,
+        pageNo: null,
+        action: 'wo_incomplete',
+        statusAfter: 'in_progress',
+        remarks: data.remarks ?? null,
+        actorId: userId,
+      });
+
       return { message: 'WO marked for amendment' };
+    });
+  }
+
+  private async handleRejected(woDetailId: number, acceptanceId: number, data: WoAcceptanceDecisionDto, userId: number, now: Date) {
+    return await this.db.transaction(async (tx) => {
+      await tx
+        .update(woAcceptance)
+        .set({
+          decision: 'rejected',
+          decisionRemarks: data.remarks,
+          finalDecisionAt: now,
+          status: 'rejected',
+          updatedAt: now,
+          updatedBy: userId,
+        })
+        .where(eq(woAcceptance.id, acceptanceId));
+
+      // Send the WO back to Step 1 while preserving every filled value.
+      await tx
+        .update(woDetails)
+        .set({
+          status: 'in_progress',
+          currentPage: 1,
+          completedPages: [],
+          skippedPages: [],
+          completedAt: null,
+          updatedAt: now,
+          updatedBy: userId,
+        })
+        .where(eq(woDetails.id, woDetailId));
+
+      await tx.insert(woDetailsHistory).values({
+        woDetailId,
+        pageNo: null,
+        action: 'wo_rejected',
+        statusAfter: 'in_progress',
+        remarks: data.remarks ?? null,
+        metadata: {
+          currentPage: 1,
+          completedPages: [],
+          skippedPages: [],
+        },
+        actorId: userId,
+      });
+
+      return { message: 'WO rejected' };
     });
   }
 
@@ -270,6 +329,15 @@ export class WoAcceptanceService {
           // tlSignatureFilePath would be set
         })
         .where(eq(woAcceptance.id, acceptanceId));
+
+      await tx.insert(woDetailsHistory).values({
+        woDetailId,
+        pageNo: null,
+        action: 'wo_accepted',
+        statusAfter: 'wo_details_filled',
+        remarks: data.remarks ?? null,
+        actorId: userId,
+      });
 
       // 4. Trigger Emails and Courier in background (non-blocking)
       // 4.1. Send SAP PO Follow-up Email

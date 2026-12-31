@@ -38,6 +38,7 @@ export const WoAcceptanceStatusEnum = z.enum([
   'pending_signatures',
   'pending_courier',
   'completed',
+  'rejected',
 ]);
 
 export type WoDetailsStatus = z.infer<typeof WoDetailsStatusEnum>;

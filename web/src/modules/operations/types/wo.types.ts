@@ -34,7 +34,8 @@ export type WoAcceptanceStatus =
   | 'awaiting_amendment'
   | 'pending_signatures'
   | 'pending_courier'
-  | 'completed';
+  | 'completed'
+  | 'rejected';
 
 export type WoAcceptanceDecision =
   | 'pending'

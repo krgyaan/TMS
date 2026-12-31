@@ -1267,7 +1267,9 @@ export class WoDetailsService {
     if (!existing) return;
     if (
       existing.decision !== 'amendment_needed' &&
-      existing.status !== 'awaiting_amendment'
+      existing.status !== 'awaiting_amendment' &&
+      existing.decision !== 'rejected' &&
+      existing.status !== 'rejected'
     ) {
       return;
     }

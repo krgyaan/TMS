@@ -10,7 +10,7 @@ export const WoAmendmentItemSchema = z.object({
 export type WoAmendmentItem = z.infer<typeof WoAmendmentItemSchema>;
 
 export const WoAcceptanceDecisionSchema = z.object({
-  decision: z.enum(['accepted', 'amendment_needed']),
+  decision: z.enum(['accepted', 'amendment_needed', 'rejected']),
   remarks: z.string().optional(),
 
   // If amendment_needed

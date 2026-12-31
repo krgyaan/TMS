@@ -69,7 +69,7 @@ const WoAcceptancePage: React.FC = () => {
         );
     }
 
-    const { detail, oeAmendments } = details;
+    const { detail, oeAmendments, acceptance } = details;
 
     return (
         <div className="space-y-6">
@@ -100,6 +100,9 @@ const WoAcceptancePage: React.FC = () => {
                     projectCode: detail.projectCode,
                     clientName: detail.clientName,
                     oeAmendments: oeAmendments || [],
+                    acceptanceDecision: acceptance?.decision ?? null,
+                    acceptanceRemarks: acceptance?.decisionRemarks ?? null,
+                    signedWoFilePath: acceptance?.signedWoFilePath ?? null,
                 }}
                 onSubmit={handleSubmit}
                 onCancel={() => navigate(-1)}
