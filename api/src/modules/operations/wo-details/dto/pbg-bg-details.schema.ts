@@ -4,6 +4,9 @@ const optionalTrimmedText = (max: number) =>
   z.preprocess(
     (value) => {
       if (value === null || value === undefined) return undefined;
+      if (typeof value === "number") {
+        return Number.isFinite(value) ? String(value) : undefined;
+      }
       if (typeof value === "string") {
         const trimmed = value.trim();
         return trimmed === "" ? undefined : trimmed;

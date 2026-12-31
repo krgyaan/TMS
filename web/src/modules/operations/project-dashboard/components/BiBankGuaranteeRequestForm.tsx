@@ -45,6 +45,54 @@ const PROJECT_BG_BANK = 'AU_8316';
 const ADD_CONTACT_OPTION = '__add_contact__';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const NUMERIC_DETAIL_FIELDS = new Set([
+    'bgAmount',
+    'bgStampValue',
+    'bgCourierDays',
+    'bgCourierEmpFrom',
+    'bgCourierUrgency',
+]);
+
+/**
+ * Normalize the embedded BG form values to the same shape the project dashboard
+ * form submits through its resolver (trimmed strings, numeric fields as numbers,
+ * empty values omitted).
+ */
+const normalizeEmbeddedDetails = (details?: Record<string, any> | null): Record<string, any> => {
+    const normalized: Record<string, any> = {};
+    if (!details) return normalized;
+
+    for (const [key, rawValue] of Object.entries(details)) {
+        if (rawValue === null || rawValue === undefined) continue;
+
+        if (Array.isArray(rawValue)) {
+            const items = rawValue
+                .filter((item): item is string => typeof item === 'string')
+                .map((item) => item.trim())
+                .filter((item) => item !== '');
+            if (items.length > 0) normalized[key] = items;
+            continue;
+        }
+
+        if (NUMERIC_DETAIL_FIELDS.has(key)) {
+            if (typeof rawValue === 'string' && rawValue.trim() === '') continue;
+            const numericValue = typeof rawValue === 'number' ? rawValue : Number(rawValue);
+            normalized[key] = Number.isNaN(numericValue) ? rawValue : numericValue;
+            continue;
+        }
+
+        if (typeof rawValue === 'string') {
+            const trimmed = rawValue.trim();
+            if (trimmed !== '') normalized[key] = trimmed;
+            continue;
+        }
+
+        normalized[key] = rawValue;
+    }
+
+    return normalized;
+};
+
 type EmailFieldKey = 'user' | 'cp' | 'finance';
 
 const EMPTY_CONTACT_DRAFT = { name: '', designation: '', email: '', phone: '' };
@@ -355,7 +403,7 @@ export function BiBankGuaranteeRequestForm({
     useEffect(() => {
         if (!embedded) return;
         const details = form.getValues(`${BG_PREFIX}` as 'EMD.details') as Record<string, any> | undefined;
-        onChangeRef.current?.(details ?? {});
+        onChangeRef.current?.(normalizeEmbeddedDetails(details));
     }, [embedded, watchedDetails, form]);
 
     // Surface server-side validation errors from the host form on the matching fields.
@@ -453,6 +501,7 @@ export function BiBankGuaranteeRequestForm({
                             label="BG Needed In *"
                             options={PROJECT_BG_NEEDED_IN_OPTIONS}
                             placeholder="Select"
+                            valueType="string"
                             disabled={readOnly}
                         />
                         <FieldWrapper control={form.control} name={`${BG_PREFIX}.bgFavouring`} label="BG in Favour of *">
