@@ -81,6 +81,9 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
         return () => observer.disconnect();
     }, [isLoading]);
 
+    const canManageSettings = isSettings && (canCreate(permissionModule) || canUpdate(permissionModule) || canDelete(permissionModule));
+    const hasRowActions = !isSettings || canUpdate(permissionModule) || canDelete(permissionModule);
+
     const actions = useMemo<ActionItem<InventoryItem>[]>(() => isSettings ? [
         { label: "Edit", visible: () => canUpdate(permissionModule), onClick: row => navigate(paths.master.itemMasterEdit(row.id)) },
         { label: "Delete", className: "text-red-600", visible: () => canDelete(permissionModule), onClick: async row => {
@@ -99,8 +102,8 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
         ...(visibility.unit ? [{ field: "unit", headerName: "Unit", width: 56, minWidth: 50, maxWidth: 64, tooltipField: "unit", wrapText: true, autoHeight: true, cellStyle: { display: "flex", alignItems: "center", paddingLeft: "6px", paddingRight: "6px" } as ColDef<InventoryItem>["cellStyle"], cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> } as ColDef<InventoryItem>] : []),
         { field: "hsnCode", headerName: "HSN Code", width: 74, minWidth: 66, maxWidth: 82, valueGetter: (p: { data?: InventoryItem }) => p.data?.hsnCode || "—", tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellStyle: { display: "flex", alignItems: "center", paddingLeft: "6px", paddingRight: "6px" } as ColDef<InventoryItem>["cellStyle"], cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> },
         ...(visibility.createdBy ? [{ headerName: "Created By", field: "createdByName", width: 120, minWidth: 105, maxWidth: 145, valueGetter: (p: { data?: InventoryItem }) => p.data?.createdByName || "—", tooltipValueGetter: (p: { value?: string | null }) => p.value ?? "", wrapText: true, autoHeight: true, cellRenderer: (p: { value?: string }) => <div className="w-full whitespace-normal break-words py-1.5 leading-4">{p.value}</div> } as ColDef<InventoryItem>] : []),
-        { headerName: "Actions", filter: false, sortable: false, width: 68, minWidth: 68, maxWidth: 72, headerComponent: () => <div className="w-full text-center">Actions</div>, cellRenderer: createActionColumnRenderer(actions), cellStyle: { display: "flex", alignItems: "center", justifyContent: "center" } as ColDef<InventoryItem>["cellStyle"] },
-    ], [visibility.category, visibility.unit, visibility.createdBy, actions, catalog]);
+        ...(hasRowActions ? [{ headerName: "Actions", filter: false, sortable: false, width: 68, minWidth: 68, maxWidth: 72, headerComponent: () => <div className="w-full text-center">Actions</div>, cellRenderer: createActionColumnRenderer(actions), cellStyle: { display: "flex", alignItems: "center", justifyContent: "center" } as ColDef<InventoryItem>["cellStyle"] } as ColDef<InventoryItem>] : []),
+    ], [visibility.category, visibility.unit, visibility.createdBy, hasRowActions, actions, catalog]);
 
     const setSearchValue = (value: string) => {
         setSearchInput(value);
@@ -129,7 +132,7 @@ export default function InventoryItemListPage({ team }: { team: ItemMasterTeam }
     return <Card>
         <CardHeader>
             <CardTitle>{isSettings ? "Item Master" : `${team === "accounts" ? "Accounts" : "Operations"} Item Master`}</CardTitle>
-            <CardDescription>{isSettings ? "Manage shared AC and DC items." : "View items shared across AC and DC. Items are added and edited in Settings by authorized users."}</CardDescription>
+            <CardDescription>{canManageSettings ? "Manage shared AC and DC items." : "View items shared across AC and DC. Items are added and edited in Settings by authorized users."}</CardDescription>
             {isSettings && (
                 <CardAction>
                     <div className="flex flex-wrap items-center gap-2">

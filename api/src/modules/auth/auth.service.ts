@@ -81,7 +81,7 @@ export class AuthService {
             throw new UnauthorizedException("User not found");
         }
 
-        const permissions = await this.permissionService.getUserPermissions(userId, user.role?.id ?? null);
+        const permissions = await this.permissionService.getUserPermissions(userId, user.role?.id ?? null, user.team?.id ?? null);
 
         return { ...user, permissions };
     }
@@ -191,7 +191,7 @@ export class AuthService {
         const authInfo = await this.usersService.getUserAuthInfo(userId);
 
         // Get all permissions (role + user overrides)
-        const permissions = await this.permissionService.getUserPermissions(userId, authInfo?.roleId ?? null);
+        const permissions = await this.permissionService.getUserPermissions(userId, authInfo?.roleId ?? null, authInfo?.primaryTeamId ?? null);
         console.log(`[AuthService] issueSession(userId=${userId}) roleId=${authInfo?.roleId} permissions=${permissions.length} [${permissions.slice(0, 10).join(', ')}${permissions.length > 10 ? '...' : ''}]`);
 
         // Update last login timestamp (fire-and-forget)
