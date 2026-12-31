@@ -50,6 +50,11 @@ export class PdfExtractionProcessor implements OnModuleInit {
             this.configService.get<number>('volksAi.VOLKS_AI_TIMEOUT_MS') ||
             120000;
 
+        const asyncMaxWaitMs =
+            this.configService.get<number>('volksAi.asyncMaxWaitMs') ||
+            Number(process.env.VOLKSAI_ASYNC_MAX_WAIT_MS) ||
+            15 * 60 * 1000;
+
         startHeartbeat({
             key: 'worker:pdf-extraction',
             host,
@@ -60,13 +65,14 @@ export class PdfExtractionProcessor implements OnModuleInit {
         this.worker = new Worker<PdfExtractionJobData, PdfExtractionJobResult>(
             'pdf-extraction-queue',
             async (job: Job<PdfExtractionJobData, PdfExtractionJobResult>) => {
-                return this.processJob(job, serviceUrl, timeoutMs);
+                return this.processJob(job, serviceUrl, timeoutMs, asyncMaxWaitMs);
             },
             {
                 connection: { host, port },
                 concurrency: 2,
-                lockDuration: 180000, // 3 minutes lock to cover long PDF processing
+                lockDuration: 180000, // 3 minutes lock; BullMQ auto-renews while async handler runs
                 stalledInterval: 60000,
+                maxStalledCount: 1, // Avoid double-running long extractions after stall detection
             },
         );
 
@@ -101,6 +107,7 @@ export class PdfExtractionProcessor implements OnModuleInit {
         job: Job<PdfExtractionJobData, PdfExtractionJobResult>,
         serviceUrl: string,
         timeoutMs: number,
+        asyncMaxWaitMs?: number,
     ): Promise<PdfExtractionJobResult> {
         const { tenderId, pdfPath, mainTenderPath, atcPaths, boqPath, supportingPaths, userId } = job.data;
         const primaryPdf = mainTenderPath || pdfPath;
@@ -183,48 +190,36 @@ export class PdfExtractionProcessor implements OnModuleInit {
             formData.append('user_id', String(userId));
         }
 
-        const endpoint = `${serviceUrl.replace(/\/+$/, '')}/extract`;
+        const baseUrl = serviceUrl.replace(/\/+$/, '');
+        const jobsEndpoint = `${baseUrl}/extract/jobs`;
+        const legacyEndpoint = `${baseUrl}/extract`;
         const correlationId = String(job.id || `extract-tender-${tenderId}`);
-        this.logger.info(`[PdfExtractionProcessor] Dispatching POST to ${endpoint} with ${timeoutMs}ms timeout...`, {
+        const maxWaitMs =
+            asyncMaxWaitMs ??
+            (Number(process.env.VOLKSAI_ASYNC_MAX_WAIT_MS) || 15 * 60 * 1000);
+        const deadline = Date.now() + maxWaitMs;
+        const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        this.logger.info(`[PdfExtractionProcessor] Submitting async extraction job to ${jobsEndpoint} (maxWaitMs=${maxWaitMs}ms)...`, {
             tenderId,
             jobId: correlationId,
             requestId: correlationId,
-            endpoint,
+            endpoint: jobsEndpoint,
+            maxWaitMs,
         });
 
-        let response: Response;
-        try {
-            response = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    'X-Request-ID': correlationId,
-                },
-                body: formData,
-                signal: AbortSignal.timeout(timeoutMs),
-            });
-        } catch (err: unknown) {
-            const error = err as Error;
-            if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-                const timeoutMsg = `VolksAI extraction service timed out after ${timeoutMs}ms for tender ${tenderId} (URL: ${endpoint})`;
-                this.logger.error(`[PdfExtractionProcessor] ${timeoutMsg}`);
-                throw new Error(timeoutMsg);
-            }
-            const networkMsg = `Failed to connect to VolksAI service at ${endpoint}: ${error.message}`;
-            this.logger.error(`[PdfExtractionProcessor] ${networkMsg}`, { error: error.stack });
-            throw new Error(networkMsg);
-        }
-
-        if (!response.ok) {
-            const responseText = await response.text();
-            const failureMsg = `VolksAI extraction failed with HTTP ${response.status} (${response.statusText}): ${responseText}`;
-            this.logger.error(`[PdfExtractionProcessor] ${failureMsg}`, {
-                tenderId,
-                status: response.status,
-            });
-            throw new Error(failureMsg);
-        }
-
-        const extractionResult = (await response.json()) as PdfExtractionJobResult;
+        const extractionResult = await this.dispatchExtractionWithAsyncPolling({
+            job,
+            jobsEndpoint,
+            legacyEndpoint,
+            formData,
+            correlationId,
+            tenderId,
+            timeoutMs,
+            deadline,
+            maxWaitMs,
+            sleep,
+        });
         const persistedExtractionVersion = isCurrentEvidenceExtractionVersion(extractionResult.extraction_version)
             ? (job.data as any)?.extractionVersion || extractionResult.extraction_version
             : extractionResult.extraction_version || 'legacy-unverified';
@@ -420,11 +415,14 @@ export class PdfExtractionProcessor implements OnModuleInit {
                 };
             }
 
+            const existingDocuments = Array.isArray(extractionResult.documents) ? extractionResult.documents : [];
             fieldsToPersist.metadata = {
                 llm_status: effectiveLlmStatus,
                 failed_categories: effectiveFailedCategories,
                 extraction_outcome: resolvedOutcome.outcome,
                 extraction_outcome_reason: resolvedOutcome.reason,
+                ...(existingDocuments.length > 0 ? { documents: existingDocuments } : {}),
+                ...(extractionResult.partial ? { partial: true, skipped_stages: extractionResult.skipped_stages || [] } : {}),
                 ...(policyResolution ? { policy_resolution: policyResolution, policy_history: policyHistory, policy_audit: policyAudit } : {}),
                 ...(resolutionHistory ? { resolution_history: resolutionHistory } : {}),
                 ...(effectiveLastError !== null && effectiveLastError !== undefined ? { last_error: effectiveLastError } : {}),
@@ -563,11 +561,197 @@ export class PdfExtractionProcessor implements OnModuleInit {
 
     }
 
+    private async dispatchExtractionWithAsyncPolling(params: {
+        job: Job<PdfExtractionJobData, PdfExtractionJobResult>;
+        jobsEndpoint: string;
+        legacyEndpoint: string;
+        formData: FormData;
+        correlationId: string;
+        tenderId: number;
+        timeoutMs: number;
+        deadline: number;
+        maxWaitMs: number;
+        sleep: (ms: number) => Promise<void>;
+    }): Promise<PdfExtractionJobResult> {
+        const { job, jobsEndpoint, legacyEndpoint, formData, correlationId, tenderId, timeoutMs, deadline, maxWaitMs, sleep } = params;
+        const maxSubmitRetries = 3;
+
+        let submitRes: Response | null = null;
+        for (let attempt = 1; attempt <= maxSubmitRetries; attempt++) {
+            try {
+                submitRes = await fetch(jobsEndpoint, {
+                    method: 'POST',
+                    headers: { 'X-Request-ID': correlationId },
+                    body: formData,
+                    signal: AbortSignal.timeout(Math.min(timeoutMs, 60000)),
+                });
+            } catch (err: unknown) {
+                const error = err as Error;
+                if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+                    const timeoutMsg = `VolksAI extraction service timed out after ${timeoutMs}ms for tender ${tenderId} (URL: ${jobsEndpoint})`;
+                    this.logger.error(`[PdfExtractionProcessor] ${timeoutMsg}`);
+                    throw new Error(timeoutMsg);
+                }
+                const networkMsg = `Failed to connect to VolksAI service at ${jobsEndpoint}: ${error.message}`;
+                this.logger.error(`[PdfExtractionProcessor] ${networkMsg}`, { error: error.stack });
+                throw new Error(networkMsg);
+            }
+
+            if (submitRes.status === 503 || submitRes.status === 429) {
+                const retryAfterHeader = submitRes.headers?.get?.('retry-after');
+                const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+                const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+                    ? Math.min(retryAfterSec * 1000, 30000)
+                    : Math.min(2000 * attempt, 10000);
+                if (attempt < maxSubmitRetries && Date.now() + waitMs < deadline) {
+                    this.logger.warn(
+                        `[PdfExtractionProcessor] VolksAI returned HTTP ${submitRes.status} on submit (attempt ${attempt}/${maxSubmitRetries}); retrying in ${waitMs}ms`,
+                        { tenderId, jobId: correlationId, status: submitRes.status, waitMs },
+                    );
+                    await sleep(waitMs);
+                    continue;
+                }
+            }
+            break;
+        }
+
+        if (!submitRes) {
+            throw new Error(`Failed to submit extraction job to VolksAI at ${jobsEndpoint}`);
+        }
+
+        // Backward compatibility: older VolksAI containers without POST /extract/jobs
+        if (submitRes.status === 404 || submitRes.status === 405) {
+            this.logger.warn(
+                `[PdfExtractionProcessor] Async jobs endpoint returned HTTP ${submitRes.status}; falling back to legacy POST ${legacyEndpoint}`,
+                { tenderId, jobId: correlationId },
+            );
+            let legacyRes: Response;
+            try {
+                legacyRes = await fetch(legacyEndpoint, {
+                    method: 'POST',
+                    headers: { 'X-Request-ID': correlationId },
+                    body: formData,
+                    signal: AbortSignal.timeout(timeoutMs),
+                });
+            } catch (err: unknown) {
+                const error = err as Error;
+                if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+                    throw new Error(`VolksAI extraction service timed out after ${timeoutMs}ms for tender ${tenderId} (URL: ${legacyEndpoint})`);
+                }
+                throw new Error(`Failed to connect to VolksAI service at ${legacyEndpoint}: ${error.message}`);
+            }
+            if (!legacyRes.ok) {
+                const text = await legacyRes.text();
+                throw new Error(`VolksAI extraction failed with HTTP ${legacyRes.status} (${legacyRes.statusText}): ${text}`);
+            }
+            return (await legacyRes.json()) as PdfExtractionJobResult;
+        }
+
+        if (!submitRes.ok) {
+            const responseText = await submitRes.text();
+            const failureMsg = `VolksAI extraction failed with HTTP ${submitRes.status} (${submitRes.statusText}): ${responseText}`;
+            this.logger.error(`[PdfExtractionProcessor] ${failureMsg}`, { tenderId, status: submitRes.status });
+            throw new Error(failureMsg);
+        }
+
+        const submitPayload = (await submitRes.json()) as any;
+        // Handle synchronous old-contract 200 response returning fields directly
+        if (submitPayload && submitPayload.fields && !submitPayload.job_id) {
+            return submitPayload as PdfExtractionJobResult;
+        }
+
+        const remoteJobId = submitPayload?.job_id;
+        if (!remoteJobId) {
+            throw new Error(`VolksAI async submit response missing job_id for tender ${tenderId}`);
+        }
+
+        const pollUrl = `${jobsEndpoint}/${encodeURIComponent(remoteJobId)}`;
+        if (typeof (job as any).updateProgress === 'function') {
+            await (job as any).updateProgress({
+                progress: 0,
+                stage: 'queued',
+                documents: submitPayload?.documents || [],
+            });
+        }
+
+        let backoffMs = 1000;
+        while (Date.now() < deadline) {
+            await sleep(backoffMs);
+            backoffMs = Math.min(backoffMs * 2, 5000);
+
+            let pollRes: Response;
+            try {
+                pollRes = await fetch(pollUrl, {
+                    method: 'GET',
+                    headers: { 'X-Request-ID': correlationId },
+                    signal: AbortSignal.timeout(Math.min(timeoutMs, 30000)),
+                });
+            } catch (pollErr: unknown) {
+                const error = pollErr as Error;
+                this.logger.warn(`[PdfExtractionProcessor] Transient error polling ${pollUrl}: ${error.message}`, {
+                    tenderId,
+                    jobId: correlationId,
+                });
+                continue;
+            }
+
+            if (pollRes.status === 503 || pollRes.status === 429) {
+                const retryAfterHeader = pollRes.headers?.get?.('retry-after');
+                const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+                if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
+                    await sleep(Math.min(retryAfterSec * 1000, 15000));
+                }
+                continue;
+            }
+
+            if (!pollRes.ok) {
+                const text = await pollRes.text();
+                throw new Error(`VolksAI extraction poll failed with HTTP ${pollRes.status} (${pollRes.statusText}): ${text}`);
+            }
+
+            const pollData = (await pollRes.json()) as any;
+            if (typeof (job as any).updateProgress === 'function') {
+                await (job as any).updateProgress({
+                    progress: Math.round(Number(pollData?.progress ?? 0) * 100),
+                    stage: pollData?.stage || pollData?.status || 'running',
+                    documents: Array.isArray(pollData?.documents) ? pollData.documents : [],
+                    partial: Boolean(pollData?.partial),
+                });
+            }
+
+            if (pollData?.status === 'complete' && pollData?.result) {
+                const resultObj = pollData.result as PdfExtractionJobResult;
+                if (Array.isArray(pollData.documents) && !resultObj.documents) {
+                    resultObj.documents = pollData.documents;
+                }
+                if (pollData.partial && resultObj.partial === undefined) {
+                    resultObj.partial = true;
+                }
+                return resultObj;
+            }
+
+            if (pollData?.status === 'failed') {
+                throw new Error(pollData?.error || `VolksAI background extraction job '${remoteJobId}' failed`);
+            }
+        }
+
+        const timeoutMsg = `VolksAI extraction service timed out after ${maxWaitMs}ms waiting for job '${remoteJobId}' (tender ${tenderId})`;
+        this.logger.error(`[PdfExtractionProcessor] ${timeoutMsg}`, { tenderId, jobId: correlationId });
+        throw new Error(timeoutMsg);
+    }
+
     /**
      * Conservatively derives an explicit ExtractionOutcome so NestJS never
      * reports FULL_SUCCESS when Claude was not successfully invoked.
      */
     public resolveExtractionOutcome(result: PdfExtractionJobResult): { outcome: ExtractionOutcome; reason: string } {
+        const hasFailedDoc = Array.isArray(result.documents) && result.documents.some((d) => d.status !== 'done');
+        if (result.partial || hasFailedDoc) {
+            return {
+                outcome: 'PARTIAL_SUCCESS',
+                reason: hasFailedDoc ? 'document_extraction_incomplete' : 'pipeline_partial',
+            };
+        }
         const declared = result.extraction_outcome;
         if (
             declared === 'FULL_SUCCESS' ||

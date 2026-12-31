@@ -547,7 +547,7 @@ describe('PDF Extraction Queue Integration (Phase 8)', () => {
                 const result = await processor.processJob(mockJob, 'http://localhost:8001', 120000);
 
                 expect(global.fetch).toHaveBeenCalledWith(
-                    'http://localhost:8001/extract',
+                    'http://localhost:8001/extract/jobs',
                     expect.objectContaining({
                         method: 'POST',
                         body: expect.any(FormData),

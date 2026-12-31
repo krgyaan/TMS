@@ -5,6 +5,7 @@ import type { DbInstance } from "@db";
 import {
     inventoryItemSpecifications,
     inventoryItems,
+    itemTemplates,
     type InventoryItem,
     type InventoryItemRow,
 } from "@db/schemas/accounts/inventory-items.schema";
@@ -224,9 +225,17 @@ export class InventoryItemsService {
                 itemName: inventoryItems.itemName,
                 unit: inventoryItems.unit,
                 conversionUnit: inventoryItems.conversionUnit,
+                unitOptions: itemTemplates.unitOptions,
                 hsnCode: inventoryItems.hsnCode,
             })
             .from(inventoryItems)
+            .leftJoin(
+                itemTemplates,
+                and(
+                    eq(itemTemplates.category, inventoryItems.category),
+                    eq(itemTemplates.itemName, inventoryItems.itemName),
+                ),
+            )
             .where(where)
             .orderBy(asc(inventoryItems.itemCode))
             .limit(limit);

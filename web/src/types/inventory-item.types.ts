@@ -107,6 +107,7 @@ export interface InventoryItemLookup {
     itemName: string;
     unit: string;
     conversionUnit?: string | null;
+    unitOptions?: string | null;
     hsnCode: string | null;
 }
 

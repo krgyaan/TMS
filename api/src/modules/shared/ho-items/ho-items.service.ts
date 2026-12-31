@@ -1371,7 +1371,12 @@ export class HoItemsService {
 
                 const directMeta = item.hoItemId ? directHoMeta.get(item.hoItemId) : undefined;
                 const invMeta = item.inventoryItemId ? invMetaMap.get(item.inventoryItemId) : undefined;
-                const resolvedUnit = normalizeUom(item.unit) ?? directMeta?.unit ?? invMeta?.unit ?? null;
+                const explicitUnit = normalizeUom(item.unit);
+                const fallbackRawUnit = directMeta?.unit ?? invMeta?.unit ?? null;
+                if (explicitUnit && explicitUnit.includes(",")) {
+                    throw new BadRequestException("Select a single unit instead of a comma-separated list");
+                }
+                const resolvedUnit = explicitUnit ?? (fallbackRawUnit && !fallbackRawUnit.includes(",") ? fallbackRawUnit : null);
 
                 notificationItems.push({
                     itemCodeLabel: directMeta?.itemCodeLabel ?? invMeta?.itemCodeLabel ?? String(resolvedHoItemId),
