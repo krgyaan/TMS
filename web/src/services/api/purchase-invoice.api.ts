@@ -5,8 +5,12 @@ class PurchaseInvoiceApiService extends BaseApiService {
         super("/project-purchase-invoices");
     }
 
-    async getAll() {
-        return this.get<any[]>("/");
+    async getAll(status?: string) {
+        return this.get<any[]>("/", { params: status ? { status } : undefined });
+    }
+
+    async getTabCounts() {
+        return this.get<{ pending: number; approved: number; rejected: number }>("/tab-counts");
     }
 
     async getById(id: number) {
@@ -23,6 +27,10 @@ class PurchaseInvoiceApiService extends BaseApiService {
 
     async update(id: number, data: any) {
         return this.put<any>(`/${id}`, data);
+    }
+
+    async setApproval(id: number, data: { approve: boolean; remark?: string }) {
+        return this.put<any>(`/${id}/approval`, data);
     }
 }
 

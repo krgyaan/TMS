@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { AlertCircle, CheckCircle2, Loader2, Plus, Save, Trash2, Edit } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, Loader2, Plus, Save, Trash2, Edit } from "lucide-react";
+import { PurchaseInvoiceStatusBadge, isPurchaseInvoiceEditable } from "@/modules/operations/purchase-invoices/helpers/purchaseInvoiceStatus";
 import { paths } from "@/app/routes/paths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ interface VwoClosureData {
         gstAmount?: number | string;
         invoiceDate?: string;
         invoiceFile?: string;
+        approvalStatus?: string;
     }>;
 }
 
@@ -784,6 +786,7 @@ const VwoClosurePage = () => {
                                         <TableHead className="text-xs uppercase text-right">Pre-GST</TableHead>
                                         <TableHead className="text-xs uppercase text-right">GST</TableHead>
                                         <TableHead className="text-xs uppercase text-right">Total</TableHead>
+                                        <TableHead className="text-xs uppercase">Status</TableHead>
                                         <TableHead className="text-xs uppercase">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -800,31 +803,48 @@ const VwoClosurePage = () => {
                                                 <TableCell className="text-sm text-right">{formatINR(Number(inv.gstAmount || 0))}</TableCell>
                                                 <TableCell className="text-sm text-right font-medium">{formatINR(piTotal)}</TableCell>
                                                 <TableCell>
+                                                    <PurchaseInvoiceStatusBadge status={inv.approvalStatus} />
+                                                </TableCell>
+                                                <TableCell>
                                                     <div className="flex items-center gap-2">
-                                                        <CanUpdate module="accounts.purchase-invoices">
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                className="h-8 w-8 p-0"
-                                                                onClick={() => navigate(paths.operations.editProjectPurchaseInvoicePage(inv.id, wo.projectId))}
-                                                                title="Edit Purchase Invoice"
-                                                            >
-                                                                <Edit className="h-4 w-4" />
-                                                            </Button>
-                                                        </CanUpdate>
-                                                        <CanDelete module="accounts.purchase-invoices">
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                className="h-8 w-8 p-0 text-destructive"
-                                                                onClick={() => setDeletePurchaseInvoice({ id: inv.id, invoiceNo: inv.invoiceNo || `#${inv.id}` })}
-                                                                title="Delete Purchase Invoice"
-                                                            >
-                                                                <Trash2 className="h-4 w-4" />
-                                                            </Button>
-                                                        </CanDelete>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="h-8 w-8 p-0"
+                                                            onClick={() => navigate(paths.operations.viewPurchaseInvoice(inv.id))}
+                                                            title="View Purchase Invoice"
+                                                        >
+                                                            <Eye className="h-4 w-4" />
+                                                        </Button>
+                                                        {isPurchaseInvoiceEditable(inv.approvalStatus) && (
+                                                            <>
+                                                                <CanUpdate module="accounts.purchase-invoices">
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        className="h-8 w-8 p-0"
+                                                                        onClick={() => navigate(paths.operations.editProjectPurchaseInvoicePage(inv.id, wo.projectId))}
+                                                                        title="Edit Purchase Invoice"
+                                                                    >
+                                                                        <Edit className="h-4 w-4" />
+                                                                    </Button>
+                                                                </CanUpdate>
+                                                                <CanDelete module="accounts.purchase-invoices">
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        className="h-8 w-8 p-0 text-destructive"
+                                                                        onClick={() => setDeletePurchaseInvoice({ id: inv.id, invoiceNo: inv.invoiceNo || `#${inv.id}` })}
+                                                                        title="Delete Purchase Invoice"
+                                                                    >
+                                                                        <Trash2 className="h-4 w-4" />
+                                                                    </Button>
+                                                                </CanDelete>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </TableCell>
                                             </TableRow>

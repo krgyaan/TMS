@@ -1,4 +1,6 @@
 import { paths } from "@/app/routes/paths";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePurchaseOrderDetails } from "@/hooks/api/usePurchaseOrders";
 import { usePurchaseInvoiceDetails, useUpdatePurchaseInvoice } from "@/hooks/api/usePurchaseInvoices";
@@ -56,6 +58,25 @@ export default function EditPurchaseInvoice() {
 
     if (!invoice) {
         return null;
+    }
+
+    if (invoice.approvalStatus !== "approved") {
+        return (
+            <Card className="mx-auto max-w-2xl">
+                <CardHeader>
+                    <CardTitle>Purchase Invoice is not editable yet</CardTitle>
+                    <CardDescription>
+                        Invoice {invoice.invoiceNo} is awaiting Accounts approval. Pending and rejected invoices are read-only;
+                        edit and delete become available after approval.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+                        Go Back
+                    </Button>
+                </CardContent>
+            </Card>
+        );
     }
 
     const defaultValues: PurchaseInvoiceFormValues = {

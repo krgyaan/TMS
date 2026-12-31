@@ -1,6 +1,11 @@
+export type PurchaseInvoiceApprovalStatus = "pending" | "approved" | "rejected";
+
 export interface PurchaseInvoiceRow {
     id: number;
     projectId: number;
+    projectName?: string | null;
+    projectCode?: string | null;
+    uploadedByName?: string | null;
     invoiceNo: string;
     category: string;
     partyName: string;
@@ -13,7 +18,12 @@ export interface PurchaseInvoiceRow {
     poNumber?: string;
     vendorWorkOrderId?: number;
     woNumber?: string;
-    total: number;
+    approvalStatus?: PurchaseInvoiceApprovalStatus;
+    approvedBy?: number | null;
+    approvedByName?: string | null;
+    approvedAt?: string | null;
+    approvalRemark?: string | null;
+    total?: number;
     createdAt: string;
     items?: Array<{
         id: number;
