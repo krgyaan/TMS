@@ -239,6 +239,13 @@
       "when": 1798703447739,
       "tag": "0196_ho_packaging_list_old_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1798704000000,
+      "tag": "0197_add_purchase_invoice_approve_permission",
+      "breakpoints": true
     }
   ]
 }
