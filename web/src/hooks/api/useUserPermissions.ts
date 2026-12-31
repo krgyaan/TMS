@@ -71,8 +71,8 @@ export const useBulkAssignUserPermissions = () => {
                 `${result.permissionsAssigned} permission(s) assigned to ${result.usersUpdated} user(s)`
             )
         },
-        onError: (error: any) => {
-            toast.error(error?.message || 'Failed to bulk assign permissions')
+        onError: (error: unknown) => {
+            toast.error(error instanceof Error && error.message ? error.message : 'Failed to bulk assign permissions')
         },
     })
 }
