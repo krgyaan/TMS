@@ -57,7 +57,7 @@ export const hoPackagingList = pgTable(
         index("idx_ho_packaging_list_direction").on(table.direction),
         index("idx_ho_packaging_list_created_at").on(table.createdAt),
         check("chk_ho_packaging_list_direction", sql`${table.direction} IN ('IN', 'OUT')`),
-        check("chk_ho_packaging_list_party_type", sql`${table.partyType} IN ('VENDOR', 'PROJECT')`),
+        check("chk_ho_packaging_list_party_type", sql`${table.partyType} IN ('VENDOR', 'PROJECT', 'OLD_STOCK')`),
     ]
 );
 

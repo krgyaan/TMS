@@ -231,11 +231,17 @@ export async function assertPoInvoiceRemovable(tx: DbInstance, poId: number, inv
  * Materialize a PO's line items into inventory, but only when the PO is approved AND no
  * approval movements exist yet (idempotent). Warehouse is derived from the PO shipping address.
  */
-export async function getFirstPoPurchaseInvoiceId(tx: DbInstance, poId: number): Promise<number | null> {
+export async function getFirstApprovedPoPurchaseInvoiceId(tx: DbInstance, poId: number): Promise<number | null> {
     const existing = await tx
         .select({ id: purchaseInvoices.id })
         .from(purchaseInvoices)
-        .where(and(eq(purchaseInvoices.purchaseOrderId, poId), isNull(purchaseInvoices.vendorWorkOrderId)))
+        .where(
+            and(
+                eq(purchaseInvoices.purchaseOrderId, poId),
+                isNull(purchaseInvoices.vendorWorkOrderId),
+                eq(purchaseInvoices.approvalStatus, "approved"),
+            ),
+        )
         .then(rows => rows[0]);
     return existing?.id ?? null;
 }
@@ -252,6 +258,20 @@ export async function tryMaterializePoInventory(
         .where(eq(purchaseOrders.id, poId))
         .then(rows => rows[0]);
     if (!po || po.poApproved !== true || !po.projectId) return { skipped: true, inserted: 0, updated: 0, movements: 0 };
+
+    const resolvedInvoiceId = purchaseInvoiceId != null
+        ? await tx
+              .select({ id: purchaseInvoices.id })
+              .from(purchaseInvoices)
+              .where(
+                  and(
+                      eq(purchaseInvoices.id, purchaseInvoiceId),
+                      eq(purchaseInvoices.approvalStatus, "approved"),
+                  ),
+              )
+              .then(rows => rows[0]?.id ?? null)
+        : await getFirstApprovedPoPurchaseInvoiceId(tx, poId);
+    if (!resolvedInvoiceId) return { skipped: true, inserted: 0, updated: 0, movements: 0 };
 
     if (await hasApprovalMovements(tx, "po", poId)) {
         return { skipped: true, inserted: 0, updated: 0, movements: 0 };
@@ -292,13 +312,10 @@ export async function tryMaterializePoInventory(
         shipToGst: po.shipToGst,
     });
 
-    const resolvedInvoiceId = purchaseInvoiceId ?? (await getFirstPoPurchaseInvoiceId(tx, poId));
-    if (resolvedInvoiceId) {
-        await tx
-            .update(inventory)
-            .set({ sourcePurchaseInvoiceId: resolvedInvoiceId })
-            .where(and(eq(inventory.sourcePoId, poId), isNull(inventory.sourcePurchaseInvoiceId)));
-    }
+    await tx
+        .update(inventory)
+        .set({ sourcePurchaseInvoiceId: resolvedInvoiceId })
+        .where(and(eq(inventory.sourcePoId, poId), isNull(inventory.sourcePurchaseInvoiceId)));
 
     return materializeApprovalLines(tx, {
         docType: "po",

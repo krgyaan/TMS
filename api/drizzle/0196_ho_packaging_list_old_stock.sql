@@ -1,0 +1,2 @@
+ALTER TABLE "ho_packaging_list" DROP CONSTRAINT "chk_ho_packaging_list_party_type";--> statement-breakpoint
+ALTER TABLE "ho_packaging_list" ADD CONSTRAINT "chk_ho_packaging_list_party_type" CHECK ("ho_packaging_list"."party_type" IN ('VENDOR', 'PROJECT', 'OLD_STOCK'));

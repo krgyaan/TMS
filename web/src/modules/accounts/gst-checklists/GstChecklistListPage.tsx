@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import DataTable from '@/components/ui/data-table';
 import type { ColDef } from 'ag-grid-community';
@@ -6,14 +6,39 @@ import { currencyCol, dateOnlyCol } from '@/components/data-grid';
 import { usePersistentTableState } from '@/hooks/usePersistentTableState';
 import { useYearMonthFilter } from '@/hooks/useYearMonthFilter';
 import { useGstChecklists } from '@/hooks/api/useGstChecklist';
-import type { GstChecklistRow } from '@/services/api/gst-checklist.api';
+import { gstChecklistApi } from '@/services/api/gst-checklist.api';
+import type { GstChecklistRow, GstChecklistSummary } from '@/services/api/gst-checklist.api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, FileX2, Search } from 'lucide-react';
+import { AlertCircle, Download, FileX2, Loader2, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatINR } from '@/hooks/useINRFormatter';
+import { toast } from 'sonner';
+import { ExportPeriodDialog, formatExportPeriod, type ExportPeriod } from '@/components/export-period-dialog';
+import {
+    buildRowsSheet,
+    buildTableSheet,
+    downloadExcelWorkbook,
+    getExportFilename,
+    type ExcelColumn,
+    type ExcelValue,
+} from '@/utils/excel-export';
+
+const EXPORT_PAGE_SIZE = 200;
+
+const GST_EXPORT_COLUMNS: ExcelColumn<GstChecklistRow>[] = [
+    { header: 'Invoice Date', value: (row) => row.invoiceDate, type: 'date', width: 14 },
+    { header: 'Invoice No', value: (row) => row.invoiceNo, width: 24 },
+    { header: 'Party Name', value: (row) => row.partyName, width: 28 },
+    { header: 'Project', value: (row) => row.projectName, width: 32 },
+    { header: 'Invoice Value', value: (row) => row.invoiceValue, type: 'number', width: 16 },
+    { header: 'GST Amount', value: (row) => row.gstAmount, type: 'number', width: 16 },
+    { header: 'PO / WO Number', value: (row) => row.poNumber, width: 24 },
+    { header: 'Category', value: (row) => row.category, width: 20 },
+];
 
 const GstChecklistListPage = () => {
     const {
@@ -56,6 +81,83 @@ const GstChecklistListPage = () => {
     const tableData = apiResponse?.data || [];
     const totalRows = apiResponse?.meta?.total || tableData.length;
     const summary = apiResponse?.summary;
+    const [exporting, setExporting] = useState(false);
+    const [exportDialogOpen, setExportDialogOpen] = useState(false);
+
+    const handleExport = async (period: ExportPeriod) => {
+        if (exporting) return;
+
+        setExporting(true);
+        try {
+            const rows: GstChecklistRow[] = [];
+            const seenIds = new Set<number>();
+            let totalPages = 1;
+            let exportSummary: GstChecklistSummary | undefined;
+            const periodParams =
+                period.mode === 'month-year'
+                    ? { year: period.year, month: period.month }
+                    : { fromDate: period.fromDate, toDate: period.toDate };
+
+            for (let page = 1; page <= totalPages; page++) {
+                const response = await gstChecklistApi.getAll({
+                    page,
+                    limit: EXPORT_PAGE_SIZE,
+                    search: debouncedSearch || undefined,
+                    sortBy: sortModel[0]?.colId,
+                    sortOrder: sortModel[0]?.sort,
+                    ...periodParams,
+                });
+
+                if (page === 1) {
+                    totalPages = Math.max(1, response.meta?.totalPages ?? 1);
+                    exportSummary = response.summary;
+                }
+
+                const pageRows = response.data ?? [];
+                for (const row of pageRows) {
+                    if (!seenIds.has(row.id)) {
+                        seenIds.add(row.id);
+                        rows.push(row);
+                    }
+                }
+
+                if (pageRows.length === 0) break;
+            }
+
+            if (rows.length === 0) {
+                toast.info('No GST 2B reconciliation rows to export');
+                return;
+            }
+
+            const summaryRows: ExcelValue[][] = [
+                ['GST 2B Reco Export Summary'],
+                [],
+                ['Generated At', new Date().toLocaleString('en-IN')],
+                ['Rows Exported', rows.length],
+                ['Total Invoice Value', exportSummary?.totalInvoiceValue ?? 0],
+                ['Total GST Amount', exportSummary?.totalGstAmount ?? 0],
+                [],
+                ['Applied Filters'],
+                ['Period', formatExportPeriod(period)],
+                ['Period Mode', period.mode === 'month-year' ? 'Month & Year' : 'Date Range'],
+                ['Date Field', 'Invoice Date'],
+                ['Search', debouncedSearch || '—'],
+                ['Sort', sortModel[0] ? `${sortModel[0].colId} (${sortModel[0].sort})` : 'Default'],
+            ];
+
+            downloadExcelWorkbook(getExportFilename('GST_2B_Reco'), [
+                { name: 'GST 2B Reco', sheet: buildTableSheet(GST_EXPORT_COLUMNS, rows) },
+                { name: 'Summary', sheet: buildRowsSheet(summaryRows, [28, 24]) },
+            ]);
+
+            toast.success(`Exported ${rows.length} GST 2B reconciliation rows`);
+        } catch (err) {
+            console.error('GST 2B reconciliation export failed:', err);
+            toast.error('Failed to export GST 2B reconciliation data');
+        } finally {
+            setExporting(false);
+        }
+    };
 
     const colDefs = useMemo<ColDef<GstChecklistRow>[]>(
         () => [
@@ -211,15 +313,30 @@ const GstChecklistListPage = () => {
                         <p className="text-xs text-muted-foreground">{yearMonth.description}</p>
                     </div>
                     <div className="flex-1 flex justify-end">
-                        <div className="relative">
-                            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="text"
-                                placeholder="Search by project, PO number, invoice..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="pl-8 w-80"
-                            />
+                        <div className="flex items-center gap-2">
+                            <div className="relative">
+                                <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    type="text"
+                                    placeholder="Search by project, PO number, invoice..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className="pl-8 w-80"
+                                />
+                            </div>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setExportDialogOpen(true)}
+                                disabled={exporting}
+                            >
+                                {exporting ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Download className="mr-2 h-4 w-4" />
+                                )}
+                                {exporting ? 'Exporting...' : 'Export Excel'}
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -255,6 +372,17 @@ const GstChecklistListPage = () => {
                     />
                 )}
             </CardContent>
+
+            <ExportPeriodDialog
+                open={exportDialogOpen}
+                onOpenChange={setExportDialogOpen}
+                title="Export GST 2B Reco to Excel"
+                dateFieldLabel="Invoice Date"
+                initialYear={yearMonth.filterYear}
+                initialMonth={yearMonth.filterMonth}
+                exporting={exporting}
+                onExport={(period) => void handleExport(period)}
+            />
         </Card>
     );
 };

@@ -54,7 +54,7 @@ export default function UploadPurchaseInvoice() {
                 chargesEdited: context.chargesEdited,
             });
             const result = await createPIMutation.mutateAsync(dto);
-            toast.success(`Purchase Invoice #${result.invoiceNo} created successfully.`);
+            toast.success(`Purchase Invoice #${result.invoiceNo} uploaded and sent for Accounts approval.`);
             navigate(paths.operations.projectDashboard(projectId));
         } catch {
             toast.error("Failed to create purchase invoice. Please try again.");

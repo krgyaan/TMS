@@ -40,24 +40,36 @@ const escapeHtml = (input: string | null | undefined): string =>
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
+const formatPartyTypeLabel = (partyType: HoPackagingListBatchRow["partyType"]): string => {
+    if (partyType === "OLD_STOCK") return "Old Stock";
+    if (partyType === "VENDOR") return "Vendor";
+    return "Project";
+};
+
+const formatBatchItemLabel = (item: { itemName?: string | null; itemDescription: string; make?: string | null; model?: string | null }): string => {
+    const base = item.itemName?.trim() || (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription.trim() : "") || "—";
+    const meta = [item.make?.trim(), item.model?.trim()].filter(Boolean).join(" / ");
+    return meta ? `${base} (${meta})` : base;
+};
+
 const buildPackagingListPdfHtml = (batches: HoPackagingListBatchRow[], dateLabel: string): string => {
     const sections = batches
         .map(batch => {
             const whLabel = batch.destinationWarehouse ? getHoWarehouseLabel(batch.destinationWarehouse) : "—";
             const partyTitle = batch.direction === "IN" ? "From" : "To";
+            const partyText =
+                batch.partyType === "OLD_STOCK"
+                    ? "Old Stock"
+                    : `${escapeHtml(batch.partyLabel)} (${escapeHtml(formatPartyTypeLabel(batch.partyType))})`;
             const rowsHtml = (batch.items ?? [])
                 .map(
                     (item, idx) => `
                     <tr>
                         <td style="padding:6px;border:1px solid #d4d4d8;">${idx + 1}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;font-family:monospace;">${escapeHtml(item.itemCodeLabel)}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;">${escapeHtml(item.itemDescription)}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;">${escapeHtml(item.hsnSac || "—")}</td>
+                        <td style="padding:6px;border:1px solid #d4d4d8;font-family:monospace;">${escapeHtml(item.itemCodeLabel || "—")}</td>
+                        <td style="padding:6px;border:1px solid #d4d4d8;">${escapeHtml(formatBatchItemLabel(item))}</td>
                         <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatQtyWithUnit(item.qty, item.unit))}</td>
                         <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(item.rate))}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${item.gstPercent}%</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(item.taxableAmount))}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(item.gstAmount))}</td>
                         <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;font-weight:600;">${escapeHtml(formatINR(item.totalAmount))}</td>
                     </tr>`,
                 )
@@ -70,8 +82,7 @@ const buildPackagingListPdfHtml = (batches: HoPackagingListBatchRow[], dateLabel
                     <div style="font-size:11px;color:#52525b;">${escapeHtml(formatDateTime(batch.createdAt))} | ${escapeHtml(whLabel)}</div>
                 </div>
                 <div style="font-size:11px;margin-bottom:8px;color:#27272a;">
-                    <strong>${partyTitle} (${batch.partyType}):</strong> ${escapeHtml(batch.partyLabel)}
-                    ${batch.partyAddress ? `<br/><strong>Address:</strong> ${escapeHtml(batch.partyAddress)}` : ""}
+                    <strong>${partyTitle}:</strong> ${partyText}
                     ${batch.createdByName ? `<br/><strong>Recorded By:</strong> ${escapeHtml(batch.createdByName)}` : ""}
                 </div>
                 <table style="width:100%;border-collapse:collapse;font-size:10px;">
@@ -79,22 +90,16 @@ const buildPackagingListPdfHtml = (batches: HoPackagingListBatchRow[], dateLabel
                         <tr style="background:#f4f4f5;">
                             <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">#</th>
                             <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">Item Code</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">Description</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">HSN</th>
+                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">Item</th>
                             <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Qty</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Rate</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">GST %</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Taxable</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">GST</th>
+                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Rate (₹)</th>
                             <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Total</th>
                         </tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
                     <tfoot>
                         <tr style="background:#fafafa;font-weight:700;">
-                            <td colspan="7" style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Subtotal</td>
-                            <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(batch.subtotalTaxable))}</td>
-                            <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(batch.totalGst))}</td>
+                            <td colspan="5" style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Grand Total</td>
                             <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(batch.grandTotal))}</td>
                         </tr>
                     </tfoot>
@@ -238,12 +243,12 @@ const TodayMovementsPage = () => {
                 autoHeight: true,
                 cellClass: "flex items-center",
                 valueGetter: params =>
-                    (params.data?.items ?? []).map(i => i.itemDescription).join(", "),
+                    (params.data?.items ?? []).map(i => formatBatchItemLabel(i)).join(", "),
                 cellRenderer: (params: CustomCellRendererProps<HoPackagingListBatchRow>) => {
                     const row = params.data;
                     const batchItems = row?.items ?? [];
                     if (!row || batchItems.length === 0) return <span className="text-muted-foreground">—</span>;
-                    const names = batchItems.map(i => i.itemDescription).join(", ");
+                    const names = batchItems.map(i => formatBatchItemLabel(i)).join(", ");
                     return (
                         <div className="py-1.5 leading-snug break-words whitespace-normal">
                             <span>{names}</span>
@@ -270,9 +275,11 @@ const TodayMovementsPage = () => {
                     if (!row) return <span className="text-muted-foreground">—</span>;
                     return (
                         <div className="py-1.5 leading-snug break-words whitespace-normal">
-                            <span className="font-medium">{row.partyLabel}</span>
+                            <span className="font-medium">{row.partyType === "OLD_STOCK" ? "Old Stock" : row.partyLabel}</span>
                             <span className="block text-[11px] text-muted-foreground">
-                                {row.direction === "IN" ? "From" : "To"} {row.partyType === "VENDOR" ? "Vendor" : "Project"}
+                                {row.partyType === "OLD_STOCK"
+                                    ? "From Old Stock"
+                                    : `${row.direction === "IN" ? "From" : "To"} ${formatPartyTypeLabel(row.partyType)}`}
                             </span>
                         </div>
                     );
@@ -595,18 +602,14 @@ const TodayMovementsPage = () => {
                     </DialogHeader>
 
                     <div className="rounded-md border overflow-x-auto mt-2">
-                        <Table className="min-w-[720px]">
+                        <Table className="min-w-[560px]">
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>#</TableHead>
+                                    <TableHead className="w-[44px]">#</TableHead>
                                     <TableHead>Item Code</TableHead>
-                                    <TableHead>Description</TableHead>
-                                    <TableHead>HSN/SAC</TableHead>
+                                    <TableHead>Item</TableHead>
                                     <TableHead className="text-right">Qty</TableHead>
-                                    <TableHead className="text-right">Rate</TableHead>
-                                    <TableHead className="text-right">GST %</TableHead>
-                                    <TableHead className="text-right">Taxable</TableHead>
-                                    <TableHead className="text-right">GST</TableHead>
+                                    <TableHead className="text-right">Rate (₹)</TableHead>
                                     <TableHead className="text-right">Total</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -614,29 +617,34 @@ const TodayMovementsPage = () => {
                                 {(detailBatch?.items ?? []).map((item, idx) => (
                                     <TableRow key={item.id}>
                                         <TableCell>{idx + 1}</TableCell>
-                                        <TableCell className="font-mono text-xs">{item.itemCodeLabel}</TableCell>
-                                        <TableCell>{item.itemDescription}</TableCell>
-                                        <TableCell className="font-mono text-xs">{item.hsnSac || "—"}</TableCell>
+                                        <TableCell className="font-mono text-xs whitespace-nowrap">
+                                            {item.itemCodeLabel || "—"}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div>{item.itemName?.trim() || (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription : "—")}</div>
+                                            {(item.make || item.model) && (
+                                                <div className="text-[11px] text-muted-foreground">
+                                                    {[item.make, item.model].filter(Boolean).join(" / ")}
+                                                </div>
+                                            )}
+                                        </TableCell>
                                         <TableCell className="text-right whitespace-nowrap">
                                             {formatQtyWithUnit(item.qty, item.unit)}
                                         </TableCell>
-                                        <TableCell className="text-right">{formatINR(item.rate)}</TableCell>
-                                        <TableCell className="text-right">{item.gstPercent}%</TableCell>
-                                        <TableCell className="text-right">{formatINR(item.taxableAmount)}</TableCell>
-                                        <TableCell className="text-right text-blue-500">{formatINR(item.gstAmount)}</TableCell>
-                                        <TableCell className="text-right font-semibold">{formatINR(item.totalAmount)}</TableCell>
+                                        <TableCell className="text-right whitespace-nowrap">{formatINR(item.rate)}</TableCell>
+                                        <TableCell className="text-right font-semibold whitespace-nowrap">{formatINR(item.totalAmount)}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
                             {detailBatch && (
                                 <TableFooter>
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-right font-medium">
-                                            Subtotal
+                                        <TableCell colSpan={5} className="text-right font-semibold">
+                                            Grand Total
                                         </TableCell>
-                                        <TableCell className="text-right font-medium">{formatINR(detailBatch.subtotalTaxable)}</TableCell>
-                                        <TableCell className="text-right font-medium text-blue-500">{formatINR(detailBatch.totalGst)}</TableCell>
-                                        <TableCell className="text-right font-bold">{formatINR(detailBatch.grandTotal)}</TableCell>
+                                        <TableCell className="text-right font-bold whitespace-nowrap">
+                                            {formatINR(detailBatch.grandTotal)}
+                                        </TableCell>
                                     </TableRow>
                                 </TableFooter>
                             )}

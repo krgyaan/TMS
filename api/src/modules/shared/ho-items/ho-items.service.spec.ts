@@ -479,6 +479,39 @@ describe("HoItemsService", () => {
             errorSpy.mockRestore();
         });
 
+        it("accepts partyType OLD_STOCK with null vendorId and null projectId", async () => {
+            selectQueue.push(
+                [{ id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket", unit: "Nos." }],
+                [{ id: 205, itemCode: 77 }],
+                [{ plNumber: "PLI002" }]
+            );
+
+            const res = await service.recordInBatch(
+                {
+                    destinationWarehouse: "HO",
+                    partyType: "OLD_STOCK",
+                    vendorId: null,
+                    projectId: null,
+                    items: [{ inventoryItemId: 77, qty: 10, rate: 50, gstPercent: 0, amount: 500 }],
+                },
+                22
+            );
+
+            expect(res).toEqual({ count: 1, hoItemIds: [205], packagingListId: 501, plNumber: "PLI003" });
+            expect(insertedPackagingLists).toHaveLength(1);
+            expect(insertedPackagingLists[0]).toMatchObject({
+                plNumber: "PLI003",
+                direction: "IN",
+                destinationWarehouse: "HO",
+                partyType: "OLD_STOCK",
+                vendorId: null,
+                projectId: null,
+            });
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({ plNumber: "PLI003", partyLabel: "Old Stock" })
+            );
+        });
+
         it("generates PLO001 and links OUT batch items inside a single transaction", async () => {
             selectQueue.push(
                 [{ id: 101, itemCode: 15, itemDescription: "Copper Cable", price: "100.00" }],

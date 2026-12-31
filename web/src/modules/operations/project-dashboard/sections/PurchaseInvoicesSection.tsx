@@ -9,6 +9,10 @@ import { formatDate } from "@/hooks/useFormatedDate";
 import { formatINR } from "@/hooks/useINRFormatter";
 import { getShortId } from "@/lib/id-utils";
 import type { PurchaseInvoiceRow } from "@/modules/operations/purchase-invoices/helpers/purchaseInvoice.types";
+import {
+    PurchaseInvoiceStatusBadge,
+    isPurchaseInvoiceEditable,
+} from "@/modules/operations/purchase-invoices/helpers/purchaseInvoiceStatus";
 import { isBlockingOverviewError } from "@/modules/operations/project-dashboard/helpers/overviewDisplay";
 import {
     WorkspaceSectionEmpty,
@@ -19,7 +23,7 @@ import {
 } from "@/modules/operations/project-dashboard/workspace/WorkspaceSectionState";
 import type { ColDef, GridApi, ValueFormatterParams } from "ag-grid-community";
 import type { CustomCellRendererProps } from "ag-grid-react";
-import { Edit, ExternalLink } from "lucide-react";
+import { Edit, ExternalLink, Eye } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
@@ -39,8 +43,14 @@ export const PurchaseInvoicesSection: React.FC<PurchaseInvoicesSectionProps> = (
 
     const piActions: ActionItem<PurchaseInvoiceRow>[] = useMemo(() => [
         {
+            label: "View Details",
+            icon: <Eye className="h-4 w-4" />,
+            onClick: (row) => navigate(paths.operations.viewPurchaseInvoice(row.id)),
+        },
+        {
             label: "Edit Invoice",
             icon: <Edit className="h-4 w-4" />,
+            visible: (row) => isPurchaseInvoiceEditable(row.approvalStatus),
             onClick: (row) => navigate(paths.operations.editProjectPurchaseInvoicePage(row.id, projectId!)),
         },
         {
@@ -133,6 +143,16 @@ export const PurchaseInvoicesSection: React.FC<PurchaseInvoicesSectionProps> = (
             sortable: true,
             filter: true,
             valueFormatter: (p: ValueFormatterParams<PurchaseInvoiceRow>) => formatDate(p.value),
+        },
+        {
+            field: "approvalStatus",
+            headerName: "Status",
+            sortable: true,
+            filter: true,
+            width: 150,
+            cellRenderer: (p: CustomCellRendererProps<PurchaseInvoiceRow>) => (
+                <PurchaseInvoiceStatusBadge status={p.value} />
+            ),
         },
         {
             headerName: "Actions",

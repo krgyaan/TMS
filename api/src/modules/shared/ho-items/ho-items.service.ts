@@ -218,6 +218,7 @@ export interface HoPackagingListLineItem {
     hoItemId: number;
     itemCode: number;
     itemCodeLabel: string;
+    itemName: string | null;
     itemDescription: string;
     hsnSac: string | null;
     qty: number;
@@ -337,6 +338,7 @@ interface RawPackagingListJoinedRow {
     hoItemId: number | null;
     itemCode: number | null;
     itemCodeLabel: string | null;
+    itemName: string | null;
     itemDescription: string | null;
     uom: string | null;
     lineUnit: string | null;
@@ -510,11 +512,14 @@ function groupPackagingLists(rows: ReadonlyArray<RawPackagingListJoinedRow>, pag
         const batchId = Number(row.packagingListId);
         let entry = batchMap.get(batchId);
         if (!entry) {
-            const partyType: HoPartyType = row.partyType === "PROJECT" ? "PROJECT" : "VENDOR";
+            const partyType: HoPartyType =
+                row.partyType === "PROJECT" ? "PROJECT" : row.partyType === "OLD_STOCK" ? "OLD_STOCK" : "VENDOR";
             const partyLabel =
-                partyType === "VENDOR"
-                    ? row.vendorName?.trim() || "Vendor"
-                    : [row.projectCode, row.projectName].filter(Boolean).join(" — ") || "Project";
+                partyType === "OLD_STOCK"
+                    ? "Old Stock"
+                    : partyType === "VENDOR"
+                      ? row.vendorName?.trim() || "Vendor"
+                      : [row.projectCode, row.projectName].filter(Boolean).join(" — ") || "Project";
 
             entry = {
                 totalQtyUnits: 0,
@@ -565,8 +570,9 @@ function groupPackagingLists(rows: ReadonlyArray<RawPackagingListJoinedRow>, pag
                 id: Number(row.lineId),
                 hoItemId: Number(row.hoItemId),
                 itemCode: Number(row.itemCode ?? 0),
-                itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode ?? ""),
-                itemDescription: row.itemDescription ?? "—",
+                itemCodeLabel: row.itemCodeLabel?.trim() || (row.itemCode ? String(row.itemCode) : "—"),
+                itemName: row.itemName?.trim() || null,
+                itemDescription: row.itemDescription?.trim() || row.itemName?.trim() || "—",
                 hsnSac: row.hsnSac ?? null,
                 qty,
                 unit: normalizeUom(row.lineUnit) ?? normalizeUom(row.uom),
@@ -683,12 +689,18 @@ export class HoItemsService {
         return `${prefix}${String(nextNum).padStart(3, "0")}`;
     }
 
-    private notifyHoInFireAndForget(items: HoWarehouseInItemData[], userId: number | null, plNumber?: string | null): void {
+    private notifyHoInFireAndForget(
+        items: HoWarehouseInItemData[],
+        userId: number | null,
+        plNumber?: string | null,
+        partyLabel?: string | null
+    ): void {
         if (items.length === 0) return;
         this.logger.log(`Attempting HOSTORE WhatsApp send -> ${GROUPS.HOSTORE} (${items.length} item${items.length === 1 ? "" : "s"}${plNumber ? `, ${plNumber}` : ""})`);
         void this.operationNotification
             .notifyHoWarehouseIn({
                 plNumber: plNumber ?? null,
+                partyLabel: partyLabel ?? null,
                 items,
                 createdBy: userId,
                 recordedAt: new Date().toISOString(),
@@ -979,6 +991,7 @@ export class HoItemsService {
                 hoItemId: hoInOut.hoItemId,
                 itemCode: hoItem.itemCode,
                 itemCodeLabel: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
                 itemDescription: hoItem.itemDescription,
                 uom: inventoryItems.unit,
                 lineUnit: hoInOut.unit,
@@ -1418,7 +1431,7 @@ export class HoItemsService {
                     destinationWarehouse,
                     partyType,
                     vendorId: partyType === "VENDOR" ? (dto.vendorId ?? null) : null,
-                    projectId: dto.projectId ?? null,
+                    projectId: partyType === "OLD_STOCK" ? null : (dto.projectId ?? null),
                     partyAddress: dto.partyAddress?.trim() || null,
                     proofFileUrl: batchProof,
                     subtotalTaxable: formatHundredths(subtotalTaxableCents),
@@ -1441,7 +1454,8 @@ export class HoItemsService {
             return { packagingListId: plRow.id, plNumber: plRow.plNumber };
         });
 
-        this.notifyHoInFireAndForget(notificationItems, userId, plNumber);
+        const partyLabel = partyType === "OLD_STOCK" ? "Old Stock" : null;
+        this.notifyHoInFireAndForget(notificationItems, userId, plNumber, partyLabel);
 
         return { count: dto.items.length, hoItemIds: [...new Set(touchedHoIds)], packagingListId, plNumber };
     }

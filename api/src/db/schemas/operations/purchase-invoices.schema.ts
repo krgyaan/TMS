@@ -15,6 +15,10 @@ export const purchaseInvoices = pgTable(
         invoiceFile: varchar("invoice_file", { length: 500 }),
         purchaseOrderId: bigint("purchase_order_id", { mode: "number" }),
         vendorWorkOrderId: bigint("vendor_work_order_id", { mode: "number" }),
+        approvalStatus: varchar("approval_status", { length: 20 }).notNull().default("pending"),
+        approvedBy: bigint("approved_by", { mode: "number" }),
+        approvedAt: timestamp("approved_at", { withTimezone: true }),
+        approvalRemark: text("approval_remark"),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     },
@@ -24,6 +28,7 @@ export const purchaseInvoices = pgTable(
         index("idx_pi_category").on(table.category),
         index("idx_pi_purchase_order_id").on(table.purchaseOrderId),
         index("idx_pi_vendor_work_order_id").on(table.vendorWorkOrderId),
+        index("idx_pi_approval_status").on(table.approvalStatus),
     ])
 );
 
