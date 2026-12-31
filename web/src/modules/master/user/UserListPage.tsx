@@ -16,7 +16,6 @@ import { useDeleteUser, useUsers } from "@/hooks/api/useUsers";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { RolesDrawer } from "@/modules/master/role/components/RolesDrawer";
 import { TeamsDrawer } from "@/modules/master/team/components/TeamsDrawer";
-import BulkAssignPermissionsDialog from "./components/BulkAssignPermissionsDialog";
 import type { User } from "@/types/api.types";
 import type { ColDef, GridApi, GridReadyEvent, RowSelectionOptions } from "ag-grid-community";
 import { AlertCircle, ArrowRight, KeyRound, Search, Shield, UserRound, Users } from "lucide-react";
@@ -40,7 +39,6 @@ export default function UserListPage() {
     const deleteUser = useDeleteUser();
     const [rolesDrawerOpen, setRolesDrawerOpen] = useState(false);
     const [teamsDrawerOpen, setTeamsDrawerOpen] = useState(false);
-    const [bulkPermissionsOpen, setBulkPermissionsOpen] = useState(false);
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
     const { search, setSearch, debouncedSearch } = usePersistentTableState({
         storageKey: "user-list",
@@ -257,7 +255,7 @@ export default function UserListPage() {
                                 />
                             </div>
                             {canUpdate(PERMISSION_MODULE) && (
-                                <Button variant="outline" onClick={() => setBulkPermissionsOpen(true)}>
+                                <Button variant="outline" onClick={() => navigate(paths.master.users_bulk_permissions)}>
                                     <KeyRound className="mr-2 h-4 w-4" />
                                     Bulk Permissions
                                 </Button>
@@ -285,12 +283,6 @@ export default function UserListPage() {
 
             <RolesDrawer open={rolesDrawerOpen} onOpenChange={setRolesDrawerOpen} />
             <TeamsDrawer open={teamsDrawerOpen} onOpenChange={setTeamsDrawerOpen} />
-            <BulkAssignPermissionsDialog
-                open={bulkPermissionsOpen}
-                onOpenChange={setBulkPermissionsOpen}
-                users={users || []}
-                permissions={permissions}
-            />
         </>
     );
 }
