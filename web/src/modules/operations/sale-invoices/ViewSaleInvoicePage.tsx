@@ -24,6 +24,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { fileUploadService } from "@/services/api/file-upload.service";
 import { toast } from "sonner";
 import EInvoiceCard from "./components/EInvoiceCard";
+import EwayBillCard from "@/modules/operations/components/EwayBillCard";
 import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
 
 const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "default" | "outline" | "success" | "destructive" }> = {
@@ -497,6 +498,12 @@ const ViewSaleInvoicePage = () => {
                         </CardContent>
                 </Card>
                 <EInvoiceCard saleInvoiceId={siId} invoiceStatus={si.status} canManage={canManagePdf} />
+                <EwayBillCard
+                    sourceType="sale_invoice"
+                    sourceId={siId}
+                    sourceStatus={si.status}
+                    canManage={canManagePdf}
+                />
                 {/* Invoice-level GSTs (shown when invoiced+) */}
                 {Number(si.invoiceTaxableAmount) > 0 && (
                     <Card>
