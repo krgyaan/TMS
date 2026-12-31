@@ -26,6 +26,8 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
     const [search, setSearch] = useState("");
     const inputRef = useRef<HTMLInputElement>(null);
     const justClosedRef = useRef(false);
+    const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+    const pointerMovedRef = useRef(false);
 
     const closeMenu = () => {
         justClosedRef.current = true;
@@ -36,12 +38,40 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
         }, 180);
     };
 
+    // Only allow Radix to close the menu (outside click, Escape); opening happens strictly on deliberate tap/click.
     const handleOpenChange = (nextOpen: boolean) => {
-        if (nextOpen && justClosedRef.current) return;
-        setOpen(nextOpen);
-        if (!nextOpen) {
-            setQuery("");
+        if (nextOpen) return;
+        closeMenu();
+    };
+
+    const handleTriggerPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+        pointerStartRef.current = { x: e.clientX, y: e.clientY };
+        pointerMovedRef.current = false;
+    };
+
+    const handleTriggerPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+        const start = pointerStartRef.current;
+        if (!start) return;
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+            pointerMovedRef.current = true;
         }
+    };
+
+    const handleTriggerPointerCancel = () => {
+        pointerMovedRef.current = true;
+        pointerStartRef.current = null;
+    };
+
+    const handleTriggerClick = () => {
+        const moved = pointerMovedRef.current;
+        pointerStartRef.current = null;
+        pointerMovedRef.current = false;
+        if (disabled || moved || justClosedRef.current) return;
+        setOpen(prev => {
+            const next = !prev;
+            if (!next) setQuery("");
+            return next;
+        });
     };
 
     useEffect(() => {
@@ -70,8 +100,12 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
-                    className="h-8 w-full justify-between px-2 text-xs font-normal"
+                    className="h-8 w-full justify-between px-2 text-xs font-normal touch-pan-y"
                     disabled={disabled}
+                    onPointerDown={handleTriggerPointerDown}
+                    onPointerMove={handleTriggerPointerMove}
+                    onPointerCancel={handleTriggerPointerCancel}
+                    onClick={handleTriggerClick}
                 >
                     <span className={cn("truncate text-left", !value && "text-muted-foreground")}>
                         {value || placeholder}

@@ -1,5 +1,5 @@
 import { BaseApiService } from "./base.service";
-import type { User, CreateUserDto, UpdateUserDto, AssignPermissionsDto, UserPermission, UpcomingBirthday } from "@/types/api.types";
+import type { User, CreateUserDto, UpdateUserDto, AssignPermissionsDto, BulkAssignPermissionsDto, BulkAssignPermissionsResult, UserPermission, UpcomingBirthday } from "@/types/api.types";
 
 class UsersService extends BaseApiService {
     constructor() {
@@ -42,6 +42,10 @@ class UsersService extends BaseApiService {
 
     async updateUserPermissions(id: number, data: AssignPermissionsDto): Promise<{ message: string }> {
         return this.patch<{ message: string }>(`/${id}/permissions`, data);
+    }
+
+    async bulkAssignPermissions(data: BulkAssignPermissionsDto): Promise<BulkAssignPermissionsResult> {
+        return this.post<BulkAssignPermissionsResult>("/bulk-permissions", data);
     }
 
     async removeUserPermission(userId: number, permissionId: number): Promise<void> {

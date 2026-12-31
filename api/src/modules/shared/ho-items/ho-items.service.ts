@@ -5,10 +5,13 @@ import type { DbInstance } from "@db";
 import { inventoryItems, itemTemplates } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
+import { inventory } from "@db/schemas/operations/inventory.schema";
+import { warehouses } from "@db/schemas/operations/warehouses.schema";
 import { projects } from "@db/schemas/master/projects.schema";
 import { vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService, type HoWarehouseInItemData } from "@/modules/operations/operation-notification.service";
+import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import type {
     CreateHoInBatchDto,
     CreateHoItemDto,
@@ -145,12 +148,19 @@ export function resolveIstDayBounds(date?: string): { start: Date | SQL; end: Da
 
 export interface HoItemRow {
     id: number;
+    source?: "ho_item" | "inventory";
     itemCode: number;
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
     uom: string | null;
     warehouse: HoWarehouse;
+    warehouseId?: number | null;
+    warehouseName?: string | null;
+    warehouseType?: string | null;
+    hsn?: string | null;
+    remainingQty?: number | null;
+    lineItem?: number | null;
     projectId: number | null;
     projectName: string | null;
     projectCode: string | null;
@@ -639,7 +649,8 @@ export class HoItemsService {
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly operationNotification: OperationNotificationService
+        private readonly operationNotification: OperationNotificationService,
+        private readonly pdfGenerator: PdfGeneratorService
     ) {}
 
     private qtyAggSubquery(dbOrTx: Pick<DbInstance, "select"> = this.db) {
@@ -740,12 +751,15 @@ export class HoItemsService {
     private mapRow(row: RawJoinedHoItemRow): HoItemRow {
         return {
             id: Number(row.id),
+            source: "ho_item",
             itemCode: Number(row.itemCode),
             itemCodeLabel: row.itemCodeLabel ?? String(row.itemCode),
             itemName: row.itemName ?? null,
             itemDescription: row.itemDescription,
             uom: normalizeUom(row.uom),
             warehouse: row.warehouse === "Project" ? "Project" : "HO",
+            warehouseType: row.warehouse === "Project" ? "ho_sub" : "ho_main",
+            warehouseName: row.warehouse === "Project" ? "HO Project WH" : "HO Central WH",
             projectId: row.projectId !== null ? Number(row.projectId) : null,
             projectName: row.projectName ?? null,
             projectCode: row.projectCode ?? null,
@@ -756,6 +770,117 @@ export class HoItemsService {
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
         };
+    }
+
+    private async findInventoryWarehouseRows(
+        filters: HoItemListQueryDto,
+        warehouseTypes: ReadonlyArray<"ho_sub" | "project_location">,
+        applyPagination: boolean
+    ): Promise<{ total: number; rows: HoItemRow[] }> {
+        const conditions: SQL[] = [inArray(warehouses.type, [...warehouseTypes])];
+        if (filters.projectId) conditions.push(eq(inventory.projectId, filters.projectId));
+
+        const search = filters.search?.trim();
+        if (search) {
+            const pattern = `%${search}%`;
+            const searchClause = or(
+                ilike(inventory.itemCode, pattern),
+                ilike(inventory.itemName, pattern),
+                ilike(inventory.hsn, pattern),
+                ilike(warehouses.name, pattern),
+                ilike(projects.projectCode, pattern),
+                ilike(projects.projectName, pattern)
+            );
+            if (searchClause) conditions.push(searchClause);
+        }
+
+        const whereClause = and(...conditions);
+        const orderFn = filters.sortOrder === "asc" ? asc : desc;
+        const orderColumn =
+            filters.sortBy === "id"
+                ? inventory.id
+                : filters.sortBy === "itemCode"
+                  ? inventory.itemCode
+                  : filters.sortBy === "itemDescription"
+                    ? inventory.itemName
+                    : filters.sortBy === "warehouse"
+                      ? warehouses.type
+                      : filters.sortBy === "projectName"
+                        ? projects.projectName
+                        : filters.sortBy === "qty"
+                          ? inventory.remainingQty
+                          : filters.sortBy === "price"
+                            ? inventory.price
+                            : filters.sortBy === "updatedAt"
+                              ? inventory.updatedAt
+                              : inventory.createdAt;
+
+        const baseQuery = this.db
+            .select({
+                id: inventory.id,
+                projectId: inventory.projectId,
+                warehouseId: inventory.warehouseId,
+                warehouseName: warehouses.name,
+                warehouseType: warehouses.type,
+                inventoryItemId: inventory.inventoryItemId,
+                itemCode: inventory.itemCode,
+                itemName: inventory.itemName,
+                hsn: inventory.hsn,
+                unit: inventory.unit,
+                qty: inventory.qty,
+                remainingQty: inventory.remainingQty,
+                price: inventory.price,
+                lineItem: inventory.lineItem,
+                projectCode: projects.projectCode,
+                projectName: projects.projectName,
+                createdAt: inventory.createdAt,
+                updatedAt: inventory.updatedAt,
+            })
+            .from(inventory)
+            .innerJoin(warehouses, eq(inventory.warehouseId, warehouses.id))
+            .leftJoin(projects, eq(projects.id, inventory.projectId))
+            .where(whereClause)
+            .orderBy(orderFn(orderColumn), desc(inventory.id));
+
+        const [countRows, invRows] = await Promise.all([
+            this.db
+                .select({ total: sql<number>`count(*)::int` })
+                .from(inventory)
+                .innerJoin(warehouses, eq(inventory.warehouseId, warehouses.id))
+                .leftJoin(projects, eq(projects.id, inventory.projectId))
+                .where(whereClause),
+            applyPagination
+                ? baseQuery.limit(filters.limit).offset((filters.page - 1) * filters.limit)
+                : baseQuery,
+        ]);
+
+        const rows: HoItemRow[] = invRows.map(row => ({
+            id: Number(row.id),
+            source: "inventory",
+            itemCode: row.inventoryItemId !== null ? Number(row.inventoryItemId) : Number(row.id),
+            itemCodeLabel: row.itemCode?.trim() || row.hsn?.trim() || `INV-${row.id}`,
+            itemName: row.itemName,
+            itemDescription: row.itemName,
+            uom: normalizeUom(row.unit),
+            warehouse: "Project",
+            warehouseId: row.warehouseId !== null ? Number(row.warehouseId) : null,
+            warehouseName: row.warehouseName,
+            warehouseType: row.warehouseType,
+            hsn: row.hsn ?? null,
+            remainingQty: roundQty(row.remainingQty),
+            lineItem: row.lineItem !== null ? Number(row.lineItem) : null,
+            projectId: row.projectId !== null ? Number(row.projectId) : null,
+            projectName: row.projectName ?? null,
+            projectCode: row.projectCode ?? null,
+            qty: roundQty(row.remainingQty ?? row.qty),
+            price: Number(row.price),
+            createdBy: null,
+            updatedBy: null,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+        }));
+
+        return { total: Number(countRows[0]?.total ?? rows.length), rows };
     }
 
     private async requireInventoryItem(itemId: number): Promise<{ id: number; itemCode: string; itemName: string; unit: string }> {
@@ -794,10 +919,28 @@ export class HoItemsService {
     }
 
     async findAll(filters: HoItemListQueryDto): Promise<PaginatedHoItemsResult> {
+        if (filters.warehouse === "ho_sub" || filters.warehouse === "project_location") {
+            const { total, rows } = await this.findInventoryWarehouseRows(filters, [filters.warehouse], true);
+            return {
+                data: rows,
+                meta: {
+                    total,
+                    page: filters.page,
+                    limit: filters.limit,
+                    totalPages: Math.max(1, Math.ceil(total / filters.limit)),
+                },
+            };
+        }
+
+        const isCombinedAll = !filters.warehouse;
         const offset = (filters.page - 1) * filters.limit;
         const conditions: SQL[] = [];
 
-        if (filters.warehouse) conditions.push(eq(hoItem.warehouse, filters.warehouse));
+        if (filters.warehouse === "ho_main" || filters.warehouse === "HO") {
+            conditions.push(eq(hoItem.warehouse, "HO"));
+        } else if (filters.warehouse === "Project") {
+            conditions.push(eq(hoItem.warehouse, "Project"));
+        }
         if (filters.projectId) conditions.push(eq(hoItem.projectId, filters.projectId));
 
         const search = filters.search?.trim();
@@ -862,13 +1005,43 @@ export class HoItemsService {
                 .leftJoin(qtyAgg, eq(qtyAgg.hoItemId, hoItem.id))
                 .where(whereClause)
                 .orderBy(orderFn(orderColumn), desc(hoItem.id))
-                .limit(filters.limit)
-                .offset(offset),
+                .limit(isCombinedAll ? 1000 : filters.limit)
+                .offset(isCombinedAll ? 0 : offset),
         ]);
 
-        const total = Number(countRows[0]?.total ?? 0);
+        const hoTotal = Number(countRows[0]?.total ?? 0);
+        const mappedHoRows = rows.map(row => this.mapRow(row));
+
+        if (!isCombinedAll) {
+            return {
+                data: mappedHoRows,
+                meta: {
+                    total: hoTotal,
+                    page: filters.page,
+                    limit: filters.limit,
+                    totalPages: Math.max(1, Math.ceil(hoTotal / filters.limit)),
+                },
+            };
+        }
+
+        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub", "project_location"], false);
+        const combined = [...mappedHoRows, ...invResult.rows];
+        const dir = filters.sortOrder === "asc" ? 1 : -1;
+        combined.sort((a, b) => {
+            if (filters.sortBy === "id") return (a.id - b.id) * dir;
+            if (filters.sortBy === "qty") return (a.qty - b.qty) * dir;
+            if (filters.sortBy === "price") return (a.price - b.price) * dir;
+            if (filters.sortBy === "itemCode") return a.itemCodeLabel.localeCompare(b.itemCodeLabel) * dir;
+            if (filters.sortBy === "itemDescription") return a.itemDescription.localeCompare(b.itemDescription) * dir;
+            if (filters.sortBy === "warehouse") return (a.warehouseType ?? "").localeCompare(b.warehouseType ?? "") * dir;
+            if (filters.sortBy === "projectName") return (a.projectName ?? "").localeCompare(b.projectName ?? "") * dir;
+            if (filters.sortBy === "updatedAt") return (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) * dir;
+            return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
+        });
+
+        const total = hoTotal + invResult.total;
         return {
-            data: rows.map(row => this.mapRow(row)),
+            data: combined.slice(offset, offset + filters.limit),
             meta: {
                 total,
                 page: filters.page,
@@ -1806,11 +1979,7 @@ export class HoItemsService {
                 .where(eq(hoItem.id, existing.hoItemId))
                 .for("update");
 
-            if (!lockedItem) {
-                throw new NotFoundException(`Item entry with ID ${existing.hoItemId} not found`);
-            }
-
-            if (existing.movementType === "IN") {
+            if (lockedItem && existing.movementType === "IN") {
                 const [balRow] = await tx
                     .select({
                         qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`,
@@ -1840,10 +2009,12 @@ export class HoItemsService {
 
             const remainingCount = Number(totalsRow?.remainingCount ?? 0);
 
-            await tx
-                .update(hoItem)
-                .set({ updatedBy: userId, updatedAt: new Date() })
-                .where(eq(hoItem.id, existing.hoItemId));
+            if (lockedItem) {
+                await tx
+                    .update(hoItem)
+                    .set({ updatedBy: userId, updatedAt: new Date() })
+                    .where(eq(hoItem.id, existing.hoItemId));
+            }
 
             if (remainingCount === 0) {
                 await tx.delete(hoPackagingList).where(eq(hoPackagingList.id, plId));
@@ -1865,6 +2036,122 @@ export class HoItemsService {
 
             return { deleted: true, batchDeleted: false, subtotalTaxable, totalGst, grandTotal };
         });
+    }
+
+    async generatePackagingListPdf(plId: number): Promise<{ buffer: Buffer; plNumber: string }> {
+        const rows = await this.db
+            .select({
+                packagingListId: hoPackagingList.id,
+                plNumber: hoPackagingList.plNumber,
+                direction: hoPackagingList.direction,
+                destinationWarehouse: hoPackagingList.destinationWarehouse,
+                partyType: hoPackagingList.partyType,
+                vendorId: hoPackagingList.vendorId,
+                vendorName: vendorOrganizations.name,
+                projectId: hoPackagingList.projectId,
+                projectCode: projects.projectCode,
+                projectName: projects.projectName,
+                partyAddress: hoPackagingList.partyAddress,
+                proofFileUrl: hoPackagingList.proofFileUrl,
+                subtotalTaxable: hoPackagingList.subtotalTaxable,
+                totalGst: hoPackagingList.totalGst,
+                grandTotal: hoPackagingList.grandTotal,
+                createdBy: hoPackagingList.createdBy,
+                createdByName: users.name,
+                createdAt: hoPackagingList.createdAt,
+                lineId: hoInOut.id,
+                hoItemId: hoInOut.hoItemId,
+                itemCode: hoItem.itemCode,
+                itemCodeLabel: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                itemDescription: hoItem.itemDescription,
+                uom: inventoryItems.unit,
+                conversionUnit: inventoryItems.conversionUnit,
+                unitOptions: itemTemplates.unitOptions,
+                lineUnit: hoInOut.unit,
+                hsnSac: hoInOut.hsnSac,
+                qty: hoInOut.qty,
+                rate: hoInOut.rate,
+                gstPercent: hoInOut.gstPercent,
+                taxableAmount: hoInOut.taxableAmount,
+                gstAmount: hoInOut.gstAmount,
+                totalAmount: hoInOut.totalAmount,
+                price: hoInOut.price,
+                make: hoInOut.make,
+                model: hoInOut.model,
+                remark: hoInOut.remark,
+            })
+            .from(hoPackagingList)
+            .leftJoin(hoInOut, eq(hoInOut.packagingListId, hoPackagingList.id))
+            .leftJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(
+                itemTemplates,
+                and(eq(itemTemplates.category, inventoryItems.category), eq(itemTemplates.itemName, inventoryItems.itemName))
+            )
+            .leftJoin(vendorOrganizations, eq(vendorOrganizations.id, hoPackagingList.vendorId))
+            .leftJoin(projects, eq(projects.id, hoPackagingList.projectId))
+            .leftJoin(users, eq(users.id, hoPackagingList.createdBy))
+            .where(eq(hoPackagingList.id, plId))
+            .orderBy(asc(hoInOut.id));
+
+        if (rows.length === 0) {
+            throw new NotFoundException(`Packaging List #${plId} not found`);
+        }
+
+        const grouped = groupPackagingLists(rows, 1, 1);
+        const batch = grouped.data[0];
+        if (!batch) {
+            throw new NotFoundException(`Packaging List #${plId} not found`);
+        }
+
+        const isOut = batch.direction === "OUT";
+        const warehouseLabel =
+            batch.destinationWarehouse === "Project"
+                ? "HO Project WH"
+                : batch.destinationWarehouse === "HO"
+                  ? "HO Central WH"
+                  : "-";
+        const proofFileName = batch.proofFileUrl
+            ? batch.proofFileUrl.split("?")[0].split(/[\\/]/).filter(Boolean).pop() ?? null
+            : null;
+        const dateTimeIst = `${new Date(batch.createdAt).toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+        })} IST`;
+
+        const pdfData = {
+            pl_number: batch.plNumber || "-",
+            direction_label: isOut ? "STOCK OUT" : "STOCK IN",
+            date_time_ist: dateTimeIst,
+            warehouse_label: warehouseLabel,
+            added_by: batch.createdByName?.trim() || "-",
+            party_heading: isOut ? "To" : "From",
+            party_name: batch.partyType === "OLD_STOCK" ? "Old Stock" : batch.partyLabel?.trim() || "-",
+            proof_file_name: proofFileName,
+            items: (batch.items ?? []).map(item => ({
+                item_code: item.itemCodeLabel?.trim() || "-",
+                item_name:
+                    item.itemName?.trim() ||
+                    (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription.trim() : "") ||
+                    "-",
+                make_model: [item.make?.trim(), item.model?.trim()].filter(Boolean).join(" / ") || "-",
+                qty: item.qty,
+                unit: item.unit?.trim() || "-",
+                rate: item.rate ?? 0,
+                total: item.totalAmount ?? 0,
+            })),
+            grand_total: batch.grandTotal ?? 0,
+            grand_total_in_words: this.pdfGenerator.grandTotalInWords(batch.grandTotal ?? 0),
+        };
+
+        const buffer = await this.pdfGenerator.generatePdfBuffer("packagingList", pdfData);
+        return { buffer, plNumber: batch.plNumber || `PL-${plId}` };
     }
 
     async remove(id: number): Promise<void> {

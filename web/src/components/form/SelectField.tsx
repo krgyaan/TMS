@@ -96,6 +96,8 @@ export function Combobox({
     const [query, setQuery] = React.useState("");
     const inputRef = React.useRef<HTMLInputElement>(null);
     const justClosedRef = React.useRef(false);
+    const pointerStartRef = React.useRef<{ x: number; y: number } | null>(null);
+    const pointerMovedRef = React.useRef(false);
     const selected = options.find(o => o.id === value);
     const filtered = React.useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -112,13 +114,41 @@ export function Combobox({
         }, 180);
     }, []);
 
+    // Only allow Radix to close the menu (outside click, Escape); opening happens strictly on deliberate tap/click.
     const handleOpenChange = React.useCallback((nextOpen: boolean) => {
-        if (nextOpen && justClosedRef.current) return;
-        setOpen(nextOpen);
-        if (!nextOpen) {
-            setQuery("");
+        if (nextOpen) return;
+        closeMenu();
+    }, [closeMenu]);
+
+    const handleTriggerPointerDown = React.useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+        pointerStartRef.current = { x: e.clientX, y: e.clientY };
+        pointerMovedRef.current = false;
+    }, []);
+
+    const handleTriggerPointerMove = React.useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+        const start = pointerStartRef.current;
+        if (!start) return;
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+            pointerMovedRef.current = true;
         }
     }, []);
+
+    const handleTriggerPointerCancel = React.useCallback(() => {
+        pointerMovedRef.current = true;
+        pointerStartRef.current = null;
+    }, []);
+
+    const handleTriggerClick = React.useCallback(() => {
+        const moved = pointerMovedRef.current;
+        pointerStartRef.current = null;
+        pointerMovedRef.current = false;
+        if (disabled || moved || justClosedRef.current) return;
+        setOpen(prev => {
+            const next = !prev;
+            if (!next) setQuery("");
+            return next;
+        });
+    }, [disabled]);
 
     React.useEffect(() => {
         if (open) {
@@ -131,7 +161,18 @@ export function Combobox({
     return (
         <DropdownMenu open={open} onOpenChange={handleOpenChange}>
             <DropdownMenuTrigger asChild disabled={disabled}>
-                <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between min-w-0" disabled={disabled}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={open}
+                    className="w-full justify-between min-w-0 touch-pan-y"
+                    disabled={disabled}
+                    onPointerDown={handleTriggerPointerDown}
+                    onPointerMove={handleTriggerPointerMove}
+                    onPointerCancel={handleTriggerPointerCancel}
+                    onClick={handleTriggerClick}
+                >
                     <span className="truncate">{selected ? selected.name : placeholder}</span>
                     <svg
                         xmlns="http://www.w3.org/2000/svg"

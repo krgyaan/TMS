@@ -200,18 +200,14 @@ const PurchaseInvoiceListPage: React.FC<PurchaseInvoiceListPageProps> = ({ statu
                     <div className="rounded-lg border border-destructive/30 p-6 text-sm text-destructive">
                         Could not load purchase invoices.
                     </div>
-                ) : purchaseInvoices.length === 0 ? (
-                    <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                        No purchase invoices in this tab.
-                    </div>
                 ) : (
                     <DataTable
                         data={purchaseInvoices}
                         columnDefs={columns}
                         onGridReady={onGridReady}
+                        pageSize={50}
                         gridOptions={{
                             pagination: true,
-                            paginationPageSize: 10,
                             domLayout: "autoHeight",
                         }}
                     />

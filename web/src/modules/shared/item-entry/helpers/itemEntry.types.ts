@@ -1,13 +1,21 @@
 export type HoWarehouse = "HO" | "Project";
+export type HoItemListWarehouseFilter = HoWarehouse | "ho_main" | "ho_sub" | "project_location";
 
 export interface HoItemRow {
     id: number;
+    source?: "ho_item" | "inventory";
     itemCode: number;
     itemCodeLabel: string;
     itemName: string | null;
     itemDescription: string;
     uom: string | null;
     warehouse: HoWarehouse;
+    warehouseId?: number | null;
+    warehouseName?: string | null;
+    warehouseType?: string | null;
+    hsn?: string | null;
+    remainingQty?: number | null;
+    lineItem?: number | null;
     projectId: number | null;
     projectName: string | null;
     projectCode: string | null;
@@ -23,7 +31,7 @@ export interface HoItemListParams {
     page?: number;
     limit?: number;
     search?: string;
-    warehouse?: HoWarehouse;
+    warehouse?: HoItemListWarehouseFilter;
     projectId?: number;
     sortBy?: string;
     sortOrder?: "asc" | "desc";

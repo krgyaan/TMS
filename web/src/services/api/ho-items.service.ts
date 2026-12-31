@@ -101,6 +101,10 @@ class HoItemsApiService extends BaseApiService {
     async deletePackagingListItem(plId: number, movementId: number): Promise<DeletePackagingListItemResult> {
         return this.delete<DeletePackagingListItemResult>(`/packaging-list/${plId}/items/${movementId}`);
     }
+
+    async downloadPackagingListPdf(plId: number): Promise<Blob> {
+        return this.get<Blob>(`/packaging-list/${plId}/pdf`, { responseType: "blob" });
+    }
 }
 
 export const hoItemsService = new HoItemsApiService();

@@ -413,6 +413,67 @@ export class UsersService {
         await this.permissionService.refreshUserOverrides(userId);
     }
 
+    // Bulk upsert permissions for multiple users at once (additive; preserves unrelated overrides).
+    async bulkAssignPermissions(
+        userIds: number[],
+        permissionsInput: Array<{ permissionId: number; granted: boolean }>
+    ): Promise<{ usersUpdated: number; permissionsAssigned: number }> {
+        const uniqueUserIds = Array.from(new Set(userIds));
+        const permissionMap = new Map<number, boolean>();
+        for (const entry of permissionsInput) {
+            permissionMap.set(entry.permissionId, entry.granted);
+        }
+        const permissionIds = Array.from(permissionMap.keys());
+
+        const existingUsers = await this.db
+            .select({ id: users.id })
+            .from(users)
+            .where(and(inArray(users.id, uniqueUserIds), isNull(users.deletedAt)));
+
+        if (existingUsers.length !== uniqueUserIds.length) {
+            throw new NotFoundException("One or more users not found");
+        }
+
+        const existingPermissions = await this.db
+            .select({ id: permissions.id })
+            .from(permissions)
+            .where(inArray(permissions.id, permissionIds));
+
+        if (existingPermissions.length !== permissionIds.length) {
+            throw new NotFoundException("One or more permissions not found");
+        }
+
+        const values = uniqueUserIds.flatMap(userId =>
+            permissionIds.map(permissionId => ({
+                userId,
+                permissionId,
+                granted: permissionMap.get(permissionId)!,
+            }))
+        );
+
+        if (values.length > 0) {
+            await this.db.transaction(async tx => {
+                await tx
+                    .insert(userPermissions)
+                    .values(values)
+                    .onConflictDoUpdate({
+                        target: [userPermissions.userId, userPermissions.permissionId],
+                        set: {
+                            granted: sql`excluded.granted`,
+                            updatedAt: sql`now()`,
+                        },
+                    });
+            });
+        }
+
+        await Promise.all(uniqueUserIds.map(userId => this.permissionService.refreshUserOverrides(userId)));
+
+        return {
+            usersUpdated: uniqueUserIds.length,
+            permissionsAssigned: permissionIds.length,
+        };
+    }
+
     // NEW: Get user's permissions with granted/denied status
     async getUserPermissions(userId: number): Promise<
         Array<{

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { purchaseInvoiceApi } from "@/services/api/purchase-invoice.api";
 import { purchaseOrderKeys } from "./usePurchaseOrders";
+import { hoItemsKeys } from "./useHoItems";
 import {
     overviewInvalidationKey,
     projectIdFromPayload,
@@ -82,6 +83,7 @@ export function usePurchaseInvoiceApproval() {
         onSuccess: (data, variables) => {
             invalidatePurchaseInvoiceQueries(queryClient, data, variables);
             queryClient.invalidateQueries({ queryKey: ["inventory"] });
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
             queryClient.invalidateQueries({ queryKey: ["gst-checklist"] });
             queryClient.invalidateQueries({ queryKey: ["gst-checklists"] });
             queryClient.invalidateQueries({ queryKey: ["gst-2b-reco"] });
