@@ -49,6 +49,8 @@ class ErrorCode:
     API_ERROR = "LLM_API_ERROR"                   # Other 4xx / unknown API error
     MALFORMED_OUTPUT = "LLM_MALFORMED_OUTPUT"     # No usable tool output
     INSUFFICIENT_CREDITS = "LLM_INSUFFICIENT_CREDITS"  # HTTP 400 billing/credit exhausted
+    REFUSED = "LLM_REFUSED"                       # HTTP 200, stop_reason == "refusal"
+    SCHEMA_FAILED = "LLM_SCHEMA_FAILED"           # HTTP 200, stop_reason == "schema_enforcement_failed"
 
 
 _PLACEHOLDER_PATTERNS = (
@@ -116,6 +118,82 @@ def output_error(code: str) -> Dict[str, Any]:
         error_type="bad_output",
         message="Claude output was truncated or malformed; values discarded",
     ).to_dict()
+
+
+# Model families that return HTTP 400 for tool_choice "tool" / "any".
+_NO_FORCED_TOOL_MODELS = (
+    "sonnet-5-5", "sonnet-5-6", "opus-5-5", "opus-5-6",
+    "fable-5-1", "fable-5-2", "mythos-5-1", "mythos-5-2",
+)
+# Model families that accept output_config.effort (Haiku 4.5 and Sonnet 4.5 return 400).
+_EFFORT_MODELS = ("sonnet-5", "opus-5", "haiku-5", "fable-5", "mythos-5")
+
+
+def supports_effort(model: Optional[str]) -> bool:
+    return any(tag in (model or "").lower() for tag in _EFFORT_MODELS)
+
+
+def adapt_request_for_model(create_kwargs: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Return request kwargs the target model accepts, so a role's model can be
+    changed by env var alone:
+      - forced tool_choice -> "auto" plus an instruction naming the tool
+      - thinking "between_tools" is dropped on every model except Sonnet 5.5
+    The input dict is not modified.
+    """
+    kwargs = dict(create_kwargs)
+    model = str(kwargs.get("model") or "").lower()
+
+    thinking = kwargs.get("thinking")
+    if isinstance(thinking, dict) and thinking.get("type") == "between_tools" and "sonnet-5-5" not in model:
+        kwargs.pop("thinking")
+
+    choice = kwargs.get("tool_choice")
+    if (
+        isinstance(choice, dict)
+        and choice.get("type") in ("tool", "any")
+        and any(tag in model for tag in _NO_FORCED_TOOL_MODELS)
+    ):
+        kwargs["tool_choice"] = {**{k: v for k, v in choice.items() if k != "name"}, "type": "auto"}
+        target = f"the `{choice['name']}` tool" if choice.get("name") else "one of the provided tools"
+        instruction = {"type": "text", "text": f"Return your answer only by calling {target}. Do not answer in plain text."}
+        system = kwargs.get("system") or []
+        if isinstance(system, str):
+            system = [{"type": "text", "text": system}]
+        # Appended last so the cached system prefix stays byte-identical.
+        kwargs["system"] = [*system, instruction]
+    return kwargs
+
+
+def response_error(response: Any, *, tool_call_expected: bool = False) -> Optional[LLMGatewayError]:
+    """Error for an HTTP 200 response that holds no usable answer, else None."""
+    stop_reason = getattr(response, "stop_reason", None)
+    if stop_reason == "refusal":
+        category = getattr(getattr(response, "stop_details", None), "category", None)
+        return LLMGatewayError(
+            code=ErrorCode.REFUSED,
+            error_type="refused",
+            status=200,
+            message="Claude declined the request (safety classifier)",
+            detail=f"category={category}",
+        )
+    if stop_reason == "schema_enforcement_failed":
+        return LLMGatewayError(
+            code=ErrorCode.SCHEMA_FAILED,
+            error_type="schema_failed",
+            status=200,
+            message="Claude output did not match the tool schema",
+            retryable=True,
+        )
+    if tool_call_expected and stop_reason == "end_turn":
+        return LLMGatewayError(
+            code=ErrorCode.MALFORMED_OUTPUT,
+            error_type="bad_output",
+            status=200,
+            message="Claude answered without calling the required tool",
+            retryable=True,
+        )
+    return None
 
 
 def parse_retry_after_seconds(exc: Exception) -> Optional[float]:
@@ -353,7 +431,7 @@ def get_role_configs() -> Dict[str, RoleConfig]:
             role="role2",
             model=os.getenv("ANTHROPIC_ROLE2_MODEL", os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")),
             timeout=float(os.getenv("ANTHROPIC_ROLE2_TIMEOUT_S", "25.0")),
-            max_tokens=int(os.getenv("ANTHROPIC_ROLE2_MAX_TOKENS", "800")),
+            max_tokens=int(os.getenv("ANTHROPIC_ROLE2_MAX_TOKENS", "4000")),
             max_retries=int(os.getenv("ANTHROPIC_ROLE2_MAX_RETRIES", "2")),
             backoff_base=0.5,
         ),
@@ -560,6 +638,10 @@ class LLMGateway:
         explicit timeouts, circuit breaker, secret redaction, and replay support.
         """
         target_model = create_kwargs.get("model")
+        requested_choice = (create_kwargs.get("tool_choice") or {}).get("type")
+        create_kwargs = adapt_request_for_model(create_kwargs)
+        # Only when a forced call became "auto": the API no longer guarantees a call.
+        tool_call_expected = requested_choice != (create_kwargs.get("tool_choice") or {}).get("type")
         if not self.circuit_breaker.allow_request(model=target_model):
             cb_err = LLMGatewayError(
                 code=ErrorCode.CIRCUIT_OPEN,
@@ -655,6 +737,9 @@ class LLMGateway:
                     )
 
                 self.circuit_breaker.record_success(model=target_model)
+                unusable = response_error(response, tool_call_expected=tool_call_expected)
+                if unusable is not None:
+                    raise unusable
                 stop_reason = getattr(response, "stop_reason", None)
                 if stop_reason == "max_tokens":
                     self.last_error_code = ErrorCode.TRUNCATED

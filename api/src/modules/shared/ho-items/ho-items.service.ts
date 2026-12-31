@@ -2,13 +2,14 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException } fr
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { DRIZZLE } from "@db/database.module";
 import type { DbInstance } from "@db";
-import { inventoryItems } from "@db/schemas/accounts/inventory-items.schema";
+import { inventoryItems, itemTemplates } from "@db/schemas/accounts/inventory-items.schema";
 import { users } from "@db/schemas/auth/users.schema";
 import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
 import { projects } from "@db/schemas/master/projects.schema";
 import { vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService, type HoWarehouseInItemData } from "@/modules/operations/operation-notification.service";
+import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import type {
     CreateHoInBatchDto,
     CreateHoItemDto,
@@ -20,6 +21,7 @@ import type {
     HoTodayMovementsQueryDto,
     HoWarehouse,
     UpdateHoItemDto,
+    UpdatePackagingListItemDto,
 } from "./dto/ho-items.dto";
 
 type DbOrTx = Pick<DbInstance, "select" | "insert" | "update" | "delete">;
@@ -51,6 +53,23 @@ export function formatHundredths(units: number): string {
 export function normalizeUom(unit?: string | null): string | null {
     const trimmed = unit?.trim();
     return trimmed ? trimmed : null;
+}
+
+export function parseUnits(...sources: Array<string | null | undefined>): string[] {
+    const seen = new Set<string>();
+    const options: string[] = [];
+    for (const source of sources) {
+        if (!source) continue;
+        for (const part of source.split(",")) {
+            const trimmed = part.trim();
+            if (!trimmed) continue;
+            const key = trimmed.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            options.push(trimmed);
+        }
+    }
+    return options;
 }
 
 export function computeLinePricing(qty: number, rate: number, gstPercent = 0) {
@@ -223,6 +242,7 @@ export interface HoPackagingListLineItem {
     hsnSac: string | null;
     qty: number;
     unit: string | null;
+    availableUnits?: string[];
     rate: number;
     gstPercent: number;
     taxableAmount: number;
@@ -341,6 +361,8 @@ interface RawPackagingListJoinedRow {
     itemName: string | null;
     itemDescription: string | null;
     uom: string | null;
+    conversionUnit?: string | null;
+    unitOptions?: string | null;
     lineUnit: string | null;
     hsnSac: string | null;
     qty: string | null;
@@ -576,6 +598,7 @@ function groupPackagingLists(rows: ReadonlyArray<RawPackagingListJoinedRow>, pag
                 hsnSac: row.hsnSac ?? null,
                 qty,
                 unit: normalizeUom(row.lineUnit) ?? normalizeUom(row.uom),
+                availableUnits: parseUnits(row.uom, row.conversionUnit, row.unitOptions),
                 rate,
                 gstPercent,
                 taxableAmount,
@@ -617,7 +640,8 @@ export class HoItemsService {
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly operationNotification: OperationNotificationService
+        private readonly operationNotification: OperationNotificationService,
+        private readonly pdfGenerator: PdfGeneratorService
     ) {}
 
     private qtyAggSubquery(dbOrTx: Pick<DbInstance, "select"> = this.db) {
@@ -994,6 +1018,8 @@ export class HoItemsService {
                 itemName: inventoryItems.itemName,
                 itemDescription: hoItem.itemDescription,
                 uom: inventoryItems.unit,
+                conversionUnit: inventoryItems.conversionUnit,
+                unitOptions: itemTemplates.unitOptions,
                 lineUnit: hoInOut.unit,
                 hsnSac: hoInOut.hsnSac,
                 qty: hoInOut.qty,
@@ -1011,6 +1037,10 @@ export class HoItemsService {
             .leftJoin(hoInOut, eq(hoInOut.packagingListId, hoPackagingList.id))
             .leftJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
             .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(
+                itemTemplates,
+                and(eq(itemTemplates.category, inventoryItems.category), eq(itemTemplates.itemName, inventoryItems.itemName))
+            )
             .leftJoin(vendorOrganizations, eq(vendorOrganizations.id, hoPackagingList.vendorId))
             .leftJoin(projects, eq(projects.id, hoPackagingList.projectId))
             .leftJoin(users, eq(users.id, hoPackagingList.createdBy))
@@ -1590,6 +1620,367 @@ export class HoItemsService {
         });
 
         return { count: dto.items.length, hoItemIds: uniqueIds, packagingListId, plNumber };
+    }
+
+    async updatePackagingListItem(
+        plId: number,
+        movementId: number,
+        dto: UpdatePackagingListItemDto,
+        userId: number | null = null
+    ): Promise<{
+        id: number;
+        hoItemId: number;
+        qty: number;
+        unit: string | null;
+        rate: number;
+        gstPercent: number;
+        taxableAmount: number;
+        gstAmount: number;
+        totalAmount: number;
+        make: string | null;
+        model: string | null;
+        batchTotals: { subtotalTaxable: number; totalGst: number; grandTotal: number };
+    }> {
+        return this.db.transaction(async tx => {
+            const [existing] = await tx
+                .select({
+                    id: hoInOut.id,
+                    hoItemId: hoInOut.hoItemId,
+                    packagingListId: hoInOut.packagingListId,
+                    movementType: hoInOut.movementType,
+                    qty: hoInOut.qty,
+                    unit: hoInOut.unit,
+                    rate: hoInOut.rate,
+                    gstPercent: hoInOut.gstPercent,
+                    make: hoInOut.make,
+                    model: hoInOut.model,
+                })
+                .from(hoInOut)
+                .where(and(eq(hoInOut.id, movementId), eq(hoInOut.packagingListId, plId)))
+                .limit(1);
+
+            if (!existing) {
+                throw new NotFoundException(`Movement #${movementId} not found in Packaging List #${plId}`);
+            }
+
+            const [lockedItem] = await tx
+                .select({
+                    id: hoItem.id,
+                    itemDescription: hoItem.itemDescription,
+                })
+                .from(hoItem)
+                .where(eq(hoItem.id, existing.hoItemId))
+                .for("update");
+
+            if (!lockedItem) {
+                throw new NotFoundException(`Item entry with ID ${existing.hoItemId} not found`);
+            }
+
+            if (dto.unit !== undefined && dto.unit !== null && dto.unit.includes(",")) {
+                throw new BadRequestException("Please select a single unit instead of a comma-separated list");
+            }
+
+            const oldQtyUnits = toHundredths(existing.qty);
+            const newQty = dto.qty !== undefined ? dto.qty : fromHundredths(oldQtyUnits);
+            const newQtyUnits = toHundredths(newQty);
+            if (newQtyUnits <= 0) {
+                throw new BadRequestException("Quantity must be greater than 0");
+            }
+
+            const deltaUnits =
+                existing.movementType === "IN" ? newQtyUnits - oldQtyUnits : oldQtyUnits - newQtyUnits;
+
+            if (deltaUnits < 0) {
+                const [balRow] = await tx
+                    .select({
+                        qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`,
+                    })
+                    .from(hoInOut)
+                    .where(eq(hoInOut.hoItemId, existing.hoItemId));
+                const currentUnits = toHundredths(balRow?.qty ?? 0);
+                if (currentUnits + deltaUnits < 0) {
+                    throw new BadRequestException(
+                        `Insufficient stock for "${lockedItem.itemDescription}" to apply this change (current balance: ${fromHundredths(currentUnits)}, change: ${fromHundredths(deltaUnits)})`
+                    );
+                }
+            }
+
+            const newRate = dto.rate !== undefined ? dto.rate : Number(existing.rate ?? 0);
+            const gstPercent = Number(existing.gstPercent ?? 0);
+            const pricing = computeLinePricing(fromHundredths(newQtyUnits), newRate, gstPercent);
+            const newUnit = dto.unit !== undefined ? normalizeUom(dto.unit) : normalizeUom(existing.unit);
+            const newMake = dto.make !== undefined ? dto.make?.trim() || null : (existing.make ?? null);
+            const newModel = dto.model !== undefined ? dto.model?.trim() || null : (existing.model ?? null);
+
+            await tx
+                .update(hoInOut)
+                .set({
+                    qty: formatHundredths(newQtyUnits),
+                    unit: newUnit,
+                    rate: formatDecimal(newRate),
+                    taxableAmount: pricing.taxable,
+                    gstAmount: pricing.gst,
+                    totalAmount: pricing.total,
+                    price: pricing.total,
+                    make: newMake,
+                    model: newModel,
+                })
+                .where(eq(hoInOut.id, movementId));
+
+            const [totalsRow] = await tx
+                .select({
+                    subtotalTaxable: sql<string>`COALESCE(SUM(${hoInOut.taxableAmount}), 0)`,
+                    totalGst: sql<string>`COALESCE(SUM(${hoInOut.gstAmount}), 0)`,
+                    grandTotal: sql<string>`COALESCE(SUM(${hoInOut.totalAmount}), 0)`,
+                })
+                .from(hoInOut)
+                .where(eq(hoInOut.packagingListId, plId));
+
+            const subtotalTaxable = roundQty(totalsRow?.subtotalTaxable ?? 0);
+            const totalGst = roundQty(totalsRow?.totalGst ?? 0);
+            const grandTotal = roundQty(totalsRow?.grandTotal ?? 0);
+
+            await tx
+                .update(hoPackagingList)
+                .set({
+                    subtotalTaxable: formatDecimal(subtotalTaxable),
+                    totalGst: formatDecimal(totalGst),
+                    grandTotal: formatDecimal(grandTotal),
+                })
+                .where(eq(hoPackagingList.id, plId));
+
+            await tx
+                .update(hoItem)
+                .set({ updatedBy: userId, updatedAt: new Date() })
+                .where(eq(hoItem.id, existing.hoItemId));
+
+            return {
+                id: movementId,
+                hoItemId: Number(existing.hoItemId),
+                qty: fromHundredths(newQtyUnits),
+                unit: newUnit,
+                rate: roundQty(newRate),
+                gstPercent,
+                taxableAmount: fromHundredths(pricing.taxableCents),
+                gstAmount: fromHundredths(pricing.gstCents),
+                totalAmount: fromHundredths(pricing.totalCents),
+                make: newMake,
+                model: newModel,
+                batchTotals: { subtotalTaxable, totalGst, grandTotal },
+            };
+        });
+    }
+
+    async deletePackagingListItem(
+        plId: number,
+        movementId: number,
+        userId: number | null = null
+    ): Promise<{
+        deleted: true;
+        batchDeleted: boolean;
+        subtotalTaxable: number;
+        totalGst: number;
+        grandTotal: number;
+    }> {
+        return this.db.transaction(async tx => {
+            const [existing] = await tx
+                .select({
+                    id: hoInOut.id,
+                    hoItemId: hoInOut.hoItemId,
+                    packagingListId: hoInOut.packagingListId,
+                    movementType: hoInOut.movementType,
+                    qty: hoInOut.qty,
+                })
+                .from(hoInOut)
+                .where(and(eq(hoInOut.id, movementId), eq(hoInOut.packagingListId, plId)))
+                .limit(1);
+
+            if (!existing) {
+                throw new NotFoundException(`Movement #${movementId} not found in Packaging List #${plId}`);
+            }
+
+            const [lockedItem] = await tx
+                .select({
+                    id: hoItem.id,
+                    itemDescription: hoItem.itemDescription,
+                })
+                .from(hoItem)
+                .where(eq(hoItem.id, existing.hoItemId))
+                .for("update");
+
+            if (lockedItem && existing.movementType === "IN") {
+                const [balRow] = await tx
+                    .select({
+                        qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`,
+                    })
+                    .from(hoInOut)
+                    .where(eq(hoInOut.hoItemId, existing.hoItemId));
+                const currentUnits = toHundredths(balRow?.qty ?? 0);
+                const removeUnits = toHundredths(existing.qty);
+                if (currentUnits - removeUnits < 0) {
+                    throw new BadRequestException(
+                        `Cannot remove this IN item for "${lockedItem.itemDescription}" because stock has already been issued OUT (current balance: ${fromHundredths(currentUnits)}, removing: ${fromHundredths(removeUnits)})`
+                    );
+                }
+            }
+
+            await tx.delete(hoInOut).where(eq(hoInOut.id, movementId));
+
+            const [totalsRow] = await tx
+                .select({
+                    remainingCount: sql<string>`COUNT(*)`,
+                    subtotalTaxable: sql<string>`COALESCE(SUM(${hoInOut.taxableAmount}), 0)`,
+                    totalGst: sql<string>`COALESCE(SUM(${hoInOut.gstAmount}), 0)`,
+                    grandTotal: sql<string>`COALESCE(SUM(${hoInOut.totalAmount}), 0)`,
+                })
+                .from(hoInOut)
+                .where(eq(hoInOut.packagingListId, plId));
+
+            const remainingCount = Number(totalsRow?.remainingCount ?? 0);
+
+            if (lockedItem) {
+                await tx
+                    .update(hoItem)
+                    .set({ updatedBy: userId, updatedAt: new Date() })
+                    .where(eq(hoItem.id, existing.hoItemId));
+            }
+
+            if (remainingCount === 0) {
+                await tx.delete(hoPackagingList).where(eq(hoPackagingList.id, plId));
+                return { deleted: true, batchDeleted: true, subtotalTaxable: 0, totalGst: 0, grandTotal: 0 };
+            }
+
+            const subtotalTaxable = roundQty(totalsRow?.subtotalTaxable ?? 0);
+            const totalGst = roundQty(totalsRow?.totalGst ?? 0);
+            const grandTotal = roundQty(totalsRow?.grandTotal ?? 0);
+
+            await tx
+                .update(hoPackagingList)
+                .set({
+                    subtotalTaxable: formatDecimal(subtotalTaxable),
+                    totalGst: formatDecimal(totalGst),
+                    grandTotal: formatDecimal(grandTotal),
+                })
+                .where(eq(hoPackagingList.id, plId));
+
+            return { deleted: true, batchDeleted: false, subtotalTaxable, totalGst, grandTotal };
+        });
+    }
+
+    async generatePackagingListPdf(plId: number): Promise<{ buffer: Buffer; plNumber: string }> {
+        const rows = await this.db
+            .select({
+                packagingListId: hoPackagingList.id,
+                plNumber: hoPackagingList.plNumber,
+                direction: hoPackagingList.direction,
+                destinationWarehouse: hoPackagingList.destinationWarehouse,
+                partyType: hoPackagingList.partyType,
+                vendorId: hoPackagingList.vendorId,
+                vendorName: vendorOrganizations.name,
+                projectId: hoPackagingList.projectId,
+                projectCode: projects.projectCode,
+                projectName: projects.projectName,
+                partyAddress: hoPackagingList.partyAddress,
+                proofFileUrl: hoPackagingList.proofFileUrl,
+                subtotalTaxable: hoPackagingList.subtotalTaxable,
+                totalGst: hoPackagingList.totalGst,
+                grandTotal: hoPackagingList.grandTotal,
+                createdBy: hoPackagingList.createdBy,
+                createdByName: users.name,
+                createdAt: hoPackagingList.createdAt,
+                lineId: hoInOut.id,
+                hoItemId: hoInOut.hoItemId,
+                itemCode: hoItem.itemCode,
+                itemCodeLabel: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                itemDescription: hoItem.itemDescription,
+                uom: inventoryItems.unit,
+                conversionUnit: inventoryItems.conversionUnit,
+                unitOptions: itemTemplates.unitOptions,
+                lineUnit: hoInOut.unit,
+                hsnSac: hoInOut.hsnSac,
+                qty: hoInOut.qty,
+                rate: hoInOut.rate,
+                gstPercent: hoInOut.gstPercent,
+                taxableAmount: hoInOut.taxableAmount,
+                gstAmount: hoInOut.gstAmount,
+                totalAmount: hoInOut.totalAmount,
+                price: hoInOut.price,
+                make: hoInOut.make,
+                model: hoInOut.model,
+                remark: hoInOut.remark,
+            })
+            .from(hoPackagingList)
+            .leftJoin(hoInOut, eq(hoInOut.packagingListId, hoPackagingList.id))
+            .leftJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(
+                itemTemplates,
+                and(eq(itemTemplates.category, inventoryItems.category), eq(itemTemplates.itemName, inventoryItems.itemName))
+            )
+            .leftJoin(vendorOrganizations, eq(vendorOrganizations.id, hoPackagingList.vendorId))
+            .leftJoin(projects, eq(projects.id, hoPackagingList.projectId))
+            .leftJoin(users, eq(users.id, hoPackagingList.createdBy))
+            .where(eq(hoPackagingList.id, plId))
+            .orderBy(asc(hoInOut.id));
+
+        if (rows.length === 0) {
+            throw new NotFoundException(`Packaging List #${plId} not found`);
+        }
+
+        const grouped = groupPackagingLists(rows, 1, 1);
+        const batch = grouped.data[0];
+        if (!batch) {
+            throw new NotFoundException(`Packaging List #${plId} not found`);
+        }
+
+        const isOut = batch.direction === "OUT";
+        const warehouseLabel =
+            batch.destinationWarehouse === "Project"
+                ? "HO Project WH"
+                : batch.destinationWarehouse === "HO"
+                  ? "HO Central WH"
+                  : "-";
+        const proofFileName = batch.proofFileUrl
+            ? batch.proofFileUrl.split("?")[0].split(/[\\/]/).filter(Boolean).pop() ?? null
+            : null;
+        const dateTimeIst = `${new Date(batch.createdAt).toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+        })} IST`;
+
+        const pdfData = {
+            pl_number: batch.plNumber || "-",
+            direction_label: isOut ? "STOCK OUT" : "STOCK IN",
+            date_time_ist: dateTimeIst,
+            warehouse_label: warehouseLabel,
+            added_by: batch.createdByName?.trim() || "-",
+            party_heading: isOut ? "To" : "From",
+            party_name: batch.partyType === "OLD_STOCK" ? "Old Stock" : batch.partyLabel?.trim() || "-",
+            proof_file_name: proofFileName,
+            items: (batch.items ?? []).map(item => ({
+                item_code: item.itemCodeLabel?.trim() || "-",
+                item_name:
+                    item.itemName?.trim() ||
+                    (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription.trim() : "") ||
+                    "-",
+                make_model: [item.make?.trim(), item.model?.trim()].filter(Boolean).join(" / ") || "-",
+                qty: item.qty,
+                unit: item.unit?.trim() || "-",
+                rate: item.rate ?? 0,
+                total: item.totalAmount ?? 0,
+            })),
+            grand_total: batch.grandTotal ?? 0,
+            grand_total_in_words: this.pdfGenerator.grandTotalInWords(batch.grandTotal ?? 0),
+        };
+
+        const buffer = await this.pdfGenerator.generatePdfBuffer("packagingList", pdfData);
+        return { buffer, plNumber: batch.plNumber || `PL-${plId}` };
     }
 
     async remove(id: number): Promise<void> {
