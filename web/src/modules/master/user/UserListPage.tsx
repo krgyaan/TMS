@@ -16,6 +16,7 @@ import { useDeleteUser, useUsers } from "@/hooks/api/useUsers";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
 import { RolesDrawer } from "@/modules/master/role/components/RolesDrawer";
 import { TeamsDrawer } from "@/modules/master/team/components/TeamsDrawer";
+import BulkAssignPermissionsDialog from "./components/BulkAssignPermissionsDialog";
 import type { User } from "@/types/api.types";
 import type { ColDef, GridApi, GridReadyEvent, RowSelectionOptions } from "ag-grid-community";
 import { AlertCircle, ArrowRight, KeyRound, Search, Shield, UserRound, Users } from "lucide-react";
@@ -39,6 +40,7 @@ export default function UserListPage() {
     const deleteUser = useDeleteUser();
     const [rolesDrawerOpen, setRolesDrawerOpen] = useState(false);
     const [teamsDrawerOpen, setTeamsDrawerOpen] = useState(false);
+    const [bulkPermissionsOpen, setBulkPermissionsOpen] = useState(false);
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
     const { search, setSearch, debouncedSearch } = usePersistentTableState({
         storageKey: "user-list",
@@ -254,6 +256,12 @@ export default function UserListPage() {
                                     className="pl-8 w-64"
                                 />
                             </div>
+                            {canUpdate(PERMISSION_MODULE) && (
+                                <Button variant="outline" onClick={() => setBulkPermissionsOpen(true)}>
+                                    <KeyRound className="mr-2 h-4 w-4" />
+                                    Bulk Permissions
+                                </Button>
+                            )}
                             <Button variant="default" asChild>
                                 <NavLink to={paths.master.users_create}>Add New Employee</NavLink>
                             </Button>
@@ -277,6 +285,12 @@ export default function UserListPage() {
 
             <RolesDrawer open={rolesDrawerOpen} onOpenChange={setRolesDrawerOpen} />
             <TeamsDrawer open={teamsDrawerOpen} onOpenChange={setTeamsDrawerOpen} />
+            <BulkAssignPermissionsDialog
+                open={bulkPermissionsOpen}
+                onOpenChange={setBulkPermissionsOpen}
+                users={users || []}
+                permissions={permissions}
+            />
         </>
     );
 }
