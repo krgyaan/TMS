@@ -530,6 +530,24 @@ export class PdfGeneratorService implements OnModuleInit, OnModuleDestroy {
     }
 
     /**
+     * Render a registered PDF template directly to an in-memory Buffer
+     * without writing temporary files to disk.
+     */
+    async generatePdfBuffer(
+        templateType: string,
+        data: Record<string, any>
+    ): Promise<Buffer> {
+        const typeConfig = PDF_CONFIG.templateTypes[templateType as keyof typeof PDF_CONFIG.templateTypes];
+        if (!typeConfig) {
+            throw new Error(`Unknown template type: ${templateType}`);
+        }
+        const templateName = typeConfig.templates[0];
+        const dataWithImages = await this.injectPdfImages(data);
+        const html = await this.renderTemplate(typeConfig.directory, templateName, dataWithImages);
+        return this.htmlToPdf(html, templateType);
+    }
+
+    /**
      * Get browser instance (for testing/debugging)
      */
     getBrowser(): Browser | null {

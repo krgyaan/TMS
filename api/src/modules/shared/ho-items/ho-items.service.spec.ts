@@ -4,6 +4,7 @@ import { DRIZZLE } from "@db/database.module";
 import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
+import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import {
     HoItemsService,
     assertSufficientStock,
@@ -345,6 +346,13 @@ describe("HoItemsService", () => {
                     HoItemsService,
                     { provide: DRIZZLE, useValue: mockDb },
                     { provide: OperationNotificationService, useValue: mockOperationNotification },
+                    {
+                        provide: PdfGeneratorService,
+                        useValue: {
+                            grandTotalInWords: jest.fn(() => "Rupees Five Hundred Only"),
+                            generatePdfBuffer: jest.fn(async () => Buffer.from("%PDF-1.4")),
+                        },
+                    },
                 ],
             }).compile();
 
@@ -598,6 +606,114 @@ describe("HoItemsService", () => {
                     22
                 )
             ).rejects.toThrow(BadRequestException);
+        });
+
+        it("updates a packaging list IN line item and recalculates batch grand total", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 901,
+                        hoItemId: 101,
+                        packagingListId: 501,
+                        movementType: "IN",
+                        qty: "10.00",
+                        unit: "Nos.",
+                        rate: "100.00",
+                        gstPercent: "0.00",
+                        make: "Finolex",
+                        model: "S25",
+                    },
+                ],
+                [{ id: 101, itemDescription: "UPVC Socket" }],
+                [{ subtotalTaxable: "1800.00", totalGst: "0.00", grandTotal: "1800.00" }]
+            );
+
+            const res = await service.updatePackagingListItem(
+                501,
+                901,
+                { qty: 12, rate: 150, unit: "Mtrs", make: "Astral", model: "M30" },
+                22
+            );
+
+            expect(res).toMatchObject({
+                id: 901,
+                hoItemId: 101,
+                qty: 12,
+                unit: "Mtrs",
+                rate: 150,
+                totalAmount: 1800,
+                make: "Astral",
+                model: "M30",
+                batchTotals: { subtotalTaxable: 1800, totalGst: 0, grandTotal: 1800 },
+            });
+        });
+
+        it("blocks deleting an IN packaging list item when stock would go negative", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 901,
+                        hoItemId: 101,
+                        packagingListId: 501,
+                        movementType: "IN",
+                        qty: "10.00",
+                    },
+                ],
+                [{ id: 101, itemDescription: "UPVC Socket" }],
+                [{ qty: "4.00" }]
+            );
+
+            await expect(service.deletePackagingListItem(501, 901, 22)).rejects.toThrow(BadRequestException);
+        });
+
+        it("deletes the empty packaging list header when removing the last item", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 901,
+                        hoItemId: 101,
+                        packagingListId: 501,
+                        movementType: "OUT",
+                        qty: "3.00",
+                    },
+                ],
+                [{ id: 101, itemDescription: "UPVC Socket" }],
+                [{ remainingCount: "0", subtotalTaxable: "0.00", totalGst: "0.00", grandTotal: "0.00" }]
+            );
+
+            const res = await service.deletePackagingListItem(501, 901, 22);
+            expect(res).toEqual({
+                deleted: true,
+                batchDeleted: true,
+                subtotalTaxable: 0,
+                totalGst: 0,
+                grandTotal: 0,
+            });
+        });
+
+        it("deletes an orphaned packaging list item and empty header when parent ho_item is missing", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 902,
+                        hoItemId: 89,
+                        packagingListId: 502,
+                        movementType: "IN",
+                        qty: "5.00",
+                    },
+                ],
+                [], // parent ho_item ID 89 no longer exists
+                [{ remainingCount: "0", subtotalTaxable: "0.00", totalGst: "0.00", grandTotal: "0.00" }]
+            );
+
+            const res = await service.deletePackagingListItem(502, 902, 22);
+            expect(res).toEqual({
+                deleted: true,
+                batchDeleted: true,
+                subtotalTaxable: 0,
+                totalGst: 0,
+                grandTotal: 0,
+            });
         });
 
         it("throws NotFoundException when deleting a non-existent item", async () => {

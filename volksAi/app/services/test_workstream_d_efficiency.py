@@ -177,6 +177,8 @@ def test_role2_ignores_prepended_thinking_block_and_gates_thinking_flag(monkeypa
     # Flag OFF -> no thinking kwarg passed
     call_kwargs_off = mock_client.messages.create.call_args.kwargs
     assert "thinking" not in call_kwargs_off
+    # Effort is still explicit, so Sonnet does not run at its "high" default
+    assert call_kwargs_off.get("output_config") == {"effort": "low"}
 
     # Flag ON -> thinking={"type": "between_tools"} and output_config={"effort": "low"} (no display/budget_tokens)
     monkeypatch.setenv("LLM_ROLE2_THINKING_BETWEEN_TOOLS", "true")

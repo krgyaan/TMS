@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
 import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
@@ -12,6 +13,7 @@ import {
     HoPackagingListQuerySchema,
     HoTodayMovementsQuerySchema,
     UpdateHoItemSchema,
+    UpdatePackagingListItemSchema,
     parseHoSchema,
 } from "./dto/ho-items.dto";
 
@@ -91,6 +93,40 @@ export class HoItemsController {
             date: date || undefined,
         });
         return this.hoItemsService.findPackagingLists(query);
+    }
+
+    @Get("packaging-list/:plId/pdf")
+    @CanRead(HO_ITEMS_PERMISSION_MODULE)
+    async downloadPackagingListPdf(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Res() res: Response
+    ) {
+        const { buffer, plNumber } = await this.hoItemsService.generatePackagingListPdf(plId);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="${plNumber}.pdf"`);
+        res.send(buffer);
+    }
+
+    @Patch("packaging-list/:plId/items/:movementId")
+    @CanUpdate(HO_ITEMS_PERMISSION_MODULE)
+    updatePackagingListItem(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Param("movementId", ParseIntPipe) movementId: number,
+        @Body() body: unknown,
+        @CurrentUser("id") userId?: number
+    ) {
+        const dto = parseHoSchema(UpdatePackagingListItemSchema, body);
+        return this.hoItemsService.updatePackagingListItem(plId, movementId, dto, userId ?? null);
+    }
+
+    @Delete("packaging-list/:plId/items/:movementId")
+    @CanDelete(HO_ITEMS_PERMISSION_MODULE)
+    deletePackagingListItem(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Param("movementId", ParseIntPipe) movementId: number,
+        @CurrentUser("id") userId?: number
+    ) {
+        return this.hoItemsService.deletePackagingListItem(plId, movementId, userId ?? null);
     }
 
     @Get(":id")

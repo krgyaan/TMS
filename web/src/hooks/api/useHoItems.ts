@@ -18,6 +18,7 @@ import type {
     HoTodayMovementsResult,
     HoWarehouse,
     UpdateHoItemPayload,
+    UpdatePackagingListItemPayload,
 } from "@/modules/shared/item-entry/helpers/itemEntry.types";
 
 export const hoItemsKeys = {
@@ -187,6 +188,38 @@ export const useHoPackagingLists = (
         queryFn: () => hoItemsService.getPackagingLists(queryParams),
         staleTime: 0,
         placeholderData: keepPreviousData,
+    });
+};
+
+export const useUpdatePackagingListItem = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ plId, movementId, data }: { plId: number; movementId: number; data: UpdatePackagingListItemPayload }) =>
+            hoItemsService.updatePackagingListItem(plId, movementId, data),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success("Item updated successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useDeletePackagingListItem = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ plId, movementId }: { plId: number; movementId: number }) =>
+            hoItemsService.deletePackagingListItem(plId, movementId),
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success(result.batchDeleted ? "Item removed and empty batch deleted" : "Item removed from batch");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
     });
 };
 
