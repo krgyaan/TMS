@@ -1,5 +1,5 @@
-import { useCallback } from 'react';
-import { useDropzone } from 'react-dropzone';
+import { useCallback, useMemo } from 'react';
+import { useDropzone, type Accept } from 'react-dropzone';
 import { Upload, X, FileText, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,61 @@ import { Progress } from '@/components/ui/progress';
 import { useFileConfig, useFileUpload } from '@/hooks/api/useFileUpload';
 import { fileUploadService } from '@/services/api/file-upload.service';
 import type { FileContext, FileConfig } from './types';
+
+const EXTENSION_TO_MIME: Record<string, string> = {
+    '.pdf': 'application/pdf',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.doc': 'application/msword',
+    '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    '.xls': 'application/vnd.ms-excel',
+    '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    '.csv': 'text/csv',
+    '.txt': 'text/plain',
+    '.zip': 'application/zip',
+};
+
+const DEFAULT_ACCEPT: Accept = {
+    'application/pdf': ['.pdf'],
+    'image/jpeg': ['.jpg', '.jpeg'],
+    'image/png': ['.png'],
+    'image/webp': ['.webp'],
+    'application/msword': ['.doc'],
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+    'application/vnd.ms-excel': ['.xls'],
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+};
+
+const buildDropzoneAccept = (allowedExtensions?: string[], allowedMimeTypes?: string[]): Accept => {
+    const accept: Accept = {};
+
+    if (allowedExtensions?.length) {
+        for (const rawExt of allowedExtensions) {
+            const ext = rawExt.trim().toLowerCase();
+            const normalized = ext.startsWith('.') ? ext : `.${ext}`;
+            const mime = EXTENSION_TO_MIME[normalized];
+            if (!mime) continue;
+            if (!accept[mime]) {
+                accept[mime] = [normalized];
+            } else if (!accept[mime].includes(normalized)) {
+                accept[mime].push(normalized);
+            }
+        }
+    }
+
+    if (Object.keys(accept).length === 0 && allowedMimeTypes?.length) {
+        for (const mime of allowedMimeTypes) {
+            if (mime && mime.includes('/')) {
+                accept[mime] = [];
+            }
+        }
+    }
+
+    return Object.keys(accept).length > 0 ? accept : DEFAULT_ACCEPT;
+};
 
 // Fallback default config when API fails
 const DEFAULT_CONFIG: FileConfig = {
@@ -64,14 +119,19 @@ export function CompactFileUploader({
         [deleteFile, value, onChange],
     );
 
+    const accept = useMemo<Accept>(
+        () =>
+            config
+                ? buildDropzoneAccept(config.allowedExtensions, config.allowedMimeTypes)
+                : DEFAULT_ACCEPT,
+        [config],
+    );
+
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
         onDrop,
         disabled: disabled || isUploading || !effectiveConfig || !!value,
         maxSize: effectiveConfig.maxSizeBytes,
-        accept: effectiveConfig.allowedExtensions.reduce(
-            (acc, ext) => ({ ...acc, [`${ext}`]: [] }),
-            {},
-        ),
+        accept,
         multiple: false,
     });
 

@@ -163,6 +163,7 @@ export interface HoWarehouseInItemData {
 }
 
 export interface HoWarehouseInNotificationData {
+  plNumber?: string | null;
   items: HoWarehouseInItemData[];
   createdBy?: number | null;
   createdByName?: string | null;
@@ -3019,7 +3020,7 @@ export class OperationNotificationSender {
       }
 
       const warehouseLabel = (wh: 'HO' | 'Project') =>
-        wh === 'Project' ? 'PROJECT HO Warehouse' : 'Central HO Warehouse';
+        wh === 'Project' ? 'HO Project WH' : 'HO Central WH';
 
       const uniqueWarehouses = [...new Set(data.items.map((item) => warehouseLabel(item.warehouse)))];
       const timestamp = data.recordedAt ? new Date(data.recordedAt) : new Date();
@@ -3042,6 +3043,7 @@ export class OperationNotificationSender {
       const lines: string[] = [
         `*HO Warehouse - Stock IN*`,
         '',
+        ...(data.plNumber ? [`PL No: ${data.plNumber}`] : []),
         `Warehouse: ${uniqueWarehouses.join(', ')}`,
         `Date/Time: ${istTime} IST`,
       ];
@@ -3081,12 +3083,16 @@ export class OperationNotificationSender {
         process.env.FRONTEND_URL ||
         'http://localhost:5173'
       ).replace(/\/+$/, '');
-      lines.push(`View Today's IN / OUT: ${baseUrl}/shared/item-entry/today`);
+      lines.push(`View Packaging List: ${baseUrl}/shared/item-entry/today`);
 
       const text = lines.join('\n');
+      this.logger.log(`Attempting HOSTORE WhatsApp send -> ${GROUPS.HOSTORE} (${data.items.length} item${data.items.length === 1 ? '' : 's'})`);
       await this.sendToTargets(text, { type: 'group', group: GROUPS.HOSTORE });
+      this.logger.log(`HOSTORE WhatsApp notification sent successfully -> ${GROUPS.HOSTORE}`);
     } catch (err) {
-      this.logger.warn(`Failed to send HO Warehouse IN notification: ${err}`);
+      const message = err instanceof Error ? err.message : String(err);
+      const stack = err instanceof Error ? err.stack : undefined;
+      this.logger.error(`HOSTORE WhatsApp notification failed -> ${GROUPS.HOSTORE}: ${message}`, stack);
     }
   }
 }
