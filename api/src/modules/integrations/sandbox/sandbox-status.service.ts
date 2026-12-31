@@ -4,6 +4,7 @@ import type { SandboxConfig } from "@/config/sandbox.config";
 import type { SandboxLogger } from "./audit/sandbox-api-log.store";
 import { SandboxAuthService } from "./client/sandbox-auth.service";
 import { EInvoiceAuthService } from "./gst/einvoice/einvoice-auth.service";
+import { EwayBillAuthService } from "./gst/ewaybill/ewaybill-auth.service";
 import { SandboxError, SandboxForbiddenError, SandboxRateLimited, SandboxTimeout, SandboxUnreachable } from "./errors/sandbox.errors";
 import { SANDBOX_CONFIG } from "./sandbox.constants";
 
@@ -25,6 +26,8 @@ export interface SandboxStatusConnection {
     latencyMs: number | null;
     tokenExpiresAt: string | null;
     irpTokenExpiresAt: string | null;
+    ewaybillAuthOk: boolean | null;
+    ewaybillTokenExpiresAt: string | null;
 }
 
 export interface SandboxStatusSnapshot {
@@ -53,6 +56,7 @@ export class SandboxStatusService {
         @Inject(SANDBOX_CONFIG) private readonly config: SandboxConfig,
         private readonly auth: SandboxAuthService,
         private readonly einvoiceAuth: EInvoiceAuthService,
+        private readonly ewaybillAuth: EwayBillAuthService,
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: SandboxLogger
     ) {}
 
@@ -100,6 +104,8 @@ export class SandboxStatusService {
                 latencyMs: Date.now() - startedAt,
                 tokenExpiresAt: this.auth.tokenExpiry() ? new Date(this.auth.tokenExpiry()!).toISOString() : null,
                 irpTokenExpiresAt: this.einvoiceAuth.tokenExpiry() ? new Date(this.einvoiceAuth.tokenExpiry()!).toISOString() : null,
+                ewaybillAuthOk: this.config.ewaybill.enabled ? true : null,
+                ewaybillTokenExpiresAt: this.ewaybillAuth.tokenExpiry() ? new Date(this.ewaybillAuth.tokenExpiry()!).toISOString() : null,
             },
             lastSuccessAt: this.lastSuccessAt,
             lastFailure: null,
@@ -112,12 +118,18 @@ export class SandboxStatusService {
                 await this.einvoiceAuth.getAccessToken();
             }
 
+            if (this.config.ewaybill.enabled) {
+                await this.ewaybillAuth.getAccessToken();
+            }
+
             this.lastSuccessAt = checkedAt;
             this.lastFailure = null;
 
+            const sessions = [this.config.einvoice.enabled ? "IRP" : null, this.config.ewaybill.enabled ? "e-Way Bill" : null].filter(Boolean);
+
             return {
                 ...base(),
-                message: this.config.einvoice.enabled ? "Connected; Sandbox and IRP sessions are active." : "Connected to Sandbox.",
+                message: sessions.length > 0 ? `Connected; Sandbox and ${sessions.join(" + ")} sessions are active.` : "Connected to Sandbox.",
             };
         } catch (error) {
             const mapped = this.mapError(error);
@@ -139,6 +151,8 @@ export class SandboxStatusService {
                     latencyMs: Date.now() - startedAt,
                     tokenExpiresAt: this.auth.tokenExpiry() ? new Date(this.auth.tokenExpiry()!).toISOString() : null,
                     irpTokenExpiresAt: this.einvoiceAuth.tokenExpiry() ? new Date(this.einvoiceAuth.tokenExpiry()!).toISOString() : null,
+                    ewaybillAuthOk: this.config.ewaybill.enabled ? mapped.ewaybillAuthOk : null,
+                    ewaybillTokenExpiresAt: this.ewaybillAuth.tokenExpiry() ? new Date(this.ewaybillAuth.tokenExpiry()!).toISOString() : null,
                 },
                 lastSuccessAt: this.lastSuccessAt,
                 lastFailure: failure,
@@ -146,24 +160,45 @@ export class SandboxStatusService {
         }
     }
 
-    private mapError(error: unknown): { status: "down" | "degraded"; code: string; message: string; sandboxAuthOk: boolean; irpAuthOk: boolean | null } {
+    private mapError(error: unknown): {
+        status: "down" | "degraded";
+        code: string;
+        message: string;
+        sandboxAuthOk: boolean;
+        irpAuthOk: boolean | null;
+        ewaybillAuthOk: boolean | null;
+    } {
         if (error instanceof SandboxTimeout || error instanceof SandboxUnreachable) {
-            return { status: "down", code: "UNREACHABLE", message: "Sandbox is unreachable.", sandboxAuthOk: false, irpAuthOk: false };
+            return { status: "down", code: "UNREACHABLE", message: "Sandbox is unreachable.", sandboxAuthOk: false, irpAuthOk: false, ewaybillAuthOk: false };
         }
 
         if (error instanceof SandboxForbiddenError) {
-            return { status: "degraded", code: "FORBIDDEN", message: "Sandbox denied access. Check permissions, credits or quota.", sandboxAuthOk: true, irpAuthOk: null };
+            return {
+                status: "degraded",
+                code: "FORBIDDEN",
+                message: "Sandbox denied access. Check permissions, credits or quota.",
+                sandboxAuthOk: true,
+                irpAuthOk: null,
+                ewaybillAuthOk: null,
+            };
         }
 
         if (error instanceof SandboxRateLimited) {
-            return { status: "degraded", code: "RATE_LIMITED", message: "Sandbox is rate-limiting requests.", sandboxAuthOk: true, irpAuthOk: null };
+            return { status: "degraded", code: "RATE_LIMITED", message: "Sandbox is rate-limiting requests.", sandboxAuthOk: true, irpAuthOk: null, ewaybillAuthOk: null };
         }
 
         if (error instanceof SandboxError) {
-            return { status: "degraded", code: error.code, message: error.message, sandboxAuthOk: error.code !== "AUTH", irpAuthOk: error.code === "BUSINESS" ? false : null };
+            return {
+                status: "degraded",
+                code: error.code,
+                message: error.message,
+                sandboxAuthOk: error.code !== "AUTH",
+                irpAuthOk: error.code === "BUSINESS" ? false : null,
+                ewaybillAuthOk: error.code === "BUSINESS" ? false : null,
+            };
         }
 
-        return { status: "down", code: "UNKNOWN", message: "Sandbox health check failed.", sandboxAuthOk: false, irpAuthOk: null };
+        return { status: "down", code: "UNKNOWN", message: "Sandbox health check failed.", sandboxAuthOk: false, irpAuthOk: null, ewaybillAuthOk: null };
     }
 
     private disabledSnapshot(): SandboxStatusSnapshot {
@@ -180,6 +215,8 @@ export class SandboxStatusService {
                 latencyMs: null,
                 tokenExpiresAt: null,
                 irpTokenExpiresAt: null,
+                ewaybillAuthOk: null,
+                ewaybillTokenExpiresAt: null,
             },
             lastSuccessAt: this.lastSuccessAt,
             lastFailure: this.lastFailure,
