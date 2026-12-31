@@ -34,13 +34,7 @@ type ConversionDraft = {
 };
 const compactControlClass = "h-8 rounded-md border border-slate-400 bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-slate-600";
 
-type FieldHsnOverrideDraft = { fieldValue: string; hsnCode: string };
-type FieldDraft = ItemTemplateFieldRecord & {
-    optionDrafts: OptionDraft[];
-    showCondition?: boolean;
-    showHsnOverrides?: boolean;
-    hsnOverrides?: FieldHsnOverrideDraft[];
-};
+type FieldDraft = ItemTemplateFieldRecord & { optionDrafts: OptionDraft[]; showCondition?: boolean };
 type TemplateFormState = Omit<ItemTemplatePayload, "fields"> & {
     fields: FieldDraft[];
     conversionDrafts: ConversionDraft[];
@@ -231,8 +225,6 @@ const emptyField = (): FieldDraft => ({
     listColumn: null,
     visibilityRules: "",
     showCondition: false,
-    showHsnOverrides: false,
-    hsnOverrides: [],
 });
 
 const emptyForm = (): TemplateFormState => ({
@@ -241,7 +233,6 @@ const emptyForm = (): TemplateFormState => ({
     itemName: "",
     codeTemplate: "",
     defaultHsn: "",
-    defaultHsnByField: null,
     defaultUnit: "Nos.",
     unitOptions: "Nos.",
     conversionPairs: "NONE",
@@ -365,7 +356,7 @@ export default function ItemCatalogManagePage() {
                 const matches = [...segment.matchAll(/\{([A-Za-z0-9_]+)\}/g)];
                 if (!matches.length) return [segment];
                 let omittedCount = 0;
-                const replaced = segment.replace(/\{([A-Za-z0-9_]+)\}/g, (fullMatch, key: string, offset: number) => {
+                const replaced = segment.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key: string) => {
                     const field = findField(key);
                     if (!field) return `{${key}}`;
                     if (!fieldVisibleInSample(field)) {
@@ -374,22 +365,12 @@ export default function ItemCatalogManagePage() {
                     }
                     const realKey = field.fieldKey.trim();
                     const chosen = sampleValues[realKey];
-                    let token: string;
                     if (field.kind === "select") {
                         const opt = field.optionDrafts.find(o => o.value.trim() === chosen) || field.optionDrafts.find(o => o.value.trim());
                         const rawToken = opt?.codeToken?.trim() || opt?.value?.trim() || `{${key}}`;
-                        token = rawToken.replace(/\s+/g, "-").replace(/[^A-Za-z0-9.+%:_-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "") || `{${key}}`;
-                    } else {
-                        token = chosen || (field.kind === "number" ? "100" : "STD");
+                        return rawToken.replace(/\s+/g, "-").replace(/[^A-Za-z0-9.+%:_-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "") || `{${key}}`;
                     }
-                    const cleanSuffix = field.suffix?.trim().replace(/\s+/g, "");
-                    if (cleanSuffix) {
-                        const afterText = segment.slice(offset + fullMatch.length);
-                        if (!afterText.toLowerCase().startsWith(cleanSuffix.toLowerCase()) && !token.toLowerCase().endsWith(cleanSuffix.toLowerCase())) {
-                            token = `${token}${cleanSuffix}`;
-                        }
-                    }
-                    return token;
+                    return chosen || (field.kind === "number" ? "100" : "STD");
                 });
                 if (omittedCount === matches.length) return [];
                 if (omittedCount === 0) return [replaced];
@@ -464,7 +445,6 @@ export default function ItemCatalogManagePage() {
             itemName: asClone ? `${template.itemName} Copy` : template.itemName,
             codeTemplate: template.codeTemplate || "",
             defaultHsn: template.defaultHsn || "",
-            defaultHsnByField: template.defaultHsnByField ?? null,
             defaultUnit: template.defaultUnit || "Nos.",
             unitOptions: template.unitOptions || template.defaultUnit || "Nos.",
             conversionPairs: template.conversionPairs ?? "NONE",
@@ -474,28 +454,22 @@ export default function ItemCatalogManagePage() {
             sortOrder: template.sortOrder,
             isActive: template.isActive,
             conversionDrafts: parseConversionsToDrafts(template.conversionPairs, template.conversionPairsByField),
-            fields: template.fields.map(f => {
-                const fieldHsnEntries = Object.entries(template.defaultHsnByField?.[f.fieldKey] || {})
-                    .map(([fieldValue, hsnCode]) => ({ fieldValue, hsnCode: hsnCode || "" }));
-                return {
-                    fieldKey: f.fieldKey,
-                    label: f.label,
-                    kind: f.kind,
-                    isRequired: f.isRequired,
-                    options: f.options || "",
-                    optionDrafts: parseOptionsToDrafts(f.options),
-                    minValue: f.minValue ?? null,
-                    minExclusive: Boolean(f.minExclusive),
-                    maxValue: f.maxValue ?? null,
-                    isInteger: Boolean(f.isInteger),
-                    suffix: f.suffix || "",
-                    listColumn: f.listColumn ?? null,
-                    visibilityRules: f.visibilityRules || "",
-                    showCondition: Boolean(f.visibilityRules?.trim()) || fieldHsnEntries.length > 0,
-                    showHsnOverrides: fieldHsnEntries.length > 0,
-                    hsnOverrides: fieldHsnEntries,
-                };
-            }),
+            fields: template.fields.map(f => ({
+                fieldKey: f.fieldKey,
+                label: f.label,
+                kind: f.kind,
+                isRequired: f.isRequired,
+                options: f.options || "",
+                optionDrafts: parseOptionsToDrafts(f.options),
+                minValue: f.minValue ?? null,
+                minExclusive: Boolean(f.minExclusive),
+                maxValue: f.maxValue ?? null,
+                isInteger: Boolean(f.isInteger),
+                suffix: f.suffix || "",
+                listColumn: f.listColumn ?? null,
+                visibilityRules: f.visibilityRules || "",
+                showCondition: Boolean(f.visibilityRules?.trim()),
+            })),
         });
         setFormError(null);
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -560,40 +534,12 @@ export default function ItemCatalogManagePage() {
             setFormError(serializedConversions.error);
             return;
         }
-        const defaultHsnByField: Record<string, Record<string, string>> = {};
-        if (!form.hsnNotApplicable) {
-            for (const f of form.fields) {
-                if (!f.showCondition || !f.showHsnOverrides || f.kind !== "select") continue;
-                const key = f.fieldKey.trim();
-                const activeOverrides = (f.hsnOverrides || []).filter(o => o.fieldValue.trim() || o.hsnCode.trim());
-                if (!activeOverrides.length) continue;
-                for (const override of activeOverrides) {
-                    const val = override.fieldValue.trim();
-                    const hsn = override.hsnCode.trim();
-                    if (!val) {
-                        setFormError(`Field "${f.label}" has a conditional HSN row without a selected option (FOR).`);
-                        return;
-                    }
-                    if (!/^\d{4,8}$/.test(hsn)) {
-                        setFormError(`Conditional HSN for "${f.label}: ${val}" must contain 4 to 8 digits.`);
-                        return;
-                    }
-                    if (!defaultHsnByField[key]) defaultHsnByField[key] = {};
-                    if (defaultHsnByField[key][val]) {
-                        setFormError(`Duplicate conditional HSN override for "${f.label}: ${val}".`);
-                        return;
-                    }
-                    defaultHsnByField[key][val] = hsn;
-                }
-            }
-        }
         const payload: ItemTemplatePayload = {
             itemGroup: form.itemGroup,
             category: form.category.trim(),
             itemName: form.itemName.trim(),
             codeTemplate: form.codeTemplate?.trim() || null,
             defaultHsn: form.defaultHsn?.trim() || null,
-            defaultHsnByField: Object.keys(defaultHsnByField).length ? defaultHsnByField : null,
             defaultUnit: form.defaultUnit?.trim() || null,
             unitOptions: (form.unitOptions?.trim() || form.defaultUnit?.trim() || null),
             conversionPairs: serializedConversions.conversionPairs,
@@ -770,17 +716,12 @@ export default function ItemCatalogManagePage() {
                                                 <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">
                                                     <input
                                                         type="checkbox"
-                                                        checked={Boolean(field.showCondition || field.visibilityRules?.trim() || field.showHsnOverrides)}
+                                                        checked={Boolean(field.showCondition || field.visibilityRules?.trim())}
                                                         onChange={e => {
                                                             if (e.target.checked) {
                                                                 updateField(index, { showCondition: true });
                                                             } else {
-                                                                updateField(index, {
-                                                                    showCondition: false,
-                                                                    visibilityRules: "",
-                                                                    showHsnOverrides: false,
-                                                                    hsnOverrides: [],
-                                                                });
+                                                                updateField(index, { showCondition: false, visibilityRules: "" });
                                                             }
                                                         }}
                                                     />Conditional
@@ -851,7 +792,7 @@ export default function ItemCatalogManagePage() {
                                     )}
 
                                     {(() => {
-                                        const isExpanded = Boolean(field.showCondition || field.visibilityRules?.trim() || field.showHsnOverrides);
+                                        const isExpanded = Boolean(field.showCondition || field.visibilityRules?.trim());
                                         const vis = parseSimpleShowWhen(field.visibilityRules);
                                         const candidateFields = form.fields.filter((other, otherIdx) => otherIdx !== index && other.fieldKey.trim());
                                         const targetField = vis.mode === "simple"
@@ -861,17 +802,12 @@ export default function ItemCatalogManagePage() {
                                             ? targetField.optionDrafts.map(o => o.value.trim()).filter(Boolean)
                                             : [];
                                         const hasMissingSavedOption = Boolean(vis.value && targetOptions.length && !targetOptions.includes(vis.value));
-                                        const ownSelectOptions = field.kind === "select"
-                                            ? field.optionDrafts.map(o => o.value.trim()).filter(Boolean)
-                                            : [];
-                                        const hsnOverrides = field.hsnOverrides || [];
-                                        const hsnEnabled = Boolean(field.showHsnOverrides);
 
                                         return (
                                             <div
                                                 className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"}`}
                                             >
-                                                <div className="space-y-2 overflow-hidden">
+                                                <div className="overflow-hidden">
                                                     {vis.mode === "advanced" ? (
                                                         <div className="flex flex-wrap items-center gap-2 border-t pt-2">
                                                             <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Visibility rule (advanced):</span>
@@ -909,7 +845,7 @@ export default function ItemCatalogManagePage() {
                                                                     updateField(index, { showCondition: true, visibilityRules: `showWhen: ${nextKey}=${defaultVal}` });
                                                                 }}
                                                             >
-                                                                <option value="">Always show</option>
+                                                                <option value="">Select field…</option>
                                                                 {vis.mode === "simple" && vis.field && !targetField && (
                                                                     <option value={vis.field}>{vis.field}</option>
                                                                 )}
@@ -948,116 +884,6 @@ export default function ItemCatalogManagePage() {
                                                                         {field.visibilityRules}
                                                                     </span>
                                                                 </>
-                                                            )}
-                                                        </div>
-                                                    )}
-
-                                                    {!form.hsnNotApplicable && field.kind === "select" && (
-                                                        <div className="space-y-2 border-t pt-2">
-                                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                                                <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={hsnEnabled}
-                                                                        onChange={e => {
-                                                                            if (e.target.checked) {
-                                                                                const firstVal = ownSelectOptions[0] || "";
-                                                                                updateField(index, {
-                                                                                    showCondition: true,
-                                                                                    showHsnOverrides: true,
-                                                                                    hsnOverrides: hsnOverrides.length
-                                                                                        ? hsnOverrides
-                                                                                        : [{ fieldValue: firstVal, hsnCode: "" }],
-                                                                                });
-                                                                            } else {
-                                                                                updateField(index, {
-                                                                                    showHsnOverrides: false,
-                                                                                    hsnOverrides: [],
-                                                                                });
-                                                                            }
-                                                                        }}
-                                                                    />
-                                                                    Different HSN
-                                                                </label>
-                                                                {hsnEnabled && (
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        className="h-7 px-2 text-xs"
-                                                                        onClick={() => {
-                                                                            const used = new Set(hsnOverrides.map(r => r.fieldValue.trim()));
-                                                                            const nextVal = ownSelectOptions.find(opt => !used.has(opt)) || "";
-                                                                            updateField(index, {
-                                                                                showCondition: true,
-                                                                                showHsnOverrides: true,
-                                                                                hsnOverrides: [...hsnOverrides, { fieldValue: nextVal, hsnCode: "" }],
-                                                                            });
-                                                                        }}
-                                                                    >
-                                                                        <Plus className="mr-1 h-3 w-3" />Add Conditional HSN
-                                                                    </Button>
-                                                                )}
-                                                            </div>
-                                                            {hsnEnabled && (
-                                                                <div className="space-y-1.5 pl-1">
-                                                                    {hsnOverrides.map((row, rowIdx) => {
-                                                                        const hasMissing = Boolean(row.fieldValue && !ownSelectOptions.includes(row.fieldValue));
-                                                                        return (
-                                                                            <div key={rowIdx} className="flex flex-wrap items-center gap-2">
-                                                                                <span className="text-[11px] font-medium text-muted-foreground">FOR</span>
-                                                                                <select
-                                                                                    className={`${compactControlClass} min-w-[11rem]`}
-                                                                                    value={row.fieldValue}
-                                                                                    onChange={e => {
-                                                                                        const next = hsnOverrides.map((d, j) =>
-                                                                                            j === rowIdx ? { ...d, fieldValue: e.target.value } : d,
-                                                                                        );
-                                                                                        updateField(index, { hsnOverrides: next });
-                                                                                    }}
-                                                                                >
-                                                                                    <option value="">Select option…</option>
-                                                                                    {hasMissing && (
-                                                                                        <option value={row.fieldValue}>{row.fieldValue}</option>
-                                                                                    )}
-                                                                                    {ownSelectOptions.map(optVal => (
-                                                                                        <option key={optVal} value={optVal}>{optVal}</option>
-                                                                                    ))}
-                                                                                </select>
-                                                                                <span className="text-[11px] font-medium text-muted-foreground">HSN</span>
-                                                                                <Input
-                                                                                    className={`${compactControlClass} w-36 font-mono`}
-                                                                                    inputMode="numeric"
-                                                                                    maxLength={8}
-                                                                                    placeholder="e.g. 74121000"
-                                                                                    value={row.hsnCode}
-                                                                                    onChange={e => {
-                                                                                        const next = hsnOverrides.map((d, j) =>
-                                                                                            j === rowIdx ? { ...d, hsnCode: e.target.value } : d,
-                                                                                        );
-                                                                                        updateField(index, { hsnOverrides: next });
-                                                                                    }}
-                                                                                />
-                                                                                <Button
-                                                                                    type="button"
-                                                                                    variant="ghost"
-                                                                                    size="sm"
-                                                                                    className="h-8 px-1.5 text-destructive"
-                                                                                    title="Remove HSN override"
-                                                                                    onClick={() => {
-                                                                                        const next = hsnOverrides.filter((_, j) => j !== rowIdx);
-                                                                                        updateField(index, {
-                                                                                            hsnOverrides: next,
-                                                                                            showHsnOverrides: next.length > 0,
-                                                                                        });
-                                                                                    }}
-                                                                                >
-                                                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                                                </Button>
-                                                                            </div>
-                                                                        );
-                                                                    })}
-                                                                </div>
                                                             )}
                                                         </div>
                                                     )}

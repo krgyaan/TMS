@@ -90,10 +90,9 @@ export const getDefaultHsn = (
     const item = findCatalogItem(categoryName, itemName, catalog);
     if (!item) return undefined;
     if (item.defaultHsnByField) {
-        for (const [fieldKey, hsnByValue] of Object.entries(item.defaultHsnByField)) {
-            const configured = hsnByValue?.[specifications[fieldKey] || ""];
-            if (configured) return configured;
-        }
+        const [fieldKey, hsnByValue] = Object.entries(item.defaultHsnByField)[0] || [];
+        const configured = hsnByValue?.[specifications[fieldKey] || ""];
+        if (configured) return configured;
     }
     return item.defaultHsn;
 };
