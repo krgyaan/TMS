@@ -337,7 +337,7 @@ export function Page2Compliance({
                                 <SelectField
                                     control={form.control}
                                     name="detailedPoApplicable"
-                                    label="Detailed PO Applicable?"
+                                    label="Detailed PO/SAP Applicable?"
                                     options={YES_NO_OPTIONS}
                                     placeholder="Select"
                                 />
