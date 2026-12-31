@@ -400,43 +400,73 @@ const TodayMovementsPage = () => {
     const handleDownloadBatchPdf = async (batch: HoPackagingListBatchRow | null) => {
         if (!batch) return;
         setExportingPdf(true);
+        let container: HTMLDivElement | null = null;
         try {
-            const container = document.createElement("div");
+            container = document.createElement("div");
+            container.style.position = "fixed";
+            container.style.left = "-9999px";
+            container.style.top = "0";
             container.style.width = "790px";
             container.style.background = "#ffffff";
             container.style.color = "#18181b";
             container.innerHTML = buildSinglePackagingListPdfHtml(batch);
+            document.body.appendChild(container);
 
             const generatedAt = formatIstTimestamp(new Date());
-            const fileName = `${batch.plNumber}.pdf`;
+            const fileName = `${batch.plNumber || "packaging-list"}.pdf`;
 
-            const worker = html2pdf()
+            await html2pdf()
                 .set({
                     margin: [10, 10, 14, 10] as const,
                     filename: fileName,
                     image: { type: "jpeg", quality: 0.98 },
-                    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: "#ffffff",
+                        onclone: (clonedDoc: Document) => {
+                            // Strip Tailwind v4 stylesheets containing oklch()/oklab() colors unsupported by html2canvas
+                            clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => el.remove());
+                            clonedDoc.documentElement.style.background = "#ffffff";
+                            clonedDoc.body.style.background = "#ffffff";
+                            clonedDoc.body.style.margin = "0";
+                        },
+                    },
                     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
                     pagebreak: { mode: ["avoid-all", "css", "legacy"] },
                 })
                 .from(container)
-                .toPdf();
-
-            const pdf = await worker.get("pdf");
-            const totalPages = pdf.internal.getNumberOfPages();
-            const pageWidth = pdf.internal.pageSize.getWidth();
-            const pageHeight = pdf.internal.pageSize.getHeight();
-            for (let i = 1; i <= totalPages; i++) {
-                pdf.setPage(i);
-                pdf.setFontSize(8);
-                pdf.setTextColor(113, 113, 122);
-                pdf.text(`Generated: ${generatedAt}`, 10, pageHeight - 6);
-                pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 10, pageHeight - 6, { align: "right" });
-            }
-            pdf.save(fileName);
-        } catch {
-            toast.error(`Failed to generate ${batch.plNumber}.pdf. Please try again.`);
+                .toPdf()
+                .get("pdf")
+                .then(
+                    (pdf: {
+                        internal: { getNumberOfPages: () => number; pageSize: { getWidth: () => number; getHeight: () => number } };
+                        setPage: (n: number) => void;
+                        setFontSize: (s: number) => void;
+                        setTextColor: (r: number, g: number, b: number) => void;
+                        text: (t: string, x: number, y: number, opts?: { align?: string }) => void;
+                        save: (name: string) => void;
+                    }) => {
+                        const totalPages = pdf.internal.getNumberOfPages();
+                        const pageWidth = pdf.internal.pageSize.getWidth();
+                        const pageHeight = pdf.internal.pageSize.getHeight();
+                        for (let i = 1; i <= totalPages; i++) {
+                            pdf.setPage(i);
+                            pdf.setFontSize(8);
+                            pdf.setTextColor(113, 113, 122);
+                            pdf.text(`Generated: ${generatedAt}`, 10, pageHeight - 6);
+                            pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 10, pageHeight - 6, { align: "right" });
+                        }
+                        pdf.save(fileName);
+                    },
+                );
+        } catch (err) {
+            console.error("PDF generation failed:", err);
+            toast.error(`Failed to generate ${batch.plNumber || "packaging-list"}.pdf. Please try again.`);
         } finally {
+            if (container && container.parentNode) {
+                container.parentNode.removeChild(container);
+            }
             setExportingPdf(false);
         }
     };

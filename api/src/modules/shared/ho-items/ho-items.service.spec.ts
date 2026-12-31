@@ -683,6 +683,31 @@ describe("HoItemsService", () => {
             });
         });
 
+        it("deletes an orphaned packaging list item and empty header when parent ho_item is missing", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 902,
+                        hoItemId: 89,
+                        packagingListId: 502,
+                        movementType: "IN",
+                        qty: "5.00",
+                    },
+                ],
+                [], // parent ho_item ID 89 no longer exists
+                [{ remainingCount: "0", subtotalTaxable: "0.00", totalGst: "0.00", grandTotal: "0.00" }]
+            );
+
+            const res = await service.deletePackagingListItem(502, 902, 22);
+            expect(res).toEqual({
+                deleted: true,
+                batchDeleted: true,
+                subtotalTaxable: 0,
+                totalGst: 0,
+                grandTotal: 0,
+            });
+        });
+
         it("throws NotFoundException when deleting a non-existent item", async () => {
             deleteReturningRows = [];
             await expect(service.remove(999)).rejects.toThrow(NotFoundException);

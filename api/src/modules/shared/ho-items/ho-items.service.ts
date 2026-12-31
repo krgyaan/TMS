@@ -1806,11 +1806,7 @@ export class HoItemsService {
                 .where(eq(hoItem.id, existing.hoItemId))
                 .for("update");
 
-            if (!lockedItem) {
-                throw new NotFoundException(`Item entry with ID ${existing.hoItemId} not found`);
-            }
-
-            if (existing.movementType === "IN") {
+            if (lockedItem && existing.movementType === "IN") {
                 const [balRow] = await tx
                     .select({
                         qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`,
@@ -1840,10 +1836,12 @@ export class HoItemsService {
 
             const remainingCount = Number(totalsRow?.remainingCount ?? 0);
 
-            await tx
-                .update(hoItem)
-                .set({ updatedBy: userId, updatedAt: new Date() })
-                .where(eq(hoItem.id, existing.hoItemId));
+            if (lockedItem) {
+                await tx
+                    .update(hoItem)
+                    .set({ updatedBy: userId, updatedAt: new Date() })
+                    .where(eq(hoItem.id, existing.hoItemId));
+            }
 
             if (remainingCount === 0) {
                 await tx.delete(hoPackagingList).where(eq(hoPackagingList.id, plId));
