@@ -139,12 +139,13 @@ export class WoAcceptanceService {
 
       // 3. Initiate Follow-up if requested
 
-      // 4. Update WO Detail status
+      // 4. Keep the WO in the filled/acceptance flow so it stays visible in the
+      // Amendment Needed tab while OE reworks it.
       await tx
         .update(woDetails)
         .set({
-          status: 'in_progress', // Move back in progress for OE to fix
           updatedAt: now,
+          updatedBy: userId,
         })
         .where(eq(woDetails.id, woDetailId));
 
@@ -152,7 +153,7 @@ export class WoAcceptanceService {
         woDetailId,
         pageNo: null,
         action: 'wo_incomplete',
-        statusAfter: 'in_progress',
+        statusAfter: 'wo_details_filled',
         remarks: data.remarks ?? null,
         actorId: userId,
       });
