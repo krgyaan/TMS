@@ -347,7 +347,7 @@ export const resolveSaleInvoiceItems = (
                     itemDescription: item.itemDescription,
                     unit: item.unit || prod?.unit || null,
                     hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac),
-                    srNo: item.srNo || item.lineItemSrNo || null,
+                    srNo: null,
                 });
             }
             continue;
@@ -383,7 +383,7 @@ export const resolveSaleInvoiceItems = (
                     itemDescription: item.itemDescription,
                     unit: item.unit || prod?.unit || null,
                     hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac, boq?.hsnSac),
-                    srNo: item.srNo || item.lineItemSrNo || null,
+                    srNo: null,
                 });
                 return;
             }
@@ -419,12 +419,14 @@ export const resolveSaleInvoiceItems = (
                 itemDescription: boq.itemDescription || item.itemDescription,
                 unit: item.unit || prod?.unit || null,
                 hsnSac: pickHsnSac(prod?.masterHsnSac, item.hsnSac, prod?.hsnSac, boq?.hsnSac),
-                srNo: item.srNo || item.lineItemSrNo || null,
+                srNo: null,
             });
         });
     }
 
-    return resolved;
+    // sr_no is the per-invoice display order (not the WO BOQ line number).
+    // line_item_sr_no remains the BOQ reference used for validation and grouping.
+    return resolved.map((item, index) => ({ ...item, srNo: index + 1 }));
 };
 
 export const buildSaleInvoiceHsnSummary = (

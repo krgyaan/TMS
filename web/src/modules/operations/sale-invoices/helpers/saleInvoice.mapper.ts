@@ -63,7 +63,6 @@ export function mapSaleInvoiceFormToCreateDTO(
                 inventoryUnit: item.inventoryUnit ?? item.unit,
                 conversionFactor: Number(item.conversionFactor ?? 1),
                 isBillable: item.isBillable !== false,
-                srNo: item.lineItemSrNo > 0 ? item.lineItemSrNo : undefined,
                 itemDescription: item.itemDescription,
                 qty: item.qty!,
                 rate: item.rate!,
