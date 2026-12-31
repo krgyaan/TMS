@@ -4,6 +4,7 @@ import { DRIZZLE } from "@db/database.module";
 import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
+import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import {
     HoItemsService,
     assertSufficientStock,
@@ -345,6 +346,13 @@ describe("HoItemsService", () => {
                     HoItemsService,
                     { provide: DRIZZLE, useValue: mockDb },
                     { provide: OperationNotificationService, useValue: mockOperationNotification },
+                    {
+                        provide: PdfGeneratorService,
+                        useValue: {
+                            grandTotalInWords: jest.fn(() => "Rupees Five Hundred Only"),
+                            generatePdfBuffer: jest.fn(async () => Buffer.from("%PDF-1.4")),
+                        },
+                    },
                 ],
             }).compile();
 

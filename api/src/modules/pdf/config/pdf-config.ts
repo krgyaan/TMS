@@ -243,6 +243,18 @@ export const PDF_CONFIG = {
                 left: '7.5mm',
             },
         },
+        packagingList: {
+            directory: '.',
+            templates: ['packaging-list-template'],
+            storagePath: 'ho-packaging-list',
+            baseDir: 'shared/ho-packaging-list',
+            margin: {
+                top: '10mm',
+                right: '7.5mm',
+                bottom: '10mm',
+                left: '7.5mm',
+            },
+        },
         vwo: {
             directory: '.',
             templates: ['vendor-wo-template'],
