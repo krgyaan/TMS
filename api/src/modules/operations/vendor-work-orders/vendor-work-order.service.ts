@@ -1225,22 +1225,6 @@ export class VendorWorkOrderService {
                     throw new BadRequestException("Invoice date is required for every purchase invoice");
                 }
 
-                const duplicate = await tx
-                    .select({ id: purchaseInvoices.id })
-                    .from(purchaseInvoices)
-                    .where(
-                        and(
-                            eq(purchaseInvoices.projectId, wo.projectId),
-                            eq(purchaseInvoices.invoiceNo, invoiceNo),
-                            ne(purchaseInvoices.approvalStatus, "rejected"),
-                        ),
-                    )
-                    .limit(1)
-                    .then(rows => rows[0]);
-                if (duplicate) {
-                    throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
-                }
-
                 const pi = (
                     await tx
                         .insert(purchaseInvoices)

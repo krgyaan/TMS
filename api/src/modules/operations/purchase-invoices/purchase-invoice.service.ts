@@ -43,22 +43,6 @@ export class PurchaseInvoiceService {
             throw new BadRequestException("Purchase invoice must be linked to exactly one Purchase Order or Vendor Work Order");
         }
 
-        const duplicate = await this.db
-            .select({ id: purchaseInvoices.id })
-            .from(purchaseInvoices)
-            .where(
-                and(
-                    eq(purchaseInvoices.projectId, projectId),
-                    eq(purchaseInvoices.invoiceNo, invoiceNo),
-                    ne(purchaseInvoices.approvalStatus, "rejected"),
-                ),
-            )
-            .limit(1)
-            .then(rows => rows[0]);
-        if (duplicate) {
-            throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
-        }
-
         const pi = await this.db.transaction(async tx => {
             let partyName = (body.partyName ?? "").toString().trim();
             let category = (body.category ?? "").toString().trim();
@@ -268,22 +252,6 @@ export class PurchaseInvoiceService {
         const invoiceNo = body.invoiceNo != null ? (body.invoiceNo ?? "").toString().trim() : (existing.invoiceNo ?? "");
         if (!invoiceNo) {
             throw new BadRequestException("Invoice number is required");
-        }
-
-        const duplicate = await this.db
-            .select({ id: purchaseInvoices.id })
-            .from(purchaseInvoices)
-            .where(
-                and(
-                    eq(purchaseInvoices.projectId, existing.projectId),
-                    eq(purchaseInvoices.invoiceNo, invoiceNo),
-                    ne(purchaseInvoices.approvalStatus, "rejected"),
-                ),
-            )
-            .limit(1)
-            .then(rows => rows[0]);
-        if (duplicate && duplicate.id !== id) {
-            throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
         }
 
         const purchaseOrderId = body.purchaseOrderId ?? existing.purchaseOrderId ?? null;
