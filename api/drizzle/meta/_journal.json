@@ -316,6 +316,13 @@
       "when": 1798528035701,
       "tag": "0192_emi_maker_done_breakdown",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798711482455,
+      "tag": "0193_fuzzy_kitty_pryde",
+      "breakpoints": true
     }
   ]
 }

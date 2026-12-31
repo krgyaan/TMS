@@ -270,20 +270,46 @@ export function Page8Review({ woDetailId, onSubmit, onBack }: Page8ReviewProps) 
                     </>
                 )}
                 <SummaryRow label="PBG Applicable" value={detail.isPbgApplicable ? "Yes" : "No"} />
-                {detail.isPbgApplicable && (
-                    <div className="flex justify-between py-1.5 border-b border-dashed">
-                        <span className="text-sm text-muted-foreground">BG Format Files</span>
-                        <span className="text-sm font-medium text-right">
-                            {detail.filledBgFormat?.length > 0
-                                ? detail.filledBgFormat.map((f, i) => (
-                                    <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline block text-xs">
-                                        File {i + 1}
-                                    </a>
-                                ))
-                                : "—"}
-                        </span>
-                    </div>
-                )}
+                {detail.isPbgApplicable && (() => {
+                    const bgDetails = (detail.pbgBgDetails ?? {}) as Record<string, any>;
+                    const bgFiles: string[] = Array.isArray(bgDetails.bgFormatFiles) && bgDetails.bgFormatFiles.length > 0
+                        ? bgDetails.bgFormatFiles
+                        : (detail.filledBgFormat ?? []);
+                    return (
+                        <>
+                            {bgDetails.bgAmount != null && (
+                                <SummaryRow label="BG Amount" value={String(bgDetails.bgAmount)} />
+                            )}
+                            {bgDetails.bgPurpose && (
+                                <SummaryRow label="BG Purpose" value={String(bgDetails.bgPurpose)} />
+                            )}
+                            {bgDetails.bgExpiryDate && (
+                                <SummaryRow label="BG Expiry Date" value={String(bgDetails.bgExpiryDate)} />
+                            )}
+                            {bgDetails.bgBank && (
+                                <SummaryRow label="BG Bank" value={String(bgDetails.bgBank)} />
+                            )}
+                            {bgDetails.bgBankIfsc && (
+                                <SummaryRow label="Bank IFSC" value={String(bgDetails.bgBankIfsc)} />
+                            )}
+                            {detail.pbgBgId && (
+                                <SummaryRow label="Linked BI Bank Guarantee" value={`#${detail.pbgBgId}`} />
+                            )}
+                            <div className="flex justify-between py-1.5 border-b border-dashed">
+                                <span className="text-sm text-muted-foreground">BG Format Files</span>
+                                <span className="text-sm font-medium text-right">
+                                    {bgFiles.length > 0
+                                        ? bgFiles.map((f, i) => (
+                                            <a key={i} href={fileUploadService.getFileUrl(f)} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline block text-xs">
+                                                File {i + 1}
+                                            </a>
+                                        ))
+                                        : "—"}
+                                </span>
+                            </div>
+                        </>
+                    );
+                })()}
                 <SummaryRow label="Contract Agreement" value={detail.isContractAgreement ? "Yes" : "No"} />
                 {detail.isContractAgreement && (
                     <div className="flex justify-between py-1.5 border-b border-dashed">

@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useInfoSheet } from "@/hooks/api/useInfoSheets";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Info, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { Info, Link2, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { WIZARD_CONFIG, YES_NO_OPTIONS } from "../../helpers/constants";
 import { calculateMaxLdDate } from "../../helpers/ldDate";
@@ -18,10 +18,13 @@ import { Page2FormSchema } from "../../helpers/woDetail.schema";
 import { WizardNavigation } from "../WizardNavigation";
 
 import FieldWrapper from "@/components/form/FieldWrapper";
+import { BiBankGuaranteeRequestForm } from "@/modules/operations/project-dashboard/components/BiBankGuaranteeRequestForm";
 import type { Page2FormValues, PageFormProps } from "../../helpers/woDetail.types";
 
 interface Page2ComplianceProps extends PageFormProps {
     initialData?: Partial<Page2FormValues>;
+    projectId?: number | null;
+    isPbgLocked?: boolean;
 }
 
 const defaultValues: Page2FormValues = {
@@ -31,14 +34,18 @@ const defaultValues: Page2FormValues = {
     maxLdDate: "",
     isPbgApplicable: "false",
     filledBgFormat: [],
+    pbgBgDetails: undefined,
     isContractAgreement: "false",
     contractAgreementFormat: [],
     detailedPoApplicable: "false",
 };
 
 export function Page2Compliance({
+    woBasicDetailId,
     tenderId,
     initialData,
+    projectId,
+    isPbgLocked = false,
     onSaveDraft,
     onSaveDraftOnly,
     onSkip,
@@ -59,8 +66,44 @@ export function Page2Compliance({
     const watchLdStartDate = form.watch("ldStartDate");
     const watchMaxLd = form.watch("maxLd");
     const watchPbgApplicable = form.watch("isPbgApplicable");
+    const watchPbgBgDetails = form.watch("pbgBgDetails");
+    const watchPbgBgId = form.watch("pbgBgId");
+    const watchFilledBgFormat = form.watch("filledBgFormat");
     const watchContractAgreement = form.watch("isContractAgreement");
-    const { dirtyFields } = form.formState;
+    const { dirtyFields, errors: formErrors } = form.formState;
+
+    const pbgRootError = useMemo(() => {
+        const pbgErrors = (formErrors as any)?.pbgBgDetails;
+        return typeof pbgErrors?.message === "string" ? pbgErrors.message : undefined;
+    }, [formErrors]);
+
+    const pbgExternalErrors = useMemo(() => {
+        const pbgErrors = (formErrors as any)?.pbgBgDetails;
+        if (!pbgErrors || typeof pbgErrors !== "object") return undefined;
+        const mapped: Record<string, string> = {};
+        for (const [key, value] of Object.entries(pbgErrors)) {
+            if (key === "message" || key === "type" || key === "ref") continue;
+            const message = (value as { message?: unknown } | null)?.message;
+            if (typeof message === "string" && message.trim() !== "") {
+                mapped[key] = message;
+            }
+        }
+        return Object.keys(mapped).length ? mapped : undefined;
+    }, [formErrors]);
+
+    const handlePbgChange = useCallback(
+        (details: Record<string, any>) => {
+            form.setValue("pbgBgDetails", details, { shouldDirty: true, shouldValidate: false });
+            const files = Array.isArray(details?.bgFormatFiles)
+                ? details.bgFormatFiles.filter((file: unknown): file is string => typeof file === "string" && file.trim() !== "")
+                : [];
+            form.setValue("filledBgFormat", files, { shouldDirty: true, shouldValidate: false });
+            if ((form.formState.errors as any)?.pbgBgDetails) {
+                form.clearErrors("pbgBgDetails");
+            }
+        },
+        [form],
+    );
 
     useEffect(() => {
         if (!initialData || hasInitializedRef.current) return;
@@ -114,7 +157,9 @@ export function Page2Compliance({
     useEffect(() => {
         if (watchPbgApplicable !== "true") {
             form.setValue("filledBgFormat", [], { shouldValidate: false });
-            form.clearErrors("filledBgFormat");
+            form.setValue("pbgBgDetails", null, { shouldValidate: false });
+            form.setValue("pbgBgId", undefined, { shouldValidate: false });
+            form.clearErrors(["filledBgFormat", "pbgBgDetails", "pbgBgId"] as any);
         }
     }, [watchPbgApplicable, form]);
 
@@ -210,7 +255,7 @@ export function Page2Compliance({
                         <Separator />
 
                         {/* PBG & Contract Agreement Section */}
-                        <div>
+                        <div className="space-y-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
                                 <SelectField
                                     control={form.control}
@@ -218,17 +263,8 @@ export function Page2Compliance({
                                     label="PBG Applicable?"
                                     options={YES_NO_OPTIONS}
                                     placeholder="Select"
+                                    disabled={isPbgLocked}
                                 />
-                                <ConditionalSection show={watchPbgApplicable === "true"}>
-                                    <div className="space-y-1">
-                                        <label className="text-sm font-medium">BG Format / Instrument File</label>
-                                        <FileUploader
-                                            context="tender-documents"
-                                            value={form.watch("filledBgFormat") || []}
-                                            onChange={(paths) => form.setValue("filledBgFormat", paths, { shouldValidate: true })}
-                                        />
-                                    </div>
-                                </ConditionalSection>
                                 <SelectField
                                     control={form.control}
                                     name="isContractAgreement"
@@ -247,6 +283,42 @@ export function Page2Compliance({
                                     </div>
                                 </ConditionalSection>
                             </div>
+
+                            {isPbgLocked && watchPbgApplicable === "true" && (
+                                <Alert>
+                                    <Link2 className="h-4 w-4" />
+                                    <AlertDescription>
+                                        {watchPbgBgId
+                                            ? `This performance bank guarantee is linked to the BI Bank Guarantee record #${watchPbgBgId}. Details are read-only after WO acceptance.`
+                                            : "Bank Guarantee details are read-only after WO acceptance."}
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
+                            {pbgRootError && (
+                                <Alert variant="destructive">
+                                    <Info className="h-4 w-4" />
+                                    <AlertDescription>{pbgRootError}</AlertDescription>
+                                </Alert>
+                            )}
+
+                            <ConditionalSection show={watchPbgApplicable === "true"}>
+                                <BiBankGuaranteeRequestForm
+                                    embedded
+                                    projectId={projectId ?? 0}
+                                    woBasicDetailId={woBasicDetailId}
+                                    tenderId={tenderId ?? undefined}
+                                    initialData={
+                                        (watchPbgBgDetails as Record<string, any> | null | undefined) ??
+                                        (watchFilledBgFormat?.length
+                                            ? { bgFormatFiles: watchFilledBgFormat }
+                                            : null)
+                                    }
+                                    readOnly={isPbgLocked}
+                                    onChange={handlePbgChange}
+                                    externalErrors={pbgExternalErrors}
+                                />
+                            </ConditionalSection>
                         </div>
 
                         <Separator />

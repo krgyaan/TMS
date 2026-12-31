@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BooleanSchema, PercentageSchema, PositiveIntSchema } from "./wo-details.dto";
+import { PbgBgDetailsBaseSchema, PbgBgDetailsSchema } from "./pbg-bg-details.schema";
 // PAGE 2: COMPLIANCE OBLIGATIONS
 /**
  * Save Page 2 data (all fields optional for drafts)
@@ -12,6 +13,7 @@ export const SavePage2Schema = z.object({
 
   isPbgApplicable: z.boolean().optional(),
   filledBgFormat: z.array(z.string()).nullable().optional(),
+  pbgBgDetails: PbgBgDetailsBaseSchema.nullable().optional(),
   pbgBgId: PositiveIntSchema.nullable().optional(),
 
   isContractAgreement: z.boolean().optional(),
@@ -35,6 +37,7 @@ export const SubmitPage2Schema = z
 
     isPbgApplicable: BooleanSchema,
     filledBgFormat: z.array(z.string()).nullable().optional(),
+    pbgBgDetails: PbgBgDetailsBaseSchema.nullable().optional(),
     pbgBgId: PositiveIntSchema.nullable().optional(),
 
     isContractAgreement: BooleanSchema,
@@ -57,12 +60,27 @@ export const SubmitPage2Schema = z
     }
 
     // Validate PBG fields
-    if (data.isPbgApplicable && !data.filledBgFormat?.length && !data.pbgBgId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Either BG format or BG ID is required when PBG is applicable",
-        path: ["filledBgFormat"],
-      });
+    if (data.isPbgApplicable) {
+      if (!data.pbgBgDetails) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "BG details are required when PBG is applicable",
+          path: ["pbgBgDetails"],
+        });
+      } else {
+        const pbgResult = PbgBgDetailsSchema.safeParse(data.pbgBgDetails);
+        if (!pbgResult.success) {
+          for (const issue of pbgResult.error.issues) {
+            // Structural/type issues are already reported by the base field schema.
+            if (issue.code !== z.ZodIssueCode.custom) continue;
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: issue.message,
+              path: ["pbgBgDetails", ...issue.path],
+            });
+          }
+        }
+      }
     }
 
     // Validate Contract Agreement
@@ -88,6 +106,7 @@ export const Page2ResponseSchema = z.object({
 
   isPbgApplicable: z.boolean(),
   filledBgFormat: z.array(z.string()).nullable(),
+  pbgBgDetails: PbgBgDetailsBaseSchema.nullable(),
   pbgBgId: z.number().nullable(),
 
   isContractAgreement: z.boolean(),

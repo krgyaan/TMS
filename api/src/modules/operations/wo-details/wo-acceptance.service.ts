@@ -1,10 +1,13 @@
 import { AppLogger } from '@/logger/app-logger.service';
+import { PaymentRequestsCommandService } from '@/modules/tendering/payment-requests/services/payment-requests.command.service';
 import type { DbInstance } from '@db';
 import { DRIZZLE } from '@db/database.module';
+import { projects } from '@db/schemas/master/projects.schema';
 import { woAcceptance, woAmendments, woBasicDetails, woContacts, woDetails } from '@db/schemas/operations';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import type { WoAcceptanceDecisionDto } from './dto/wo-acceptance.dto';
+import { PbgBgDetailsSchema } from './dto/pbg-bg-details.schema';
 import { recomputeWorkflowStage } from './helpers/workflow-stage.helper';
 
 @Injectable()
@@ -14,6 +17,7 @@ export class WoAcceptanceService {
   constructor(
     private readonly appLogger: AppLogger,
     @Inject(DRIZZLE) private readonly db: DbInstance,
+    private readonly paymentRequestsCommandService: PaymentRequestsCommandService,
   ) {
     this.logger = this.appLogger.withContext(WoAcceptanceService.name);
   }
@@ -145,7 +149,9 @@ export class WoAcceptanceService {
   }
 
   private async handleAccepted(woDetailId: number, acceptanceId: number, data: WoAcceptanceDecisionDto, userId: number, now: Date) {
-    return await this.db.transaction(async (tx) => {
+    let createdBgInstrumentId: number | null = null;
+
+    const result = await this.db.transaction(async (tx) => {
       // 1. Update Acceptance record
       await tx
         .update(woAcceptance)
@@ -177,8 +183,16 @@ export class WoAcceptanceService {
       }
 
       const [woDetail] = await tx
-        .select({ woBasicDetailId: woDetails.woBasicDetailId })
+        .select({
+          woBasicDetailId: woDetails.woBasicDetailId,
+          isPbgApplicable: woDetails.isPbgApplicable,
+          pbgBgDetails: woDetails.pbgBgDetails,
+          pbgBgId: woDetails.pbgBgId,
+          projectName: woBasicDetails.projectName,
+          woNumber: woBasicDetails.woNumber,
+        })
         .from(woDetails)
+        .leftJoin(woBasicDetails, eq(woDetails.woBasicDetailId, woBasicDetails.id))
         .where(eq(woDetails.id, woDetailId))
         .limit(1);
 
@@ -187,6 +201,64 @@ export class WoAcceptanceService {
           .update(woBasicDetails)
           .set(detailUpdate)
           .where(eq(woBasicDetails.id, woDetail.woBasicDetailId));
+
+        // Create the BI bank guarantee only when the WO is accepted and PBG is applicable.
+        // Skip when a BG was already linked (idempotent on retries / re-acceptance).
+        if (woDetail.isPbgApplicable && !woDetail.pbgBgId) {
+          const parsedDetails = PbgBgDetailsSchema.safeParse(woDetail.pbgBgDetails ?? {});
+          if (!parsedDetails.success) {
+            const reasons = parsedDetails.error.issues
+              .map((issue) => `${issue.path.join('.') || 'pbgBgDetails'}: ${issue.message}`)
+              .join('; ');
+            throw new BadRequestException(
+              `Cannot accept WO: PBG BG details are incomplete or invalid (${reasons})`,
+            );
+          }
+
+          const [project] = await tx
+            .select({
+              id: projects.id,
+              projectName: projects.projectName,
+              poNo: projects.poNo,
+            })
+            .from(projects)
+            .where(eq(projects.woBasicDetailId, woDetail.woBasicDetailId))
+            .limit(1);
+
+          if (!project) {
+            throw new BadRequestException(
+              'Cannot accept WO: linked project not found for PBG BG creation',
+            );
+          }
+
+          const bgResults = await this.paymentRequestsCommandService.create(
+            0,
+            {
+              type: 'Other Than Tender',
+              tenderNo: project.poNo || woDetail.woNumber || '',
+              tenderName: project.projectName || woDetail.projectName || '',
+              projectId: project.id,
+              EMD: {
+                mode: 'BG',
+                details: parsedDetails.data,
+              },
+            },
+            userId,
+            { tx, skipBackground: true },
+          );
+
+          const bgInstrumentId = bgResults?.[0]?.instrument?.id;
+          if (!bgInstrumentId) {
+            throw new BadRequestException('Cannot accept WO: failed to create PBG bank guarantee');
+          }
+
+          await tx
+            .update(woDetails)
+            .set({ pbgBgId: bgInstrumentId, updatedAt: now })
+            .where(eq(woDetails.id, woDetailId));
+
+          createdBgInstrumentId = bgInstrumentId;
+        }
       }
 
       // 3. Apply Digital Signature
@@ -207,5 +279,11 @@ export class WoAcceptanceService {
 
       return { message: 'WO accepted successfully' };
     });
+
+    if (createdBgInstrumentId) {
+      void this.paymentRequestsCommandService.notifyBgCreated(createdBgInstrumentId);
+    }
+
+    return result;
   }
 }

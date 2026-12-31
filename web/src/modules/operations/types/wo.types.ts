@@ -464,6 +464,7 @@ export interface WoDetail {
   maxLdDate: string | null;
   isPbgApplicable: boolean;
   filledBgFormat: string[];
+  pbgBgDetails?: Record<string, any> | null;
   pbgBgId: number | null;
   isContractAgreement: boolean;
   contractAgreementFormat: string[];
@@ -562,6 +563,7 @@ export interface UpdateWoDetailDto {
   maxLdDate?: string;
   isPbgApplicable?: boolean;
   filledBgFormat?: string[];
+  pbgBgDetails?: Record<string, any> | null;
   pbgBgId?: number;
   isContractAgreement?: boolean;
   contractAgreementFormat?: string[];
@@ -1220,6 +1222,7 @@ export interface Page2Data {
   maxLdDate: string | null;
   isPbgApplicable: boolean;
   filledBgFormat: string[];
+  pbgBgDetails?: Record<string, any> | null;
   pbgBgId: number | null;
   isContractAgreement: boolean;
   contractAgreementFormat: string[];

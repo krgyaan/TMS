@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PbgBgDetailsBaseSchema, PbgBgDetailsSchema } from './pbg-bg-details.schema';
 
 // COMMON SCHEMAS
 
@@ -114,6 +115,7 @@ export const UpdateWoDetailSchema = z.object({
   maxLdDate: z.string().date().nullable().optional(),
   isPbgApplicable: OptionalBooleanSchema,
   filledBgFormat: z.array(z.string()).nullable().optional(),
+  pbgBgDetails: PbgBgDetailsBaseSchema.nullable().optional(),
   pbgBgId: z.number().int().positive().nullable().optional(),
   isContractAgreement: OptionalBooleanSchema,
   contractAgreementFormat: z.array(z.string()).nullable().optional(),
@@ -244,6 +246,7 @@ export const SavePage2Schema = z.object({
   maxLdDate: z.string().date().nullable().optional(),
   isPbgApplicable: OptionalBooleanSchema,
   filledBgFormat: z.array(z.string()).nullable().optional(),
+  pbgBgDetails: PbgBgDetailsBaseSchema.nullable().optional(),
   pbgBgId: z.number().int().positive().nullable().optional(),
   isContractAgreement: OptionalBooleanSchema,
   contractAgreementFormat: z.array(z.string()).nullable().optional(),
@@ -259,6 +262,7 @@ export const SubmitPage2Schema = z
     maxLdDate: z.string().date().nullable().optional(),
     isPbgApplicable: BooleanSchema,
     filledBgFormat: z.array(z.string()).nullable().optional(),
+    pbgBgDetails: PbgBgDetailsBaseSchema.nullable().optional(),
     pbgBgId: z.number().int().positive().nullable().optional(),
     isContractAgreement: BooleanSchema,
     contractAgreementFormat: z.array(z.string()).nullable().optional(),
@@ -277,12 +281,26 @@ export const SubmitPage2Schema = z
 
     }
 
-    if (data.isPbgApplicable && !data.filledBgFormat?.length && !data.pbgBgId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'BG format or BG ID is required when PBG is applicable',
-        path: ['filledBgFormat'],
-      });
+    if (data.isPbgApplicable) {
+      if (!data.pbgBgDetails) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'BG details are required when PBG is applicable',
+          path: ['pbgBgDetails'],
+        });
+      } else {
+        const pbgResult = PbgBgDetailsSchema.safeParse(data.pbgBgDetails);
+        if (!pbgResult.success) {
+          for (const issue of pbgResult.error.issues) {
+            if (issue.code !== z.ZodIssueCode.custom) continue;
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: issue.message,
+              path: ['pbgBgDetails', ...issue.path],
+            });
+          }
+        }
+      }
     }
 
     if (data.isContractAgreement && !data.contractAgreementFormat?.length) {
