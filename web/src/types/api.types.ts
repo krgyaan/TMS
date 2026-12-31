@@ -641,6 +641,17 @@ export interface AssignPermissionsDto {
     permissions: AssignPermissionDto[];
 }
 
+export interface BulkAssignPermissionsDto {
+    userIds: number[];
+    permissions: AssignPermissionDto[];
+}
+
+export interface BulkAssignPermissionsResult {
+    message: string;
+    usersUpdated: number;
+    permissionsAssigned: number;
+}
+
 // ========== STATES ==========
 export interface State {
     id: number;

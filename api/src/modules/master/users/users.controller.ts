@@ -222,6 +222,29 @@ export class UsersController {
     }
 
     // User Permissions Management
+    @Post("bulk-permissions")
+    @HttpCode(HttpStatus.CREATED)
+    @CanUpdate("master.users")
+    async bulkAssignPermissions(@Body() body: unknown) {
+        const schema = z.object({
+            userIds: z.array(z.number().int().positive()).min(1, "At least one user is required"),
+            permissions: z
+                .array(
+                    z.object({
+                        permissionId: z.number().int().positive(),
+                        granted: z.boolean().default(true),
+                    })
+                )
+                .min(1, "At least one permission is required"),
+        });
+        const parsed = schema.parse(body);
+        const result = await this.usersService.bulkAssignPermissions(parsed.userIds, parsed.permissions);
+        return {
+            message: "Permissions assigned successfully",
+            ...result,
+        };
+    }
+
     @Post(":id/permissions")
     @HttpCode(HttpStatus.CREATED)
     @CanUpdate("master.users")

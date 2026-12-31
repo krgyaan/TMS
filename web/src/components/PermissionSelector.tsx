@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import type { Permission, UserPermission } from "@/types/api.types";
 
-const ACTION_ORDER = ["create", "delete", "read", "update"];
+const BASE_ACTION_ORDER = ["create", "delete", "read", "update"];
 
 /**
  * Modules where role permissions are ignored and access is granted per-user only.
@@ -131,6 +131,15 @@ export function PermissionSelector({
     }, [permissions, q]);
 
     const totalModules = useMemo(() => new Set(permissions.map(p => p.module)).size, [permissions]);
+
+    const actionOrder = useMemo(() => {
+        const present = new Set(permissions.map(p => p.action));
+        const base = BASE_ACTION_ORDER.filter(action => present.has(action));
+        const extras = Array.from(present)
+            .filter(action => !BASE_ACTION_ORDER.includes(action))
+            .sort();
+        return [...base, ...extras];
+    }, [permissions]);
 
     const areas = useMemo<AreaGroup[]>(() => {
         const byArea = new Map<string, Map<string, Permission[]>>();
@@ -292,10 +301,10 @@ export function PermissionSelector({
                                         <div
                                             className="grid items-center justify-items-center gap-x-5"
                                             style={{
-                                                gridTemplateColumns: `repeat(${ACTION_ORDER.length}, minmax(0, 1fr))`,
+                                                gridTemplateColumns: `repeat(${actionOrder.length}, minmax(0, 1fr))`,
                                             }}
                                         >
-                                            {ACTION_ORDER.map(action => {
+                                            {actionOrder.map(action => {
                                                 const perm = entry.permissions.find((p) => p.action === action);
                                                 if (!perm) {
                                                     // Keep the slot so later actions stay in their column.

@@ -254,6 +254,12 @@ export default function UserListPage() {
                                     className="pl-8 w-64"
                                 />
                             </div>
+                            {canUpdate(PERMISSION_MODULE) && (
+                                <Button variant="outline" onClick={() => navigate(paths.master.users_bulk_permissions)}>
+                                    <KeyRound className="mr-2 h-4 w-4" />
+                                    Bulk Permissions
+                                </Button>
+                            )}
                             <Button variant="default" asChild>
                                 <NavLink to={paths.master.users_create}>Add New Employee</NavLink>
                             </Button>
