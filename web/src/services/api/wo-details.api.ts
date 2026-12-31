@@ -52,7 +52,6 @@ interface AmendmentsSummary {
 }
 
 interface TenderConsolidatedData {
-  tenderDocuments: string[];
   costingSheetUrl: string | null;
   rfqResponseDocuments: { path: string }[];
 }

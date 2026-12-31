@@ -2173,7 +2173,6 @@ export class WoDetailsService {
   async getTenderConsolidatedData(tenderId: number) {
     const { rows } = await this.db.execute(sql`
       SELECT
-        ti.documents,
         (SELECT tcs.google_sheet_url
          FROM ${tenderCostingSheets} tcs
          WHERE tcs.tender_id = ti.id
@@ -2192,16 +2191,6 @@ export class WoDetailsService {
       throw new NotFoundException(`Tender with ID ${tenderId} not found`);
     }
 
-    let tenderDocuments: string[] = [];
-    if (row.documents) {
-      try {
-        const parsed = JSON.parse(row.documents as string);
-        tenderDocuments = Array.isArray(parsed) ? parsed.filter(Boolean).map(String) : [];
-      } catch {
-        tenderDocuments = [];
-      }
-    }
-
     let rfqDocs: { path: string }[] = [];
     if (row.rfq_response_documents) {
       try {
@@ -2215,7 +2204,6 @@ export class WoDetailsService {
     }
 
     return {
-      tenderDocuments,
       costingSheetUrl: (row.costing_sheet_url as string) ?? null,
       rfqResponseDocuments: rfqDocs,
     };
