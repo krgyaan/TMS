@@ -254,9 +254,9 @@ export function Page2Compliance({
 
                         <Separator />
 
-                        {/* PBG & Contract Agreement Section */}
+                        {/* PBG Section */}
                         <div className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+                            <div className="max-w-xs">
                                 <SelectField
                                     control={form.control}
                                     name="isPbgApplicable"
@@ -265,23 +265,6 @@ export function Page2Compliance({
                                     placeholder="Select"
                                     disabled={isPbgLocked}
                                 />
-                                <SelectField
-                                    control={form.control}
-                                    name="isContractAgreement"
-                                    label="Contract Agreement Required?"
-                                    options={YES_NO_OPTIONS}
-                                    placeholder="Select"
-                                />
-                                <ConditionalSection show={watchContractAgreement === "true"}>
-                                    <div className="space-y-1">
-                                        <label className="text-sm font-medium">Contract Agreement File</label>
-                                        <FileUploader
-                                            context="tender-documents"
-                                            value={form.watch("contractAgreementFormat") || []}
-                                            onChange={(paths) => form.setValue("contractAgreementFormat", paths, { shouldValidate: true })}
-                                        />
-                                    </div>
-                                </ConditionalSection>
                             </div>
 
                             {isPbgLocked && watchPbgApplicable === "true" && (
@@ -318,6 +301,31 @@ export function Page2Compliance({
                                     onChange={handlePbgChange}
                                     externalErrors={pbgExternalErrors}
                                 />
+                            </ConditionalSection>
+                        </div>
+
+                        <Separator />
+
+                        {/* Contract Agreement Section */}
+                        <div className="space-y-4">
+                            <div className="max-w-xs">
+                                <SelectField
+                                    control={form.control}
+                                    name="isContractAgreement"
+                                    label="Contract Agreement Required?"
+                                    options={YES_NO_OPTIONS}
+                                    placeholder="Select"
+                                />
+                            </div>
+                            <ConditionalSection show={watchContractAgreement === "true"}>
+                                <div className="space-y-1">
+                                    <label className="text-sm font-medium">Contract Agreement File</label>
+                                    <FileUploader
+                                        context="tender-documents"
+                                        value={form.watch("contractAgreementFormat") || []}
+                                        onChange={(paths) => form.setValue("contractAgreementFormat", paths, { shouldValidate: true })}
+                                    />
+                                </div>
                             </ConditionalSection>
                         </div>
 
