@@ -330,6 +330,13 @@
       "when": 1798704100000,
       "tag": "0233_add_missing_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798711482455,
+      "tag": "0193_fuzzy_kitty_pryde",
+      "breakpoints": true
     }
   ]
 }

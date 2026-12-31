@@ -146,6 +146,7 @@ export const woDetails = pgTable("wo_details", {
     isPbgApplicable: boolean("is_pbg_applicable").default(false),
     filledBgFormat: jsonb("filled_bg_format").$type<string[]>(),
     pbgBgId: bigint("pbg_bg_id", { mode: "number" }),
+    pbgBgDetails: jsonb("pbg_bg_details").$type<Record<string, unknown>>(),
 
     isContractAgreement: boolean("is_contract_agreement").default(false),
     contractAgreementFormat: jsonb("contract_agreement_format").$type<string[]>(),

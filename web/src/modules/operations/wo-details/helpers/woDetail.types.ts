@@ -11,6 +11,7 @@ import type {
 
 export type Page1FormValues = z.infer<typeof Page1FormSchema>;
 export type Page2FormValues = z.infer<typeof Page2FormSchema>;
+export type PbgBgDetailsFormValues = Record<string, unknown>;
 export type Page3FormValues = z.infer<typeof Page3FormSchema>;
 export type Page4FormValues = z.infer<typeof Page4FormSchema>;
 export type Page5FormValues = z.infer<typeof Page5FormSchema>;
@@ -122,7 +123,8 @@ export interface Page2Data {
   maxLdDate: string;
   isPbgApplicable: string;
   filledBgFormat: string[];
-  pbgBgId?: number;
+  pbgBgDetails?: PbgBgDetailsFormValues | null;
+  pbgBgId?: number | null;
   isContractAgreement: string;
   contractAgreementFormat: string[];
   detailedPoApplicable: string;
@@ -194,6 +196,7 @@ export interface WoDetailData {
   maxLdDate: string | null;
   isPbgApplicable: string;
   filledBgFormat: string[];
+  pbgBgDetails?: PbgBgDetailsFormValues | null;
   pbgBgId: number | null;
   isContractAgreement: string;
   contractAgreementFormat: string[];

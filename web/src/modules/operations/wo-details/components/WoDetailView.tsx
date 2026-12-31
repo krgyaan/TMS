@@ -676,7 +676,7 @@ export function WoDetailView({
                             label="Final Decision"
                             value={
                                 <Badge
-                                    variant={acceptance.decision === 'accepted' ? 'success' : 'secondary'}
+                                    variant={acceptance.decision === 'accepted' ? 'success' : acceptance.decision === 'rejected' ? 'destructive' : 'secondary'}
                                 >
                                     {acceptance.decision?.toUpperCase() || 'PENDING'}
                                 </Badge>

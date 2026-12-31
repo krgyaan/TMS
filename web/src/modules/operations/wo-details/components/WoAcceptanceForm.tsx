@@ -28,6 +28,9 @@ interface WoAcceptanceFormProps {
             currentStatement: string;
             correctedStatement: string;
         }>;
+        acceptanceDecision?: string | null;
+        acceptanceRemarks?: string | null;
+        signedWoFilePath?: string | null;
     };
     onSubmit: (values: WoAcceptanceFormValues) => void;
     onCancel: () => void;
@@ -45,13 +48,17 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
     const form = useForm<WoAcceptanceFormValues>({
         resolver: zodResolver(WoAcceptanceFormSchema) as Resolver<WoAcceptanceFormValues>,
         defaultValues: {
-            decision: 'accepted',
-            remarks: '',
+            decision:
+                initialData.acceptanceDecision === 'rejected' ||
+                initialData.acceptanceDecision === 'amendment_needed'
+                    ? initialData.acceptanceDecision
+                    : 'accepted',
+            remarks: initialData.acceptanceRemarks ?? '',
             amendments: [],
             initiateFollowUp: 'false',
             oeSiteVisitId: null,
             oeDocsPrepId: null,
-            signedWoFilePath: null,
+            signedWoFilePath: initialData.signedWoFilePath ?? null,
         },
     });
 
@@ -145,12 +152,14 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                     <SelectField
                                         control={form.control}
                                         name="decision"
-                                        label="WO Amendment Needed?"
+                                        label="TL Decision"
                                         options={[
-                                            { value: 'accepted', label: 'No' },
-                                            { value: 'amendment_needed', label: 'Yes' },
+                                            { value: 'accepted', label: 'Confirm' },
+                                            { value: 'amendment_needed', label: 'Incomplete - Return to OE' },
+                                            { value: 'rejected', label: 'Rejected - Do Not Proceed' },
                                         ]}
-                                        placeholder='Select Decision Outcome'
+                                        placeholder='Select Decision'
+                                        valueType="string"
                                     />
                                     {decision === 'amendment_needed' && (
                                         <SelectField
@@ -167,7 +176,7 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                 </div>
 
                                 {/* Conditional Sub-forms */}
-                                {decision === 'amendment_needed' ? (
+                                {decision === 'amendment_needed' && (
                                     <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
                                         <div className="flex items-center justify-between">
                                             <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Required Amendments</h4>
@@ -207,7 +216,9 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                             <Plus className="mr-2 h-4 w-4" /> Add Amendment Item
                                         </Button>
                                     </div>
-                                ) : (
+                                )}
+
+                                {decision === 'accepted' && (
                                     <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
                                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
                                             <SelectField
@@ -242,10 +253,32 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                     </div>
                                 )}
 
-                                <FieldWrapper control={form.control} name="remarks" label="TL Review Remarks">
+                                {decision === 'rejected' && (
+                                    <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-muted-foreground">
+                                        The WO will be rejected and returned to Step 1. All previously filled data will remain saved.
+                                    </div>
+                                )}
+
+                                <FieldWrapper
+                                    control={form.control}
+                                    name="remarks"
+                                    label={
+                                        decision === 'rejected' ? (
+                                            <>Rejection Remarks <span className="text-destructive">*</span></>
+                                        ) : decision === 'amendment_needed' ? (
+                                            'Incomplete Remarks'
+                                        ) : (
+                                            'TL Review Remarks'
+                                        )
+                                    }
+                                >
                                     {(field) => (
                                         <Textarea
-                                            placeholder="Add any internal notes or details regarding your decision..."
+                                            placeholder={
+                                                decision === 'rejected'
+                                                    ? 'Enter reason for rejection...'
+                                                    : 'Add any internal notes or details regarding your decision...'
+                                            }
                                             className="min-h-[100px] bg-muted/5 border-muted-foreground/20 focus:bg-background transition-colors"
                                             {...field}
                                         />
@@ -267,7 +300,7 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                             </Button>
                             <Button
                                 type="submit"
-                                variant="default"
+                                variant={decision === 'rejected' ? 'destructive' : 'default'}
                                 disabled={isSubmitting}
                             >
                                 {isSubmitting ? (
@@ -278,7 +311,11 @@ export const WoAcceptanceForm: React.FC<WoAcceptanceFormProps> = ({
                                 ) : (
                                     <>
                                         <Save className="mr-2 h-4 w-4" />
-                                        {decision === 'accepted' ? 'Confirm Acceptance' : 'Submit Amendment'}
+                                        {decision === 'accepted'
+                                            ? 'Confirm Acceptance'
+                                            : decision === 'rejected'
+                                                ? 'Reject WO'
+                                                : 'Submit Incomplete'}
                                     </>
                                 )}
                             </Button>

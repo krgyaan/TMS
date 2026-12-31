@@ -1,6 +1,6 @@
 
 export interface WoAcceptanceFormValues {
-  decision: 'accepted' | 'amendment_needed';
+  decision: 'accepted' | 'amendment_needed' | 'rejected';
   remarks?: string;
   amendments?: Array<{
     pageNo?: string;

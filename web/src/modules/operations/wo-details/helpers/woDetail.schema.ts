@@ -69,6 +69,10 @@ export const Page1SubmitSchema = Page1FormSchema.superRefine((data, ctx) => {
   });
 });
 
+// Full project-dashboard BG request details, stored in wo_details.pbg_bg_details.
+// Kept permissive on the client; the API validates completeness on submit/acceptance.
+export const PbgBgDetailsFormSchema = z.record(z.string(), z.unknown());
+
 export const Page2FormSchema = z.object({
   ldApplicable: z.string().optional(),
   maxLd: z.string().optional(),
@@ -76,7 +80,8 @@ export const Page2FormSchema = z.object({
   maxLdDate: z.string().optional(),
   isPbgApplicable: z.string().optional(),
   filledBgFormat: z.array(z.string()),
-  pbgBgId: z.number().optional(),
+  pbgBgDetails: PbgBgDetailsFormSchema.nullable().optional(),
+  pbgBgId: z.number().nullable().optional(),
   isContractAgreement: z.string().optional(),
   contractAgreementFormat: z.array(z.string()),
   detailedPoApplicable: z.string().optional(),
