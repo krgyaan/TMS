@@ -212,6 +212,28 @@ export const HoPackagingListQuerySchema = z.object({
 
 export type HoPackagingListQueryDto = z.infer<typeof HoPackagingListQuerySchema>;
 
+export const UpdatePackagingListItemSchema = z
+    .object({
+        qty: z
+            .number({ invalid_type_error: "Quantity must be a number" })
+            .finite("Quantity must be a valid number")
+            .positive("Quantity must be greater than 0")
+            .optional(),
+        rate: z
+            .number({ invalid_type_error: "Rate must be a number" })
+            .finite("Rate must be a valid number")
+            .min(0, "Rate cannot be negative")
+            .optional(),
+        unit: z.string().trim().max(40, "Unit must be at most 40 characters").nullable().optional(),
+        make: z.string().trim().max(255, "Make must be at most 255 characters").nullable().optional(),
+        model: z.string().trim().max(255, "Model must be at most 255 characters").nullable().optional(),
+    })
+    .refine(val => val.qty !== undefined || val.rate !== undefined || val.unit !== undefined || val.make !== undefined || val.model !== undefined, {
+        message: "At least one field must be provided to update",
+    });
+
+export type UpdatePackagingListItemDto = z.infer<typeof UpdatePackagingListItemSchema>;
+
 export function parseHoSchema<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, input: unknown): TOutput {
     const parsed = schema.safeParse(input);
     if (!parsed.success) {

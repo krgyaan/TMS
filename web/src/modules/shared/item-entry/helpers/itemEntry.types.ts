@@ -180,6 +180,7 @@ export interface HoPackagingListLineItem {
     hsnSac: string | null;
     qty: number;
     unit: string | null;
+    availableUnits?: string[];
     rate: number;
     gstPercent: number;
     taxableAmount: number;
@@ -222,6 +223,41 @@ export interface HoPackagingListParams {
     warehouse?: HoWarehouse;
     search?: string;
     date?: string;
+}
+
+export interface UpdatePackagingListItemPayload {
+    qty?: number;
+    rate?: number;
+    unit?: string | null;
+    make?: string | null;
+    model?: string | null;
+}
+
+export interface UpdatePackagingListItemResult {
+    id: number;
+    hoItemId: number;
+    qty: number;
+    unit: string | null;
+    rate: number;
+    gstPercent: number;
+    taxableAmount: number;
+    gstAmount: number;
+    totalAmount: number;
+    make: string | null;
+    model: string | null;
+    batchTotals: {
+        subtotalTaxable: number;
+        totalGst: number;
+        grandTotal: number;
+    };
+}
+
+export interface DeletePackagingListItemResult {
+    deleted: true;
+    batchDeleted: boolean;
+    subtotalTaxable: number;
+    totalGst: number;
+    grandTotal: number;
 }
 
 export interface HoPackagingListResult {
