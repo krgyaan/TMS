@@ -152,12 +152,48 @@ const ItemEntryPage = () => {
                 cellClass: "flex items-center",
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
                     <div className="py-1.5 leading-snug break-words whitespace-normal">
-                        <div>{params.data?.itemDescription ?? "—"}</div>
-                        {params.data?.source === "inventory" && params.data?.warehouseName && (
-                            <div className="text-[11px] text-muted-foreground mt-0.5">{params.data.warehouseName}</div>
-                        )}
+                        {params.data?.itemDescription ?? "—"}
                     </div>
                 ),
+            },
+            {
+                field: "projectName",
+                colId: "projectName",
+                headerName: "Project Name",
+                flex: 1.2,
+                minWidth: 165,
+                sortable: true,
+                filter: true,
+                wrapText: true,
+                autoHeight: true,
+                hide: warehouseTab !== "ho_sub",
+                cellClass: "flex items-center",
+                valueGetter: params => {
+                    const row = params.data;
+                    if (!row) return "";
+                    if (row.source === "inventory") {
+                        return row.projectName?.trim() || row.projectCode?.trim() || row.warehouseName?.trim() || "";
+                    }
+                    return row.projectName?.trim() || row.projectCode?.trim() || "";
+                },
+                cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => {
+                    const row = params.data;
+                    const primary =
+                        row?.source === "inventory"
+                            ? row.projectName?.trim() || row.projectCode?.trim() || row.warehouseName?.trim()
+                            : row?.projectName?.trim() || row?.projectCode?.trim();
+                    const secondary =
+                        row?.projectName?.trim() && row?.projectCode?.trim() && row.projectCode.trim() !== row.projectName.trim()
+                            ? row.projectCode.trim()
+                            : null;
+                    if (!primary) return <span className="text-muted-foreground">-</span>;
+                    return (
+                        <div className="py-1.5 leading-snug break-words whitespace-normal">
+                            <div>{primary}</div>
+                            {secondary && <div className="text-[11px] font-mono text-muted-foreground mt-0.5">{secondary}</div>}
+                        </div>
+                    );
+                },
             },
             {
                 field: "createdAt",
@@ -209,7 +245,7 @@ const ItemEntryPage = () => {
                 cellRenderer: createActionColumnRenderer(rowActions),
             },
         ],
-        [rowActions],
+        [rowActions, warehouseTab],
     );
 
     const gridOptions = useMemo<Partial<GridOptions<HoItemRow>>>(
@@ -242,7 +278,7 @@ const ItemEntryPage = () => {
                             </Badge>
                         </CardTitle>
                         <CardDescription>
-                            Manage stock items across {HO_WAREHOUSE_LABELS.HO}, {HO_WAREHOUSE_LABELS.Project}, and Project Location
+                            Add and manage stock items across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -305,9 +341,6 @@ const ItemEntryPage = () => {
                                 </TabsTrigger>
                                 <TabsTrigger value="ho_sub" className="text-xs sm:text-sm">
                                     {HO_WAREHOUSE_LABELS.Project}
-                                </TabsTrigger>
-                                <TabsTrigger value="project_location" className="text-xs sm:text-sm">
-                                    Project Location
                                 </TabsTrigger>
                             </TabsList>
                         </Tabs>
