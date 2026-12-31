@@ -3,7 +3,7 @@ import { usersService } from '@/services/api/users.service'
 import { userKeys } from './useUsers'
 import { authKeys } from './useAuth'
 import { toast } from 'sonner'
-import type { AssignPermissionsDto, UserPermission } from '@/types/api.types'
+import type { AssignPermissionsDto, BulkAssignPermissionsDto, UserPermission } from '@/types/api.types'
 
 export const userPermissionsKey = {
     all: ['user-permissions'] as const,
@@ -53,6 +53,26 @@ export const useUpdateUserPermissions = () => {
         },
         onError: (error: any) => {
             toast.error(error?.message || 'Failed to update permissions')
+        },
+    })
+}
+
+export const useBulkAssignUserPermissions = () => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (data: BulkAssignPermissionsDto) =>
+            usersService.bulkAssignPermissions(data),
+        onSuccess: (result) => {
+            queryClient.invalidateQueries({ queryKey: userPermissionsKey.all })
+            queryClient.invalidateQueries({ queryKey: userKeys.lists() })
+            queryClient.invalidateQueries({ queryKey: authKeys.currentUser })
+            toast.success(
+                `${result.permissionsAssigned} permission(s) assigned to ${result.usersUpdated} user(s)`
+            )
+        },
+        onError: (error: any) => {
+            toast.error(error?.message || 'Failed to bulk assign permissions')
         },
     })
 }

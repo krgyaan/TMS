@@ -103,7 +103,12 @@ export function PurchaseInvoiceForm({
     const hasManualAmounts = typeof valuePreGst === "number" && typeof gstAmount === "number";
     const manualTotal = round2(Number(valuePreGst ?? 0) + Number(gstAmount ?? 0));
     const linkedTotal = round2(Number(selectedDoc?.total?.totalWithGst ?? 0));
-    const amountMismatch = isUpload && hasManualAmounts && Math.abs(manualTotal - linkedTotal) > 0.005;
+    const invoiceExceedsLinkedTotal =
+        isUpload && hasManualAmounts && manualTotal > linkedTotal + 0.005;
+    const amountMismatch =
+        isUpload &&
+        hasManualAmounts &&
+        (invoiceExceedsLinkedTotal || Math.abs(manualTotal - linkedTotal) > 0.005);
 
     const buildFullReceiptItems = () =>
         products
