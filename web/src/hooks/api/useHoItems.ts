@@ -9,6 +9,7 @@ import type {
     CreateHoItemPayload,
     CreateHoOutBatchPayload,
     HoItemListParams,
+    HoItemListWarehouseFilter,
     HoItemRow,
     HoMovementType,
     HoPackagingListParams,
@@ -35,7 +36,7 @@ export const useHoItems = (
         page: number;
         limit: number;
         search?: string;
-        warehouse?: HoWarehouse;
+        warehouse?: HoItemListWarehouseFilter;
     } = { page: 1, limit: 50 },
     sort?: { sortBy?: string; sortOrder?: "asc" | "desc" },
 ) => {

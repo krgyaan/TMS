@@ -23,11 +23,11 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { useDeleteHoItem, useHoItems } from "@/hooks/api/useHoItems";
 import { ItemEntryModal } from "./components/ItemEntryModal";
 import { HO_WAREHOUSE_LABELS, formatQtyWithUnit } from "./helpers/itemEntry.schema";
-import type { HoItemRow, HoWarehouse } from "./helpers/itemEntry.types";
+import type { HoItemListWarehouseFilter, HoItemRow } from "./helpers/itemEntry.types";
 
 const PERMISSION_MODULE = "shared.item-entry";
 
-type WarehouseFilterTab = "all" | HoWarehouse;
+type WarehouseFilterTab = "all" | HoItemListWarehouseFilter;
 
 const ItemEntryPage = () => {
     const navigate = useNavigate();
@@ -88,20 +88,20 @@ const ItemEntryPage = () => {
             {
                 label: "Edit",
                 icon: <Pencil className="h-4 w-4" />,
-                visible: () => canUpdate(PERMISSION_MODULE),
+                visible: row => row.source !== "inventory" && canUpdate(PERMISSION_MODULE),
                 onClick: row => setModalState({ open: true, item: row }),
             },
             {
                 label: "Out",
                 icon: <ArrowUpRight className="h-4 w-4" />,
-                visible: () => canCreate(PERMISSION_MODULE),
+                visible: row => row.source !== "inventory" && canCreate(PERMISSION_MODULE),
                 onClick: row => navigate(`${paths.shared.itemEntryOut}?hoItemId=${row.id}`),
             },
             {
                 label: "Delete",
                 icon: <Trash2 className="h-4 w-4 text-red-500" />,
                 className: "text-red-600",
-                visible: () => canDelete(PERMISSION_MODULE),
+                visible: row => row.source !== "inventory" && canDelete(PERMISSION_MODULE),
                 onClick: row => setDeleteState({ open: true, item: row }),
             },
         ],
@@ -152,7 +152,10 @@ const ItemEntryPage = () => {
                 cellClass: "flex items-center",
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
                     <div className="py-1.5 leading-snug break-words whitespace-normal">
-                        {params.data?.itemDescription ?? "—"}
+                        <div>{params.data?.itemDescription ?? "—"}</div>
+                        {params.data?.source === "inventory" && params.data?.warehouseName && (
+                            <div className="text-[11px] text-muted-foreground mt-0.5">{params.data.warehouseName}</div>
+                        )}
                     </div>
                 ),
             },
@@ -212,7 +215,7 @@ const ItemEntryPage = () => {
     const gridOptions = useMemo<Partial<GridOptions<HoItemRow>>>(
         () => ({
             rowHeight: 44,
-            getRowId: params => String(params.data.id),
+            getRowId: params => `${params.data.source ?? "ho_item"}-${params.data.id}`,
             defaultColDef: {
                 editable: false,
                 filter: true,
@@ -239,7 +242,7 @@ const ItemEntryPage = () => {
                             </Badge>
                         </CardTitle>
                         <CardDescription>
-                            Add and manage stock items across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
+                            Manage stock items across {HO_WAREHOUSE_LABELS.HO}, {HO_WAREHOUSE_LABELS.Project}, and Project Location
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -295,13 +298,16 @@ const ItemEntryPage = () => {
                         >
                             <TabsList className="h-auto w-full flex-wrap justify-start gap-1 sm:w-auto">
                                 <TabsTrigger value="all" className="text-xs sm:text-sm">
-                                    All Warehouses
+                                    All
                                 </TabsTrigger>
-                                <TabsTrigger value="HO" className="text-xs sm:text-sm">
+                                <TabsTrigger value="ho_main" className="text-xs sm:text-sm">
                                     {HO_WAREHOUSE_LABELS.HO}
                                 </TabsTrigger>
-                                <TabsTrigger value="Project" className="text-xs sm:text-sm">
+                                <TabsTrigger value="ho_sub" className="text-xs sm:text-sm">
                                     {HO_WAREHOUSE_LABELS.Project}
+                                </TabsTrigger>
+                                <TabsTrigger value="project_location" className="text-xs sm:text-sm">
+                                    Project Location
                                 </TabsTrigger>
                             </TabsList>
                         </Tabs>
