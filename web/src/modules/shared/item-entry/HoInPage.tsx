@@ -115,7 +115,12 @@ const HoInPage = () => {
             destinationWarehouse: values.destinationWarehouse,
             partyType: values.partyType,
             vendorId: values.partyType === "VENDOR" ? (values.vendorId ?? null) : null,
-            projectId: values.partyType === "PROJECT" || values.destinationWarehouse === "Project" ? (values.projectId ?? null) : null,
+            projectId:
+                values.partyType === "OLD_STOCK"
+                    ? (values.destinationWarehouse === "Project" ? (values.projectId ?? null) : null)
+                    : values.partyType === "PROJECT" || values.destinationWarehouse === "Project"
+                        ? (values.projectId ?? null)
+                        : null,
             partyAddress: null,
             ...(batchProof ? { proof: batchProof } : {}),
             items: values.items.map(row => {
@@ -267,6 +272,11 @@ const HoInPage = () => {
                                                     form.setValue("projectId", null, { shouldValidate: false });
                                                 } else if (next === "PROJECT") {
                                                     form.setValue("vendorId", null, { shouldValidate: false });
+                                                } else if (next === "OLD_STOCK") {
+                                                    form.setValue("vendorId", null, { shouldValidate: false });
+                                                    if (destinationWarehouse !== "Project") {
+                                                        form.setValue("projectId", null, { shouldValidate: false });
+                                                    }
                                                 }
                                                 form.clearErrors(["vendorId", "projectId"]);
                                             }}
@@ -278,6 +288,7 @@ const HoInPage = () => {
                                             <SelectContent>
                                                 <SelectItem value="VENDOR">Vendor</SelectItem>
                                                 <SelectItem value="PROJECT">Project</SelectItem>
+                                                <SelectItem value="OLD_STOCK">Old Stock</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     )}

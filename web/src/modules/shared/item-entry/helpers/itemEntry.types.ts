@@ -40,7 +40,7 @@ export interface CreateHoItemPayload {
 
 export type UpdateHoItemPayload = Partial<CreateHoItemPayload>;
 
-export type HoPartyType = "VENDOR" | "PROJECT";
+export type HoPartyType = "VENDOR" | "PROJECT" | "OLD_STOCK";
 
 export interface CreateHoInPayload {
     hoItemId?: number;
@@ -175,6 +175,7 @@ export interface HoPackagingListLineItem {
     hoItemId: number;
     itemCode: number;
     itemCodeLabel: string;
+    itemName?: string | null;
     itemDescription: string;
     hsnSac: string | null;
     qty: number;
