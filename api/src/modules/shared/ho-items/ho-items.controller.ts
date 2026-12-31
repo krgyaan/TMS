@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
 import { PermissionGuard } from "@/modules/auth/guards/permission.guard";
 import { CanCreate, CanDelete, CanRead, CanUpdate } from "@/modules/auth/decorators/permissions.decorator";
@@ -92,6 +93,18 @@ export class HoItemsController {
             date: date || undefined,
         });
         return this.hoItemsService.findPackagingLists(query);
+    }
+
+    @Get("packaging-list/:plId/pdf")
+    @CanRead(HO_ITEMS_PERMISSION_MODULE)
+    async downloadPackagingListPdf(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Res() res: Response
+    ) {
+        const { buffer, plNumber } = await this.hoItemsService.generatePackagingListPdf(plId);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="${plNumber}.pdf"`);
+        res.send(buffer);
     }
 
     @Patch("packaging-list/:plId/items/:movementId")

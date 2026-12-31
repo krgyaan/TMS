@@ -4,6 +4,7 @@ import { DRIZZLE } from "@db/database.module";
 import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
+import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import {
     HoItemsService,
     assertSufficientStock,
@@ -345,6 +346,13 @@ describe("HoItemsService", () => {
                     HoItemsService,
                     { provide: DRIZZLE, useValue: mockDb },
                     { provide: OperationNotificationService, useValue: mockOperationNotification },
+                    {
+                        provide: PdfGeneratorService,
+                        useValue: {
+                            grandTotalInWords: jest.fn(() => "Rupees Five Hundred Only"),
+                            generatePdfBuffer: jest.fn(async () => Buffer.from("%PDF-1.4")),
+                        },
+                    },
                 ],
             }).compile();
 
@@ -674,6 +682,31 @@ describe("HoItemsService", () => {
             );
 
             const res = await service.deletePackagingListItem(501, 901, 22);
+            expect(res).toEqual({
+                deleted: true,
+                batchDeleted: true,
+                subtotalTaxable: 0,
+                totalGst: 0,
+                grandTotal: 0,
+            });
+        });
+
+        it("deletes an orphaned packaging list item and empty header when parent ho_item is missing", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 902,
+                        hoItemId: 89,
+                        packagingListId: 502,
+                        movementType: "IN",
+                        qty: "5.00",
+                    },
+                ],
+                [], // parent ho_item ID 89 no longer exists
+                [{ remainingCount: "0", subtotalTaxable: "0.00", totalGst: "0.00", grandTotal: "0.00" }]
+            );
+
+            const res = await service.deletePackagingListItem(502, 902, 22);
             expect(res).toEqual({
                 deleted: true,
                 batchDeleted: true,

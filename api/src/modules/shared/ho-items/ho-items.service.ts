@@ -9,6 +9,7 @@ import { projects } from "@db/schemas/master/projects.schema";
 import { vendorOrganizations } from "@db/schemas/vendors/vendor-organizations.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService, type HoWarehouseInItemData } from "@/modules/operations/operation-notification.service";
+import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import type {
     CreateHoInBatchDto,
     CreateHoItemDto,
@@ -639,7 +640,8 @@ export class HoItemsService {
 
     constructor(
         @Inject(DRIZZLE) private readonly db: DbInstance,
-        private readonly operationNotification: OperationNotificationService
+        private readonly operationNotification: OperationNotificationService,
+        private readonly pdfGenerator: PdfGeneratorService
     ) {}
 
     private qtyAggSubquery(dbOrTx: Pick<DbInstance, "select"> = this.db) {
@@ -1806,11 +1808,7 @@ export class HoItemsService {
                 .where(eq(hoItem.id, existing.hoItemId))
                 .for("update");
 
-            if (!lockedItem) {
-                throw new NotFoundException(`Item entry with ID ${existing.hoItemId} not found`);
-            }
-
-            if (existing.movementType === "IN") {
+            if (lockedItem && existing.movementType === "IN") {
                 const [balRow] = await tx
                     .select({
                         qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`,
@@ -1840,10 +1838,12 @@ export class HoItemsService {
 
             const remainingCount = Number(totalsRow?.remainingCount ?? 0);
 
-            await tx
-                .update(hoItem)
-                .set({ updatedBy: userId, updatedAt: new Date() })
-                .where(eq(hoItem.id, existing.hoItemId));
+            if (lockedItem) {
+                await tx
+                    .update(hoItem)
+                    .set({ updatedBy: userId, updatedAt: new Date() })
+                    .where(eq(hoItem.id, existing.hoItemId));
+            }
 
             if (remainingCount === 0) {
                 await tx.delete(hoPackagingList).where(eq(hoPackagingList.id, plId));
@@ -1865,6 +1865,122 @@ export class HoItemsService {
 
             return { deleted: true, batchDeleted: false, subtotalTaxable, totalGst, grandTotal };
         });
+    }
+
+    async generatePackagingListPdf(plId: number): Promise<{ buffer: Buffer; plNumber: string }> {
+        const rows = await this.db
+            .select({
+                packagingListId: hoPackagingList.id,
+                plNumber: hoPackagingList.plNumber,
+                direction: hoPackagingList.direction,
+                destinationWarehouse: hoPackagingList.destinationWarehouse,
+                partyType: hoPackagingList.partyType,
+                vendorId: hoPackagingList.vendorId,
+                vendorName: vendorOrganizations.name,
+                projectId: hoPackagingList.projectId,
+                projectCode: projects.projectCode,
+                projectName: projects.projectName,
+                partyAddress: hoPackagingList.partyAddress,
+                proofFileUrl: hoPackagingList.proofFileUrl,
+                subtotalTaxable: hoPackagingList.subtotalTaxable,
+                totalGst: hoPackagingList.totalGst,
+                grandTotal: hoPackagingList.grandTotal,
+                createdBy: hoPackagingList.createdBy,
+                createdByName: users.name,
+                createdAt: hoPackagingList.createdAt,
+                lineId: hoInOut.id,
+                hoItemId: hoInOut.hoItemId,
+                itemCode: hoItem.itemCode,
+                itemCodeLabel: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                itemDescription: hoItem.itemDescription,
+                uom: inventoryItems.unit,
+                conversionUnit: inventoryItems.conversionUnit,
+                unitOptions: itemTemplates.unitOptions,
+                lineUnit: hoInOut.unit,
+                hsnSac: hoInOut.hsnSac,
+                qty: hoInOut.qty,
+                rate: hoInOut.rate,
+                gstPercent: hoInOut.gstPercent,
+                taxableAmount: hoInOut.taxableAmount,
+                gstAmount: hoInOut.gstAmount,
+                totalAmount: hoInOut.totalAmount,
+                price: hoInOut.price,
+                make: hoInOut.make,
+                model: hoInOut.model,
+                remark: hoInOut.remark,
+            })
+            .from(hoPackagingList)
+            .leftJoin(hoInOut, eq(hoInOut.packagingListId, hoPackagingList.id))
+            .leftJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(
+                itemTemplates,
+                and(eq(itemTemplates.category, inventoryItems.category), eq(itemTemplates.itemName, inventoryItems.itemName))
+            )
+            .leftJoin(vendorOrganizations, eq(vendorOrganizations.id, hoPackagingList.vendorId))
+            .leftJoin(projects, eq(projects.id, hoPackagingList.projectId))
+            .leftJoin(users, eq(users.id, hoPackagingList.createdBy))
+            .where(eq(hoPackagingList.id, plId))
+            .orderBy(asc(hoInOut.id));
+
+        if (rows.length === 0) {
+            throw new NotFoundException(`Packaging List #${plId} not found`);
+        }
+
+        const grouped = groupPackagingLists(rows, 1, 1);
+        const batch = grouped.data[0];
+        if (!batch) {
+            throw new NotFoundException(`Packaging List #${plId} not found`);
+        }
+
+        const isOut = batch.direction === "OUT";
+        const warehouseLabel =
+            batch.destinationWarehouse === "Project"
+                ? "HO Project WH"
+                : batch.destinationWarehouse === "HO"
+                  ? "HO Central WH"
+                  : "-";
+        const proofFileName = batch.proofFileUrl
+            ? batch.proofFileUrl.split("?")[0].split(/[\\/]/).filter(Boolean).pop() ?? null
+            : null;
+        const dateTimeIst = `${new Date(batch.createdAt).toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+        })} IST`;
+
+        const pdfData = {
+            pl_number: batch.plNumber || "-",
+            direction_label: isOut ? "STOCK OUT" : "STOCK IN",
+            date_time_ist: dateTimeIst,
+            warehouse_label: warehouseLabel,
+            added_by: batch.createdByName?.trim() || "-",
+            party_heading: isOut ? "To" : "From",
+            party_name: batch.partyType === "OLD_STOCK" ? "Old Stock" : batch.partyLabel?.trim() || "-",
+            proof_file_name: proofFileName,
+            items: (batch.items ?? []).map(item => ({
+                item_code: item.itemCodeLabel?.trim() || "-",
+                item_name:
+                    item.itemName?.trim() ||
+                    (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription.trim() : "") ||
+                    "-",
+                make_model: [item.make?.trim(), item.model?.trim()].filter(Boolean).join(" / ") || "-",
+                qty: item.qty,
+                unit: item.unit?.trim() || "-",
+                rate: item.rate ?? 0,
+                total: item.totalAmount ?? 0,
+            })),
+            grand_total: batch.grandTotal ?? 0,
+            grand_total_in_words: this.pdfGenerator.grandTotalInWords(batch.grandTotal ?? 0),
+        };
+
+        const buffer = await this.pdfGenerator.generatePdfBuffer("packagingList", pdfData);
+        return { buffer, plNumber: batch.plNumber || `PL-${plId}` };
     }
 
     async remove(id: number): Promise<void> {
