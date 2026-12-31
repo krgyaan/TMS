@@ -55,6 +55,16 @@ export const createTemplateSchema = z.object({
     itemName: z.string().trim().min(1, "Item name is required").max(120),
     codeTemplate: z.string().trim().max(200).nullable().optional(),
     defaultHsn: z.string().trim().max(30).refine(v => !v || /^\d{4,8}$/.test(v), "HSN code must contain 4 to 8 digits").nullable().optional(),
+    defaultHsnByField: z
+        .record(
+            z.string().trim().min(1),
+            z.record(
+                z.string().trim().min(1),
+                z.string().trim().regex(/^\d{4,8}$/, "HSN code must contain 4 to 8 digits"),
+            ),
+        )
+        .nullable()
+        .optional(),
     defaultUnit: z.string().trim().max(80).nullable().optional(),
     unitOptions: z.string().trim().max(500).nullable().optional(),
     conversionPairs: conversionPairsTextSchema,

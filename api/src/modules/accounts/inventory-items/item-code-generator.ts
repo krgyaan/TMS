@@ -43,6 +43,20 @@ const tokenFor = (field: CatalogField | undefined, key: string, raw: string): st
     return sanitizeCodeToken(rawToken);
 };
 
+const withFieldSuffix = (
+    token: string,
+    suffix: string | undefined,
+    segment: string,
+    placeholderEndIndex: number,
+): string => {
+    const cleanSuffix = suffix?.trim().replace(/\s+/g, "");
+    if (!cleanSuffix) return token;
+    const afterText = segment.slice(placeholderEndIndex);
+    if (afterText.toLowerCase().startsWith(cleanSuffix.toLowerCase())) return token;
+    if (token.toLowerCase().endsWith(cleanSuffix.toLowerCase())) return token;
+    return `${token}${cleanSuffix}`;
+};
+
 const resolveSegment = (
     segment: string,
     item: NonNullable<ReturnType<typeof findCatalogItem>>,
@@ -75,16 +89,18 @@ const resolveSegment = (
             }
             return null;
         }
-        const token = configured?.kind === "number"
+        const baseToken = configured?.kind === "number"
             ? normalizeCapacityToken(raw)
             : tokenFor(configured, configured?.key || key, raw);
-        if (!token) {
+        if (!baseToken) {
             const label = configured?.label || key;
             fail(configured?.kind === "number"
                 ? `${label} must be a valid number to generate the item code`
                 : `${label} value "${raw}" cannot be converted into a valid item code token`);
             return null;
         }
+        const placeholderEnd = (match.index ?? 0) + match[0].length;
+        const token = withFieldSuffix(baseToken, configured?.suffix, segment, placeholderEnd);
         valuesByKey.set(key, token);
     }
 
