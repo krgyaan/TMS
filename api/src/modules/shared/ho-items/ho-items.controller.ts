@@ -9,8 +9,10 @@ import {
     CreateHoItemSchema,
     CreateHoOutBatchSchema,
     HoItemListQuerySchema,
+    HoPackagingListQuerySchema,
     HoTodayMovementsQuerySchema,
     UpdateHoItemSchema,
+    UpdatePackagingListItemSchema,
     parseHoSchema,
 } from "./dto/ho-items.dto";
 
@@ -67,6 +69,51 @@ export class HoItemsController {
             groupBy: groupBy || undefined,
         });
         return this.hoItemsService.findTodayMovements(query);
+    }
+
+    @Get("packaging-lists")
+    @CanRead(HO_ITEMS_PERMISSION_MODULE)
+    packagingLists(
+        @Query("page") page?: string,
+        @Query("limit") limit?: string,
+        @Query("direction") direction?: string,
+        @Query("warehouse") warehouse?: string,
+        @Query("search") search?: string,
+        @Query("date") date?: string
+    ) {
+        const normalizedDirection = direction && direction.toUpperCase() !== "ALL" ? direction.toUpperCase() : undefined;
+        const normalizedWarehouse = warehouse && warehouse.toUpperCase() !== "ALL" ? warehouse : undefined;
+        const query = parseHoSchema(HoPackagingListQuerySchema, {
+            page: page || undefined,
+            limit: limit || undefined,
+            direction: normalizedDirection,
+            warehouse: normalizedWarehouse,
+            search: search || undefined,
+            date: date || undefined,
+        });
+        return this.hoItemsService.findPackagingLists(query);
+    }
+
+    @Patch("packaging-list/:plId/items/:movementId")
+    @CanUpdate(HO_ITEMS_PERMISSION_MODULE)
+    updatePackagingListItem(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Param("movementId", ParseIntPipe) movementId: number,
+        @Body() body: unknown,
+        @CurrentUser("id") userId?: number
+    ) {
+        const dto = parseHoSchema(UpdatePackagingListItemSchema, body);
+        return this.hoItemsService.updatePackagingListItem(plId, movementId, dto, userId ?? null);
+    }
+
+    @Delete("packaging-list/:plId/items/:movementId")
+    @CanDelete(HO_ITEMS_PERMISSION_MODULE)
+    deletePackagingListItem(
+        @Param("plId", ParseIntPipe) plId: number,
+        @Param("movementId", ParseIntPipe) movementId: number,
+        @CurrentUser("id") userId?: number
+    ) {
+        return this.hoItemsService.deletePackagingListItem(plId, movementId, userId ?? null);
     }
 
     @Get(":id")

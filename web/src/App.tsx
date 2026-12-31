@@ -1,6 +1,7 @@
 import { ThemeProvider } from "@/app/providers/ThemeProvider";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { DocumentTitle } from "@/components/document-title";
+import { UpdateBanner } from "@/components/update-banner";
 import AppRoutes from "@/app/routes";
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 
@@ -15,6 +16,7 @@ const App = () => {
                 <AuthProvider>
                     <AppRoutes />
                 </AuthProvider>
+                <UpdateBanner />
             </ThemeProvider>
         </>
     );

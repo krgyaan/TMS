@@ -708,12 +708,14 @@ describe("InventoryItemsService.lookup", () => {
         const db = {
             select: () => ({
                 from: () => ({
-                    where: () => ({
-                        orderBy: () => ({
-                            limit: async (limit: number) => {
-                                captured.limit = limit;
-                                return rows;
-                            },
+                    leftJoin: () => ({
+                        where: () => ({
+                            orderBy: () => ({
+                                limit: async (limit: number) => {
+                                    captured.limit = limit;
+                                    return rows;
+                                },
+                            }),
                         }),
                     }),
                 }),

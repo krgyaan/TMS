@@ -9,6 +9,7 @@ import { formatINR } from "@/hooks/useINRFormatter";
 import { PaymentRequestDetailDialog } from "@/modules/operations/payment-requests/components/PaymentRequestDetailDialog";
 import { VendorCopyPanel } from "@/modules/operations/vendor-dispatch/components/VendorCopyPanel";
 import { fileUploadService } from "@/services/api/file-upload.service";
+import { PurchaseInvoiceStatusBadge } from "@/modules/operations/purchase-invoices/helpers/purchaseInvoiceStatus";
 import { round2 } from "@/utils/money";
 import { AlertCircle, ArrowLeft, Calculator, ExternalLink, Eye, FileText, ShieldCheck } from "lucide-react";
 import React, { useMemo, useState } from "react";
@@ -643,6 +644,7 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                             <TableCell className="font-semibold text-xs uppercase text-right">GST</TableCell>
                                             <TableCell className="font-semibold text-xs uppercase text-right">Total</TableCell>
                                             <TableCell className="font-semibold text-xs uppercase">Uploaded By</TableCell>
+                                            <TableCell className="font-semibold text-xs uppercase">Status</TableCell>
                                             <TableCell className="font-semibold text-xs uppercase">File</TableCell>
                                         </TableRow>
                                     </thead>
@@ -657,6 +659,9 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                                     <TableCell className="text-sm text-right">{formatINR(Number(pi.gstAmount || 0))}</TableCell>
                                                     <TableCell className="text-sm text-right font-medium">{formatINR(piTotal)}</TableCell>
                                                     <TableCell className="text-sm">{pi.uploadedByName}</TableCell>
+                                                    <TableCell>
+                                                        <PurchaseInvoiceStatusBadge status={pi.approvalStatus} />
+                                                    </TableCell>
                                                     <TableCell>
                                                         {pi.invoiceFile ? (
                                                             <Button variant="ghost" size="sm" className="h-7 w-7 p-0" asChild>

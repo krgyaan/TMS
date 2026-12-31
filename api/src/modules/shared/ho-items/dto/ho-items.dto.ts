@@ -7,6 +7,9 @@ export type HoWarehouse = (typeof HO_WAREHOUSE_VALUES)[number];
 export const HO_MOVEMENT_TYPES = ["IN", "OUT"] as const;
 export type HoMovementType = (typeof HO_MOVEMENT_TYPES)[number];
 
+export const HO_PARTY_TYPES = ["VENDOR", "PROJECT", "OLD_STOCK"] as const;
+export type HoPartyType = (typeof HO_PARTY_TYPES)[number];
+
 export const CreateHoItemSchema = z
     .object({
         itemCode: z
@@ -91,17 +94,25 @@ export const CreateHoInMovementSchema = z
             .int("Item Master ID must be an integer")
             .positive("Item Master ID must be positive")
             .optional(),
+        description: z.string().trim().max(500).nullable().optional(),
+        hsnSac: z.string().trim().max(100).nullable().optional(),
+        unit: z.string().trim().max(40).nullable().optional(),
         qty: z
             .number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
             .finite("Quantity must be a valid number")
             .positive("Quantity must be greater than 0"),
+        rate: z.number({ invalid_type_error: "Rate must be a number" }).finite("Rate must be a valid number").min(0, "Rate cannot be negative").optional(),
+        gstPercent: z.number({ invalid_type_error: "GST % must be a number" }).finite("GST % must be a valid number").min(0).max(100).optional().default(0),
         amount: z
-            .number({ required_error: "Amount is required", invalid_type_error: "Amount must be a number" })
+            .number({ invalid_type_error: "Amount must be a number" })
             .finite("Amount must be a valid number")
-            .min(0, "Amount cannot be negative"),
+            .min(0, "Amount cannot be negative")
+            .optional()
+            .default(0),
         make: z.string().trim().max(255, "Make must be at most 255 characters").nullable().optional(),
         model: z.string().trim().max(255, "Model must be at most 255 characters").nullable().optional(),
         proof: z.string().trim().max(1000, "Proof path must be at most 1000 characters").nullable().optional(),
+        remark: z.string().trim().max(500).nullable().optional(),
     })
     .superRefine((values, ctx) => {
         if (!values.hoItemId && !values.inventoryItemId) {
@@ -116,6 +127,11 @@ export const CreateHoInMovementSchema = z
 export type CreateHoInMovementDto = z.infer<typeof CreateHoInMovementSchema>;
 
 export const CreateHoInBatchSchema = z.object({
+    destinationWarehouse: z.enum(HO_WAREHOUSE_VALUES).optional().default("HO"),
+    partyType: z.enum(HO_PARTY_TYPES).optional().default("VENDOR"),
+    vendorId: z.number().int().positive().nullable().optional(),
+    projectId: z.number().int().positive().nullable().optional(),
+    partyAddress: z.string().trim().max(1000).nullable().optional(),
     proof: z.string().trim().max(1000, "Proof path must be at most 1000 characters").nullable().optional(),
     items: z.array(CreateHoInMovementSchema).min(1, "At least one item is required").max(100, "Maximum 100 items per submission"),
 });
@@ -124,17 +140,26 @@ export type CreateHoInBatchDto = z.infer<typeof CreateHoInBatchSchema>;
 
 export const CreateHoOutMovementSchema = z.object({
     hoItemId: z.number({ required_error: "Item is required", invalid_type_error: "Item must be a valid ID" }).int("Item must be an integer").positive("Item must be positive"),
+    description: z.string().trim().max(500).nullable().optional(),
+    hsnSac: z.string().trim().max(100).nullable().optional(),
+    unit: z.string().trim().max(40).nullable().optional(),
     qty: z
         .number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
         .finite("Quantity must be a valid number")
         .positive("Quantity must be greater than 0"),
+    rate: z.number({ invalid_type_error: "Rate must be a number" }).finite("Rate must be a valid number").min(0, "Rate cannot be negative").optional(),
+    gstPercent: z.number({ invalid_type_error: "GST % must be a number" }).finite("GST % must be a valid number").min(0).max(100).optional().default(0),
     amount: z.number({ invalid_type_error: "Amount must be a number" }).finite("Amount must be a valid number").min(0, "Amount cannot be negative").optional().default(0),
+    make: z.string().trim().max(255, "Make must be at most 255 characters").nullable().optional(),
+    model: z.string().trim().max(255, "Model must be at most 255 characters").nullable().optional(),
     remark: z.string().trim().max(500, "Remark must be at most 500 characters").nullable().optional(),
 });
 
 export type CreateHoOutMovementDto = z.infer<typeof CreateHoOutMovementSchema>;
 
 export const CreateHoOutBatchSchema = z.object({
+    projectId: z.number().int().positive().nullable().optional(),
+    partyAddress: z.string().trim().max(1000).nullable().optional(),
     items: z.array(CreateHoOutMovementSchema).min(1, "At least one item is required").max(100, "Maximum 100 items per submission"),
 });
 
@@ -171,6 +196,43 @@ export const HoTodayMovementsQuerySchema = z.object({
 });
 
 export type HoTodayMovementsQueryDto = z.infer<typeof HoTodayMovementsQuerySchema>;
+
+export const HoPackagingListQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    direction: z.enum(HO_MOVEMENT_TYPES).optional(),
+    warehouse: z.enum(HO_WAREHOUSE_VALUES).optional(),
+    search: z.string().trim().optional(),
+    date: z
+        .string()
+        .trim()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")
+        .optional(),
+});
+
+export type HoPackagingListQueryDto = z.infer<typeof HoPackagingListQuerySchema>;
+
+export const UpdatePackagingListItemSchema = z
+    .object({
+        qty: z
+            .number({ invalid_type_error: "Quantity must be a number" })
+            .finite("Quantity must be a valid number")
+            .positive("Quantity must be greater than 0")
+            .optional(),
+        rate: z
+            .number({ invalid_type_error: "Rate must be a number" })
+            .finite("Rate must be a valid number")
+            .min(0, "Rate cannot be negative")
+            .optional(),
+        unit: z.string().trim().max(40, "Unit must be at most 40 characters").nullable().optional(),
+        make: z.string().trim().max(255, "Make must be at most 255 characters").nullable().optional(),
+        model: z.string().trim().max(255, "Model must be at most 255 characters").nullable().optional(),
+    })
+    .refine(val => val.qty !== undefined || val.rate !== undefined || val.unit !== undefined || val.make !== undefined || val.model !== undefined, {
+        message: "At least one field must be provided to update",
+    });
+
+export type UpdatePackagingListItemDto = z.infer<typeof UpdatePackagingListItemSchema>;
 
 export function parseHoSchema<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, input: unknown): TOutput {
     const parsed = schema.safeParse(input);

@@ -5,6 +5,7 @@ import type { DbInstance } from "@db";
 import {
     inventoryItemSpecifications,
     inventoryItems,
+    itemTemplates,
     type InventoryItem,
     type InventoryItemRow,
 } from "@db/schemas/accounts/inventory-items.schema";
@@ -23,7 +24,7 @@ import {
     type CatalogItem,
 } from "./item-catalog-mapper";
 import { ItemCatalogService } from "./item-catalog.service";
-import { generateTemplatedItemCode } from "./item-code-generator";
+import { generateTemplatedItemCode, generateTemplatedItemCodeResult } from "./item-code-generator";
 import { validateCatalogItemValues } from "./item-catalog-validation";
 
 type ListOptions = { teamId?: number; itemGroup?: string; category?: string; search?: string; page?: number; limit?: number; itemName?: string; unit?: string; isActive?: boolean };
@@ -223,9 +224,18 @@ export class InventoryItemsService {
                 itemCode: inventoryItems.itemCode,
                 itemName: inventoryItems.itemName,
                 unit: inventoryItems.unit,
+                conversionUnit: inventoryItems.conversionUnit,
+                unitOptions: itemTemplates.unitOptions,
                 hsnCode: inventoryItems.hsnCode,
             })
             .from(inventoryItems)
+            .leftJoin(
+                itemTemplates,
+                and(
+                    eq(itemTemplates.category, inventoryItems.category),
+                    eq(itemTemplates.itemName, inventoryItems.itemName),
+                ),
+            )
             .where(where)
             .orderBy(asc(inventoryItems.itemCode))
             .limit(limit);
@@ -255,8 +265,8 @@ export class InventoryItemsService {
         if (!catalogItem) throw new BadRequestException(`Item "${itemName}" is not configured in category "${category}"`);
         if (catalogItem.pending) throw new BadRequestException(`${catalogItem.name} is pending finalization and cannot be created`);
         if (!catalogItem.codeTemplate) return { itemCode: null, message: "ITM sequence assigned on save" };
-        const itemCode = generateTemplatedItemCode(category, itemName, specifications, catalog);
-        return { itemCode: itemCode ?? null, message: itemCode || "Select all options to generate the code" };
+        const codeResult = generateTemplatedItemCodeResult(category, itemName, specifications, catalog);
+        return { itemCode: codeResult.code ?? null, message: codeResult.code || codeResult.error || "Select all options to generate the code" };
     }
 
     async create(data: ItemInput, authenticatedUserId: number): Promise<ItemMasterResponse> {
@@ -274,12 +284,13 @@ export class InventoryItemsService {
         const typeField = catalogItem?.fields.find(field => field.listColumn === "type");
         const resolvedItemType = typeField ? cleanSpecifications[typeField.key] || null : itemData.itemType?.trim() || null;
 
-        const generatedCode = catalogItem?.codeTemplate
-            ? generateTemplatedItemCode(itemData.category, itemData.itemName, cleanSpecifications, catalog)
+        const codeResult = catalogItem?.codeTemplate
+            ? generateTemplatedItemCodeResult(itemData.category, itemData.itemName, cleanSpecifications, catalog)
             : undefined;
-        if (catalogItem?.codeTemplate && !generatedCode) {
-            throw new BadRequestException("Select all code-forming options to generate the item code");
+        if (catalogItem?.codeTemplate && !codeResult?.code) {
+            throw new BadRequestException(codeResult?.error || "Select all code-forming options to generate the item code");
         }
+        const generatedCode = codeResult?.code;
         const conversion = this.resolveItemConversion(
             itemData.unit,
             itemData.conversionUnit,
@@ -368,8 +379,11 @@ export class InventoryItemsService {
             || itemData.itemName !== undefined && itemData.itemName !== current.itemName
             || [...codeKeys].some(key => specifications[key] !== currentSpecificationsForCode[key]);
         if (changedCodeField && targetCatalogItem?.codeTemplate) {
-            nextItemCode = generateTemplatedItemCode(category, updatedValues.itemName, specifications, catalog) || "";
-            if (!nextItemCode) throw new BadRequestException("Select valid values for all code-forming fields");
+            const nextCodeResult = generateTemplatedItemCodeResult(category, updatedValues.itemName, specifications, catalog);
+            if (!nextCodeResult.code) {
+                throw new BadRequestException(nextCodeResult.error || "Select valid values for all code-forming fields");
+            }
+            nextItemCode = nextCodeResult.code;
         } else if (changedCodeField && codeIsCatalogGenerated) {
             nextItemCode = await this.nextItemCode();
         }

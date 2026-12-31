@@ -429,7 +429,11 @@ export class EInvoiceService {
             throw new SandboxValidationError("A valid billing GSTIN is required for a B2B e-invoice");
         }
 
-        const items = await this.db.select().from(saleInvoiceItems).where(eq(saleInvoiceItems.saleInvoiceId, saleInvoiceId)).orderBy(saleInvoiceItems.srNo);
+        const items = await this.db
+            .select()
+            .from(saleInvoiceItems)
+            .where(eq(saleInvoiceItems.saleInvoiceId, saleInvoiceId))
+            .orderBy(saleInvoiceItems.srNo, saleInvoiceItems.id);
         const sellerState = seller.stateCode;
         const buyerState = invoice.billingGst.slice(0, 2).toUpperCase();
         const isInterstate = sellerState !== buyerState;
@@ -449,7 +453,7 @@ export class EInvoiceService {
             const hsn = (item.hsnSac ?? "").trim();
 
             return {
-                slNo: item.srNo ?? index + 1,
+                slNo: index + 1,
                 description: item.itemDescription?.trim() || "Item",
                 hsn,
                 isService: hsn.startsWith("99"),

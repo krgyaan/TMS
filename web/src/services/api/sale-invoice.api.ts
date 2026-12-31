@@ -59,13 +59,6 @@ class SaleInvoiceApiService extends BaseApiService {
         return this.post(`/${id}/pdf/retry`, {});
     }
 
-    async updateBillingDetails(
-        id: number,
-        data: { billingCustomerName: string; billingAddress: string; billingGst: string },
-    ): Promise<any> {
-        return this.patch(`/${id}/billing-details`, data);
-    }
-
     async updateSaleInvoiceStatus(id: number, data: { status: string; invoiceDocPaths?: string[] }): Promise<any> {
         return this.patch(`/${id}/status`, data);
     }

@@ -6,9 +6,9 @@ import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { tdsReturns } from "@/db/schemas/operations/tds-returns.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import type { ChecklistListFilters } from "@/modules/operations/helpers/checklist-shared";
-import { buildDateRange } from "@/modules/operations/helpers/checklist-shared";
+import { buildDateRange, buildExplicitDateRange } from "@/modules/operations/helpers/checklist-shared";
 import { wrapPaginatedResponse } from "@/utils/responseWrapper";
-import { Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 
 export interface TdsReturnRow {
@@ -68,9 +68,21 @@ export class TdsReturnService {
             `);
         }
 
-        const dateRange = buildDateRange(filters.year, filters.month);
-        if (dateRange) {
-            conditions.push(sql`${tdsReturns.tdsReturnDate} >= ${dateRange.start} AND ${tdsReturns.tdsReturnDate} < ${dateRange.end}`);
+        if (filters.fromDate !== undefined || filters.toDate !== undefined) {
+            const explicitRange = buildExplicitDateRange(filters.fromDate, filters.toDate);
+            if (!explicitRange) {
+                throw new BadRequestException(
+                    "Invalid date range. Provide valid fromDate and toDate in YYYY-MM-DD format with fromDate <= toDate."
+                );
+            }
+            conditions.push(
+                sql`${tdsReturns.tdsReturnDate} >= ${explicitRange.start} AND ${tdsReturns.tdsReturnDate} < ${explicitRange.endExclusive}`
+            );
+        } else {
+            const dateRange = buildDateRange(filters.year, filters.month);
+            if (dateRange) {
+                conditions.push(sql`${tdsReturns.tdsReturnDate} >= ${dateRange.start} AND ${tdsReturns.tdsReturnDate} < ${dateRange.end}`);
+            }
         }
 
         if (filters.tdsSection) {

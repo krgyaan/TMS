@@ -1,40 +1,44 @@
 import { BadRequestException, Logger, NotFoundException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { DRIZZLE } from "@db/database.module";
-import { hoInOut, hoItem } from "@db/schemas/shared/ho-item.schema";
+import { hoInOut, hoItem, hoPackagingList } from "@db/schemas/shared/ho-item.schema";
 import { GROUPS } from "@/config/groups";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
-import { HoItemsRepository } from "./ho-items.repository";
-import { HoMovementsAggregator } from "./ho-movements-aggregator";
-import { HoItemsService } from "./ho-items.service";
-import { HoStockCalculator } from "./ho-stock-calculator";
+import {
+    HoItemsService,
+    assertSufficientStock,
+    computeStockAdjustment,
+    formatHundredths,
+    groupMovementsByItem,
+    resolveIstDayBounds,
+    roundQty,
+    toHundredths,
+} from "./ho-items.service";
 import { CreateHoItemSchema, parseHoSchema } from "./dto/ho-items.dto";
 
-describe("HO Warehouse OOP Module", () => {
+describe("HoItemsService", () => {
     const now = new Date("2026-12-28T12:00:00.000Z");
 
-    describe("HoStockCalculator", () => {
-        const calc = new HoStockCalculator();
-
+    describe("Stock & UOM helpers", () => {
         it("performs integer-hundredths math without floating-point drift", () => {
-            expect(calc.toUnits(0.1) + calc.toUnits(0.2)).toBe(calc.toUnits(0.3));
-            expect(calc.roundQty("12.500")).toBe(12.5);
-            expect(calc.formatUnits(1450)).toBe("14.50");
+            expect(toHundredths(0.1) + toHundredths(0.2)).toBe(toHundredths(0.3));
+            expect(roundQty("12.500")).toBe(12.5);
+            expect(formatHundredths(1450)).toBe("14.50");
         });
 
         it("computes IN/OUT manual adjustments cleanly", () => {
-            expect(calc.computeAdjustment("10.00", 14.5)).toEqual({ movementType: "IN", qty: "4.50", finalUnits: 1450 });
-            expect(calc.computeAdjustment("10.00", 6.25)).toEqual({ movementType: "OUT", qty: "3.75", finalUnits: 625 });
-            expect(calc.computeAdjustment("10.00", 10)).toBeNull();
-            expect(() => calc.computeAdjustment("10.00", -1)).toThrow(BadRequestException);
+            expect(computeStockAdjustment("10.00", 14.5)).toEqual({ movementType: "IN", qty: "4.50", finalUnits: 1450 });
+            expect(computeStockAdjustment("10.00", 6.25)).toEqual({ movementType: "OUT", qty: "3.75", finalUnits: 625 });
+            expect(computeStockAdjustment("10.00", 10)).toBeNull();
+            expect(() => computeStockAdjustment("10.00", -1)).toThrow(BadRequestException);
         });
 
         it("validates cumulative stock across duplicate OUT lines", () => {
             const meta = new Map([[101, { itemDescription: "Copper Cable" }]]);
-            const avail = new Map([[101, calc.toUnits("0.30")]]);
+            const avail = new Map([[101, toHundredths("0.30")]]);
 
             expect(() =>
-                calc.assertSufficientStock(
+                assertSufficientStock(
                     [
                         { hoItemId: 101, qty: 0.1 },
                         { hoItemId: 101, qty: 0.2 },
@@ -45,7 +49,7 @@ describe("HO Warehouse OOP Module", () => {
             ).not.toThrow();
 
             expect(() =>
-                calc.assertSufficientStock(
+                assertSufficientStock(
                     [
                         { hoItemId: 101, qty: 0.2 },
                         { hoItemId: 101, qty: 0.15 },
@@ -57,11 +61,9 @@ describe("HO Warehouse OOP Module", () => {
         });
     });
 
-    describe("HoMovementsAggregator", () => {
-        const aggregator = new HoMovementsAggregator(new HoStockCalculator());
-
+    describe("IST bounds & movement grouping", () => {
         it("resolves exact IST day bounds for YYYY-MM-DD dates", () => {
-            const { start, end } = aggregator.resolveIstDayBounds("2026-12-28");
+            const { start, end } = resolveIstDayBounds("2026-12-28");
             expect(start).toBeInstanceOf(Date);
             expect(end).toBeInstanceOf(Date);
             expect((start as Date).toISOString()).toBe("2026-12-27T18:30:00.000Z");
@@ -73,7 +75,7 @@ describe("HO Warehouse OOP Module", () => {
             const t2 = new Date("2026-12-28T05:19:00.000Z");
             const t3 = new Date("2026-12-28T05:20:00.000Z");
 
-            const result = aggregator.groupByItem(
+            const result = groupMovementsByItem(
                 [
                     {
                         id: 83,
@@ -212,6 +214,7 @@ describe("HO Warehouse OOP Module", () => {
         let service: HoItemsService;
         let insertedHoItems: Record<string, unknown>[];
         let insertedLedgerEntries: Record<string, unknown>[];
+        let insertedPackagingLists: Record<string, unknown>[];
         let selectQueue: unknown[][];
         let deleteReturningRows: unknown[];
         let mockOperationNotification: { notifyHoWarehouseIn: jest.Mock };
@@ -219,6 +222,7 @@ describe("HO Warehouse OOP Module", () => {
         beforeEach(async () => {
             insertedHoItems = [];
             insertedLedgerEntries = [];
+            insertedPackagingLists = [];
             selectQueue = [];
             deleteReturningRows = [];
             mockOperationNotification = {
@@ -281,6 +285,19 @@ describe("HO Warehouse OOP Module", () => {
                                 ]),
                             };
                         }
+                        if (table === hoPackagingList) {
+                            const row = Array.isArray(values) ? values[0] : values;
+                            insertedPackagingLists.push(row);
+                            return {
+                                returning: jest.fn().mockResolvedValue([
+                                    {
+                                        id: 500 + insertedPackagingLists.length,
+                                        ...row,
+                                        createdAt: now,
+                                    },
+                                ]),
+                            };
+                        }
                         if (table === hoInOut) {
                             if (Array.isArray(values)) {
                                 insertedLedgerEntries.push(...values);
@@ -325,9 +342,6 @@ describe("HO Warehouse OOP Module", () => {
 
             const moduleRef: TestingModule = await Test.createTestingModule({
                 providers: [
-                    HoItemsRepository,
-                    HoStockCalculator,
-                    HoMovementsAggregator,
                     HoItemsService,
                     { provide: DRIZZLE, useValue: mockDb },
                     { provide: OperationNotificationService, useValue: mockOperationNotification },
@@ -356,7 +370,7 @@ describe("HO Warehouse OOP Module", () => {
             expect(created.uom).toBe("Nos");
             expect(insertedHoItems).toHaveLength(1);
             expect(insertedLedgerEntries).toHaveLength(1);
-            expect(insertedLedgerEntries[0]).toMatchObject({ hoItemId: 101, movementType: "IN", qty: "50.00", price: "120.00" });
+            expect(insertedLedgerEntries[0]).toMatchObject({ hoItemId: 101, movementType: "IN", qty: "50.00", unit: "Nos", price: "120.00" });
             expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
         });
 
@@ -404,13 +418,14 @@ describe("HO Warehouse OOP Module", () => {
 
             selectQueue.push(
                 [
-                    { id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket" },
-                    { id: 88, itemCode: "CPVC-PIPE-32", itemName: "CPVC Pipe" },
+                    { id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket", unit: "Nos." },
+                    { id: 88, itemCode: "CPVC-PIPE-32", itemName: "CPVC Pipe", unit: "Mtr" },
                 ],
                 [
                     { id: 205, itemCode: 77 },
                     { id: 206, itemCode: 88 },
-                ]
+                ],
+                [{ plNumber: "PLI001" }] // latest PLI -> generates PLI002
             );
 
             // Simulate a slow/hanging notification promise — recordInBatch must NOT block on it.
@@ -421,29 +436,111 @@ describe("HO Warehouse OOP Module", () => {
                         rejectNotification = reject;
                     })
             );
-            const warnSpy = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+            const errorSpy = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
 
             const res = await service.recordInBatch(
                 {
+                    destinationWarehouse: "HO",
+                    partyType: "VENDOR",
+                    vendorId: 12,
+                    partyAddress: "Industrial Area, Delhi",
                     proof: "ho-in-out-proof/batch-invoice.pdf",
                     items: [
-                        { inventoryItemId: 77, qty: 10, amount: 1200, make: "Finolex", model: "S25" },
-                        { inventoryItemId: 88, qty: 5, amount: 2500 },
+                        { inventoryItemId: 77, qty: 10, rate: 100, gstPercent: 18, amount: 1180, make: "Finolex", model: "S25" },
+                        { inventoryItemId: 88, qty: 5, rate: 400, gstPercent: 18, amount: 2360 },
                     ],
                 },
                 22
             );
 
-            expect(res).toEqual({ count: 2, hoItemIds: [205, 206] });
+            expect(res).toEqual({ count: 2, hoItemIds: [205, 206], packagingListId: 501, plNumber: "PLI002" });
+            expect(insertedPackagingLists).toHaveLength(1);
+            expect(insertedPackagingLists[0]).toMatchObject({
+                plNumber: "PLI002",
+                direction: "IN",
+                destinationWarehouse: "HO",
+                partyType: "VENDOR",
+                vendorId: 12,
+                subtotalTaxable: "3000.00",
+                totalGst: "540.00",
+                grandTotal: "3540.00",
+            });
             expect(insertedLedgerEntries).toHaveLength(2);
-            expect(insertedLedgerEntries[0]).toMatchObject({ proof: "ho-in-out-proof/batch-invoice.pdf" });
-            expect(insertedLedgerEntries[1]).toMatchObject({ proof: "ho-in-out-proof/batch-invoice.pdf" });
+            expect(insertedLedgerEntries[0]).toMatchObject({ packagingListId: 501, unit: "Nos.", proof: "ho-in-out-proof/batch-invoice.pdf" });
+            expect(insertedLedgerEntries[1]).toMatchObject({ packagingListId: 501, unit: "Mtr", proof: "ho-in-out-proof/batch-invoice.pdf" });
             expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledTimes(1);
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({ plNumber: "PLI002" })
+            );
 
             rejectNotification(new Error("OpenWA timeout"));
             await new Promise(resolve => setImmediate(resolve));
-            expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("OpenWA timeout"));
-            warnSpy.mockRestore();
+            expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("OpenWA timeout"), expect.anything());
+            errorSpy.mockRestore();
+        });
+
+        it("accepts partyType OLD_STOCK with null vendorId and null projectId", async () => {
+            selectQueue.push(
+                [{ id: 77, itemCode: "UPVC-SOCK-25", itemName: "UPVC Socket", unit: "Nos." }],
+                [{ id: 205, itemCode: 77 }],
+                [{ plNumber: "PLI002" }]
+            );
+
+            const res = await service.recordInBatch(
+                {
+                    destinationWarehouse: "HO",
+                    partyType: "OLD_STOCK",
+                    vendorId: null,
+                    projectId: null,
+                    items: [{ inventoryItemId: 77, qty: 10, rate: 50, gstPercent: 0, amount: 500 }],
+                },
+                22
+            );
+
+            expect(res).toEqual({ count: 1, hoItemIds: [205], packagingListId: 501, plNumber: "PLI003" });
+            expect(insertedPackagingLists).toHaveLength(1);
+            expect(insertedPackagingLists[0]).toMatchObject({
+                plNumber: "PLI003",
+                direction: "IN",
+                destinationWarehouse: "HO",
+                partyType: "OLD_STOCK",
+                vendorId: null,
+                projectId: null,
+            });
+            expect(mockOperationNotification.notifyHoWarehouseIn).toHaveBeenCalledWith(
+                expect.objectContaining({ plNumber: "PLI003", partyLabel: "Old Stock" })
+            );
+        });
+
+        it("generates PLO001 and links OUT batch items inside a single transaction", async () => {
+            selectQueue.push(
+                [{ id: 101, itemCode: 15, itemDescription: "Copper Cable", price: "100.00" }],
+                [{ hoItemId: 101, qty: "10.00" }],
+                [{ id: 15, unit: "Mtr" }], // fallback unit lookup from inventory_items
+                [] // no prior PLO -> generates PLO001
+            );
+
+            const res = await service.recordOutBatch(
+                {
+                    projectId: 42,
+                    partyAddress: "NTPC Solar Park, Rajasthan",
+                    items: [{ hoItemId: 101, qty: 4, rate: 100, gstPercent: 18, amount: 472 }],
+                },
+                7
+            );
+
+            expect(res).toEqual({ count: 1, hoItemIds: [101], packagingListId: 501, plNumber: "PLO001" });
+            expect(insertedPackagingLists).toHaveLength(1);
+            expect(insertedPackagingLists[0]).toMatchObject({
+                plNumber: "PLO001",
+                direction: "OUT",
+                partyType: "PROJECT",
+                projectId: 42,
+                subtotalTaxable: "400.00",
+                totalGst: "72.00",
+                grandTotal: "472.00",
+            });
+            expect(insertedLedgerEntries[0]).toMatchObject({ packagingListId: 501, movementType: "OUT", qty: "4.00", unit: "Mtr" });
         });
 
         it("rejects OUT batch when cumulative quantity exceeds available stock", async () => {
@@ -456,13 +553,134 @@ describe("HO Warehouse OOP Module", () => {
                 service.recordOutBatch(
                     {
                         items: [
-                            { hoItemId: 101, qty: 3, amount: 0 },
-                            { hoItemId: 101, qty: 2.5, amount: 0 },
+                            { hoItemId: 101, qty: 3, gstPercent: 0, amount: 0 },
+                            { hoItemId: 101, qty: 2.5, gstPercent: 0, amount: 0 },
                         ],
                     },
                     7
                 )
             ).rejects.toThrow(BadRequestException);
+        });
+
+        it("persists explicit chosen unit 'Mtrs' from comma-separated master unit 'Kgs, Mtrs' and rejects raw comma-separated unit", async () => {
+            selectQueue.push(
+                [{ id: 77, itemCode: "CU-PIPE-18", itemName: "Copper Pipe", unit: "Kgs, Mtrs" }],
+                [{ id: 205, itemCode: 77 }],
+                [{ plNumber: "PLI002" }]
+            );
+
+            const res = await service.recordInBatch(
+                {
+                    destinationWarehouse: "HO",
+                    partyType: "VENDOR",
+                    vendorId: 12,
+                    items: [{ inventoryItemId: 77, unit: "Mtrs", qty: 54, rate: 0, gstPercent: 0, amount: 0 }],
+                },
+                22
+            );
+
+            expect(res.plNumber).toBe("PLI003");
+            expect(insertedLedgerEntries[0]).toMatchObject({ packagingListId: 501, movementType: "IN", qty: "54.00", unit: "Mtrs" });
+
+            selectQueue.push(
+                [{ id: 77, itemCode: "CU-PIPE-18", itemName: "Copper Pipe", unit: "Kgs, Mtrs" }],
+                [{ id: 205, itemCode: 77 }]
+            );
+
+            await expect(
+                service.recordInBatch(
+                    {
+                        destinationWarehouse: "HO",
+                        partyType: "VENDOR",
+                        vendorId: 12,
+                        items: [{ inventoryItemId: 77, unit: "Kgs, Mtrs", qty: 10, rate: 0, gstPercent: 0, amount: 0 }],
+                    },
+                    22
+                )
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it("updates a packaging list IN line item and recalculates batch grand total", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 901,
+                        hoItemId: 101,
+                        packagingListId: 501,
+                        movementType: "IN",
+                        qty: "10.00",
+                        unit: "Nos.",
+                        rate: "100.00",
+                        gstPercent: "0.00",
+                        make: "Finolex",
+                        model: "S25",
+                    },
+                ],
+                [{ id: 101, itemDescription: "UPVC Socket" }],
+                [{ subtotalTaxable: "1800.00", totalGst: "0.00", grandTotal: "1800.00" }]
+            );
+
+            const res = await service.updatePackagingListItem(
+                501,
+                901,
+                { qty: 12, rate: 150, unit: "Mtrs", make: "Astral", model: "M30" },
+                22
+            );
+
+            expect(res).toMatchObject({
+                id: 901,
+                hoItemId: 101,
+                qty: 12,
+                unit: "Mtrs",
+                rate: 150,
+                totalAmount: 1800,
+                make: "Astral",
+                model: "M30",
+                batchTotals: { subtotalTaxable: 1800, totalGst: 0, grandTotal: 1800 },
+            });
+        });
+
+        it("blocks deleting an IN packaging list item when stock would go negative", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 901,
+                        hoItemId: 101,
+                        packagingListId: 501,
+                        movementType: "IN",
+                        qty: "10.00",
+                    },
+                ],
+                [{ id: 101, itemDescription: "UPVC Socket" }],
+                [{ qty: "4.00" }]
+            );
+
+            await expect(service.deletePackagingListItem(501, 901, 22)).rejects.toThrow(BadRequestException);
+        });
+
+        it("deletes the empty packaging list header when removing the last item", async () => {
+            selectQueue.push(
+                [
+                    {
+                        id: 901,
+                        hoItemId: 101,
+                        packagingListId: 501,
+                        movementType: "OUT",
+                        qty: "3.00",
+                    },
+                ],
+                [{ id: 101, itemDescription: "UPVC Socket" }],
+                [{ remainingCount: "0", subtotalTaxable: "0.00", totalGst: "0.00", grandTotal: "0.00" }]
+            );
+
+            const res = await service.deletePackagingListItem(501, 901, 22);
+            expect(res).toEqual({
+                deleted: true,
+                batchDeleted: true,
+                subtotalTaxable: 0,
+                totalGst: 0,
+                grandTotal: 0,
+            });
         });
 
         it("throws NotFoundException when deleting a non-existent item", async () => {

@@ -95,12 +95,30 @@ export function Combobox({
     const [open, setOpen] = React.useState(false);
     const [query, setQuery] = React.useState("");
     const inputRef = React.useRef<HTMLInputElement>(null);
+    const justClosedRef = React.useRef(false);
     const selected = options.find(o => o.id === value);
     const filtered = React.useMemo(() => {
         const q = query.trim().toLowerCase();
         if (!q) return options;
         return options.filter(o => (o.name ?? "").toLowerCase().includes(q) || (o.description ?? "").toLowerCase().includes(q));
     }, [options, query]);
+
+    const closeMenu = React.useCallback(() => {
+        justClosedRef.current = true;
+        setOpen(false);
+        setQuery("");
+        window.setTimeout(() => {
+            justClosedRef.current = false;
+        }, 180);
+    }, []);
+
+    const handleOpenChange = React.useCallback((nextOpen: boolean) => {
+        if (nextOpen && justClosedRef.current) return;
+        setOpen(nextOpen);
+        if (!nextOpen) {
+            setQuery("");
+        }
+    }, []);
 
     React.useEffect(() => {
         if (open) {
@@ -111,7 +129,7 @@ export function Combobox({
     }, [open]);
 
     return (
-        <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenu open={open} onOpenChange={handleOpenChange}>
             <DropdownMenuTrigger asChild disabled={disabled}>
                 <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between min-w-0" disabled={disabled}>
                     <span className="truncate">{selected ? selected.name : placeholder}</span>
@@ -129,16 +147,19 @@ export function Combobox({
                     </svg>
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-[--radix-popper-anchor-width] p-0" align="start">
+            <DropdownMenuContent
+                className="w-[var(--radix-dropdown-menu-trigger-width)] max-w-[calc(100vw-2rem)] p-0"
+                align="start"
+                onCloseAutoFocus={e => e.preventDefault()}
+            >
                 <div className="p-2 border-b">
                     <Input
                         ref={inputRef}
-                        autoFocus
                         placeholder="Search..."
                         value={query}
                         onChange={e => setQuery(e.target.value)}
                         onKeyDown={e => e.stopPropagation()}
-                        className="h-8"
+                        className="h-8 w-full"
                     />
                 </div>
                 <div className="max-h-64 overflow-auto py-1">
@@ -157,11 +178,11 @@ export function Combobox({
                         return (
                             <DropdownMenuItem
                                 key={`${o.id}-${o.name}`}
-                                onClick={() => {
+                                onSelect={e => {
+                                    e.preventDefault();
                                     const next = isSelected ? "" : o.id;
                                     onChange(next);
-                                    setOpen(false);
-                                    setQuery("");
+                                    closeMenu();
                                 }}
                                 className={cn("flex items-center justify-between gap-2", isCreateNew && "text-primary font-semibold")}
                             >
@@ -180,11 +201,11 @@ export function Combobox({
                                     </svg>
                                     {descriptionPlacement === "below" ? (
                                         <div className="flex min-w-0 flex-1 flex-col">
-                                            <span className="truncate text-foreground">{o.name}</span>
-                                            {o.description && <span className="truncate text-xs text-muted-foreground">{o.description}</span>}
+                                            <span className="whitespace-normal break-words text-foreground">{o.name}</span>
+                                            {o.description && <span className="whitespace-normal break-words text-xs text-muted-foreground">{o.description}</span>}
                                         </div>
                                     ) : (
-                                        <span className="flex-1 min-w-0 truncate text-foreground">{o.name}</span>
+                                        <span className="flex-1 min-w-0 whitespace-normal break-words text-foreground">{o.name}</span>
                                     )}
                                 </div>
 

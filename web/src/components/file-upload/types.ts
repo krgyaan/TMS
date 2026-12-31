@@ -39,6 +39,7 @@ export const KNOWN_CONTEXTS = [
     // accounts
     'bankLoanSchedule', 'sanctionLetter', 'tdsDocument', 'bankNoc',
     'follow-ups', 'delegation-attachment', 'delegation-proof',
+    'credit-card-invoice',
 
     // hrms
     'complaints', 'profile-photos',

@@ -34,11 +34,37 @@ export const CLAUDE_PRICING: Record<string, ModelPricing> = {
         cacheWritePricePerMillion: 2.50,
         cacheReadPricePerMillion: 0.20,
     },
+    'claude-sonnet-5-5': {
+        modelId: 'claude-sonnet-5-5',
+        displayName: 'Claude Sonnet 5.5',
+        inputPricePerMillion: 2.00,
+        outputPricePerMillion: 10.00,
+        cacheWritePricePerMillion: 2.50,
+        cacheReadPricePerMillion: 0.10,
+    },
+    'claude-sonnet-5-6': {
+        modelId: 'claude-sonnet-5-6',
+        displayName: 'Claude Sonnet 5.6',
+        inputPricePerMillion: 2.00,
+        outputPricePerMillion: 10.00,
+        cacheWritePricePerMillion: 2.50,
+        cacheReadPricePerMillion: 0.10,
+    },
+    // Rates for prompts up to 100K tokens. Longer prompts cost 5x, but callers here
+    // pass totals summed over many calls, so the per-prompt size is not known.
+    'claude-haiku-5-5': {
+        modelId: 'claude-haiku-5-5',
+        displayName: 'Claude Haiku 5.5',
+        inputPricePerMillion: 0.10,
+        outputPricePerMillion: 0.50,
+        cacheWritePricePerMillion: 0.125,
+        cacheReadPricePerMillion: 0.01,
+    },
 };
 
 // Aliases and fallback defaults
 export const DEFAULT_ROLE1_MODEL = 'claude-haiku-4-5-20251001';
-export const DEFAULT_ROLE2_MODEL = 'claude-sonnet-5';
+export const DEFAULT_ROLE2_MODEL = 'claude-sonnet-5-5';
 
 export function getModelPricing(modelId?: string): ModelPricing {
     if (modelId && CLAUDE_PRICING[modelId]) {

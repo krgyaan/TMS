@@ -16,9 +16,11 @@ import type {
 } from "@/modules/operations/sale-invoices/helpers/saleInvoice.types";
 import { buildSaleInvoiceColumns } from "./helpers/saleInvoiceColumns";
 import type { GridApi, GridReadyEvent } from "ag-grid-community";
-import { Eye, Pencil, Search, ShieldCheck } from "lucide-react";
+import { Eye, Pencil, Plus, Search, ShieldCheck } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { ProjectPickerDialog } from "@/modules/operations/components/ProjectPickerDialog";
 
 const SUBTABS: { key: SaleInvoiceTab; label: string }[] = [
     { key: "draft", label: "Draft" },
@@ -47,6 +49,7 @@ const SaleInvoiceListPage: React.FC = () => {
     const isAccountsSection = location.pathname.includes("/accounts/");
     const section = isAccountsSection ? "accounts" : "operations";
     const [gridApi, setGridApi] = useState<GridApi | null>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedSearch(search, 300);
 
@@ -119,10 +122,15 @@ const SaleInvoiceListPage: React.FC = () => {
     );
 
     return (
+        <>
         <Card>
             <CardHeader className="pb-4">
                 <div className="flex justify-between items-center gap-2">
                     <CardTitle className="text-base font-semibold">Sale Invoices</CardTitle>
+                    <Button size="sm" onClick={() => setPickerOpen(true)}>
+                        <Plus className="h-4 w-4" />
+                        Add Sale Invoice
+                    </Button>
                 </div>
                 <CardDescription>
                     {saleInvoices.length} invoice{saleInvoices.length !== 1 ? "s" : ""} found
@@ -167,6 +175,16 @@ const SaleInvoiceListPage: React.FC = () => {
                 )}
             </CardContent>
         </Card>
+        <ProjectPickerDialog
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            kind="si"
+            onConfirm={(projectId) => {
+                setPickerOpen(false);
+                navigate(paths.operations.raiseSaleInvoiceForm(projectId));
+            }}
+        />
+        </>
     );
 };
 

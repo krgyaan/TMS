@@ -25,6 +25,24 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
     const [query, setQuery] = useState("");
     const [search, setSearch] = useState("");
     const inputRef = useRef<HTMLInputElement>(null);
+    const justClosedRef = useRef(false);
+
+    const closeMenu = () => {
+        justClosedRef.current = true;
+        setOpen(false);
+        setQuery("");
+        window.setTimeout(() => {
+            justClosedRef.current = false;
+        }, 180);
+    };
+
+    const handleOpenChange = (nextOpen: boolean) => {
+        if (nextOpen && justClosedRef.current) return;
+        setOpen(nextOpen);
+        if (!nextOpen) {
+            setQuery("");
+        }
+    };
 
     useEffect(() => {
         const timer = window.setTimeout(() => setSearch(query.trim()), 300);
@@ -45,7 +63,7 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
     const items = data?.data ?? [];
 
     return (
-        <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenu open={open} onOpenChange={handleOpenChange}>
             <DropdownMenuTrigger asChild disabled={disabled}>
                 <Button
                     type="button"
@@ -61,26 +79,29 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                     <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-(--radix-popper-anchor-width) min-w-[320px] p-0" align="start">
+            <DropdownMenuContent
+                className="w-[var(--radix-dropdown-menu-trigger-width)] max-w-[calc(100vw-2rem)] p-0"
+                align="start"
+                onCloseAutoFocus={e => e.preventDefault()}
+            >
                 <div className="border-b p-2">
                     <Input
                         ref={inputRef}
-                        autoFocus
                         placeholder="Search by item code, name or HSN..."
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                         onKeyDown={(event) => event.stopPropagation()}
-                        className="h-8 text-xs"
+                        className="h-8 w-full text-xs"
                     />
                 </div>
                 <div className="max-h-64 overflow-y-auto py-1">
                     {value && allowClear && (
                         <DropdownMenuItem
                             className="text-xs text-muted-foreground"
-                            onClick={() => {
+                            onSelect={e => {
+                                e.preventDefault();
                                 onSelect(null);
-                                setOpen(false);
-                                setQuery("");
+                                closeMenu();
                             }}
                         >
                             Clear selection
@@ -101,10 +122,10 @@ export function ItemCodeCombobox({ value, onSelect, disabled, placeholder = "Sel
                         <DropdownMenuItem
                             key={item.id}
                             className="items-start whitespace-normal px-3 py-2"
-                            onClick={() => {
+                            onSelect={e => {
+                                e.preventDefault();
                                 onSelect(item);
-                                setOpen(false);
-                                setQuery("");
+                                closeMenu();
                             }}
                         >
                             <div className="min-w-0 flex-1">

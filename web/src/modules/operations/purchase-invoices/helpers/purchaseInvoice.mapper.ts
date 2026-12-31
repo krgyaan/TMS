@@ -6,9 +6,12 @@ export function formatDateForInput(date: Date | string): string {
     return d.toISOString().split("T")[0];
 }
 
-export function itemsToPayload(items: PurchaseInvoiceFormValues["items"]): InvoiceItemPayload[] {
+export function itemsToPayload(
+    items: PurchaseInvoiceFormValues["items"],
+    link?: { poId?: string; vwoId?: string },
+): InvoiceItemPayload[] {
     return items
-        .filter(i => i.description.trim() && i.qty != null && i.rate != null)
+        .filter(i => i.received !== false && i.description.trim() && i.qty != null && i.rate != null)
         .map(i => ({
             description: i.description.trim(),
             hsnSac: i.hsnSac?.trim() || undefined,
@@ -16,6 +19,12 @@ export function itemsToPayload(items: PurchaseInvoiceFormValues["items"]): Invoi
             unit: i.unit?.trim().toUpperCase() || undefined,
             rate: Number(i.rate),
             gstRate: Number(i.gstRate ?? 0),
+            ...(link?.poId && i.sourceLineId
+                ? { purchaseOrderProductId: i.sourceLineId }
+                : {}),
+            ...(link?.vwoId && i.sourceLineId
+                ? { vendorWorkOrderItemId: i.sourceLineId }
+                : {}),
         }));
 }
 
@@ -86,11 +95,6 @@ export function calculateInvoiceTotals(values: PurchaseInvoiceFormValues) {
     };
 }
 
-interface CreateReference {
-    items: InvoiceItemPayload[];
-    charges: ExtraChargePayload[];
-}
-
 interface CreateOptions {
     itemsEdited: boolean;
     chargesEdited: boolean;
@@ -99,14 +103,13 @@ interface CreateOptions {
 export function mapPurchaseInvoiceFormToCreateDTO(
     values: PurchaseInvoiceFormValues,
     projectId: number,
-    reference: Partial<CreateReference> = {},
     options: Partial<CreateOptions> = {}
 ): CreatePurchaseInvoiceDTO {
-    const items = itemsToPayload(values.items);
+    const items = itemsToPayload(values.items, {
+        poId: values.selectedPoId,
+        vwoId: values.selectedVwoId,
+    });
     const extraCharges = chargesToPayload(values.extraCharges);
-
-    const itemsChanged = options.itemsEdited !== false && JSON.stringify(items) !== JSON.stringify(reference.items ?? []);
-    const chargesChanged = options.chargesEdited !== false && JSON.stringify(extraCharges) !== JSON.stringify(reference.charges ?? []);
 
     return {
         projectId,
@@ -119,8 +122,8 @@ export function mapPurchaseInvoiceFormToCreateDTO(
         invoiceFile: values.invoiceFile?.length ? values.invoiceFile[0] : undefined,
         purchaseOrderId: values.selectedPoId ? Number(values.selectedPoId) : 0,
         vendorWorkOrderId: values.selectedVwoId ? Number(values.selectedVwoId) : undefined,
-        ...(itemsChanged ? { items } : {}),
-        ...(chargesChanged ? { extraCharges } : {}),
+        ...(options.itemsEdited ? { items } : {}),
+        ...(options.chargesEdited ? { extraCharges } : {}),
     };
 }
 

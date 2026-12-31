@@ -152,13 +152,17 @@
     <p><strong>Grand Total (Including Other Charges):</strong> {{formatCurrency grand_total}}</p>
     <p><strong>Total Amount (In Words):</strong> {{grand_total_in_words}}</p>
 
+    {{#if has_terms}}
     <!-- Terms -->
     <div>
         <strong>Terms and conditions:</strong><br>
         {{#each terms_and_conditions}}
+        {{#if this.value}}
         <b>{{this.field}}:</b> <span style="white-space: pre-line;">{{this.value}}</span>.<br>
+        {{/if}}
         {{/each}}
     </div>
+    {{/if}}
 
     <p style="margin-top: 20px;">
         Test certificate and invoice with machine serial no. need to be shared on {{test_certificate_email}}.

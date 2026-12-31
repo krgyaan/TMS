@@ -17,3 +17,6 @@ export * from "./insurance-policy.schema";
 // Fixed Expenses
 export * from "./fixed-expense.schema";
 export * from "./fixed-expense-history.schema";
+
+// Credit Card Expenses & Vouchers
+export * from "./credit-card-expense.schema";

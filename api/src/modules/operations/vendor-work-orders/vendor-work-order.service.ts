@@ -15,6 +15,7 @@ import { projects } from "@/db/schemas/master/projects.schema";
 import { vendorWorkOrderItems } from "@/db/schemas/operations/vendor-work-order-items.schema";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
+import { purchaseInvoiceItems } from "@/db/schemas/operations/purchase-invoice-items.schema";
 import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
 import { paymentRequests } from "@/db/schemas/operations";
@@ -433,15 +434,36 @@ export class VendorWorkOrderService {
             extraChargesGst: extraChargesTotals.totalGst,
         };
 
+        const receivedByItem = new Map<number, number>();
+        if (items.length > 0) {
+            const receivedRows = await this.db
+                .select({
+                    sourceId: purchaseInvoiceItems.vendorWorkOrderItemId,
+                    receivedQty: sql<string>`COALESCE(SUM(${purchaseInvoiceItems.qtyReceived}::numeric), 0)`,
+                })
+                .from(purchaseInvoiceItems)
+                .where(inArray(purchaseInvoiceItems.vendorWorkOrderItemId, items.map(item => item.id)))
+                .groupBy(purchaseInvoiceItems.vendorWorkOrderItemId);
+            for (const row of receivedRows) {
+                if (row.sourceId != null) receivedByItem.set(Number(row.sourceId), Number(row.receivedQty ?? 0));
+            }
+        }
+
         const enrichedProducts = items.map(product => {
             const itemTotal = Number(product.rate) * Number(product.qty);
             const itemTotalGst = (itemTotal * Number(product.gstRate)) / 100;
             const itemTotalWithGst = itemTotal + itemTotalGst;
+            const orderedQty = Number(product.qty);
+            const receivedQty = receivedByItem.get(Number(product.id)) ?? 0;
+            const remainingQty = Math.max(0, orderedQty - receivedQty);
             return {
                 ...product,
                 itemTotal,
                 itemTotalGst,
                 itemTotalWithGst,
+                orderedQty,
+                receivedQty,
+                remainingQty,
             };
         });
 
@@ -528,6 +550,7 @@ export class VendorWorkOrderService {
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
                 uploadedByName: users.name,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .leftJoin(users, eq(purchaseInvoices.uploadedBy, users.id))
@@ -1057,6 +1080,7 @@ export class VendorWorkOrderService {
                 gstAmount: purchaseInvoices.gstAmount,
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .where(eq(purchaseInvoices.vendorWorkOrderId, id))
@@ -1201,16 +1225,6 @@ export class VendorWorkOrderService {
                     throw new BadRequestException("Invoice date is required for every purchase invoice");
                 }
 
-                const duplicate = await tx
-                    .select({ id: purchaseInvoices.id })
-                    .from(purchaseInvoices)
-                    .where(and(eq(purchaseInvoices.projectId, wo.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
-                    .limit(1)
-                    .then(rows => rows[0]);
-                if (duplicate) {
-                    throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
-                }
-
                 const pi = (
                     await tx
                         .insert(purchaseInvoices)
@@ -1225,6 +1239,7 @@ export class VendorWorkOrderService {
                             invoiceDate,
                             invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
                             uploadedBy: userId,
+                            approvalStatus: "pending",
                         })
                         .returning()
                 )[0];
@@ -1232,18 +1247,6 @@ export class VendorWorkOrderService {
                 const valuePreGst = Number(pi.valuePreGst ?? 0);
                 const gstAmount = Number(pi.gstAmount ?? 0);
                 const totalAmount = valuePreGst + gstAmount;
-
-                if (gstAmount > 0) {
-                    await tx.insert(gst2bReco).values({
-                        projectId: pi.projectId,
-                        source: "vwo",
-                        sourceId: id,
-                        invoiceId: pi.id,
-                        invoiceDate,
-                        invoiceUploadedAt: new Date(),
-                        gstAmount: gstAmount.toFixed(2),
-                    });
-                }
 
                 await this.cashFlowService.createInTransaction(tx, {
                     projectId: pi.projectId,
@@ -1348,6 +1351,9 @@ export class VendorWorkOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.vendorWorkOrderId, vwoId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be edited");
+        }
 
         const [updated] = await this.db
             .update(purchaseInvoices)
@@ -1420,6 +1426,9 @@ export class VendorWorkOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.vendorWorkOrderId, vwoId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be deleted");
+        }
 
         await this.db.transaction(async tx => {
             await tx.delete(purchaseInvoices).where(eq(purchaseInvoices.id, piId));
@@ -2028,6 +2037,9 @@ export class VendorWorkOrderService {
         const signBuffer = await readFile(join(assetsPath, signFile));
         const img_sign_po_base64 = signBuffer.toString("base64");
 
+        const termsAndConditions = (Array.isArray(wo.termsAndConditions) ? wo.termsAndConditions : [])
+            .filter((term: any) => typeof term?.value === "string" && term.value.trim().length > 0);
+
         const data = {
             img_sign_po_base64,
             wo_date: wo.woDate || "",
@@ -2058,7 +2070,8 @@ export class VendorWorkOrderService {
             total_gst_amt: totalGstAmt,
             grand_total: grandTotal,
             grand_total_in_words: this.pdfGenerator.grandTotalInWords(grandTotal),
-            terms_and_conditions: Array.isArray(wo.termsAndConditions) ? wo.termsAndConditions : [],
+            terms_and_conditions: termsAndConditions,
+            has_terms: termsAndConditions.length > 0,
             test_certificate_email: await this.resolveCertRecipientEmails(wo),
         };
 

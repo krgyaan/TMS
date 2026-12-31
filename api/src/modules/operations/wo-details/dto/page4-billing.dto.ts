@@ -33,6 +33,27 @@ const SubmittedBOQItemSchema = BOQItemSchema.superRefine((item, ctx) => {
   }
 });
 
+const OptionalDraftDecimalSchema = z
+  .union([DecimalSchema, z.literal(""), z.null()])
+  .optional();
+
+const DraftBOQItemSchema = z.object({
+  id: PositiveIntSchema.optional(),
+  srNo: z.number().int().positive().optional(),
+  inventoryItemId: PositiveIntSchema.nullable().optional(),
+  itemCode: z.string().trim().max(80).nullable().optional(),
+  itemDescription: z.string().nullable().optional().transform((value) => value ?? ""),
+  hsnSac: z.string().trim().max(100).nullable().optional(),
+  unit: z.string().trim().max(20).nullable().optional(),
+  quantity: OptionalDraftDecimalSchema,
+  rate: OptionalDraftDecimalSchema,
+  amount: DecimalSchema.optional(),
+  gstRate: OptionalDraftDecimalSchema,
+  gstAmount: DecimalSchema.optional(),
+  totalAmount: DecimalSchema.optional(),
+  sortOrder: z.number().int().optional(),
+});
+
 /**
  * SR Nos type (array of numbers or 'all')
  */
@@ -68,6 +89,11 @@ export const AddressDraftSchema = z.object({
   gst: GSTSchema.nullable().optional().or(z.literal("")),
 });
 
+const DraftAddressSchema = AddressDraftSchema.extend({
+  customerName: z.string().max(255).optional().default(""),
+  address: z.string().optional().default(""),
+});
+
 export const AddressSchema = AddressDraftSchema.extend({
   gst: RequiredGSTSchema,
 });
@@ -79,11 +105,11 @@ export type AddressDto = z.infer<typeof AddressSchema>;
  */
 export const SavePage4Schema = z.object({
   orderNature: z.enum(["supply", "service", "sitc"]).optional(),
-  billingBoq: z.array(BOQItemSchema).optional(),
-  buybackBoq: z.array(BOQItemSchema).optional(),
+  billingBoq: z.array(DraftBOQItemSchema).optional(),
+  buybackBoq: z.array(DraftBOQItemSchema).optional(),
   buybackBoqApplicable: z.boolean().optional(),
-  billingAddresses: z.array(AddressDraftSchema).optional(),
-  shippingAddresses: z.array(AddressDraftSchema).optional(),
+  billingAddresses: z.array(DraftAddressSchema).optional(),
+  shippingAddresses: z.array(DraftAddressSchema).optional(),
 });
 
 export type SavePage4Dto = z.infer<typeof SavePage4Schema>;

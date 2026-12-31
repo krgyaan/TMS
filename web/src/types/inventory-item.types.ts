@@ -106,6 +106,8 @@ export interface InventoryItemLookup {
     itemCode: string;
     itemName: string;
     unit: string;
+    conversionUnit?: string | null;
+    unitOptions?: string | null;
     hsnCode: string | null;
 }
 
@@ -196,6 +198,7 @@ export interface ItemTemplateRecord {
     itemName: string;
     codeTemplate: string | null;
     defaultHsn: string | null;
+    defaultHsnByField?: Record<string, Record<string, string>> | null;
     defaultUnit: string | null;
     unitOptions: string | null;
     conversionPairs: string | null;

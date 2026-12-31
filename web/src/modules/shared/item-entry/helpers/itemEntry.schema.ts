@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { HoWarehouse } from "./itemEntry.types";
 
 export const HO_WAREHOUSE_LABELS: Record<HoWarehouse, string> = {
-    HO: "Central HO Warehouse",
-    Project: "PROJECT HO Warehouse",
+    HO: "HO Central WH",
+    Project: "HO Project WH",
 };
 
 export function getHoWarehouseLabel(warehouse: HoWarehouse): string {
@@ -16,6 +16,30 @@ export function formatQtyWithUnit(qty: number | null | undefined, uom?: string |
     const unit = uom?.trim();
     return unit ? `${formatted} ${unit}` : formatted;
 }
+
+/**
+ * Builds deduplicated unit options from an item's primary `unit` (including
+ * comma-separated values like "Kgs, Mtrs"), optional `conversionUnit`, and
+ * optional template `unitOptions`.
+ */
+export function parseUnits(...sources: Array<string | null | undefined>): string[] {
+    const seen = new Set<string>();
+    const options: string[] = [];
+    for (const source of sources) {
+        if (!source) continue;
+        for (const part of source.split(",")) {
+            const trimmed = part.trim();
+            if (!trimmed) continue;
+            const key = trimmed.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            options.push(trimmed);
+        }
+    }
+    return options;
+}
+
+export const parseUnitOptions = parseUnits;
 
 export const HO_WAREHOUSE_OPTIONS = [
     { id: "HO", name: HO_WAREHOUSE_LABELS.HO },
@@ -97,12 +121,18 @@ export const hoInRowSchema = z
     .object({
         inventoryItemId: z.number().int().positive().nullable(),
         itemLabel: z.string().optional(),
-        uom: z.string().optional(),
+        description: z.string().trim().max(500).optional(),
+        hsnSac: z.string().trim().max(100).optional(),
+        uom: z.string().trim().max(40).optional(),
+        availableUnits: z.array(z.string()).optional(),
         qty: z.number().nullable(),
-        amount: z.number().nullable(),
+        rate: z.number().nullable(),
+        gstPercent: z.number().min(0).max(100).optional(),
+        amount: z.number().nullable().optional(),
         make: z.string().trim().max(255, "Make must be at most 255 characters").optional(),
         model: z.string().trim().max(255, "Model must be at most 255 characters").optional(),
         proof: z.string().trim().max(1000).optional(),
+        remark: z.string().trim().max(500).optional(),
     })
     .superRefine((values, ctx) => {
         if (values.inventoryItemId === null || !Number.isInteger(values.inventoryItemId) || values.inventoryItemId <= 0) {
@@ -110,6 +140,19 @@ export const hoInRowSchema = z
                 code: "custom",
                 path: ["inventoryItemId"],
                 message: "Item is required",
+            });
+        }
+        if ((values.availableUnits?.length ?? 0) > 1 && (!values.uom || !values.uom.trim())) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["uom"],
+                message: "Unit is required",
+            });
+        } else if (values.uom && values.uom.includes(",")) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["uom"],
+                message: "Select a single unit from the dropdown",
             });
         }
         if (values.qty === null || !Number.isFinite(values.qty)) {
@@ -125,25 +168,63 @@ export const hoInRowSchema = z
                 message: "Quantity must be greater than 0",
             });
         }
-        if (values.amount === null || !Number.isFinite(values.amount)) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["amount"],
-                message: "Amount is required",
-            });
-        } else if (values.amount < 0) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["amount"],
-                message: "Amount cannot be negative",
-            });
+        if (values.rate !== null && values.rate !== undefined) {
+            if (!Number.isFinite(values.rate)) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate must be a valid number",
+                });
+            } else if (values.rate < 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate cannot be negative",
+                });
+            }
         }
     });
 
-export const hoInFormSchema = z.object({
-    proof: z.string().trim().max(1000).optional(),
-    items: z.array(hoInRowSchema).min(1, "At least one item is required"),
-});
+export const hoInFormSchema = z
+    .object({
+        destinationWarehouse: z.enum(["HO", "Project"]).nullable(),
+        partyType: z.enum(["VENDOR", "PROJECT", "OLD_STOCK"]).nullable(),
+        vendorId: z.number().int().positive().nullable().optional(),
+        projectId: z.number().int().positive().nullable().optional(),
+        partyAddress: z.string().max(1000).optional(),
+        proof: z.string().trim().max(1000).optional(),
+        items: z.array(hoInRowSchema).min(1, "At least one item is required"),
+    })
+    .superRefine((values, ctx) => {
+        if (!values.destinationWarehouse) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["destinationWarehouse"],
+                message: "Destination Warehouse is required",
+            });
+        }
+        if (!values.partyType) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["partyType"],
+                message: "Source type is required",
+            });
+        }
+        if (values.partyType === "VENDOR" && (!values.vendorId || values.vendorId <= 0)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["vendorId"],
+                message: "Vendor is required",
+            });
+        }
+        if ((values.partyType === "PROJECT" || values.destinationWarehouse === "Project") && (!values.projectId || values.projectId <= 0)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["projectId"],
+                message: "Project is required",
+            });
+        }
+    });
 
 export type HoInRowFormValues = z.infer<typeof hoInRowSchema>;
 export type HoInFormValues = z.infer<typeof hoInFormSchema>;
@@ -151,8 +232,16 @@ export type HoInFormValues = z.infer<typeof hoInFormSchema>;
 export const hoOutRowSchema = z
     .object({
         hoItemId: z.number().int().positive().nullable(),
+        description: z.string().trim().max(500).optional(),
+        hsnSac: z.string().trim().max(100).optional(),
+        uom: z.string().trim().max(40).optional(),
+        availableUnits: z.array(z.string()).optional(),
         qty: z.number().nullable(),
-        amount: z.number().nullable(),
+        rate: z.number().nullable(),
+        gstPercent: z.number().min(0).max(100).optional(),
+        amount: z.number().nullable().optional(),
+        make: z.string().trim().max(255, "Make must be at most 255 characters").optional(),
+        model: z.string().trim().max(255, "Model must be at most 255 characters").optional(),
         remark: z.string().trim().max(500, "Remark must be at most 500 characters").optional(),
     })
     .superRefine((values, ctx) => {
@@ -176,18 +265,38 @@ export const hoOutRowSchema = z
                 message: "Quantity must be greater than 0",
             });
         }
-        if (values.amount !== null && (!Number.isFinite(values.amount) || values.amount < 0)) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["amount"],
-                message: "Amount cannot be negative",
-            });
+        if (values.rate !== null && values.rate !== undefined) {
+            if (!Number.isFinite(values.rate)) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate must be a valid number",
+                });
+            } else if (values.rate < 0) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["rate"],
+                    message: "Rate cannot be negative",
+                });
+            }
         }
     });
 
-export const hoOutFormSchema = z.object({
-    items: z.array(hoOutRowSchema).min(1, "At least one item is required"),
-});
+export const hoOutFormSchema = z
+    .object({
+        projectId: z.number().int().positive().nullable(),
+        partyAddress: z.string().max(1000).optional(),
+        items: z.array(hoOutRowSchema).min(1, "At least one item is required"),
+    })
+    .superRefine((values, ctx) => {
+        if (!values.projectId || values.projectId <= 0) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["projectId"],
+                message: "Project is required",
+            });
+        }
+    });
 
 export type HoOutRowFormValues = z.infer<typeof hoOutRowSchema>;
 export type HoOutFormValues = z.infer<typeof hoOutFormSchema>;

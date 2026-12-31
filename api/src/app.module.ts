@@ -116,6 +116,7 @@ import { AllExceptionsFilter } from "./logger/all-exception.filter";
 import { AccountChecklistModule } from "./modules/accounts/account-checklist/account-checklist.module";
 import { LoanAdvanceModule } from "./modules/accounts/loan-advance/loan-advance.module";
 import { FixedExpensesModule } from "./modules/accounts/fixed-expenses/fixed-expenses.module";
+import { CreditCardExpensesModule } from "./modules/accounts/credit-card-expenses/credit-card-expenses.module";
 import { TdsGstChecklistsModule } from "./modules/accounts/tds-gst-checklists/tds-gst-checklists.module";
 import { EmployeeOnboardingModule } from "./modules/hrms/employee-onboarding/employee-onboarding.module";
 import { OnboardingModule } from "./modules/hrms/onboarding/onboarding.module";
@@ -282,6 +283,7 @@ import { QueueMonitoringModule } from "./modules/queue-monitoring/queue-monitori
         SubmitQueriesModule,
         LoanAdvanceModule,
         FixedExpensesModule,
+        CreditCardExpensesModule,
         PaymentCategoriesModule,
         TdsGstChecklistsModule,
         CustomerPerformanceModule,

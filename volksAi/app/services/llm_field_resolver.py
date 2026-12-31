@@ -36,6 +36,7 @@ from app.services.llm_gateway import (
     is_strict_output_checks_enabled,
     output_error,
     output_problem,
+    supports_effort,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,8 @@ ROLE_2_MODEL_DEFAULT = os.getenv("ANTHROPIC_ROLE2_MODEL", os.getenv("ANTHROPIC_M
 
 # Capped max output token ceilings (tight ceilings preventing runaway output cost)
 ROLE_1_MAX_TOKENS = int(os.getenv("ANTHROPIC_ROLE1_MAX_TOKENS", "600"))
-ROLE_2_MAX_TOKENS = int(os.getenv("ANTHROPIC_ROLE2_MAX_TOKENS", "800"))
+# Sonnet 5.5 thinks by default and thinking counts toward max_tokens, so this leaves room for both.
+ROLE_2_MAX_TOKENS = int(os.getenv("ANTHROPIC_ROLE2_MAX_TOKENS", "4000"))
 ROLE_1_MAX_TOKENS_RETRY = 1000  # Automatic single retry cap on truncation
 
 # Claude Haiku 4.5 Pricing ($ per million tokens)
@@ -1213,8 +1215,8 @@ class LLMFieldResolver:
     Sole LLM Resolver for VolksAI / Tender Volks.
     Role 1: Missing-field fallback via schema-constrained Anthropic Tool Use (Claude Haiku 4.5)
             Batched by category slices with scoped context and 600-token cap + 1000-token retry.
-    Role 2: Ambiguity resolution via scoped clause evaluation (Claude Sonnet 5)
-            Runs on configured AMBIGUITY_PRONE_FIELDS with 800-token cap and sibling reasoning.
+    Role 2: Ambiguity resolution via scoped clause evaluation (Claude Sonnet 5.5)
+            Runs on configured AMBIGUITY_PRONE_FIELDS with ROLE_2_MAX_TOKENS cap and sibling reasoning.
     """
 
     def __init__(
@@ -2014,7 +2016,7 @@ class LLMFieldResolver:
         """
         Role 2: Re-evaluates ambiguity-prone fields against scoped document clauses using Claude Sonnet 5.
         Either confirms the regex candidate or overrides it with a corrected value and reasoning.
-        Enforces ROLE_2_MAX_TOKENS (800) and prompt caching.
+        Enforces ROLE_2_MAX_TOKENS and prompt caching.
         """
         if (
             not self.enabled
@@ -2102,12 +2104,14 @@ class LLMFieldResolver:
         )
 
         r2_extra_kwargs: Dict[str, Any] = {}
-        if os.getenv("LLM_ROLE2_THINKING_BETWEEN_TOOLS", "false").lower() == "true":
+        if supports_effort(self.role2_model):
+            # Set explicitly: Sonnet's default is "high", too much for a short confirm/override review.
             effort = os.getenv("LLM_ROLE2_THINKING_EFFORT", "low").strip().lower()
             if effort not in ("low", "medium", "high"):
                 effort = "low"
-            r2_extra_kwargs["thinking"] = {"type": "between_tools"}
             r2_extra_kwargs["output_config"] = {"effort": effort}
+            if os.getenv("LLM_ROLE2_THINKING_BETWEEN_TOOLS", "false").lower() == "true":
+                r2_extra_kwargs["thinking"] = {"type": "between_tools"}
 
         try:
             response = self.gateway.call_messages(

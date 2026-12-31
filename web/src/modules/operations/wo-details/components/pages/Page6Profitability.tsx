@@ -13,8 +13,7 @@ import { YES_NO_OPTIONS, WIZARD_CONFIG } from "@/modules/operations/wo-details/h
 import { SelectField } from "@/components/form/SelectField";
 import { FieldWrapper } from "@/components/form/FieldWrapper";
 import { ConditionalSection } from "@/components/form/ConditionalSection";
-import { formToApi } from "@/modules/operations/wo-details/helpers/woDetail.mapper";
-import { useAutoSave, useTenderConsolidatedData } from "@/hooks/api/useWoDetails";
+import { useTenderConsolidatedData } from "@/hooks/api/useWoDetails";
 
 import type { Page6FormValues, PageFormProps } from "@/modules/operations/wo-details/helpers/woDetail.types";
 
@@ -29,7 +28,6 @@ const defaultValues: Page6FormValues = {
 };
 
 export function Page6Profitability({
-    woDetailId,
     tenderId,
     initialData,
     onSaveDraft,
@@ -44,7 +42,6 @@ export function Page6Profitability({
     });
     const hasInitializedRef = useRef(Boolean(initialData));
 
-    const { autoSave, isSaving: isAutoSaving } = useAutoSave(woDetailId, 6, true, 4000, formToApi.page6);
     const { data: consolidatedData } = useTenderConsolidatedData(Number(tenderId));
 
     const watchHasDiscrepancies = form.watch("hasDiscrepancies");
@@ -54,13 +51,6 @@ export function Page6Profitability({
             form.setValue("costingSheetLink", consolidatedData.costingSheetUrl);
         }
     }, [consolidatedData, form]);
-
-    useEffect(() => {
-        const subscription = form.watch((values) => {
-            if (values) autoSave(values);
-        });
-        return () => subscription.unsubscribe();
-    }, [form, autoSave]);
 
     useEffect(() => {
         if (!initialData || hasInitializedRef.current) return;
@@ -171,7 +161,6 @@ export function Page6Profitability({
                     canSkip={true}
                     isSubmitting={isSaving}
                     isSaving={isSaving}
-                    isAutoSaving={isAutoSaving}
                     onBack={onBack}
                     onSubmit={handleSaveAndContinue}
                     onSkip={onSkip}

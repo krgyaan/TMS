@@ -53,6 +53,12 @@ class GstChecklistApiService extends BaseApiService {
         if (params.month) {
             search.set('month', String(params.month));
         }
+        if (params.fromDate) {
+            search.set('fromDate', params.fromDate);
+        }
+        if (params.toDate) {
+            search.set('toDate', params.toDate);
+        }
 
         const queryString = search.toString();
         return this.get<GstChecklistListResponse>(queryString ? `?${queryString}` : '');

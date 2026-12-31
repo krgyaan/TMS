@@ -27,6 +27,7 @@ const Accounts_FixedExpenses = lazy(() => import("@/modules/accounts/fixed-expen
 const Accounts_FixedExpenses_Create = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseCreatePage"));
 const Accounts_FixedExpenses_Edit = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseEditPage"));
 const Accounts_FixedExpenses_View = lazy(() => import("@/modules/accounts/fixed-expenses/FixedExpenseShowPage"));
+const Accounts_CreditCardExpenses = lazy(() => import("@/modules/accounts/credit-card-expenses/CreditCardExpensesPage"));
 
 const TaskChecklistDashboard = lazy(() => import("@/modules/accounts/task-checklist/ChecklistDashboard"));
 const TaskChecklistCreate = lazy(() => import("@/modules/accounts/task-checklist/ChecklistCreate"));
@@ -42,6 +43,8 @@ const TaskStatusUpdate = lazy(() => import("@/modules/accounts/delegation/TaskSt
 
 const Accounts_PurchaseOrderTabs = lazy(() => import("@/modules/operations/purchase-orders/pages/PurchaseOrderTabsPage"));
 const Accounts_PoClosure = lazy(() => import("@/modules/operations/purchase-orders/pages/PoClosurePage"));
+const Accounts_PurchaseInvoiceTabs = lazy(() => import("@/modules/operations/purchase-invoices/pages/PurchaseInvoiceTabsPage"));
+const Accounts_ViewPurchaseInvoice = lazy(() => import("@/modules/operations/purchase-invoices/pages/ViewPurchaseInvoicePage"));
 const Accounts_PaymentRequestTabs = lazy(() => import("@/modules/operations/payment-requests/PaymentRequestTabsPage"));
 const Accounts_SaleInvoiceTabs = lazy(() => import("@/modules/operations/sale-invoices/SaleInvoiceTabsPage"));
 const Accounts_DeliveryChallanTabs = lazy(() => import("@/modules/operations/delivery-challans/DeliveryChallanTabsPage"));
@@ -89,6 +92,7 @@ export default function AccountsRoutes() {
             <Route path="fixed-expenses/create" element={<RouteWrapper><Accounts_FixedExpenses_Create /></RouteWrapper>} />
             <Route path="fixed-expenses/:id/edit" element={<RouteWrapper><Accounts_FixedExpenses_Edit /></RouteWrapper>} />
             <Route path="fixed-expenses/:id" element={<RouteWrapper><Accounts_FixedExpenses_View /></RouteWrapper>} />
+            <Route path="credit-card-expenses" element={<RouteWrapper><Accounts_CreditCardExpenses /></RouteWrapper>} />
 
             <Route path="task-checklists" element={<RouteWrapper><TaskChecklistDashboard /></RouteWrapper>} />
             <Route path="task-checklists/create" element={<RouteWrapper><TaskChecklistCreate /></RouteWrapper>} />
@@ -99,6 +103,8 @@ export default function AccountsRoutes() {
             <Route path="delegation" element={<RouteWrapper><TaskDashboard /></RouteWrapper>} />
             <Route path="purchase-orders" element={<RouteWrapper><Accounts_PurchaseOrderTabs /></RouteWrapper>} />
             <Route path="purchase-orders/:poId/closure" element={<RouteWrapper><Accounts_PoClosure /></RouteWrapper>} />
+            <Route path="purchase-invoices" element={<RouteWrapper><Accounts_PurchaseInvoiceTabs /></RouteWrapper>} />
+            <Route path="purchase-invoices/:piId" element={<RouteWrapper><Accounts_ViewPurchaseInvoice /></RouteWrapper>} />
             <Route path="vendor-master" element={<RouteWrapper><Accounts_VendorMaster /></RouteWrapper>} />
             <Route path="vendor-master/create" element={<RouteWrapper><Accounts_VendorMaster_Create /></RouteWrapper>} />
             <Route path="vendor-master/:id/edit" element={<RouteWrapper><Accounts_VendorMaster_Edit /></RouteWrapper>} />

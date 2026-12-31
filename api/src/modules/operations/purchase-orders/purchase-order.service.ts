@@ -22,9 +22,10 @@ import { vendorGsts } from "@/db/schemas/vendors/vendor-gsts.schema";
 import { normalizeVendorName, isUniqueViolation } from "@/modules/master/vendor-master/vendor-name.util";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
+import { purchaseInvoiceItems } from "@/db/schemas/operations/purchase-invoice-items.schema";
 import { gst2bReco } from "@/db/schemas/operations/gst2b-reco.schema";
 import { orderExtraCharges } from "@/db/schemas/operations/order-extra-charges.schema";
-import { tryMaterializePoInventory, assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
+import { assertPoInvoiceRemovable } from "@/modules/operations/inventory/inventory.materialize";
 import { woBasicDetails } from "@/db/schemas/operations/work-order.schema";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
@@ -566,6 +567,9 @@ export class PurchaseOrderService {
         const img_sign_po_base64 = signBuffer.toString("base64");
         this.logger.info(`PO ${po.id}: generating PDF with signature for team ${team}, signature file: ${join(assetsPath, signFile)}`);
 
+        const termsAndConditions = (Array.isArray(po.termsAndConditions) ? po.termsAndConditions : [])
+            .filter((term: any) => typeof term?.value === "string" && term.value.trim().length > 0);
+
         const data = {
             img_sign_po_base64,
             po_date: po.poDate || "",
@@ -596,7 +600,8 @@ export class PurchaseOrderService {
             total_gst_amt: totalGstAmt,
             grand_total: grandTotal,
             grand_total_in_words: this.pdfGenerator.grandTotalInWords(grandTotal),
-            terms_and_conditions: Array.isArray(po.termsAndConditions) ? po.termsAndConditions : [],
+            terms_and_conditions: termsAndConditions,
+            has_terms: termsAndConditions.length > 0,
             test_certificate_email: await this.resolveCertRecipientEmails(po),
         };
 
@@ -722,16 +727,37 @@ export class PurchaseOrderService {
             extraChargesGst: extraChargesTotals.totalGst,
         };
 
+        const receivedByProduct = new Map<number, number>();
+        if (poProducts.length > 0) {
+            const receivedRows = await this.db
+                .select({
+                    sourceId: purchaseInvoiceItems.purchaseOrderProductId,
+                    receivedQty: sql<string>`COALESCE(SUM(${purchaseInvoiceItems.qtyReceived}::numeric), 0)`,
+                })
+                .from(purchaseInvoiceItems)
+                .where(inArray(purchaseInvoiceItems.purchaseOrderProductId, poProducts.map(product => product.id)))
+                .groupBy(purchaseInvoiceItems.purchaseOrderProductId);
+            for (const row of receivedRows) {
+                if (row.sourceId != null) receivedByProduct.set(Number(row.sourceId), Number(row.receivedQty ?? 0));
+            }
+        }
+
         const enrichedProducts = poProducts.map(product => {
             const itemTotal = Number(product.rate) * Number(product.qty);
             const itemTotalGst = (itemTotal * Number(product.gstRate)) / 100;
             const itemTotalWithGst = itemTotal + itemTotalGst;
+            const orderedQty = Number(product.qty);
+            const receivedQty = receivedByProduct.get(Number(product.id)) ?? 0;
+            const remainingQty = Math.max(0, orderedQty - receivedQty);
 
             return {
                 ...product,
                 itemTotal,
                 itemTotalGst,
                 itemTotalWithGst,
+                orderedQty,
+                receivedQty,
+                remainingQty,
             };
         });
 
@@ -818,6 +844,7 @@ export class PurchaseOrderService {
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
                 uploadedByName: users.name,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .leftJoin(users, eq(purchaseInvoices.uploadedBy, users.id))
@@ -1524,6 +1551,7 @@ export class PurchaseOrderService {
                 gstAmount: purchaseInvoices.gstAmount,
                 invoiceDate: purchaseInvoices.invoiceDate,
                 invoiceFile: purchaseInvoices.invoiceFile,
+                approvalStatus: purchaseInvoices.approvalStatus,
             })
             .from(purchaseInvoices)
             .where(eq(purchaseInvoices.purchaseOrderId, id))
@@ -1660,16 +1688,6 @@ export class PurchaseOrderService {
                     throw new BadRequestException("Invoice date is required for every purchase invoice");
                 }
 
-                const duplicate = await tx
-                    .select({ id: purchaseInvoices.id })
-                    .from(purchaseInvoices)
-                    .where(and(eq(purchaseInvoices.projectId, po.projectId), eq(purchaseInvoices.invoiceNo, invoiceNo)))
-                    .limit(1)
-                    .then(rows => rows[0]);
-                if (duplicate) {
-                    throw new BadRequestException(`Invoice number "${invoiceNo}" already exists for this project`);
-                }
-
                 const pi = (
                     await tx
                         .insert(purchaseInvoices)
@@ -1684,6 +1702,7 @@ export class PurchaseOrderService {
                             invoiceDate,
                             invoiceFile: Array.isArray(item.invoiceFile) ? item.invoiceFile[0] : item.invoiceFile,
                             uploadedBy: userId,
+                            approvalStatus: "pending",
                         })
                         .returning()
                 )[0];
@@ -1691,18 +1710,6 @@ export class PurchaseOrderService {
                 const valuePreGst = Number(pi.valuePreGst ?? 0);
                 const gstAmount = Number(pi.gstAmount ?? 0);
                 const totalAmount = valuePreGst + gstAmount;
-
-                if (gstAmount > 0) {
-                    await tx.insert(gst2bReco).values({
-                        projectId: pi.projectId,
-                        source: "po",
-                        sourceId: id,
-                        invoiceId: pi.id,
-                        invoiceDate,
-                        invoiceUploadedAt: new Date(),
-                        gstAmount: gstAmount.toFixed(2),
-                    });
-                }
 
                 await this.cashFlowService.createInTransaction(tx, {
                     projectId: pi.projectId,
@@ -1734,8 +1741,6 @@ export class PurchaseOrderService {
 
                 created.push(pi);
             }
-
-            await tryMaterializePoInventory(tx, id, userId);
         });
 
         this.logger.info(`Bulk created ${created.length} purchase invoices for PO #${id}`);
@@ -1809,6 +1814,9 @@ export class PurchaseOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.purchaseOrderId, poId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be edited");
+        }
 
         const [updated] = await this.db
             .update(purchaseInvoices)
@@ -1832,6 +1840,9 @@ export class PurchaseOrderService {
             .where(and(eq(purchaseInvoices.id, piId), eq(purchaseInvoices.purchaseOrderId, poId)))
             .then(rows => rows[0]);
         if (!pi) throw new NotFoundException("Purchase invoice not found");
+        if (pi.approvalStatus !== "approved") {
+            throw new BadRequestException("Purchase invoice must be approved before it can be deleted");
+        }
 
         await this.db.transaction(async tx => {
             await assertPoInvoiceRemovable(tx, poId, piId);

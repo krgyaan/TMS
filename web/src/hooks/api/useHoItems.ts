@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleQueryError } from "@/lib/react-query";
 import { hoItemsService } from "@/services/api/ho-items.service";
@@ -11,11 +11,14 @@ import type {
     HoItemListParams,
     HoItemRow,
     HoMovementType,
+    HoPackagingListParams,
+    HoPackagingListResult,
     HoTodayGroupBy,
     HoTodayMovementsParams,
     HoTodayMovementsResult,
     HoWarehouse,
     UpdateHoItemPayload,
+    UpdatePackagingListItemPayload,
 } from "@/modules/shared/item-entry/helpers/itemEntry.types";
 
 export const hoItemsKeys = {
@@ -24,6 +27,7 @@ export const hoItemsKeys = {
     list: (filters?: HoItemListParams) => [...hoItemsKeys.lists(), { filters }] as const,
     detail: (id: number) => [...hoItemsKeys.all, "detail", id] as const,
     todayMovements: (filters?: HoTodayMovementsParams) => [...hoItemsKeys.all, "today-movements", { filters }] as const,
+    packagingLists: (filters?: HoPackagingListParams) => [...hoItemsKeys.all, "packaging-lists", { filters }] as const,
 };
 
 export const useHoItems = (
@@ -48,17 +52,7 @@ export const useHoItems = (
         queryKey: hoItemsKeys.list(queryParams),
         queryFn: () => hoItemsService.getAll(queryParams),
         staleTime: 0,
-        placeholderData: (previousData, previousQuery) => {
-            if (!previousData || typeof previousData !== "object" || !("data" in previousData) || !("meta" in previousData)) {
-                return undefined;
-            }
-            const prevKey = previousQuery?.queryKey as readonly [string, string, string, { filters?: HoItemListParams }] | undefined;
-            const prevFilters = prevKey?.[3]?.filters;
-            if (prevFilters?.warehouse !== queryParams.warehouse || prevFilters?.search !== queryParams.search) {
-                return undefined;
-            }
-            return previousData;
-        },
+        placeholderData: keepPreviousData,
     });
 };
 
@@ -116,7 +110,8 @@ export const useRecordHoIn = () => {
         mutationFn: (payload: CreateHoInBatchPayload) => hoItemsService.recordIn(payload),
         onSuccess: result => {
             void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
-            toast.success(`Recorded IN for ${result.count} ${result.count === 1 ? "item" : "items"}`);
+            const plTag = result.plNumber ? ` (${result.plNumber})` : "";
+            toast.success(`Recorded IN for ${result.count} ${result.count === 1 ? "item" : "items"}${plTag}`);
         },
         onError: error => {
             toast.error(handleQueryError(error));
@@ -131,7 +126,8 @@ export const useRecordHoOut = () => {
         mutationFn: (payload: CreateHoOutBatchPayload) => hoItemsService.recordOut(payload),
         onSuccess: result => {
             void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
-            toast.success(`Recorded OUT for ${result.count} ${result.count === 1 ? "item" : "items"}`);
+            const plTag = result.plNumber ? ` (${result.plNumber})` : "";
+            toast.success(`Recorded OUT for ${result.count} ${result.count === 1 ? "item" : "items"}${plTag}`);
         },
         onError: error => {
             toast.error(handleQueryError(error));
@@ -164,22 +160,65 @@ export const useHoTodayMovements = (
         queryKey: hoItemsKeys.todayMovements(queryParams),
         queryFn: () => hoItemsService.getTodayMovements(queryParams),
         staleTime: 0,
-        placeholderData: (previousData, previousQuery) => {
-            if (!previousData || typeof previousData !== "object" || !("data" in previousData) || !("summary" in previousData)) {
-                return undefined;
-            }
-            const prevKey = previousQuery?.queryKey as readonly [string, string, string, { filters?: HoTodayMovementsParams }] | undefined;
-            const prevFilters = prevKey?.[3]?.filters;
-            if (
-                prevFilters?.groupBy !== queryParams.groupBy ||
-                prevFilters?.type !== queryParams.type ||
-                prevFilters?.warehouse !== queryParams.warehouse ||
-                prevFilters?.search !== queryParams.search ||
-                prevFilters?.date !== queryParams.date
-            ) {
-                return undefined;
-            }
-            return previousData;
+        placeholderData: keepPreviousData,
+    });
+};
+
+export const useHoPackagingLists = (
+    params: {
+        page: number;
+        limit: number;
+        direction?: HoMovementType;
+        warehouse?: HoWarehouse;
+        search?: string;
+        date?: string;
+    } = { page: 1, limit: 50 },
+) => {
+    const queryParams: HoPackagingListParams = {
+        page: params.page,
+        limit: params.limit,
+        ...(params.direction ? { direction: params.direction } : {}),
+        ...(params.warehouse ? { warehouse: params.warehouse } : {}),
+        ...(params.search ? { search: params.search } : {}),
+        ...(params.date ? { date: params.date } : {}),
+    };
+
+    return useQuery<HoPackagingListResult>({
+        queryKey: hoItemsKeys.packagingLists(queryParams),
+        queryFn: () => hoItemsService.getPackagingLists(queryParams),
+        staleTime: 0,
+        placeholderData: keepPreviousData,
+    });
+};
+
+export const useUpdatePackagingListItem = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ plId, movementId, data }: { plId: number; movementId: number; data: UpdatePackagingListItemPayload }) =>
+            hoItemsService.updatePackagingListItem(plId, movementId, data),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success("Item updated successfully");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
+        },
+    });
+};
+
+export const useDeletePackagingListItem = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ plId, movementId }: { plId: number; movementId: number }) =>
+            hoItemsService.deletePackagingListItem(plId, movementId),
+        onSuccess: result => {
+            void queryClient.invalidateQueries({ queryKey: hoItemsKeys.all });
+            toast.success(result.batchDeleted ? "Item removed and empty batch deleted" : "Item removed from batch");
+        },
+        onError: error => {
+            toast.error(handleQueryError(error));
         },
     });
 };

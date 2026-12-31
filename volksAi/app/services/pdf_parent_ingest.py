@@ -482,7 +482,18 @@ def ingest_parent_tender_pdf(
         request_id_ctx_var.set(job_id)
 
     logger.info(f"[INGEST_PIPELINE][Job {job_id}] Step 1: Extracting text & page structures from PDF...")
+    _main_t0 = time.perf_counter()
     page_texts = extract_pdf_text_hybrid(str(pdf_path), pages_dir, max_pages=MAIN_TENDER_MAX_PAGES)
+    document_statuses: List[Dict[str, Any]] = [{
+        "filename": original_filename,
+        "role": "main",
+        "status": "done",
+        "pages": len(page_texts),
+        "elapsed_ms": round((time.perf_counter() - _main_t0) * 1000.0, 2),
+        "reason": None,
+    }]
+    max_doc_workers = max(1, min(4, int(os.getenv("VOLKSAI_MAX_DOC_WORKERS", "2"))))
+    doc_timeout_sec = float(os.getenv("VOLKSAI_DOC_TIMEOUT_SEC", "180.0"))
     document_manifest: List[Dict[str, Any]] = [_document_provenance(Path(pdf_path), "main", page_texts)]
     atc_page_texts: List[Dict[str, Any]] = []
     boq_page_texts: List[Dict[str, Any]] = []
@@ -736,8 +747,8 @@ def ingest_parent_tender_pdf(
                 else:
                     import concurrent.futures
                     import contextvars
-                    max_doc_workers = max(1, int(os.getenv("VOLKSAI_MAX_DOC_WORKERS", "2")))
-                    with concurrent.futures.ThreadPoolExecutor(max_workers=min(max_doc_workers, len(all_atc_pdfs))) as doc_pool:
+                    doc_pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(max_doc_workers, len(all_atc_pdfs)))
+                    try:
                         fut_map = {
                             doc_pool.submit(
                                 contextvars.copy_context().run,
@@ -745,16 +756,53 @@ def ingest_parent_tender_pdf(
                                 str(doc_p),
                                 job_dir / ("atc_pages" if idx == 0 else f"atc_pages_{idx}"),
                                 CHILD_PDF_MAX_PAGES,
-                            ): doc_p
+                            ): (doc_p, time.perf_counter())
                             for idx, doc_p in enumerate(all_atc_pdfs)
                         }
-                        for fut, doc_p in fut_map.items():
+                        for fut, (doc_p, doc_t0) in fut_map.items():
+                            role_label = _uploaded_child_role(Path(doc_p))
                             try:
-                                extracted_child_map[doc_p] = fut.result()
+                                timeout_arg = doc_timeout_sec if doc_timeout_sec > 0 else None
+                                pages_out = fut.result(timeout=timeout_arg)
+                                extracted_child_map[doc_p] = pages_out
+                                document_statuses.append({
+                                    "filename": Path(doc_p).name,
+                                    "role": role_label,
+                                    "status": "done",
+                                    "pages": len(pages_out),
+                                    "elapsed_ms": round((time.perf_counter() - doc_t0) * 1000.0, 2),
+                                    "reason": None,
+                                })
+                            except concurrent.futures.TimeoutError:
+                                fut.cancel()
+                                reason = f"doc_timeout_after_{doc_timeout_sec:.0f}s"
+                                logger.warning(f"[DOC_TIMEOUT] Timed out extracting '{doc_p}' ({reason})")
+                                document_statuses.append({
+                                    "filename": Path(doc_p).name,
+                                    "role": role_label,
+                                    "status": "failed",
+                                    "pages": 0,
+                                    "elapsed_ms": round((time.perf_counter() - doc_t0) * 1000.0, 2),
+                                    "reason": reason,
+                                })
+                                skipped_stages.append(f"document:{role_label}:{Path(doc_p).name}")
+                                if doc_p == Path(atc_path):
+                                    raise TimeoutError(reason)
                             except Exception as c_err:
+                                document_statuses.append({
+                                    "filename": Path(doc_p).name,
+                                    "role": role_label,
+                                    "status": "failed",
+                                    "pages": 0,
+                                    "elapsed_ms": round((time.perf_counter() - doc_t0) * 1000.0, 2),
+                                    "reason": str(c_err)[:200],
+                                })
+                                skipped_stages.append(f"document:{role_label}:{Path(doc_p).name}")
                                 if doc_p == Path(atc_path):
                                     raise
                                 logger.debug(f"Could not parse extra child PDF {doc_p}: {c_err}")
+                    finally:
+                        doc_pool.shutdown(wait=False, cancel_futures=True)
 
                 atc_page_texts = list(extracted_child_map.get(Path(atc_path), []))
                 # The primary ATC's own number, before spec/schedule child PDFs are merged in.
@@ -969,36 +1017,87 @@ def ingest_parent_tender_pdf(
     # available to Layer 1 regex/field extraction and the Layer 2 LLM fallback,
     # it does not add BOQ-specific line-item parsing.
     boq_full_text = ""
+    _extra_doc_tasks: List[Tuple[str, Path, Path]] = []
     if explicit_boq_path:
         boq_p = Path(explicit_boq_path)
         if boq_p.exists() and boq_p != pdf_path and boq_p != atc_path:
-            try:
-                boq_page_texts = extract_pdf_text_hybrid(str(boq_p), job_dir / "boq_pages", max_pages=CHILD_PDF_MAX_PAGES)
-                document_manifest.append(_document_provenance(boq_p, "boq", boq_page_texts))
-                all_pages.extend(boq_page_texts)
-                boq_full_text = "\n".join([p.get("text", "") for p in boq_page_texts])
-                logger.info(f"[BOQ] Merged explicit BOQ file text: '{boq_p}' ({len(boq_page_texts)} pages)")
-
-            except Exception as boq_err:
-                logger.warning(f"[BOQ] Failed to parse explicit BOQ file '{boq_p}': {boq_err}. Continuing without it.")
-
+            _extra_doc_tasks.append(("boq", boq_p, job_dir / "boq_pages"))
     for support_index, supporting_path in enumerate(explicit_supporting_paths or []):
         support_path = Path(supporting_path)
-        if not support_path.is_file() or support_path == pdf_path or support_path == explicit_boq_path:
-            continue
+        if support_path.is_file() and support_path != pdf_path and support_path != explicit_boq_path:
+            _extra_doc_tasks.append((_uploaded_child_role(support_path), support_path, job_dir / f"support_pages_{support_index}"))
+
+    if _extra_doc_tasks:
+        import concurrent.futures
+        import contextvars
+        extra_pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(max_doc_workers, len(_extra_doc_tasks)))
         try:
-            support_pages = extract_pdf_text_hybrid(str(support_path), job_dir / f"support_pages_{support_index}", max_pages=CHILD_PDF_MAX_PAGES)
-            support_role = _uploaded_child_role(support_path)
-            support_manifest = _document_provenance(support_path, support_role, support_pages)
-            duplicate_count = sum(1 for old in document_manifest if old.get("document_role") == support_role and old.get("document_hash") == support_manifest["document_hash"])
-            if duplicate_count:
-                support_manifest["document_id"] = f"{support_manifest['document_id']}:{duplicate_count + 1}"
-                for page in support_pages:
-                    page["document_id"] = support_manifest["document_id"]
-            document_manifest.append(support_manifest)
-            supporting_page_texts.extend(support_pages)
-        except Exception as support_error:
-            logger.warning("Could not extract supporting PDF %s: %s", support_path.name, support_error)
+            extra_futs = [
+                (
+                    role_lbl,
+                    doc_p,
+                    time.perf_counter(),
+                    extra_pool.submit(
+                        contextvars.copy_context().run,
+                        extract_pdf_text_hybrid,
+                        str(doc_p),
+                        out_dir,
+                        CHILD_PDF_MAX_PAGES,
+                    ),
+                )
+                for role_lbl, doc_p, out_dir in _extra_doc_tasks
+            ]
+            for role_lbl, doc_p, doc_t0, fut in extra_futs:
+                try:
+                    timeout_arg = doc_timeout_sec if doc_timeout_sec > 0 else None
+                    extracted_pages = fut.result(timeout=timeout_arg)
+                    doc_manifest = _document_provenance(doc_p, role_lbl, extracted_pages)
+                    duplicate_count = sum(1 for old in document_manifest if old.get("document_role") == role_lbl and old.get("document_hash") == doc_manifest["document_hash"])
+                    if duplicate_count:
+                        doc_manifest["document_id"] = f"{doc_manifest['document_id']}:{duplicate_count + 1}"
+                        for page in extracted_pages:
+                            page["document_id"] = doc_manifest["document_id"]
+                    document_manifest.append(doc_manifest)
+                    if role_lbl == "boq":
+                        all_pages.extend(extracted_pages)
+                        boq_full_text = "\n".join([p.get("text", "") for p in extracted_pages])
+                        logger.info(f"[BOQ] Merged explicit BOQ file text: '{doc_p}' ({len(extracted_pages)} pages)")
+                    else:
+                        supporting_page_texts.extend(extracted_pages)
+                    document_statuses.append({
+                        "filename": doc_p.name,
+                        "role": role_lbl,
+                        "status": "done",
+                        "pages": len(extracted_pages),
+                        "elapsed_ms": round((time.perf_counter() - doc_t0) * 1000.0, 2),
+                        "reason": None,
+                    })
+                except concurrent.futures.TimeoutError:
+                    fut.cancel()
+                    reason = f"doc_timeout_after_{doc_timeout_sec:.0f}s"
+                    logger.warning(f"[DOC_TIMEOUT] Timed out extracting '{doc_p.name}' ({reason}). Continuing without it.")
+                    document_statuses.append({
+                        "filename": doc_p.name,
+                        "role": role_lbl,
+                        "status": "failed",
+                        "pages": 0,
+                        "elapsed_ms": round((time.perf_counter() - doc_t0) * 1000.0, 2),
+                        "reason": reason,
+                    })
+                    skipped_stages.append(f"document:{role_lbl}:{doc_p.name}")
+                except Exception as doc_err:
+                    logger.warning(f"[DOC_EXTRACT] Failed to parse '{doc_p.name}': {doc_err}. Continuing without it.")
+                    document_statuses.append({
+                        "filename": doc_p.name,
+                        "role": role_lbl,
+                        "status": "failed",
+                        "pages": 0,
+                        "elapsed_ms": round((time.perf_counter() - doc_t0) * 1000.0, 2),
+                        "reason": str(doc_err)[:200],
+                    })
+                    skipped_stages.append(f"document:{role_lbl}:{doc_p.name}")
+        finally:
+            extra_pool.shutdown(wait=False, cancel_futures=True)
 
     # 3b. Normalize Financial Exemption status if Financial Criteria is NOT APPLICABLE
     from app.services.tender_mapper import is_unconditional_financial_exemption
@@ -1597,7 +1696,8 @@ def ingest_parent_tender_pdf(
         else:
             logger.info("[IDENTITY_CHECK][Job %s] status=%s main=%s atc=%s", job_id,
                         identity_check["status"], identity_check["mainDocumentNumber"], identity_check["atcDocumentNumber"])
-        if skipped_stages:
+        infosheet_data["_document_statuses"] = document_statuses
+        if skipped_stages or any(d.get("status") != "done" for d in document_statuses):
             infosheet_data["_partial"] = True
             infosheet_data["_skipped_stages"] = list(skipped_stages)
 

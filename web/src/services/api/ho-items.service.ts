@@ -4,12 +4,17 @@ import type {
     CreateHoInBatchPayload,
     CreateHoItemPayload,
     CreateHoOutBatchPayload,
+    DeletePackagingListItemResult,
     HoBatchMovementResult,
     HoItemListParams,
     HoItemRow,
+    HoPackagingListParams,
+    HoPackagingListResult,
     HoTodayMovementsParams,
     HoTodayMovementsResult,
     UpdateHoItemPayload,
+    UpdatePackagingListItemPayload,
+    UpdatePackagingListItemResult,
 } from "@/modules/shared/item-entry/helpers/itemEntry.types";
 
 class HoItemsApiService extends BaseApiService {
@@ -67,6 +72,34 @@ class HoItemsApiService extends BaseApiService {
 
         const qs = searchParams.toString();
         return this.get<HoTodayMovementsResult>(qs ? `/today-movements?${qs}` : "/today-movements");
+    }
+
+    async getPackagingLists(params?: HoPackagingListParams): Promise<HoPackagingListResult> {
+        const searchParams = new URLSearchParams();
+        if (params?.page) searchParams.set("page", String(params.page));
+        if (params?.limit) searchParams.set("limit", String(params.limit));
+        if (params?.direction) searchParams.set("direction", params.direction);
+        if (params?.warehouse) searchParams.set("warehouse", params.warehouse);
+        if (params?.search) searchParams.set("search", params.search);
+        if (params?.date) searchParams.set("date", params.date);
+
+        const qs = searchParams.toString();
+        return this.get<HoPackagingListResult>(qs ? `/packaging-lists?${qs}` : "/packaging-lists");
+    }
+
+    async updatePackagingListItem(
+        plId: number,
+        movementId: number,
+        payload: UpdatePackagingListItemPayload,
+    ): Promise<UpdatePackagingListItemResult> {
+        return this.patch<UpdatePackagingListItemResult, UpdatePackagingListItemPayload>(
+            `/packaging-list/${plId}/items/${movementId}`,
+            payload,
+        );
+    }
+
+    async deletePackagingListItem(plId: number, movementId: number): Promise<DeletePackagingListItemResult> {
+        return this.delete<DeletePackagingListItemResult>(`/packaging-list/${plId}/items/${movementId}`);
     }
 }
 

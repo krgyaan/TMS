@@ -2,7 +2,6 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, NotFoundException,
 import type { Response } from "express";
 import { createReadStream, existsSync } from "fs";
 import { join } from "path";
-import { z } from "zod";
 import { CurrentUser } from "@/modules/auth/decorators/current-user.decorator";
 import { RequireAnyPermission } from "@/modules/auth/decorators";
 import { JwtAuthGuard } from "@/modules/auth/guards/jwt-auth.guard";
@@ -15,22 +14,9 @@ import {
 } from "./dto/sale-invoice-query.dto";
 import { PdfRetryGuard } from "@/modules/pdf/pdf-retry.guard";
 import { SaleInvoiceService } from "./sale-invoice.service";
-import { isValidGstin } from "@/utils/gst.util";
 import type { SubmitTlApprovalDto } from "@/modules/operations/operation-notification.service";
 
 const SALE_INVOICE_MODULES = ["ops.sale-invoices", "accounts.sale-invoices"] as const;
-
-const billingCorrectionSchema = z.object({
-    billingCustomerName: z.string().trim().min(1),
-    billingAddress: z.string().trim().min(1),
-    billingGst: z.string().trim().toUpperCase().refine(isValidGstin, "Enter a valid billing GSTIN"),
-    billingPin: z
-        .string()
-        .trim()
-        .regex(/^(?:[1-9][0-9]{5})?$/, "Enter a valid 6-digit PIN code")
-        .optional()
-        .default(""),
-});
 
 @Controller("sale-invoices")
 @UseGuards(JwtAuthGuard, PermissionGuard)
@@ -124,20 +110,6 @@ export class SaleInvoiceController {
         @Body() body: { status: string; invoiceDocPaths?: string[] },
     ) {
         return this.service.updateStatus(id, body);
-    }
-
-    @Patch(":id/billing-details")
-    @UseGuards(JwtAuthGuard, PermissionGuard)
-    @RequireAnyPermission(
-        { module: "ops.sale-invoices", action: "update" },
-        { module: "accounts.sale-invoices", action: "update" },
-    )
-    updateBillingDetails(
-        @Param("id", ParseIntPipe) id: number,
-        @Body() body: unknown,
-        @CurrentUser() user: ValidatedUser,
-    ) {
-        return this.service.updateBillingDetails(id, billingCorrectionSchema.parse(body), user.id);
     }
 
     @Patch(":id")
