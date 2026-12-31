@@ -1671,6 +1671,8 @@ def _build_extract_response_from_infosheet(
             "policy_version": provider_snapshot.get("policy_version") if provider_snapshot else None,
         },
     }
+    if infosheet_data.get("_document_statuses") is not None:
+        response["documents"] = infosheet_data.get("_document_statuses", [])
     if infosheet_data.get("per_schedule_emd"):
         response["per_schedule_emd"] = infosheet_data.get("per_schedule_emd")
     if infosheet_data.get("_partial"):
@@ -1730,12 +1732,15 @@ async def _execute_background_extraction_job(
     temp_pdf_path: Path,
     atc_paths: List[Path],
     boq_path: Optional[Path],
+    supporting_paths: Optional[List[Path]] = None,
+    correlation_id: Optional[str] = None,
 ) -> None:
     """Background worker coroutine executing extraction under the concurrency semaphore."""
     from app.core.logging import request_id_ctx_var
     from app.core.timing import init_stage_timings, stage_callback_ctx_var, stage_timer
 
-    request_id_ctx_var.set(job_id)
+    effective_req_id = correlation_id or job_id
+    request_id_ctx_var.set(effective_req_id)
     init_stage_timings()
 
     def _on_stage(stage_name: str) -> None:
@@ -1759,7 +1764,7 @@ async def _execute_background_extraction_job(
             job_entry["stage"] = "starting"
             job_entry["progress"] = 0.05
 
-        with stage_timer("extract_total", request_id=job_id):
+        with stage_timer("extract_total", request_id=effective_req_id):
             infosheet_data: Dict[str, Any] = await asyncio.to_thread(
                 ingest_parent_tender_pdf,
                 job_id=job_id,
@@ -1767,12 +1772,14 @@ async def _execute_background_extraction_job(
                 original_filename=filename,
                 explicit_atc_paths=atc_paths,
                 explicit_boq_path=boq_path,
+                explicit_supporting_paths=supporting_paths or [],
             )
-            with stage_timer("response_assembly", request_id=job_id):
+            with stage_timer("response_assembly", request_id=effective_req_id):
                 response = _build_extract_response_from_infosheet(
                     infosheet_data=infosheet_data,
                     has_atc_default=bool(atc_paths),
                     start_time=start_time,
+                    request_id=effective_req_id,
                 )
 
         job_entry = _EXTRACTION_JOBS.get(job_id)
@@ -1780,6 +1787,8 @@ async def _execute_background_extraction_job(
             job_entry["status"] = "complete"
             job_entry["stage"] = "complete"
             job_entry["progress"] = 1.0
+            job_entry["documents"] = response.get("documents", [])
+            job_entry["partial"] = bool(response.get("partial", False))
             job_entry["result"] = response
             job_entry["error"] = None
     except Exception as exc:
@@ -1808,6 +1817,7 @@ async def create_extract_job(
     pdf_file: UploadFile = File(...),
     atc_files: List[UploadFile] = File(default=[]),
     boq_file: Optional[UploadFile] = File(None),
+    supporting_files: List[UploadFile] = File(default=[]),
     user_id: Optional[int] = Form(None),
 ) -> Dict[str, Any]:
     """
@@ -1823,9 +1833,13 @@ async def create_extract_job(
             detail=f"Invalid file type for '{filename}'. Only PDF files are supported."
         )
 
+    from app.core.logging import request_id_ctx_var
+
     _prune_expired_jobs()
     job_id = f"job_{uuid.uuid4().hex[:12]}"
+    correlation_id = request_id_ctx_var.get() or job_id
     temp_dir_path = Path(tempfile.mkdtemp(prefix=f"volksai_async_{job_id}_"))
+    pending_docs: List[Dict[str, Any]] = [{"filename": filename, "role": "main", "status": "pending", "pages": 0, "reason": None}]
     try:
         temp_pdf_path = temp_dir_path / filename
         contents = await pdf_file.read()
@@ -1839,6 +1853,7 @@ async def create_extract_job(
             atc_contents = await atc_upload.read()
             atc_dest.write_bytes(atc_contents)
             atc_paths.append(atc_dest)
+            pending_docs.append({"filename": atc_dest.name, "role": "atc", "status": "pending", "pages": 0, "reason": None})
 
         boq_path: Optional[Path] = None
         if boq_file and boq_file.filename:
@@ -1846,15 +1861,29 @@ async def create_extract_job(
             boq_contents = await boq_file.read()
             boq_dest.write_bytes(boq_contents)
             boq_path = boq_dest
+            pending_docs.append({"filename": boq_dest.name, "role": "boq", "status": "pending", "pages": 0, "reason": None})
+
+        supporting_paths: List[Path] = []
+        for idx, support_upload in enumerate(supporting_files or []):
+            if not support_upload or not support_upload.filename:
+                continue
+            support_dest = temp_dir_path / f"support_{idx}_{support_upload.filename}"
+            support_contents = await support_upload.read()
+            support_dest.write_bytes(support_contents)
+            supporting_paths.append(support_dest)
+            pending_docs.append({"filename": support_dest.name, "role": "supporting", "status": "pending", "pages": 0, "reason": None})
     except Exception:
         shutil.rmtree(temp_dir_path, ignore_errors=True)
         raise
 
     _EXTRACTION_JOBS[job_id] = {
         "job_id": job_id,
+        "request_id": correlation_id,
         "status": "queued",
         "stage": "queued",
         "progress": 0.0,
+        "documents": pending_docs,
+        "partial": False,
         "result": None,
         "error": None,
         "created_at": time.time(),
@@ -1868,11 +1897,18 @@ async def create_extract_job(
             temp_pdf_path=temp_pdf_path,
             atc_paths=atc_paths,
             boq_path=boq_path,
+            supporting_paths=supporting_paths,
+            correlation_id=correlation_id,
         )
     )
     _ACTIVE_JOB_TASKS.add(task)
     task.add_done_callback(_ACTIVE_JOB_TASKS.discard)
-    return {"job_id": job_id, "status": "queued"}
+    return {
+        "job_id": job_id,
+        "request_id": correlation_id,
+        "status": "queued",
+        "documents": pending_docs,
+    }
 
 
 @router.get("/extract/jobs/{job_id}")
@@ -1890,9 +1926,12 @@ async def get_extract_job_status(job_id: str) -> Dict[str, Any]:
         )
     return {
         "job_id": job_entry["job_id"],
+        "request_id": job_entry.get("request_id"),
         "status": job_entry["status"],
         "stage": job_entry["stage"],
         "progress": job_entry["progress"],
+        "documents": job_entry.get("documents", []),
+        "partial": bool(job_entry.get("partial", False)),
         "result": job_entry["result"],
         "error": job_entry["error"],
     }

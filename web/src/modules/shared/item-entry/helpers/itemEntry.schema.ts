@@ -19,12 +19,13 @@ export function formatQtyWithUnit(qty: number | null | undefined, uom?: string |
 
 /**
  * Builds deduplicated unit options from an item's primary `unit` (including
- * comma-separated values like "Kgs, Mtrs") and optional `conversionUnit`.
+ * comma-separated values like "Kgs, Mtrs"), optional `conversionUnit`, and
+ * optional template `unitOptions`.
  */
-export function parseUnitOptions(rawUnit?: string | null, conversionUnit?: string | null): string[] {
+export function parseUnits(...sources: Array<string | null | undefined>): string[] {
     const seen = new Set<string>();
     const options: string[] = [];
-    for (const source of [rawUnit, conversionUnit]) {
+    for (const source of sources) {
         if (!source) continue;
         for (const part of source.split(",")) {
             const trimmed = part.trim();
@@ -37,6 +38,8 @@ export function parseUnitOptions(rawUnit?: string | null, conversionUnit?: strin
     }
     return options;
 }
+
+export const parseUnitOptions = parseUnits;
 
 export const HO_WAREHOUSE_OPTIONS = [
     { id: "HO", name: HO_WAREHOUSE_LABELS.HO },
@@ -144,6 +147,12 @@ export const hoInRowSchema = z
                 code: "custom",
                 path: ["uom"],
                 message: "Unit is required",
+            });
+        } else if (values.uom && values.uom.includes(",")) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["uom"],
+                message: "Select a single unit from the dropdown",
             });
         }
         if (values.qty === null || !Number.isFinite(values.qty)) {
