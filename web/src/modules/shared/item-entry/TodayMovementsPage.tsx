@@ -14,7 +14,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -64,67 +64,156 @@ const formatBatchItemLabel = (item: { itemName?: string | null; itemDescription:
     return meta ? `${base} (${meta})` : base;
 };
 
-const buildPackagingListPdfHtml = (batches: HoPackagingListBatchRow[], dateLabel: string): string => {
-    const sections = batches
-        .map(batch => {
-            const whLabel = batch.destinationWarehouse ? getHoWarehouseLabel(batch.destinationWarehouse) : "—";
-            const partyTitle = batch.direction === "IN" ? "From" : "To";
-            const partyText =
-                batch.partyType === "OLD_STOCK"
-                    ? "Old Stock"
-                    : `${escapeHtml(batch.partyLabel)} (${escapeHtml(formatPartyTypeLabel(batch.partyType))})`;
-            const rowsHtml = (batch.items ?? [])
-                .map(
-                    (item, idx) => `
-                    <tr>
-                        <td style="padding:6px;border:1px solid #d4d4d8;">${idx + 1}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;font-family:monospace;">${escapeHtml(item.itemCodeLabel || "—")}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;">${escapeHtml(formatBatchItemLabel(item))}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatQtyWithUnit(item.qty, item.unit))}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(item.rate))}</td>
-                        <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;font-weight:600;">${escapeHtml(formatINR(item.totalAmount))}</td>
-                    </tr>`,
-                )
-                .join("");
+const formatPdfAmount = (value: number | null | undefined): string => {
+    const num = Number(value ?? 0);
+    return `Rs. ${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
 
+const getProofFileName = (proofPath: string | null | undefined): string | null => {
+    if (!proofPath) return null;
+    const cleaned = proofPath.split("?")[0].trim();
+    if (!cleaned) return null;
+    const parts = cleaned.split(/[\\/]/);
+    return parts[parts.length - 1] || cleaned;
+};
+
+const formatIstTimestamp = (value: string | Date | null | undefined): string => {
+    if (!value) return "—";
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return `${date.toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+    })} IST`;
+};
+
+const buildSinglePackagingListPdfHtml = (batch: HoPackagingListBatchRow): string => {
+    const whLabel = batch.destinationWarehouse ? getHoWarehouseLabel(batch.destinationWarehouse) : "—";
+    const directionBadge = batch.direction === "IN" ? "STOCK IN" : "STOCK OUT";
+    const badgeBg = batch.direction === "IN" ? "#ecfdf5" : "#fffbeb";
+    const badgeColor = batch.direction === "IN" ? "#047857" : "#b45309";
+    const badgeBorder = batch.direction === "IN" ? "#a7f3d0" : "#fde68a";
+    const partyTitle = batch.direction === "IN" ? "From" : "To";
+    const partyText =
+        batch.partyType === "OLD_STOCK"
+            ? "Old Stock"
+            : `${batch.partyLabel || "—"} (${formatPartyTypeLabel(batch.partyType)})`;
+    const proofName = getProofFileName(batch.proofFileUrl);
+
+    const rowsHtml = (batch.items ?? [])
+        .map((item, idx) => {
+            const itemTitle =
+                item.itemName?.trim() ||
+                (item.itemDescription && item.itemDescription !== "—" ? item.itemDescription.trim() : "") ||
+                "—";
+            const makeModel = [item.make?.trim(), item.model?.trim()].filter(Boolean).join(" / ") || "—";
             return `
-            <div style="margin-bottom:20px;page-break-inside:avoid;border:1px solid #d4d4d8;border-radius:6px;padding:12px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                    <div style="font-size:14px;font-weight:700;">${escapeHtml(batch.plNumber)} (${batch.direction})</div>
-                    <div style="font-size:11px;color:#52525b;">${escapeHtml(formatDateTime(batch.createdAt))} | ${escapeHtml(whLabel)}</div>
-                </div>
-                <div style="font-size:11px;margin-bottom:8px;color:#27272a;">
-                    <strong>${partyTitle}:</strong> ${partyText}
-                    ${batch.createdByName ? `<br/><strong>Recorded By:</strong> ${escapeHtml(batch.createdByName)}` : ""}
-                </div>
-                <table style="width:100%;border-collapse:collapse;font-size:10px;">
-                    <thead>
-                        <tr style="background:#f4f4f5;">
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">#</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">Item Code</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:left;">Item</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Qty</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Rate (₹)</th>
-                            <th style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rowsHtml}</tbody>
-                    <tfoot>
-                        <tr style="background:#fafafa;font-weight:700;">
-                            <td colspan="5" style="padding:6px;border:1px solid #d4d4d8;text-align:right;">Grand Total</td>
-                            <td style="padding:6px;border:1px solid #d4d4d8;text-align:right;">${escapeHtml(formatINR(batch.grandTotal))}</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>`;
+                <tr style="page-break-inside:avoid;">
+                    <td style="padding:7px 8px;border:1px solid #d4d4d8;text-align:center;color:#52525b;">${idx + 1}</td>
+                    <td style="padding:7px 8px;border:1px solid #d4d4d8;font-family:Courier,monospace;font-size:10px;white-space:nowrap;">${escapeHtml(item.itemCodeLabel || "—")}</td>
+                    <td style="padding:7px 8px;border:1px solid #d4d4d8;">${escapeHtml(itemTitle)}</td>
+                    <td style="padding:7px 8px;border:1px solid #d4d4d8;color:#3f3f46;">${escapeHtml(makeModel)}</td>
+                    <td style="padding:7px 8px;border:1px solid #d4d4d8;text-align:right;white-space:nowrap;">${escapeHtml(formatQtyWithUnit(item.qty, item.unit))}</td>
+                    <td style="padding:7px 8px;border:1px solid #d4d4d8;text-align:right;white-space:nowrap;">${escapeHtml(formatPdfAmount(item.rate))}</td>
+                    <td style="padding:7px 8px;border:1px solid #d4d4d8;text-align:right;font-weight:600;white-space:nowrap;">${escapeHtml(formatPdfAmount(item.totalAmount))}</td>
+                </tr>`;
         })
         .join("");
 
     return `
-        <div style="font-family:Arial,sans-serif;color:#18181b;padding:8px;">
-            <h2 style="margin:0 0 4px 0;font-size:18px;">HO Warehouse — Packaging List</h2>
-            <p style="margin:0 0 16px 0;font-size:11px;color:#52525b;">Filter Date: ${escapeHtml(dateLabel)} | Batches: ${batches.length}</p>
-            ${sections}
+        <div style="font-family:Arial,Helvetica,sans-serif;color:#18181b;width:100%;box-sizing:border-box;padding:4px 2px;">
+            <!-- Header Block -->
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #18181b;padding-bottom:10px;margin-bottom:14px;">
+                <div>
+                    <div style="font-size:17px;font-weight:700;letter-spacing:-0.01em;color:#18181b;">Volks Energies — HO Warehouse Packaging List</div>
+                    <div style="font-size:11px;color:#52525b;margin-top:3px;">Single Batch Dispatch / Receipt Document</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:15px;font-weight:700;font-family:Courier,monospace;color:#18181b;">${escapeHtml(batch.plNumber)}</div>
+                    <div style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:0.04em;background:${badgeBg};color:${badgeColor};border:1px solid ${badgeBorder};">
+                        ${directionBadge}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2-Column Metadata Grid -->
+            <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:11px;">
+                <tbody>
+                    <tr>
+                        <td style="width:50%;padding:7px 10px;border:1px solid #d4d4d8;vertical-align:top;">
+                            <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;margin-bottom:2px;">Warehouse</div>
+                            <div style="font-weight:600;color:#18181b;">${escapeHtml(whLabel)}</div>
+                        </td>
+                        <td style="width:50%;padding:7px 10px;border:1px solid #d4d4d8;vertical-align:top;">
+                            <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;margin-bottom:2px;">Date / Time</div>
+                            <div style="font-weight:600;color:#18181b;">${escapeHtml(formatIstTimestamp(batch.createdAt))}</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="width:50%;padding:7px 10px;border:1px solid #d4d4d8;vertical-align:top;">
+                            <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;margin-bottom:2px;">${partyTitle}</div>
+                            <div style="font-weight:600;color:#18181b;">${escapeHtml(partyText)}</div>
+                        </td>
+                        <td style="width:50%;padding:7px 10px;border:1px solid #d4d4d8;vertical-align:top;">
+                            <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;margin-bottom:2px;">Added By</div>
+                            <div style="font-weight:600;color:#18181b;">${escapeHtml(batch.createdByName || "—")}</div>
+                        </td>
+                    </tr>
+                    ${
+                        proofName
+                            ? `<tr>
+                                <td colspan="2" style="padding:7px 10px;border:1px solid #d4d4d8;vertical-align:top;">
+                                    <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;margin-bottom:2px;">Proof / Invoice</div>
+                                    <div style="font-weight:600;color:#18181b;font-family:Courier,monospace;font-size:10px;">${escapeHtml(proofName)}</div>
+                                </td>
+                            </tr>`
+                            : ""
+                    }
+                </tbody>
+            </table>
+
+            <!-- Structured Line-Items Table -->
+            <table style="width:100%;border-collapse:collapse;font-size:10.5px;">
+                <thead>
+                    <tr style="background:#f4f4f5;">
+                        <th style="width:32px;padding:7px 8px;border:1px solid #d4d4d8;text-align:center;">#</th>
+                        <th style="width:120px;padding:7px 8px;border:1px solid #d4d4d8;text-align:left;">Item Code</th>
+                        <th style="padding:7px 8px;border:1px solid #d4d4d8;text-align:left;">Item</th>
+                        <th style="width:120px;padding:7px 8px;border:1px solid #d4d4d8;text-align:left;">Make / Model</th>
+                        <th style="width:85px;padding:7px 8px;border:1px solid #d4d4d8;text-align:right;">Qty</th>
+                        <th style="width:95px;padding:7px 8px;border:1px solid #d4d4d8;text-align:right;">Rate (Rs.)</th>
+                        <th style="width:105px;padding:7px 8px;border:1px solid #d4d4d8;text-align:right;">Total (Rs.)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml || `<tr><td colspan="7" style="padding:12px;border:1px solid #d4d4d8;text-align:center;color:#71717a;">No line items in this batch</td></tr>`}
+                </tbody>
+                <tfoot>
+                    <tr style="background:#fafafa;font-weight:700;page-break-inside:avoid;">
+                        <td colspan="6" style="padding:8px 10px;border:1px solid #d4d4d8;text-align:right;font-size:11px;">Grand Total</td>
+                        <td style="padding:8px 8px;border:1px solid #d4d4d8;text-align:right;font-size:11px;white-space:nowrap;">${escapeHtml(formatPdfAmount(batch.grandTotal))}</td>
+                    </tr>
+                </tfoot>
+            </table>
+
+            <!-- Signatures -->
+            <table style="width:100%;border-collapse:collapse;margin-top:34px;font-size:10.5px;page-break-inside:avoid;">
+                <tbody>
+                    <tr>
+                        <td style="width:50%;padding-right:24px;">
+                            <div style="border-top:1px solid #a1a1aa;padding-top:5px;width:190px;color:#3f3f46;font-weight:600;">Prepared By</div>
+                        </td>
+                        <td style="width:50%;text-align:right;padding-left:24px;">
+                            <div style="border-top:1px solid #a1a1aa;padding-top:5px;width:190px;margin-left:auto;text-align:center;color:#3f3f46;font-weight:600;">Received By</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     `;
 };
@@ -308,24 +397,45 @@ const TodayMovementsPage = () => {
     const totalRows = apiResponse?.meta?.total ?? 0;
     const summary = apiResponse?.summary ?? { totalBatches: 0, totalInQty: 0, totalOutQty: 0, grandTotal: 0 };
 
-    const handleDownloadPdf = async () => {
-        if (rows.length === 0) return;
+    const handleDownloadBatchPdf = async (batch: HoPackagingListBatchRow | null) => {
+        if (!batch) return;
         setExportingPdf(true);
         try {
             const container = document.createElement("div");
-            container.innerHTML = buildPackagingListPdfHtml(rows, selectedDate || "All Dates");
-            await html2pdf()
+            container.style.width = "790px";
+            container.style.background = "#ffffff";
+            container.style.color = "#18181b";
+            container.innerHTML = buildSinglePackagingListPdfHtml(batch);
+
+            const generatedAt = formatIstTimestamp(new Date());
+            const fileName = `${batch.plNumber}.pdf`;
+
+            const worker = html2pdf()
                 .set({
-                    margin: [8, 8, 8, 8] as const,
-                    filename: `HO-Packaging-List-${selectedDate || "all"}.pdf`,
+                    margin: [10, 10, 14, 10] as const,
+                    filename: fileName,
                     image: { type: "jpeg", quality: 0.98 },
-                    html2canvas: { scale: 2, useCORS: true },
-                    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+                    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+                    pagebreak: { mode: ["avoid-all", "css", "legacy"] },
                 })
                 .from(container)
-                .save();
+                .toPdf();
+
+            const pdf = await worker.get("pdf");
+            const totalPages = pdf.internal.getNumberOfPages();
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+            for (let i = 1; i <= totalPages; i++) {
+                pdf.setPage(i);
+                pdf.setFontSize(8);
+                pdf.setTextColor(113, 113, 122);
+                pdf.text(`Generated: ${generatedAt}`, 10, pageHeight - 6);
+                pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 10, pageHeight - 6, { align: "right" });
+            }
+            pdf.save(fileName);
         } catch {
-            toast.error("Failed to generate Packaging List PDF. Please try again.");
+            toast.error(`Failed to generate ${batch.plNumber}.pdf. Please try again.`);
         } finally {
             setExportingPdf(false);
         }
@@ -585,16 +695,6 @@ const TodayMovementsPage = () => {
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="sm:h-9 sm:px-4"
-                            onClick={() => void handleDownloadPdf()}
-                            disabled={exportingPdf || rows.length === 0}
-                        >
-                            {exportingPdf ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
-                            Download PDF
-                        </Button>
                         <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" onClick={() => void refetch()} disabled={isFetching}>
                             <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
                             Refresh
@@ -958,6 +1058,29 @@ const TodayMovementsPage = () => {
                             )}
                         </Table>
                     </div>
+
+                    <DialogFooter className="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => void handleDownloadBatchPdf(detailBatch)}
+                            disabled={exportingPdf || !detailBatch}
+                        >
+                            {exportingPdf ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
+                            Download PDF
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                                setDetailBatch(null);
+                                resetEditState();
+                                setDeleteTarget(null);
+                            }}
+                        >
+                            Close
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
 
