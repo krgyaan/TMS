@@ -6,7 +6,7 @@ import { permissions } from '@db/schemas/auth/permissions.schema';
 import { rolePermissions } from '@db/schemas/auth/role-permissions.schema';
 import { userPermissions } from '@db/schemas/auth/user-permissions.schema';
 import { DataScope, RoleName } from '@/common/constants/roles.constant';
-import { users } from '@/db/schemas';
+import { teams, users } from '@/db/schemas';
 
 export type PermissionCheck = {
     module: string;
@@ -22,11 +22,14 @@ export type UserPermissionContext = {
 };
 
 const USER_ONLY_MODULES = new Set(['tenders']);
+const ITEM_MASTER_READ_TEAMS = new Set(['AC', 'DC', 'HVAC']);
+const ITEM_MASTER_READ_PERMISSION = 'master.item-master:read';
 
 // Cache structure for permissions
 type PermissionCache = {
     rolePermissions: Map<number, Set<string>>; // roleId -> Set<"module:action">
     userOverrides: Map<number, Map<string, boolean>>; // userId -> Map<"module:action", granted>
+    teamNames: Map<number, string>; // teamId -> uppercased trimmed team name
     lastUpdated: number;
 };
 
@@ -35,6 +38,7 @@ export class PermissionService implements OnModuleInit {
     private cache: PermissionCache = {
         rolePermissions: new Map(),
         userOverrides: new Map(),
+        teamNames: new Map(),
         lastUpdated: 0,
     };
 
@@ -85,7 +89,18 @@ export class PermissionService implements OnModuleInit {
             }
         }
 
+        // 3. Grant read-only Item Master access to AC, DC, and HVAC team members
+        if (permKey === ITEM_MASTER_READ_PERMISSION && this.isItemMasterReadTeam(context.teamId)) {
+            return true;
+        }
+
         return false;
+    }
+
+    private isItemMasterReadTeam(teamId: number | null | undefined): boolean {
+        if (!teamId) return false;
+        const name = this.cache.teamNames.get(teamId);
+        return Boolean(name && ITEM_MASTER_READ_TEAMS.has(name));
     }
 
     /**
@@ -147,7 +162,7 @@ export class PermissionService implements OnModuleInit {
     /**
      * Get all permissions for a user (for frontend)
      */
-    async getUserPermissions(userId: number, roleId: number | null): Promise<string[]> {
+    async getUserPermissions(userId: number, roleId: number | null, teamId: number | null = null): Promise<string[]> {
         await this.ensureCacheValid();
 
         const perms = new Set<string>();
@@ -187,8 +202,17 @@ export class PermissionService implements OnModuleInit {
             });
         }
 
+        // Read-only Item Master access for AC, DC, and HVAC team members
+        // (respecting an explicit user-level deny override)
+        if (
+            this.isItemMasterReadTeam(teamId)
+            && userOverrides?.get(ITEM_MASTER_READ_PERMISSION) !== false
+        ) {
+            perms.add(ITEM_MASTER_READ_PERMISSION);
+        }
+
         const result = Array.from(perms);
-        console.log(`[PermissionService] getUserPermissions(userId=${userId}, roleId=${roleId}) => ${result.length} permissions`);
+        console.log(`[PermissionService] getUserPermissions(userId=${userId}, roleId=${roleId}, teamId=${teamId}) => ${result.length} permissions`);
         return result;
     }
     
@@ -243,6 +267,13 @@ export class PermissionService implements OnModuleInit {
                     perms.delete(perm);
                 }
             });
+        }
+
+        if (
+            this.isItemMasterReadTeam(user.primaryTeamId ?? user.team)
+            && userOverrides?.get(ITEM_MASTER_READ_PERMISSION) !== false
+        ) {
+            perms.add(ITEM_MASTER_READ_PERMISSION);
         }
 
         return Array.from(perms);
@@ -387,8 +418,25 @@ export class PermissionService implements OnModuleInit {
         await Promise.all([
             this.refreshAllRolePermissions(),
             this.refreshAllUserOverrides(),
+            this.refreshAllTeams(),
         ]);
         this.cache.lastUpdated = Date.now();
+    }
+
+    private async refreshAllTeams() {
+        const rows = await this.db
+            .select({
+                id: teams.id,
+                name: teams.name,
+            })
+            .from(teams);
+
+        this.cache.teamNames.clear();
+        for (const row of rows) {
+            if (row.name) {
+                this.cache.teamNames.set(row.id, row.name.trim().toUpperCase());
+            }
+        }
     }
 
     private async refreshAllRolePermissions() {
