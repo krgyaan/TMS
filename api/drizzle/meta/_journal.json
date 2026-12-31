@@ -246,6 +246,13 @@
       "when": 1798704000000,
       "tag": "0197_add_purchase_invoice_approve_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1798704100000,
+      "tag": "0233_add_missing_permissions",
+      "breakpoints": true
     }
   ]
 }

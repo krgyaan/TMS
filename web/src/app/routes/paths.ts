@@ -387,6 +387,7 @@ export const paths = {
         itemMasterEdit: (id: number | string) => `/master/item-master/${id}/edit`,
         itemMasterCatalog: "/master/item-master/catalog",
         users: "/master/users",
+        users_bulk_permissions: "/master/users/bulk-permissions",
         users_create: "/master/users/create",
         users_edit: (id: number | string) => `/master/users/${id}/edit`,
         users_permissions: (id: number | string) => `/master/users/${id}/permissions`,

@@ -9,6 +9,7 @@ const Master_User_List = lazy(() => import("@/modules/master/user/UserListPage")
 const Master_User_Create = lazy(() => import("@/modules/master/user/UserCreatePage"));
 const Master_User_Edit = lazy(() => import("@/modules/master/user/UserEditPage"));
 const Master_User_Permissions = lazy(() => import("@/modules/master/user/UserPermissionsPage"));
+const Master_User_Bulk_Permissions = lazy(() => import("@/modules/master/user/BulkAssignPermissionsPage"));
 const Master_User_View = lazy(() => import("@/modules/master/user/UserViewPage"));
 
 // Statuses
@@ -140,6 +141,14 @@ export default function MasterRoutes() {
                     element={
                         <RouteWrapper permission={{ module: "master.users", action: "create" }}>
                             <Master_User_Create />
+                        </RouteWrapper>
+                    }
+                />
+                <Route
+                    path="bulk-permissions"
+                    element={
+                        <RouteWrapper permission={{ module: "master.users", action: "update" }}>
+                            <Master_User_Bulk_Permissions />
                         </RouteWrapper>
                     }
                 />

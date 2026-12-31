@@ -94,7 +94,7 @@ export const FIELD_DASHBOARD_TILES: FieldDashboardTile[] = [
         color: "text-green-600",
         bgColor: "bg-green-50 dark:bg-green-950/30",
         url: paths.operations.purchaseOrders,
-        permission: "operations.purchase_orders",
+        permission: "ops.purchase-orders",
     },
     {
         title: "HO Warehouse",
