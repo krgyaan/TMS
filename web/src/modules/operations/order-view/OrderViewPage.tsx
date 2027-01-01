@@ -380,6 +380,16 @@ export const OrderViewPage: React.FC<OrderViewPageProps> = ({
                                     <TableCell className="text-sm font-medium text-muted-foreground">PAN</TableCell>
                                     <TableCell className="text-sm">{data.shipToPan || "—"}</TableCell>
                                 </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Contact Person</TableCell>
+                                    <TableCell className="text-sm">{data.shipToContactPerson || "—"}</TableCell>
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Contact Phone</TableCell>
+                                    <TableCell className="text-sm">{data.shipToContactPhone || "—"}</TableCell>
+                                </TableRow>
+                                <TableRow className="hover:bg-muted/30 transition-colors">
+                                    <TableCell className="text-sm font-medium text-muted-foreground">Contact Email</TableCell>
+                                    <TableCell className="text-sm" colSpan={3}>{data.shipToContactEmail || "—"}</TableCell>
+                                </TableRow>
 
                                 <SectionHeader title="Financial Information" />
                                 <TableRow className="hover:bg-muted/30 transition-colors">

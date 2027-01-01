@@ -106,6 +106,9 @@ export interface OrderViewData {
     shippingAddress: string;
     shipToGst?: string;
     shipToPan?: string;
+    shipToContactPerson?: string | null;
+    shipToContactPhone?: string | null;
+    shipToContactEmail?: string | null;
     products: OrderProductRow[];
     extraCharges: OrderExtraChargeRow[];
     paymentRequests: OrderPaymentRequestRow[];

@@ -237,9 +237,17 @@ export default function CreateVendorWorkOrderPage() {
                     form.setValue("sellerName", formatVendorName(created.name || partyData.name));
                 } else {
                     form.setValue("partyId", createdId);
+                    form.setValue("shipToName", created.name || "");
+                    form.setValue("shippingAddress", created.address || "");
+                    form.setValue("shipToGst", created.gstNo || "");
+                    form.setValue("shipToPan", created.pan || "");
                 }
             }
-            toast.success(`Party "${partyData.name}" has been added successfully.`);
+            toast.success(
+                created?.reused
+                    ? `Existing ship-to "${created.name}" selected.`
+                    : `Party "${partyData.name}" has been added successfully.`,
+            );
             setIsAddPartyOpen(false);
             setIsShipToPartyOpen(false);
         } catch (error: any) {
