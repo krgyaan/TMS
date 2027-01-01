@@ -18,7 +18,7 @@ describe("PurchaseOrderService.createParty", () => {
     const buildDb = () => {
         const limit = jest.fn();
         const orderBy = jest.fn().mockReturnValue({ limit });
-        const where = jest.fn().mockReturnValue({ orderBy });
+        const where = jest.fn().mockReturnValue({ orderBy, limit });
         const from = jest.fn().mockReturnValue({ where });
         const select = jest.fn().mockReturnValue({ from });
 
@@ -98,5 +98,76 @@ describe("PurchaseOrderService.createParty", () => {
     it("rejects an empty seller name", async () => {
         await expect(service.createParty({ type: "seller", name: "   " })).rejects.toBeInstanceOf(BadRequestException);
         expect(db.insert).not.toHaveBeenCalled();
+    });
+
+    it("reuses the existing ship-to when the GST already exists", async () => {
+        db.limit.mockResolvedValue([
+            {
+                id: 22,
+                name: "Existing Warehouse",
+                address: "Old address",
+                gstNo: "27ABCDE1234F1Z5",
+                pan: null,
+                contactPerson: "Jane",
+                mobileNumber: "999",
+                isActive: true,
+            },
+        ]);
+
+        const result = await service.createParty({
+            type: "ship_to",
+            name: "New Warehouse",
+            gstNo: " 27abcde1234f1z5 ",
+        });
+
+        expect(result).toMatchObject({
+            id: 22,
+            name: "Existing Warehouse",
+            contactPerson: "Jane",
+            reused: true,
+            source: "party",
+        });
+        expect(db.insert).not.toHaveBeenCalled();
+    });
+
+    it("reactivates and reuses an inactive ship-to with the same GST", async () => {
+        db.limit.mockResolvedValue([
+            { id: 22, name: "Existing Warehouse", gstNo: "27ABCDE1234F1Z5", isActive: false },
+        ]);
+
+        const result = await service.createParty({
+            type: "ship_to",
+            name: "New Warehouse",
+            gstNo: "27ABCDE1234F1Z5",
+        });
+
+        expect(result).toMatchObject({ id: 22, isActive: true, reused: true });
+        expect(db.update).toHaveBeenCalledTimes(1);
+        expect(db.insert).not.toHaveBeenCalled();
+    });
+
+    it("normalizes and inserts a unique ship-to GST", async () => {
+        db.limit.mockResolvedValue([]);
+        const values = jest.fn().mockReturnValue({
+            returning: jest.fn().mockResolvedValue([
+                {
+                    id: 30,
+                    name: "New Warehouse",
+                    gstNo: "27ABCDE1234F1Z5",
+                    email: null,
+                    mobileNumber: null,
+                },
+            ]),
+        });
+        db.insert.mockReset().mockReturnValue({ values });
+
+        const result = await service.createParty({
+            type: "ship_to",
+            name: "New Warehouse",
+            gstNo: " 27abcde1234f1z5 ",
+        });
+
+        expect(values).toHaveBeenCalledWith(expect.objectContaining({ gstNo: "27ABCDE1234F1Z5" }));
+        expect(result).toMatchObject({ id: 30, source: "party" });
     });
 });

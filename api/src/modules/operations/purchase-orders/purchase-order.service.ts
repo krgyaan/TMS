@@ -31,7 +31,7 @@ import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
-import { getGstStateNameFromGstin } from "@/utils/gst.util";
+import { getGstStateNameFromGstin, normalizeGstin } from "@/utils/gst.util";
 import { computePurchaseOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
 
 import { evaluateStage1Approval } from "./stage1-approval.policy";
@@ -628,6 +628,7 @@ export class PurchaseOrderService {
 
         const termsAndConditions = (Array.isArray(po.termsAndConditions) ? po.termsAndConditions : [])
             .filter((term: any) => typeof term?.value === "string" && term.value.trim().length > 0);
+        const shipToContact = await this.getShipToContact(po.shipToPartyId);
 
         const data = {
             img_sign_po_base64,
@@ -647,6 +648,9 @@ export class PurchaseOrderService {
             seller_msme: po.sellerMsmeNo || "",
             shipping_to_name: po.shipToName || "",
             shipping_to_address: po.shippingAddress || "",
+            shipping_to_contact_person: shipToContact.shipToContactPerson || "",
+            shipping_to_contact_phone: shipToContact.shipToContactPhone || "",
+            shipping_to_contact_email: shipToContact.shipToContactEmail || "",
             shipping_to_pan: po.shipToPan || "",
             shipping_to_gst: po.shipToGst || "",
             items,
@@ -909,9 +913,11 @@ export class PurchaseOrderService {
             .leftJoin(users, eq(purchaseInvoices.uploadedBy, users.id))
             .where(eq(purchaseInvoices.purchaseOrderId, id))
             .orderBy(desc(purchaseInvoices.createdAt));
+        const shipToContact = await this.getShipToContact(po.shipToPartyId);
 
         return {
             ...po,
+            ...shipToContact,
             creatorTeamId,
             canTlApprove: actor
                 ? evaluateStage1Approval(
@@ -1036,6 +1042,46 @@ export class PurchaseOrderService {
         return org;
     }
 
+    private normalizeShipToGst(value: unknown): string | null {
+        const normalized = normalizeGstin(value == null ? "" : String(value));
+        return normalized || null;
+    }
+
+    private async findShipToByGst(gstNo: string) {
+        const [existing] = await this.db
+            .select()
+            .from(projectParties)
+            .where(
+                and(
+                    eq(projectParties.type, "ship_to"),
+                    sql`lower(btrim(${projectParties.gstNo})) = ${gstNo.toLowerCase()}`,
+                ),
+            )
+            .orderBy(desc(projectParties.isActive), asc(projectParties.createdAt), asc(projectParties.id))
+            .limit(1);
+        return existing;
+    }
+
+    private async getShipToContact(partyId: number | null | undefined) {
+        if (!partyId) {
+            return { shipToContactPerson: null, shipToContactPhone: null, shipToContactEmail: null };
+        }
+        const [party] = await this.db
+            .select({
+                contactPerson: projectParties.contactPerson,
+                mobileNumber: projectParties.mobileNumber,
+                email: projectParties.email,
+            })
+            .from(projectParties)
+            .where(eq(projectParties.id, Number(partyId)))
+            .limit(1);
+        return {
+            shipToContactPerson: party?.contactPerson ?? null,
+            shipToContactPhone: party?.mobileNumber ?? null,
+            shipToContactEmail: party?.email ?? null,
+        };
+    }
+
     async createParty(body: any) {
         const type = body.type || "seller";
 
@@ -1115,6 +1161,22 @@ export class PurchaseOrderService {
             }
         }
 
+        const gstNo = this.normalizeShipToGst(body.gstNo);
+        if (type === "ship_to" && gstNo) {
+            const existing = await this.findShipToByGst(gstNo);
+            if (existing) {
+                if (!existing.isActive) {
+                    await this.db
+                        .update(projectParties)
+                        .set({ isActive: true, updatedAt: new Date() })
+                        .where(eq(projectParties.id, existing.id));
+                    existing.isActive = true;
+                }
+                this.logger.info(`Ship-to GST already exists, reusing party: ${existing.name} (ID: ${existing.id})`);
+                return { ...existing, source: "party", reused: true };
+            }
+        }
+
         const party = (
             await this.db
                 .insert(projectParties)
@@ -1123,7 +1185,7 @@ export class PurchaseOrderService {
                     alias: body.alias || null,
                     email: body.email || null,
                     address: body.address || null,
-                    gstNo: body.gstNo || null,
+                    gstNo,
                     pan: body.pan || null,
                     msme: body.msme || null,
                     type,
@@ -2246,6 +2308,9 @@ export class PurchaseOrderService {
             address: projectParties.address,
             gstNo: projectParties.gstNo,
             pan: projectParties.pan,
+            contactPerson: projectParties.contactPerson,
+            mobileNumber: projectParties.mobileNumber,
+            email: projectParties.email,
         };
 
         const rows = await this.db

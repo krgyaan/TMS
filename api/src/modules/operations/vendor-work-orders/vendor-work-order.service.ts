@@ -33,7 +33,7 @@ import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 import { OperationNotificationService } from "@/modules/operations/operation-notification.service";
 import { round2, CLOSURE_TOLERANCE } from "@/utils/money.util";
-import { getGstStateNameFromGstin } from "@/utils/gst.util";
+import { getGstStateNameFromGstin, normalizeGstin } from "@/utils/gst.util";
 import { computeVendorWorkOrderContentHash } from "@/modules/operations/vendor-dispatch/vendor-document-hash.util";
 
 import { evaluateStage1Approval } from "@/modules/operations/purchase-orders/stage1-approval.policy";
@@ -1641,6 +1641,26 @@ export class VendorWorkOrderService {
         return org;
     }
 
+    private normalizeShipToGst(value: unknown): string | null {
+        const normalized = normalizeGstin(value == null ? "" : String(value));
+        return normalized || null;
+    }
+
+    private async findShipToByGst(gstNo: string) {
+        const [existing] = await this.db
+            .select()
+            .from(projectParties)
+            .where(
+                and(
+                    eq(projectParties.type, "ship_to"),
+                    sql`lower(btrim(${projectParties.gstNo})) = ${gstNo.toLowerCase()}`,
+                ),
+            )
+            .orderBy(desc(projectParties.isActive), asc(projectParties.createdAt), asc(projectParties.id))
+            .limit(1);
+        return existing;
+    }
+
     async createParty(body: any) {
         const type = body.type || "seller";
 
@@ -1703,6 +1723,22 @@ export class VendorWorkOrderService {
             }
         }
 
+        const gstNo = this.normalizeShipToGst(body.gstNo);
+        if (type === "ship_to" && gstNo) {
+            const existing = await this.findShipToByGst(gstNo);
+            if (existing) {
+                if (!existing.isActive) {
+                    await this.db
+                        .update(projectParties)
+                        .set({ isActive: true, updatedAt: new Date() })
+                        .where(eq(projectParties.id, existing.id));
+                    existing.isActive = true;
+                }
+                this.logger.info(`Ship-to GST already exists, reusing party: ${existing.name} (ID: ${existing.id})`);
+                return { ...existing, source: "party", reused: true };
+            }
+        }
+
         return (
             await this.db
                 .insert(projectParties)
@@ -1711,7 +1747,7 @@ export class VendorWorkOrderService {
                     alias: body.alias || null,
                     email: body.email || null,
                     address: body.address || null,
-                    gstNo: body.gstNo || null,
+                    gstNo,
                     pan: body.pan || null,
                     msme: body.msme || null,
                     type,
