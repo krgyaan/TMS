@@ -110,6 +110,9 @@ export interface ShipToOption {
     address?: string | null;
     gstNo?: string | null;
     pan?: string | null;
+    contactPerson?: string | null;
+    mobileNumber?: string | null;
+    email?: string | null;
 }
 
 export interface PurchaseOrderRow {

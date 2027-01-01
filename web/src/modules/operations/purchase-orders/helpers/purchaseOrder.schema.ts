@@ -68,6 +68,9 @@ export const purchaseOrderFormSchema = z
         shippingAddress: z.string().min(1, "Shipping address is required"),
         shipToGst: z.string(),
         shipToPan: z.string(),
+        shipToContactPerson: z.string(),
+        shipToContactPhone: z.string(),
+        shipToContactEmail: z.string(),
 
         products: z.array(productItemSchema).min(1, "At least one product is required"),
 

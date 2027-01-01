@@ -63,6 +63,9 @@ const defaultFormValues: PurchaseOrderFormValues = {
     shippingAddress: "",
     shipToGst: "",
     shipToPan: "",
+    shipToContactPerson: "",
+    shipToContactPhone: "",
+    shipToContactEmail: "",
     products: [],
     quotationNo: "",
     quotationDate: "",
@@ -208,6 +211,9 @@ export default function EditPurchaseOrderPage() {
         form.setValue("shippingAddress", party.address || "");
         form.setValue("shipToGst", party.gstNo || "");
         form.setValue("shipToPan", party.pan || "");
+        form.setValue("shipToContactPerson", party.contactPerson || "");
+        form.setValue("shipToContactPhone", party.mobileNumber || "");
+        form.setValue("shipToContactEmail", party.email || "");
     }, [selectedPartyId, shipToRows, form]);
 
     useEffect(() => {
@@ -255,6 +261,9 @@ export default function EditPurchaseOrderPage() {
             shippingAddress: poData.shippingAddress || "",
             shipToGst: poData.shipToGst || "",
             shipToPan: poData.shipToPan || "",
+            shipToContactPerson: poData.shipToContactPerson || "",
+            shipToContactPhone: poData.shipToContactPhone || "",
+            shipToContactEmail: poData.shipToContactEmail || "",
             products: (poData.products || []).map((p: any) => ({
                 inventoryItemId: p.inventoryItemId ?? null,
                 itemCode: p.itemCode || "",
@@ -315,9 +324,20 @@ export default function EditPurchaseOrderPage() {
                     form.setValue("sellerName", formatVendorName(created.name || partyData.name));
                 } else {
                     form.setValue("partyId", createdId);
+                    form.setValue("shipToName", created.name || "");
+                    form.setValue("shippingAddress", created.address || "");
+                    form.setValue("shipToGst", created.gstNo || "");
+                    form.setValue("shipToPan", created.pan || "");
+                    form.setValue("shipToContactPerson", created.contactPerson || "");
+                    form.setValue("shipToContactPhone", created.mobileNumber || "");
+                    form.setValue("shipToContactEmail", created.email || "");
                 }
             }
-            toast.success(`Party "${partyData.name}" has been added successfully.`);
+            toast.success(
+                created?.reused
+                    ? `Existing ship-to "${created.name}" selected.`
+                    : `Party "${partyData.name}" has been added successfully.`,
+            );
             setIsAddPartyOpen(false);
             setIsShipToPartyOpen(false);
         } catch (error: any) {

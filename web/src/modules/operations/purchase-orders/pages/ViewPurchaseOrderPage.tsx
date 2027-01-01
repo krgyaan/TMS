@@ -29,6 +29,9 @@ function toOrderViewData(po: PurchaseOrderView): OrderViewData {
         shippingAddress: po.shippingAddress,
         shipToGst: po.shipToGst,
         shipToPan: po.shipToPan,
+        shipToContactPerson: po.shipToContactPerson,
+        shipToContactPhone: po.shipToContactPhone,
+        shipToContactEmail: po.shipToContactEmail,
         products: (po.products ?? []).map(product => ({
             ...product,
             name: (product as any).name ?? (product as any).productName ?? "",

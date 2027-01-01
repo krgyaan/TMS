@@ -20,6 +20,9 @@ export interface PurchaseOrderView {
     shippingAddress: string;
     shipToGst?: string;
     shipToPan?: string;
+    shipToContactPerson?: string | null;
+    shipToContactPhone?: string | null;
+    shipToContactEmail?: string | null;
     poDate: string;
     poRaisedBy: number;
     raisedByName?: string;

@@ -154,6 +154,24 @@ export function POFormPreview({ formValues, projectName, nextPONumber, isSubmitt
                                     {formValues.shipToName || "—"}
                                     <br />
                                     {formValues.shippingAddress || "—"}
+                                    {formValues.shipToContactPerson && (
+                                        <>
+                                            <br />
+                                            Contact Person: {formValues.shipToContactPerson}
+                                        </>
+                                    )}
+                                    {formValues.shipToContactPhone && (
+                                        <>
+                                            <br />
+                                            Contact No.: {formValues.shipToContactPhone}
+                                        </>
+                                    )}
+                                    {formValues.shipToContactEmail && (
+                                        <>
+                                            <br />
+                                            Contact Email: {formValues.shipToContactEmail}
+                                        </>
+                                    )}
                                     <br />
                                     PAN No.: {formValues.shipToPan || "—"}
                                     <br />
