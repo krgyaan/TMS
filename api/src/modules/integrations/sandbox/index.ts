@@ -16,7 +16,7 @@ export { buildEInvoicePayload, normalizeUqc, round2, toNicDate } from "./gst/ein
 export { assertEInvoiceReady, assertEInvoiceConfigured, isValidGstin } from "./gst/einvoice/einvoice-validator";
 export type { EInvoiceInput, EInvoicePayload, EInvoiceItemInput, EInvoiceSellerInput, EInvoiceBuyerInput } from "./gst/einvoice/einvoice.types";
 export { EwayBillAuthService } from "./gst/ewaybill/ewaybill-auth.service";
-export { EwayBillService, type EwayBillStatusView, type EwayBillListRow, type EwayBillGenerateOptions } from "./gst/ewaybill/ewaybill.service";
+export { EwayBillService, type EwayBillStatusView, type EwayBillSourceTransportView, type EwayBillListRow, type EwayBillGenerateOptions } from "./gst/ewaybill/ewaybill.service";
 export { buildEwayBillPayload } from "./gst/ewaybill/ewaybill-payload.builder";
 export { assertEwayBillReady, assertEwayBillConfigured, ewayBillThresholdInfo } from "./gst/ewaybill/ewaybill-validator";
 export { EWAYBILL_PATHS, EWAYBILL_CANCEL_REASON_CODES } from "./gst/ewaybill/ewaybill.constants";

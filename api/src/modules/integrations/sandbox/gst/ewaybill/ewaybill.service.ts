@@ -73,6 +73,19 @@ export interface EwayBillHistoryItem {
     cancelledAt: string | null;
 }
 
+export interface EwayBillSourceTransportView {
+    transporterName: string | null;
+    transporterGstin: string | null;
+    transporterPhone: string | null;
+    transporterAddress: string | null;
+    transportVia: string | null;
+    vehicleNumber: string | null;
+    lrNumber: string | null;
+    dispatchFromName: string | null;
+    dispatchFromAddress: string | null;
+    dispatchFromGst: string | null;
+}
+
 export interface EwayBillStatusView {
     status: "not_generated" | "pending" | "generated" | "cancelled" | "failed";
     sourceType: EwayBillSourceType;
@@ -81,6 +94,7 @@ export interface EwayBillStatusView {
     docType: "INV" | "CHL";
     docNumber: string;
     docDate: string;
+    sourceTransport: EwayBillSourceTransportView;
     ewayBillNo: string | null;
     ewayBillDate: string | null;
     validUntil: string | null;
@@ -153,6 +167,10 @@ interface EwayBillSource {
     billingPhone: string | null;
     billingEmail: string | null;
     transporterDetails: { name?: string; phone?: string; gstNo?: string; address?: string } | null;
+    transportVia: string | null;
+    dispatchFromName: string | null;
+    dispatchFromAddress: string | null;
+    dispatchFromGst: string | null;
     dispatchVehicleNo: string | null;
     dispatchLrNo: string | null;
     freight: string | null;
@@ -496,6 +514,10 @@ export class EwayBillService {
                 billingPhone: invoice.billingPhone,
                 billingEmail: invoice.billingEmail,
                 transporterDetails: invoice.transporterDetails ?? null,
+                transportVia: invoice.transportVia,
+                dispatchFromName: invoice.dispatchFromName,
+                dispatchFromAddress: invoice.dispatchFromAddress,
+                dispatchFromGst: invoice.dispatchFromGst,
                 dispatchVehicleNo: invoice.dispatchVehicleNo,
                 dispatchLrNo: invoice.dispatchLrNo,
                 freight: invoice.freight,
@@ -549,6 +571,10 @@ export class EwayBillService {
             billingPhone: challan.billingPhone,
             billingEmail: challan.billingEmail,
             transporterDetails: challan.transporterDetails ?? null,
+            transportVia: challan.transportVia,
+            dispatchFromName: challan.dispatchFromName,
+            dispatchFromAddress: challan.dispatchFromAddress,
+            dispatchFromGst: challan.dispatchFromGst,
             dispatchVehicleNo: challan.dispatchVehicleNo,
             dispatchLrNo: challan.dispatchLrNo,
             freight: challan.freight,
@@ -958,6 +984,18 @@ export class EwayBillService {
             docType: source.sourceType === "sale_invoice" ? "INV" : "CHL",
             docNumber: row?.docNumber ?? source.docNumber ?? "",
             docDate: row?.docDate ?? source.docDate ?? "",
+            sourceTransport: {
+                transporterName: source.transporterDetails?.name?.trim() || null,
+                transporterGstin: source.transporterDetails?.gstNo?.trim().toUpperCase() || null,
+                transporterPhone: source.transporterDetails?.phone?.trim() || null,
+                transporterAddress: source.transporterDetails?.address?.trim() || null,
+                transportVia: source.transportVia?.trim() || null,
+                vehicleNumber: source.dispatchVehicleNo?.trim() || null,
+                lrNumber: source.dispatchLrNo?.trim() || null,
+                dispatchFromName: source.dispatchFromName?.trim() || null,
+                dispatchFromAddress: source.dispatchFromAddress?.trim() || null,
+                dispatchFromGst: source.dispatchFromGst?.trim() || null,
+            },
             ewayBillNo: row?.ewayBillNo ?? null,
             ewayBillDate: row?.ewayBillDate ? row.ewayBillDate.toISOString() : null,
             validUntil: row?.validUntil ? row.validUntil.toISOString() : null,

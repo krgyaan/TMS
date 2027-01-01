@@ -81,6 +81,19 @@ export interface EwayBillHistoryItem {
     cancelledAt: string | null
 }
 
+export interface EwayBillSourceTransport {
+    transporterName: string | null
+    transporterGstin: string | null
+    transporterPhone: string | null
+    transporterAddress: string | null
+    transportVia: string | null
+    vehicleNumber: string | null
+    lrNumber: string | null
+    dispatchFromName: string | null
+    dispatchFromAddress: string | null
+    dispatchFromGst: string | null
+}
+
 export interface EwayBillStatus {
     status: EwayBillState
     sourceType: EwayBillSourceType
@@ -89,6 +102,7 @@ export interface EwayBillStatus {
     docType: 'INV' | 'CHL'
     docNumber: string
     docDate: string
+    sourceTransport: EwayBillSourceTransport
     ewayBillNo: string | null
     ewayBillDate: string | null
     validUntil: string | null
