@@ -62,6 +62,15 @@
                 <strong>Shipping Details:</strong><br>
                 {{shipping_to_name}}<br>
                 {{shipping_to_address}}<br>
+                {{#if shipping_to_contact_person}}
+                Contact Person: {{shipping_to_contact_person}}<br>
+                {{/if}}
+                {{#if shipping_to_contact_phone}}
+                Contact No.: {{shipping_to_contact_phone}}<br>
+                {{/if}}
+                {{#if shipping_to_contact_email}}
+                Contact Email: {{shipping_to_contact_email}}<br>
+                {{/if}}
                 {{#if shipping_to_pan}}
                 PAN No.: {{shipping_to_pan}}<br>
                 {{/if}}

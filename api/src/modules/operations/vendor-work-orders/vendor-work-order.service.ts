@@ -1661,6 +1661,26 @@ export class VendorWorkOrderService {
         return existing;
     }
 
+    private async getShipToContact(partyId: number | null | undefined) {
+        if (!partyId) {
+            return { shipToContactPerson: null, shipToContactPhone: null, shipToContactEmail: null };
+        }
+        const [party] = await this.db
+            .select({
+                contactPerson: projectParties.contactPerson,
+                mobileNumber: projectParties.mobileNumber,
+                email: projectParties.email,
+            })
+            .from(projectParties)
+            .where(eq(projectParties.id, Number(partyId)))
+            .limit(1);
+        return {
+            shipToContactPerson: party?.contactPerson ?? null,
+            shipToContactPhone: party?.mobileNumber ?? null,
+            shipToContactEmail: party?.email ?? null,
+        };
+    }
+
     async createParty(body: any) {
         const type = body.type || "seller";
 
@@ -2134,6 +2154,7 @@ export class VendorWorkOrderService {
 
         const termsAndConditions = (Array.isArray(wo.termsAndConditions) ? wo.termsAndConditions : [])
             .filter((term: any) => typeof term?.value === "string" && term.value.trim().length > 0);
+        const shipToContact = await this.getShipToContact(wo.shipToPartyId);
 
         const data = {
             img_sign_po_base64,
@@ -2153,6 +2174,9 @@ export class VendorWorkOrderService {
             seller_msme: wo.sellerMsmeNo || "",
             shipping_to_name: wo.shipToName || "",
             shipping_to_address: wo.shippingAddress || "",
+            shipping_to_contact_person: shipToContact.shipToContactPerson || "",
+            shipping_to_contact_phone: shipToContact.shipToContactPhone || "",
+            shipping_to_contact_email: shipToContact.shipToContactEmail || "",
             shipping_to_pan: wo.shipToPan || "",
             shipping_to_gst: wo.shipToGst || "",
             items,
