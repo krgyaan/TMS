@@ -16,7 +16,7 @@ import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
-import { sandboxEInvoices } from "@/db/schemas/integrations/sandbox.schema";
+import { sandboxEInvoices, sandboxEwayBills } from "@/db/schemas/integrations/sandbox.schema";
 import { generateEInvoiceQrBase64 } from "./einvoice-pdf.util";
 import { PdfGeneratorService } from "@/modules/pdf/pdf-generator.service";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
@@ -2344,6 +2344,20 @@ export class SaleInvoiceService {
         };
     }
 
+    private async assertNoActiveEwayBill(saleInvoiceId: number, label: string): Promise<void> {
+        const [activeEwayBill] = await this.db
+            .select({ id: sandboxEwayBills.id, ewayBillNo: sandboxEwayBills.ewayBillNo })
+            .from(sandboxEwayBills)
+            .where(and(eq(sandboxEwayBills.saleInvoiceId, saleInvoiceId), eq(sandboxEwayBills.status, "generated")))
+            .limit(1);
+
+        if (activeEwayBill) {
+            throw new BadRequestException(
+                `Cancel the active e-Way Bill (${activeEwayBill.ewayBillNo ?? "generated"}) before cancelling this ${label}.`
+            );
+        }
+    }
+
     async updateStatus(id: number, body: { status: string; invoiceDocPaths?: string[] }) {
         const [existing] = await this.db
             .select()
@@ -2366,6 +2380,10 @@ export class SaleInvoiceService {
                     `Cannot transition from "${currentStatus}" to "${body.status}"`
                 );
             }
+        }
+
+        if (body.status === "cancelled" && currentStatus !== "cancelled") {
+            await this.assertNoActiveEwayBill(id, "sale invoice");
         }
 
         const updateData: Record<string, any> = {
@@ -2431,6 +2449,10 @@ export class SaleInvoiceService {
                 );
             }
             newStatus = body.status;
+        }
+
+        if (newStatus === "cancelled" && currentStatus !== "cancelled") {
+            await this.assertNoActiveEwayBill(id, "sale invoice");
         }
 
         const updateData: Record<string, any> = {
@@ -3115,6 +3137,7 @@ export class SaleInvoiceService {
                 dispatchFromGst: saleInvoices.dispatchFromGst,
                 dispatchVehicleNo: saleInvoices.dispatchVehicleNo,
                 dispatchLrNo: saleInvoices.dispatchLrNo,
+                ewayBillNo: saleInvoices.ewayBillNo,
                 totalPreGst: saleInvoices.totalPreGst,
                 totalGst: saleInvoices.totalGst,
                 freight: saleInvoices.freight,

@@ -15,6 +15,7 @@ import {
     useUpdateDeliveryChallanBillingDetails,
 } from "@/hooks/api/useDeliveryChallans";
 import { deliveryChallanApi } from "@/services/api/delivery-challan.api";
+import EwayBillCard from "@/modules/operations/components/EwayBillCard";
 import { purchaseOrderApi } from "@/services/api/purchase-order.api";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/hooks/useFormatedDate";
@@ -803,6 +804,12 @@ const ViewDeliveryChallanPage = () => {
                         </Table>
                     </CardContent>
                 </Card>
+                <EwayBillCard
+                    sourceType="delivery_challan"
+                    sourceId={siId}
+                    sourceStatus={si.status}
+                    canManage={canManagePdf}
+                />
                 {/* Action Log */}
                 {actionLogs.length > 0 && (
                     <Card>

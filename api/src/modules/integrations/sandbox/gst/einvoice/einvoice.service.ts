@@ -3,7 +3,7 @@ import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { SandboxConfig } from "@/config/sandbox.config";
 import { DRIZZLE } from "@/db/database.module";
-import { sandboxEInvoices, type SandboxEInvoice } from "@/db/schemas/integrations/sandbox.schema";
+import { sandboxEInvoices, sandboxEwayBills, type SandboxEInvoice } from "@/db/schemas/integrations/sandbox.schema";
 import { saleInvoiceItems, saleInvoices } from "@/db/schemas/operations/sale-invoices.schema";
 import type { DbInstance } from "@db";
 import type { SandboxLogger } from "../../audit/sandbox-api-log.store";
@@ -270,6 +270,16 @@ export class EInvoiceService {
 
         if (row.status !== "generated" || !row.irn) {
             throw new BadRequestException("Only a generated e-invoice can be cancelled");
+        }
+
+        const [activeEwayBill] = await this.db
+            .select({ id: sandboxEwayBills.id, ewayBillNo: sandboxEwayBills.ewayBillNo })
+            .from(sandboxEwayBills)
+            .where(and(eq(sandboxEwayBills.saleInvoiceId, saleInvoiceId), eq(sandboxEwayBills.status, "generated")))
+            .limit(1);
+
+        if (activeEwayBill) {
+            throw new BadRequestException(`Cancel the active e-Way Bill (${activeEwayBill.ewayBillNo ?? "generated"}) before cancelling this e-invoice.`);
         }
 
         const token = await this.auth.getAccessToken();
