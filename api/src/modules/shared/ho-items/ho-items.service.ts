@@ -915,8 +915,21 @@ export class HoItemsService {
     }
 
     async findAll(filters: HoItemListQueryDto): Promise<PaginatedHoItemsResult> {
-        if (filters.warehouse === "ho_sub" || filters.warehouse === "project_location") {
-            const { total, rows } = await this.findInventoryWarehouseRows(filters, [filters.warehouse], true);
+        if (filters.warehouse === "ho_sub") {
+            const { total, rows } = await this.findInventoryWarehouseRows(filters, ["ho_sub", "project_location"], true);
+            return {
+                data: rows,
+                meta: {
+                    total,
+                    page: filters.page,
+                    limit: filters.limit,
+                    totalPages: Math.max(1, Math.ceil(total / filters.limit)),
+                },
+            };
+        }
+
+        if (filters.warehouse === "project_location") {
+            const { total, rows } = await this.findInventoryWarehouseRows(filters, ["project_location"], true);
             return {
                 data: rows,
                 meta: {
@@ -1020,7 +1033,7 @@ export class HoItemsService {
             };
         }
 
-        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub"], false);
+        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub", "project_location"], false);
         const combined = [...mappedHoRows, ...invResult.rows];
         const dir = filters.sortOrder === "asc" ? 1 : -1;
         combined.sort((a, b) => {
