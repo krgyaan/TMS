@@ -11,6 +11,7 @@ import {
     Save,
     Send,
     SkipForward,
+    XCircle,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -33,6 +34,9 @@ const ACTION_LABELS: Record<string, string> = {
     all_pages_submitted: "Submitted all steps",
     submitted_for_review: "Submitted for TL review",
     completion_reverted: "Completion reverted",
+    wo_accepted: "Confirmed by TL",
+    wo_incomplete: "Marked incomplete by TL",
+    wo_rejected: "Rejected by TL",
 };
 
 const ACTION_ICONS: Record<string, ReactNode> = {
@@ -44,6 +48,9 @@ const ACTION_ICONS: Record<string, ReactNode> = {
     all_pages_submitted: <Send className="h-3.5 w-3.5" />,
     submitted_for_review: <Send className="h-3.5 w-3.5" />,
     completion_reverted: <RotateCcw className="h-3.5 w-3.5" />,
+    wo_accepted: <CheckCircle2 className="h-3.5 w-3.5" />,
+    wo_incomplete: <RotateCcw className="h-3.5 w-3.5" />,
+    wo_rejected: <XCircle className="h-3.5 w-3.5" />,
 };
 
 function formatTimestamp(value: string) {

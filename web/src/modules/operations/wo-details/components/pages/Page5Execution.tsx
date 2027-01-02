@@ -48,7 +48,6 @@ export function Page5Execution({
 
     const { data: consolidatedData } = useTenderConsolidatedData(Number(tenderId));
 
-    const tenderFormDocs = consolidatedData?.tenderDocuments ?? [];
     const rfqResponseDocs = consolidatedData?.rfqResponseDocuments?.map((d) => d.path) ?? [];
 
     const {
@@ -211,52 +210,27 @@ export function Page5Execution({
                                 Product/Document Approval
                             </h3>
 
-                            {(tenderFormDocs.length > 0 || rfqResponseDocs.length > 0) && (
+                            {rfqResponseDocs.length > 0 && (
                                 <div className="mb-6 p-4 border border-dashed rounded-lg space-y-4 bg-muted/20">
                                     <h4 className="text-sm font-semibold flex items-center gap-2">
                                         <FolderOpen className="h-4 w-4 text-muted-foreground" />
-                                        Documents from Tendering (Read-only)
+                                        RFQ Response Documents (Read-only)
                                     </h4>
-                                    {tenderFormDocs.length > 0 && (
-                                        <div>
-                                            <p className="text-xs font-medium text-muted-foreground mb-2">Tender Form Documents</p>
-                                            <div className="flex flex-wrap gap-2">
-                                                {tenderFormDocs.map((doc, idx) => (
-                                                    <Badge key={`tf-${idx}`} variant="outline" className="gap-1">
-                                                        <FileText className="h-3 w-3" />
-                                                        <button
-                                                            type="button"
-                                                            className="hover:underline"
-                                                            onClick={() => window.open(fileUploadService.getFileUrl(doc), "_blank")}
-                                                        >
-                                                            {doc.split("/").pop() || doc}
-                                                        </button>
-                                                        <ExternalLink className="h-3 w-3 text-muted-foreground" />
-                                                    </Badge>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                    {rfqResponseDocs.length > 0 && (
-                                        <div>
-                                            <p className="text-xs font-medium text-muted-foreground mb-2">RFQ Response Documents</p>
-                                            <div className="flex flex-wrap gap-2">
-                                                {rfqResponseDocs.map((doc, idx) => (
-                                                    <Badge key={`rfq-${idx}`} variant="outline" className="gap-1">
-                                                        <FileText className="h-3 w-3" />
-                                                        <button
-                                                            type="button"
-                                                            className="hover:underline"
-                                                            onClick={() => window.open(fileUploadService.getFileUrl(doc), "_blank")}
-                                                        >
-                                                            {doc.split("/").pop() || doc}
-                                                        </button>
-                                                        <ExternalLink className="h-3 w-3 text-muted-foreground" />
-                                                    </Badge>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
+                                    <div className="flex flex-wrap gap-2">
+                                        {rfqResponseDocs.map((doc, idx) => (
+                                            <Badge key={`rfq-${idx}`} variant="outline" className="gap-1">
+                                                <FileText className="h-3 w-3" />
+                                                <button
+                                                    type="button"
+                                                    className="hover:underline"
+                                                    onClick={() => window.open(fileUploadService.getFileUrl(doc), "_blank")}
+                                                >
+                                                    {doc.split("/").pop() || doc}
+                                                </button>
+                                                <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                                            </Badge>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
 

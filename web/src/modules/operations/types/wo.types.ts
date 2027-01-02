@@ -34,7 +34,8 @@ export type WoAcceptanceStatus =
   | 'awaiting_amendment'
   | 'pending_signatures'
   | 'pending_courier'
-  | 'completed';
+  | 'completed'
+  | 'rejected';
 
 export type WoAcceptanceDecision =
   | 'pending'
@@ -464,6 +465,7 @@ export interface WoDetail {
   maxLdDate: string | null;
   isPbgApplicable: boolean;
   filledBgFormat: string[];
+  pbgBgDetails?: Record<string, any> | null;
   pbgBgId: number | null;
   isContractAgreement: boolean;
   contractAgreementFormat: string[];
@@ -562,6 +564,7 @@ export interface UpdateWoDetailDto {
   maxLdDate?: string;
   isPbgApplicable?: boolean;
   filledBgFormat?: string[];
+  pbgBgDetails?: Record<string, any> | null;
   pbgBgId?: number;
   isContractAgreement?: boolean;
   contractAgreementFormat?: string[];
@@ -1220,6 +1223,7 @@ export interface Page2Data {
   maxLdDate: string | null;
   isPbgApplicable: boolean;
   filledBgFormat: string[];
+  pbgBgDetails?: Record<string, any> | null;
   pbgBgId: number | null;
   isContractAgreement: boolean;
   contractAgreementFormat: string[];
