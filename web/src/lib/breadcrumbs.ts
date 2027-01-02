@@ -89,6 +89,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     in: "Stock IN",
     out: "Stock OUT",
     profile: "Profile",
+    changelog: "What's New",
     user: "User",
     "work-details": "Work Details",
     induction: "Induction",

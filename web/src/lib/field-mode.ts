@@ -10,7 +10,7 @@
 import { BookUser, ClipboardList, Mail, PhoneCall, Wallet, Warehouse, type LucideIcon } from "lucide-react";
 import { paths } from "@/app/routes/paths";
 
-/** URL prefixes reachable in field mode (besides "/" and "/profile").
+/** URL prefixes reachable in field mode (besides "/", "/profile" and "/changelog").
  *  Covers the create/edit/detail/followup sub-pages of each field module. */
 export const FIELD_PATH_PREFIXES = [
     "/document-dashboard/client-directory",
@@ -28,8 +28,8 @@ export const FIELD_PATH_PREFIXES = [
     "/operations/vendor-work-orders", // WO full detail view linked from approval page
 ] as const;
 
-/** Always-allowed standalone routes: the main dashboard and the profile page. */
-const ALWAYS_ALLOWED_PATHS = ["/", "/profile"];
+/** Always-allowed standalone routes: the dashboard, profile and release notes. */
+const ALWAYS_ALLOWED_PATHS = ["/", "/profile", paths.changelog];
 
 export function isFieldPath(pathname: string): boolean {
     if (ALWAYS_ALLOWED_PATHS.includes(pathname)) return true;
