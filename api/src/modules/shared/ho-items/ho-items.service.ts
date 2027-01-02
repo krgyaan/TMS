@@ -784,7 +784,6 @@ export class HoItemsService {
         if (search) {
             const pattern = `%${search}%`;
             const searchClause = or(
-                ilike(inventory.itemCode, pattern),
                 ilike(inventory.itemName, pattern),
                 ilike(inventory.hsn, pattern),
                 ilike(warehouses.name, pattern),
@@ -800,7 +799,7 @@ export class HoItemsService {
             filters.sortBy === "id"
                 ? inventory.id
                 : filters.sortBy === "itemCode"
-                  ? inventory.itemCode
+                  ? inventory.hsn
                   : filters.sortBy === "itemDescription"
                     ? inventory.itemName
                     : filters.sortBy === "warehouse"
@@ -822,11 +821,8 @@ export class HoItemsService {
                 warehouseId: inventory.warehouseId,
                 warehouseName: warehouses.name,
                 warehouseType: warehouses.type,
-                inventoryItemId: inventory.inventoryItemId,
-                itemCode: inventory.itemCode,
                 itemName: inventory.itemName,
                 hsn: inventory.hsn,
-                unit: inventory.unit,
                 qty: inventory.qty,
                 remainingQty: inventory.remainingQty,
                 price: inventory.price,
@@ -857,11 +853,11 @@ export class HoItemsService {
         const rows: HoItemRow[] = invRows.map(row => ({
             id: Number(row.id),
             source: "inventory",
-            itemCode: row.inventoryItemId !== null ? Number(row.inventoryItemId) : Number(row.id),
-            itemCodeLabel: row.itemCode?.trim() || row.hsn?.trim() || `INV-${row.id}`,
+            itemCode: Number(row.id),
+            itemCodeLabel: row.hsn?.trim() || `INV-${row.id}`,
             itemName: row.itemName,
             itemDescription: row.itemName,
-            uom: normalizeUom(row.unit),
+            uom: null,
             warehouse: "Project",
             warehouseId: row.warehouseId !== null ? Number(row.warehouseId) : null,
             warehouseName: row.warehouseName,
@@ -1024,7 +1020,7 @@ export class HoItemsService {
             };
         }
 
-        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub", "project_location"], false);
+        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub"], false);
         const combined = [...mappedHoRows, ...invResult.rows];
         const dir = filters.sortOrder === "asc" ? 1 : -1;
         combined.sort((a, b) => {
