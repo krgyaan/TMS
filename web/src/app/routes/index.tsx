@@ -40,6 +40,7 @@ const SharedRoutes = lazy(() => import("./sections/shared.routes"));
 const DocumentDashboardRoutes = lazy(() => import("./sections/document-dashboard.routes"));
 const HrmsRoutes = lazy(() => import("./sections/hrms.routes"));
 const ProfileRoutes = lazy(() => import("./sections/profile.routes"));
+const ChangelogPage = lazy(() => import("@/modules/changelog/ChangelogPage"));
 const TrainingRoutes = lazy(() => import("./sections/training.routes"));
 const SystemRoutes = lazy(() => import("./sections/system.routes"));
 const QueueMonitoringRoutes = lazy(() => import("./sections/queue-monitoring.routes"));
@@ -112,6 +113,15 @@ export default function AppRoutes() {
                     {/* Dashboard */}
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/dashboard" element={<Navigate to="/" replace />} />
+
+                    <Route
+                        path={paths.changelog}
+                        element={
+                            <RouteWrapper>
+                                <ChangelogPage />
+                            </RouteWrapper>
+                        }
+                    />
 
                     {/* Profile (incl. employee complaint pages) */}
                     <Route path="/profile/*" element={<ProfileRoutes />} />
