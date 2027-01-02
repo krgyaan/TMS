@@ -4,9 +4,11 @@ export type HoItemListWarehouseFilter = HoWarehouse | "ho_main" | "ho_sub" | "pr
 export interface HoItemRow {
     id: number;
     source?: "ho_item" | "inventory";
-    itemCode: number;
+    itemCode: number | null;
     itemCodeLabel: string;
     itemName: string | null;
+    legacyItemName?: string | null;
+    legacyHsn?: string | null;
     itemDescription: string;
     uom: string | null;
     warehouse: HoWarehouse;

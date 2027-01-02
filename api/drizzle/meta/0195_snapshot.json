@@ -1,6 +1,6 @@
 {
-  "id": "a19a6c90-a06b-4e02-8503-168b4ce80cf5",
-  "prevId": "0b7efd75-c866-4460-8405-48406838d4a0",
+  "id": "0e91cad2-c521-482b-92fb-27ce3a3a930f",
+  "prevId": "108854c5-b847-430c-a2f2-82427cb7be63",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11111,6 +11111,384 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.sandbox_eway_bills": {
+      "name": "sandbox_eway_bills",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sale_invoice_id": {
+          "name": "sale_invoice_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivery_challan_id": {
+          "name": "delivery_challan_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seller_gstin": {
+          "name": "seller_gstin",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doc_type": {
+          "name": "doc_type",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doc_number": {
+          "name": "doc_number",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doc_date": {
+          "name": "doc_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "buyer_gstin": {
+          "name": "buyer_gstin",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "eway_bill_no": {
+          "name": "eway_bill_no",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eway_bill_date": {
+          "name": "eway_bill_date",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transport_mode": {
+          "name": "transport_mode",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vehicle_number": {
+          "name": "vehicle_number",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transporter_gstin": {
+          "name": "transporter_gstin",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transporter_name": {
+          "name": "transporter_name",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "distance_km": {
+          "name": "distance_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consignment_value": {
+          "name": "consignment_value",
+          "type": "numeric(20, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_transaction_id": {
+          "name": "provider_transaction_id",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_sandbox_eway_bills_active_sale_invoice": {
+          "name": "uq_sandbox_eway_bills_active_sale_invoice",
+          "columns": [
+            {
+              "expression": "sale_invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"sandbox_eway_bills\".\"sale_invoice_id\" IS NOT NULL AND \"sandbox_eway_bills\".\"status\" <> 'cancelled'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "uq_sandbox_eway_bills_active_delivery_challan": {
+          "name": "uq_sandbox_eway_bills_active_delivery_challan",
+          "columns": [
+            {
+              "expression": "delivery_challan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"sandbox_eway_bills\".\"delivery_challan_id\" IS NOT NULL AND \"sandbox_eway_bills\".\"status\" <> 'cancelled'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "uq_sandbox_eway_bills_active_document": {
+          "name": "uq_sandbox_eway_bills_active_document",
+          "columns": [
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seller_gstin",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doc_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doc_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doc_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"sandbox_eway_bills\".\"status\" <> 'cancelled'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_sandbox_eway_bills_sale_invoice": {
+          "name": "idx_sandbox_eway_bills_sale_invoice",
+          "columns": [
+            {
+              "expression": "sale_invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_sandbox_eway_bills_delivery_challan": {
+          "name": "idx_sandbox_eway_bills_delivery_challan",
+          "columns": [
+            {
+              "expression": "delivery_challan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_sandbox_eway_bills_project": {
+          "name": "idx_sandbox_eway_bills_project",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_sandbox_eway_bills_status": {
+          "name": "idx_sandbox_eway_bills_status",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_sandbox_eway_bills_number": {
+          "name": "idx_sandbox_eway_bills_number",
+          "columns": [
+            {
+              "expression": "eway_bill_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sandbox_eway_bills_sale_invoice_id_sale_invoices_id_fk": {
+          "name": "sandbox_eway_bills_sale_invoice_id_sale_invoices_id_fk",
+          "tableFrom": "sandbox_eway_bills",
+          "tableTo": "sale_invoices",
+          "columnsFrom": [
+            "sale_invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sandbox_eway_bills_delivery_challan_id_delivery_challans_id_fk": {
+          "name": "sandbox_eway_bills_delivery_challan_id_delivery_challans_id_fk",
+          "tableFrom": "sandbox_eway_bills",
+          "tableTo": "delivery_challans",
+          "columnsFrom": [
+            "delivery_challan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.tally_ledgers": {
       "name": "tally_ledgers",
       "schema": "",
@@ -12623,6 +13001,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": false
+        },
+        "dashboard_status": {
+          "name": "dashboard_status",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
         },
         "created_at": {
           "name": "created_at",
@@ -17337,6 +17722,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "eway_bill_no": {
+          "name": "eway_bill_no",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "total_pre_gst": {
           "name": "total_pre_gst",
           "type": "numeric(20, 2)",
@@ -20026,6 +20417,12 @@
         "pbg_bg_id": {
           "name": "pbg_bg_id",
           "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pbg_bg_details": {
+          "name": "pbg_bg_details",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -23618,13 +24015,25 @@
           "name": "item_code",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "item_description": {
           "name": "item_description",
           "type": "varchar(500)",
           "primaryKey": false,
           "notNull": true
+        },
+        "legacy_item_name": {
+          "name": "legacy_item_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legacy_hsn": {
+          "name": "legacy_hsn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "warehouse": {
           "name": "warehouse",
@@ -23982,7 +24391,7 @@
         },
         "chk_ho_packaging_list_party_type": {
           "name": "chk_ho_packaging_list_party_type",
-          "value": "\"ho_packaging_list\".\"party_type\" IN ('VENDOR', 'PROJECT')"
+          "value": "\"ho_packaging_list\".\"party_type\" IN ('VENDOR', 'PROJECT', 'OLD_STOCK')"
         }
       },
       "isRLSEnabled": false

@@ -11,8 +11,7 @@ import { users } from "@/db/schemas/auth/users.schema";
 import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddresses, woShippingAddresses } from "@/db/schemas/operations/work-order.schema";
 import { deliveryChallans, deliveryChallanItems, deliveryChallanNumberCounters } from "@/db/schemas/operations/delivery-challans.schema";
 import { sandboxEwayBills } from "@/db/schemas/integrations/sandbox.schema";
-import { inventory } from "@/db/schemas/operations/inventory.schema";
-import { inventoryMovements } from "@/db/schemas/operations/inventory-movements.schema";
+import { hoInOut, hoItem } from "@/db/schemas/shared/ho-item.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
@@ -910,14 +909,7 @@ export class DeliveryChallanService {
         }
 
         const inventoryIds = body.items.map(i => (i.inventoryId != null ? Number(i.inventoryId) : null)).filter((id): id is number => id != null);
-        const inventoryById = new Map<number, any>();
-        if (inventoryIds.length > 0) {
-            const stockRows = await this.db
-                .select()
-                .from(inventory)
-                .where(inArray(inventory.id, [...new Set(inventoryIds)]));
-            for (const row of stockRows) inventoryById.set(row.id, row);
-        }
+        const inventoryById = await this.loadHoStockMap(inventoryIds, this.db);
 
         const seenSourceKeys = new Set<string>();
         for (const item of body.items) {
@@ -1160,20 +1152,7 @@ export class DeliveryChallanService {
 
             for (const item of resolvedItems) {
                 if (item.inventoryId != null && item.inventoryQuantity != null) {
-                    const reservedQty = Number(item.inventoryQuantity);
-                    const reserved = await tx
-                        .update(inventory)
-                        .set({
-                            reservedQty: sql`${inventory.reservedQty} + ${reservedQty}`,
-                            updatedAt: new Date(),
-                        })
-                        .where(
-                            and(eq(inventory.id, item.inventoryId), eq(inventory.projectId, projectId), sql`${inventory.remainingQty} - ${inventory.reservedQty} >= ${reservedQty}`)
-                        )
-                        .returning({ id: inventory.id });
-                    if (reserved.length === 0) {
-                        throw new BadRequestException(`Insufficient available stock for "${item.itemDescription}"`);
-                    }
+                    await this.reserveHoStockInTx(tx, item.inventoryId, projectId, Number(item.inventoryQuantity), item.itemDescription || "");
                 }
 
                 await tx.insert(deliveryChallanItems).values({
@@ -1573,8 +1552,9 @@ export class DeliveryChallanService {
             }
         }
 
+        const stockMap = await this.loadHoStockMap([...qtyByInventory.keys()], executor);
         for (const [inventoryId, { qty: requestedQty, label }] of qtyByInventory) {
-            const [stock] = await executor.select().from(inventory).where(eq(inventory.id, inventoryId));
+            const stock = stockMap.get(inventoryId);
             if (!stock) continue;
             const remaining = Number(stock.remainingQty);
             if (requestedQty > remaining + 0.0001) {
@@ -1594,23 +1574,99 @@ export class DeliveryChallanService {
         }
     }
 
+    private async loadHoStockMap(ids: number[], executor: any = this.db): Promise<Map<number, any>> {
+        const uniqueIds = [...new Set(ids)].filter(id => Number.isFinite(id) && id > 0);
+        const result = new Map<number, any>();
+        if (uniqueIds.length === 0) return result;
+
+        const qtyAgg = executor
+            .select({
+                hoItemId: hoInOut.hoItemId,
+                qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`.as("qty"),
+                latestUnit: sql<string | null>`(ARRAY_AGG(${hoInOut.unit} ORDER BY ${hoInOut.createdAt} DESC, ${hoInOut.id} DESC) FILTER (WHERE ${hoInOut.unit} IS NOT NULL AND BTRIM(${hoInOut.unit}) <> ''))[1]`.as("latest_unit"),
+                latestHsn: sql<string | null>`(ARRAY_AGG(${hoInOut.hsnSac} ORDER BY ${hoInOut.createdAt} DESC, ${hoInOut.id} DESC) FILTER (WHERE ${hoInOut.hsnSac} IS NOT NULL AND BTRIM(${hoInOut.hsnSac}) <> ''))[1]`.as("latest_hsn"),
+            })
+            .from(hoInOut)
+            .where(inArray(hoInOut.hoItemId, uniqueIds))
+            .groupBy(hoInOut.hoItemId)
+            .as("dc_ho_qty_agg");
+
+        const rows = await executor
+            .select({
+                id: hoItem.id,
+                projectId: hoItem.projectId,
+                price: hoItem.price,
+                reservedQty: hoItem.reservedQty,
+                dispatchedQty: hoItem.dispatchedQty,
+                itemDescription: hoItem.itemDescription,
+                legacyItemName: hoItem.legacyItemName,
+                legacyHsn: hoItem.legacyHsn,
+                itemCode: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                masterUnit: inventoryItems.unit,
+                masterHsn: inventoryItems.hsnCode,
+                remainingQty: sql<string>`COALESCE(${qtyAgg.qty}, 0)`,
+                latestUnit: qtyAgg.latestUnit,
+                latestHsn: qtyAgg.latestHsn,
+            })
+            .from(hoItem)
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(qtyAgg, eq(qtyAgg.hoItemId, hoItem.id))
+            .where(inArray(hoItem.id, uniqueIds));
+
+        for (const r of rows) {
+            result.set(Number(r.id), {
+                id: Number(r.id),
+                projectId: r.projectId == null ? null : Number(r.projectId),
+                price: r.price,
+                remainingQty: r.remainingQty,
+                reservedQty: r.reservedQty,
+                dispatchedQty: r.dispatchedQty,
+                itemCode: r.itemCode ?? null,
+                itemName: r.itemName?.trim() || r.legacyItemName?.trim() || r.itemDescription,
+                hsn: r.legacyHsn?.trim() || r.latestHsn?.trim() || r.masterHsn || null,
+                unit: r.latestUnit?.trim() || r.masterUnit || null,
+            });
+        }
+        return result;
+    }
+
+    private async reserveHoStockInTx(tx: any, hoItemId: number, projectId: number | null, reserveQty: number, label: string): Promise<void> {
+        const [locked] = await tx
+            .select({ id: hoItem.id, projectId: hoItem.projectId, reservedQty: hoItem.reservedQty })
+            .from(hoItem)
+            .where(eq(hoItem.id, hoItemId))
+            .for("update");
+        if (!locked || (projectId != null && Number(locked.projectId) !== projectId)) {
+            throw new BadRequestException(`Insufficient available stock for "${label}"`);
+        }
+        const [bal] = await tx
+            .select({ qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)` })
+            .from(hoInOut)
+            .where(eq(hoInOut.hoItemId, hoItemId));
+        const remainingUnits = Math.round(Number(bal?.qty ?? 0) * 100);
+        const reservedUnits = Math.round(Number(locked.reservedQty ?? 0) * 100);
+        const reqUnits = Math.round(reserveQty * 100);
+        if (remainingUnits - reservedUnits < reqUnits) {
+            throw new BadRequestException(`Insufficient available stock for "${label}"`);
+        }
+        await tx
+            .update(hoItem)
+            .set({ reservedQty: ((reservedUnits + reqUnits) / 100).toFixed(2), updatedAt: new Date() })
+            .where(eq(hoItem.id, hoItemId));
+    }
+
     private async issueDeliveryChallanInventoryInTx(tx: any, id: number, userId: number): Promise<void> {
         const items = await tx.select().from(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
         const inventoryItemsToIssue = items.filter(item => item.inventoryId != null && Number(item.inventoryQuantity ?? 0) > 0);
         if (inventoryItemsToIssue.length === 0) return;
 
         for (const item of inventoryItemsToIssue) {
+            const marker = `dc_dispatch:${id}:${item.id}`;
             const alreadyIssued = await tx
-                .select({ id: inventoryMovements.id })
-                .from(inventoryMovements)
-                .where(
-                    and(
-                        eq(inventoryMovements.referenceType, "delivery_challan"),
-                        eq(inventoryMovements.referenceId, id),
-                        eq(inventoryMovements.referenceLineId, item.id),
-                        eq(inventoryMovements.movementType, "dc_dispatch")
-                    )
-                )
+                .select({ id: hoInOut.id })
+                .from(hoInOut)
+                .where(eq(hoInOut.remark, marker))
                 .limit(1);
             if (alreadyIssued.length > 0) {
                 if (item.reservationActive) {
@@ -1619,50 +1675,65 @@ export class DeliveryChallanService {
                 continue;
             }
 
+            const hoItemId = Number(item.inventoryId);
             const issueQty = Number(item.inventoryQuantity);
+            const issueUnits = Math.round(issueQty * 100);
             const hasReservation = item.reservationActive !== false;
-            const [stock] = await tx
-                .update(inventory)
-                .set({
-                    remainingQty: sql`${inventory.remainingQty} - ${issueQty}`,
-                    ...(hasReservation
-                        ? { reservedQty: sql`${inventory.reservedQty} - ${issueQty}` }
-                        : {}),
-                    dispatchedQty: sql`${inventory.dispatchedQty} + ${issueQty}`,
-                    updatedAt: new Date(),
+
+            const [locked] = await tx
+                .select({
+                    id: hoItem.id,
+                    price: hoItem.price,
+                    reservedQty: hoItem.reservedQty,
+                    dispatchedQty: hoItem.dispatchedQty,
+                    legacyHsn: hoItem.legacyHsn,
                 })
-                .where(
-                    and(
-                        eq(inventory.id, Number(item.inventoryId)),
-                        sql`${inventory.remainingQty} >= ${issueQty}`,
-                        hasReservation ? sql`${inventory.reservedQty} >= ${issueQty}` : undefined
-                    )
-                )
-                .returning();
-            if (!stock) {
+                .from(hoItem)
+                .where(eq(hoItem.id, hoItemId))
+                .for("update");
+            if (!locked) {
                 throw new BadRequestException(`Cannot issue "${item.itemDescription || ""}" — inventory quantity is no longer available`);
             }
 
-            await tx.insert(inventoryMovements).values({
-                inventoryId: stock.id,
-                projectId: stock.projectId,
-                warehouseId: stock.warehouseId,
-                movementType: "dc_dispatch",
-                direction: "out",
-                referenceType: "delivery_challan",
-                referenceId: id,
-                referenceLineId: item.id,
-                idempotencyKey: `dc_dispatch:${id}:${item.id}`,
-                qty: issueQty.toString(),
-                balanceAfter: stock.remainingQty,
-                price: (item.purchaseRate ?? stock.price).toString(),
-                itemCode: stock.itemCode,
-                itemName: stock.itemName,
-                hsn: stock.hsn,
-                unit: stock.unit,
-                remarks: `Dispatched via delivery challan #${id} (awaiting sale invoice)`,
+            const [bal] = await tx
+                .select({ qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)` })
+                .from(hoInOut)
+                .where(eq(hoInOut.hoItemId, hoItemId));
+            const remainingUnits = Math.round(Number(bal?.qty ?? 0) * 100);
+            const reservedUnits = Math.round(Number(locked.reservedQty ?? 0) * 100);
+            const dispatchedUnits = Math.round(Number(locked.dispatchedQty ?? 0) * 100);
+            if (remainingUnits < issueUnits || (hasReservation && reservedUnits < issueUnits)) {
+                throw new BadRequestException(`Cannot issue "${item.itemDescription || ""}" — inventory quantity is no longer available`);
+            }
+
+            const rate = Number(item.purchaseRate ?? locked.price ?? 0);
+            const total = Math.round(issueQty * rate * 100) / 100;
+
+            await tx.insert(hoInOut).values({
+                hoItemId,
+                movementType: "OUT",
+                qty: (issueUnits / 100).toFixed(2),
+                price: total.toFixed(2),
+                hsnSac: item.hsnSac || locked.legacyHsn || null,
+                unit: item.inventoryUnit || item.unit || null,
+                rate: rate.toFixed(2),
+                gstPercent: "0.00",
+                taxableAmount: total.toFixed(2),
+                gstAmount: "0.00",
+                totalAmount: total.toFixed(2),
+                remark: marker,
                 createdBy: userId,
             });
+
+            await tx
+                .update(hoItem)
+                .set({
+                    ...(hasReservation ? { reservedQty: Math.max(0, (reservedUnits - issueUnits) / 100).toFixed(2) } : {}),
+                    dispatchedQty: ((dispatchedUnits + issueUnits) / 100).toFixed(2),
+                    updatedAt: new Date(),
+                })
+                .where(eq(hoItem.id, hoItemId));
+
             if (hasReservation) {
                 await tx.update(deliveryChallanItems).set({ reservationActive: false }).where(eq(deliveryChallanItems.id, item.id));
             }
@@ -1677,9 +1748,9 @@ export class DeliveryChallanService {
         if (reservedItems.length === 0) return;
 
         const issued = await tx
-            .select({ id: inventoryMovements.id })
-            .from(inventoryMovements)
-            .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")))
+            .select({ id: hoInOut.id })
+            .from(hoInOut)
+            .where(sql`${hoInOut.remark} LIKE ${`dc_dispatch:${id}:%`}`)
             .limit(1);
         if (issued.length > 0) {
             await tx.update(deliveryChallanItems).set({ reservationActive: false }).where(eq(deliveryChallanItems.deliveryChallanId, id));
@@ -1687,18 +1758,24 @@ export class DeliveryChallanService {
         }
 
         for (const item of reservedItems) {
-            const releaseQty = Number(item.inventoryQuantity);
-            const [stock] = await tx
-                .update(inventory)
-                .set({
-                    reservedQty: sql`${inventory.reservedQty} - ${releaseQty}`,
-                    updatedAt: new Date(),
-                })
-                .where(and(eq(inventory.id, Number(item.inventoryId)), sql`${inventory.reservedQty} >= ${releaseQty}`))
-                .returning({ id: inventory.id });
-            if (!stock) {
+            const hoItemId = Number(item.inventoryId);
+            const releaseUnits = Math.round(Number(item.inventoryQuantity) * 100);
+            const [locked] = await tx
+                .select({ id: hoItem.id, reservedQty: hoItem.reservedQty })
+                .from(hoItem)
+                .where(eq(hoItem.id, hoItemId))
+                .for("update");
+            const reservedUnits = Math.round(Number(locked?.reservedQty ?? 0) * 100);
+            if (!locked || reservedUnits < releaseUnits) {
                 throw new BadRequestException(`Cannot release reservation for "${item.itemDescription || ""}" — reserved stock no longer matches this challan`);
             }
+            await tx
+                .update(hoItem)
+                .set({
+                    reservedQty: ((reservedUnits - releaseUnits) / 100).toFixed(2),
+                    updatedAt: new Date(),
+                })
+                .where(eq(hoItem.id, hoItemId));
             await tx.update(deliveryChallanItems).set({ reservationActive: false }).where(eq(deliveryChallanItems.id, item.id));
         }
     }
@@ -1711,32 +1788,16 @@ export class DeliveryChallanService {
         if (releasedItems.length === 0) return;
 
         const issued = await tx
-            .select({ id: inventoryMovements.id })
-            .from(inventoryMovements)
-            .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")))
+            .select({ id: hoInOut.id })
+            .from(hoInOut)
+            .where(sql`${hoInOut.remark} LIKE ${`dc_dispatch:${id}:%`}`)
             .limit(1);
         if (issued.length > 0) {
             throw new BadRequestException("Cannot reacquire reservations for a dispatched delivery challan");
         }
 
         for (const item of releasedItems) {
-            const reserveQty = Number(item.inventoryQuantity);
-            const [stock] = await tx
-                .update(inventory)
-                .set({
-                    reservedQty: sql`${inventory.reservedQty} + ${reserveQty}`,
-                    updatedAt: new Date(),
-                })
-                .where(
-                    and(
-                        eq(inventory.id, Number(item.inventoryId)),
-                        sql`${inventory.remainingQty} - ${inventory.reservedQty} >= ${reserveQty}`
-                    )
-                )
-                .returning({ id: inventory.id });
-            if (!stock) {
-                throw new BadRequestException(`Insufficient available stock to reacquire reservation for "${item.itemDescription || ""}"`);
-            }
+            await this.reserveHoStockInTx(tx, Number(item.inventoryId), null, Number(item.inventoryQuantity), item.itemDescription || "");
             await tx.update(deliveryChallanItems).set({ reservationActive: true }).where(eq(deliveryChallanItems.id, item.id));
         }
     }
@@ -1744,65 +1805,60 @@ export class DeliveryChallanService {
     private async returnDeliveryChallanInventoryInTx(tx: any, id: number, userId: number): Promise<void> {
         const issued = await tx
             .select()
-            .from(inventoryMovements)
-            .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")));
+            .from(hoInOut)
+            .where(sql`${hoInOut.remark} LIKE ${`dc_dispatch:${id}:%`}`);
         if (issued.length === 0) return;
 
         for (const movement of issued) {
-            if (movement.inventoryId == null) continue;
+            const returnMarker = `dc_return:${id}:${movement.id}`;
             const alreadyReturned = await tx
-                .select({ id: inventoryMovements.id })
-                .from(inventoryMovements)
-                .where(
-                    and(
-                        eq(inventoryMovements.referenceType, "delivery_challan_return"),
-                        eq(inventoryMovements.referenceId, id),
-                        eq(inventoryMovements.referenceLineId, movement.id)
-                    )
-                )
+                .select({ id: hoInOut.id })
+                .from(hoInOut)
+                .where(eq(hoInOut.remark, returnMarker))
                 .limit(1);
             if (alreadyReturned.length > 0) continue;
 
-            const returnQty = Number(movement.qty);
-            const [stock] = await tx
-                .update(inventory)
-                .set({
-                    remainingQty: sql`${inventory.remainingQty} + ${returnQty}`,
-                    dispatchedQty: sql`GREATEST(${inventory.dispatchedQty} - ${returnQty}, 0)`,
-                    updatedAt: new Date(),
-                })
-                .where(eq(inventory.id, movement.inventoryId))
-                .returning();
-            if (!stock) continue;
+            const hoItemId = Number(movement.hoItemId);
+            const returnUnits = Math.round(Number(movement.qty) * 100);
+            const [locked] = await tx
+                .select({ id: hoItem.id, dispatchedQty: hoItem.dispatchedQty })
+                .from(hoItem)
+                .where(eq(hoItem.id, hoItemId))
+                .for("update");
+            if (!locked) continue;
 
-            await tx.insert(inventoryMovements).values({
-                inventoryId: stock.id,
-                projectId: stock.projectId,
-                warehouseId: stock.warehouseId,
-                movementType: "dc_return",
-                direction: "in",
-                referenceType: "delivery_challan_return",
-                referenceId: id,
-                referenceLineId: movement.id,
-                idempotencyKey: `dc_return:${id}:${movement.id}`,
-                qty: returnQty.toString(),
-                balanceAfter: stock.remainingQty,
+            const dispatchedUnits = Math.round(Number(locked.dispatchedQty ?? 0) * 100);
+            await tx.insert(hoInOut).values({
+                hoItemId,
+                movementType: "IN",
+                qty: (returnUnits / 100).toFixed(2),
                 price: movement.price,
-                itemCode: stock.itemCode,
-                itemName: stock.itemName,
-                hsn: stock.hsn,
-                unit: stock.unit,
-                remarks: `Returned on cancellation of delivery challan #${id}`,
+                hsnSac: movement.hsnSac,
+                unit: movement.unit,
+                rate: movement.rate,
+                gstPercent: movement.gstPercent ?? "0.00",
+                taxableAmount: movement.taxableAmount ?? movement.price,
+                gstAmount: movement.gstAmount ?? "0.00",
+                totalAmount: movement.totalAmount ?? movement.price,
+                remark: returnMarker,
                 createdBy: userId,
             });
+
+            await tx
+                .update(hoItem)
+                .set({
+                    dispatchedQty: Math.max(0, (dispatchedUnits - returnUnits) / 100).toFixed(2),
+                    updatedAt: new Date(),
+                })
+                .where(eq(hoItem.id, hoItemId));
         }
     }
 
     private async returnOrReleaseDeliveryChallanInventoryInTx(tx: any, id: number, userId: number): Promise<void> {
         const issued = await tx
-            .select({ id: inventoryMovements.id })
-            .from(inventoryMovements)
-            .where(and(eq(inventoryMovements.referenceType, "delivery_challan"), eq(inventoryMovements.referenceId, id), eq(inventoryMovements.movementType, "dc_dispatch")))
+            .select({ id: hoInOut.id })
+            .from(hoInOut)
+            .where(sql`${hoInOut.remark} LIKE ${`dc_dispatch:${id}:%`}`)
             .limit(1);
         if (issued.length > 0) await this.returnDeliveryChallanInventoryInTx(tx, id, userId);
         else await this.releaseDeliveryChallanReservationsInTx(tx, id);
@@ -2462,14 +2518,7 @@ export class DeliveryChallanService {
         }
 
         const inventoryIds = oldItems.map(item => (item.inventoryId != null ? Number(item.inventoryId) : null)).filter((value): value is number => value != null);
-        const stockRows =
-            inventoryIds.length > 0
-                ? await this.db
-                      .select()
-                      .from(inventory)
-                      .where(inArray(inventory.id, [...new Set(inventoryIds)]))
-                : [];
-        const inventoryById = new Map(stockRows.map(row => [row.id, row]));
+        const inventoryById = await this.loadHoStockMap(inventoryIds, this.db);
 
         const enrichedItems = body.items.map(submitted => {
             const old = oldById.get(submitted.id!)!;
@@ -2589,15 +2638,7 @@ export class DeliveryChallanService {
             await tx.delete(deliveryChallanItems).where(eq(deliveryChallanItems.deliveryChallanId, id));
             for (const item of resolvedItems) {
                 if (item.inventoryId != null && item.inventoryQuantity != null) {
-                    const reserveQty = Number(item.inventoryQuantity);
-                    const reserved = await tx
-                        .update(inventory)
-                        .set({ reservedQty: sql`${inventory.reservedQty} + ${reserveQty}`, updatedAt: now })
-                        .where(and(eq(inventory.id, item.inventoryId), sql`${inventory.remainingQty} - ${inventory.reservedQty} >= ${reserveQty}`))
-                        .returning({ id: inventory.id });
-                    if (reserved.length === 0) {
-                        throw new BadRequestException(`Insufficient available stock for "${item.itemDescription}"`);
-                    }
+                    await this.reserveHoStockInTx(tx, item.inventoryId, null, Number(item.inventoryQuantity), item.itemDescription || "");
                 }
                 await tx.insert(deliveryChallanItems).values({
                     deliveryChallanId: id,
