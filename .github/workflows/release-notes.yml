@@ -1,0 +1,52 @@
+name: Draft TMS release notes
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_sha:
+        description: Last successfully deployed commit SHA
+        required: true
+        type: string
+      to_sha:
+        description: Intended deployment commit SHA (leave blank for this workflow's commit)
+        required: false
+        type: string
+      release_date:
+        description: Planned release date (YYYY-MM-DD)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Test release-note generator
+        run: node --test scripts/release-notes.test.mjs
+      - name: Generate reviewable draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM_SHA: ${{ inputs.from_sha }}
+          TO_SHA: ${{ inputs.to_sha || github.sha }}
+          RELEASE_DATE: ${{ inputs.release_date }}
+        run: |
+          node scripts/release-notes.mjs generate \
+            --from "$FROM_SHA" --to "$TO_SHA" --date "$RELEASE_DATE" \
+            --target-branch main --output release-notes.draft.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes-draft
+          path: release-notes.draft.json
+          if-no-files-found: error
+          retention-days: 7

@@ -1033,7 +1033,7 @@ export class HoItemsService {
             };
         }
 
-        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub", "project_location"], false);
+        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub"], false);
         const combined = [...mappedHoRows, ...invResult.rows];
         const dir = filters.sortOrder === "asc" ? 1 : -1;
         combined.sort((a, b) => {
