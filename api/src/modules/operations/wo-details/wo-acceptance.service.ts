@@ -262,6 +262,12 @@ export class WoAcceptanceService {
           .set(detailUpdate)
           .where(eq(woBasicDetails.id, woDetail.woBasicDetailId));
 
+        // Make the project visible on the Project Dashboard only after acceptance.
+        await tx
+          .update(projects)
+          .set({ dashboardStatus: 'active', updatedAt: now })
+          .where(eq(projects.woBasicDetailId, woDetail.woBasicDetailId));
+
         // Create the BI bank guarantee only when the WO is accepted and PBG is applicable.
         // Skip when a BG was already linked (idempotent on retries / re-acceptance).
         if (woDetail.isPbgApplicable && !woDetail.pbgBgId) {

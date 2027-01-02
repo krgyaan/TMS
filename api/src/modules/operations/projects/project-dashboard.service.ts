@@ -12,7 +12,7 @@ import { instrumentChequeDetails, paymentInstruments, paymentRequests as tenderi
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
 import type { ValidatedUser } from "@/modules/auth/strategies/jwt.strategy";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
 import { Logger } from "winston";
 
@@ -275,7 +275,10 @@ export class ProjectDashboardService {
         const limit = filters.limit && filters.limit > 0 ? filters.limit : 100;
         const offset = (page - 1) * limit;
 
-        const whereConditions: any[] = [];
+        const whereConditions: any[] = [
+            // Newly created WO projects stay hidden until acceptance is confirmed.
+            ne(projects.dashboardStatus, "pending_acceptance"),
+        ];
         const scope = await this.projectAccess.resolveScope(user, filters.teamId);
 
         switch (scope.kind) {

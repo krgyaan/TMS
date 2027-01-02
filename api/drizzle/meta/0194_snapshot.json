@@ -1,6 +1,6 @@
 {
-  "id": "0b7efd75-c866-4460-8405-48406838d4a0",
-  "prevId": "617ce2dc-d199-4226-91f2-a9d942df827d",
+  "id": "c71da77d-08f5-4fef-8f36-5b35aca25b3e",
+  "prevId": "04326fcb-aa2c-47ba-bec0-3bb56f31d989",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12624,6 +12624,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dashboard_status": {
+          "name": "dashboard_status",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16094,6 +16101,31 @@
           "primaryKey": false,
           "notNull": false
         },
+        "approval_status": {
+          "name": "approval_status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approval_remark": {
+          "name": "approval_remark",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -16175,6 +16207,21 @@
           "columns": [
             {
               "expression": "vendor_work_order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_pi_approval_status": {
+          "name": "idx_pi_approval_status",
+          "columns": [
+            {
+              "expression": "approval_status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -19986,6 +20033,12 @@
         "pbg_bg_id": {
           "name": "pbg_bg_id",
           "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pbg_bg_details": {
+          "name": "pbg_bg_details",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -23942,7 +23995,7 @@
         },
         "chk_ho_packaging_list_party_type": {
           "name": "chk_ho_packaging_list_party_type",
-          "value": "\"ho_packaging_list\".\"party_type\" IN ('VENDOR', 'PROJECT')"
+          "value": "\"ho_packaging_list\".\"party_type\" IN ('VENDOR', 'PROJECT', 'OLD_STOCK')"
         }
       },
       "isRLSEnabled": false
