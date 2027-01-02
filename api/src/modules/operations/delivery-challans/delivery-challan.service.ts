@@ -10,6 +10,7 @@ import { transporters } from "@/db/schemas/master/transporters.schema";
 import { users } from "@/db/schemas/auth/users.schema";
 import { woBasicDetails, woDetails, woBillingBoq, woBuybackBoq, woBillingAddresses, woShippingAddresses } from "@/db/schemas/operations/work-order.schema";
 import { deliveryChallans, deliveryChallanItems, deliveryChallanNumberCounters } from "@/db/schemas/operations/delivery-challans.schema";
+import { sandboxEwayBills } from "@/db/schemas/integrations/sandbox.schema";
 import { inventory } from "@/db/schemas/operations/inventory.schema";
 import { inventoryMovements } from "@/db/schemas/operations/inventory-movements.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
@@ -2284,6 +2285,24 @@ export class DeliveryChallanService {
     ): Promise<any> {
         const currentStatus = existing.status ?? "tl_pending";
         this.assertStatusTransition(currentStatus, targetStatus);
+        if (targetStatus === "cancelled" && currentStatus !== "cancelled") {
+            const [activeEwayBill] = await tx
+                .select({ id: sandboxEwayBills.id, ewayBillNo: sandboxEwayBills.ewayBillNo })
+                .from(sandboxEwayBills)
+                .where(
+                    and(
+                        eq(sandboxEwayBills.deliveryChallanId, existing.id),
+                        eq(sandboxEwayBills.status, "generated")
+                    )
+                )
+                .limit(1);
+
+            if (activeEwayBill) {
+                throw new BadRequestException(
+                    `Cancel the active e-Way Bill (${activeEwayBill.ewayBillNo ?? "generated"}) before cancelling this delivery challan.`
+                );
+            }
+        }
         const [updated] = await tx
             .update(deliveryChallans)
             .set({

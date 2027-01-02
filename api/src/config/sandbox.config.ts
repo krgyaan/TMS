@@ -57,6 +57,19 @@ const sandboxEnvSchema = z.object({
     SANDBOX_EINVOICE_SELLER_PIN: z.string().trim().optional(),
     SANDBOX_EINVOICE_SELLER_STATE_CODE: z.string().trim().optional(),
     SANDBOX_EINVOICE_AUTO_GENERATE: boolFromEnv(),
+
+    SANDBOX_EWAYBILL_ENABLED: boolFromEnv(),
+    SANDBOX_EWAYBILL_GSTIN: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_USERNAME: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_PASSWORD: z.string().optional(),
+    SANDBOX_EWAYBILL_SELLER_LEGAL_NAME: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_SELLER_TRADE_NAME: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_SELLER_ADDRESS1: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_SELLER_ADDRESS2: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_SELLER_LOCATION: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_SELLER_PIN: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_SELLER_STATE_CODE: z.string().trim().optional(),
+    SANDBOX_EWAYBILL_THRESHOLD: intFromEnv(50000, 0),
 });
 
 export type SandboxEnv = z.infer<typeof sandboxEnvSchema>;
@@ -83,6 +96,18 @@ export interface SandboxEInvoiceConfig {
     seller: SandboxSellerConfig | null;
 }
 
+export interface SandboxEwayBillConfig {
+    enabled: boolean;
+    credentials: {
+        gstin: string;
+        username: string;
+        password: string;
+    } | null;
+    seller: SandboxSellerConfig | null;
+    /** Consignment value above which an E-Way Bill is treated as mandatory. */
+    threshold: number;
+}
+
 export interface SandboxWebhookConfig {
     enabled: boolean;
     secret: string | null;
@@ -104,6 +129,7 @@ export interface SandboxConfig {
     dryRun: boolean;
     webhook: SandboxWebhookConfig;
     einvoice: SandboxEInvoiceConfig;
+    ewaybill: SandboxEwayBillConfig;
 }
 
 const EINVOICE_REQUIRED = [
@@ -115,6 +141,8 @@ const EINVOICE_REQUIRED = [
     "SANDBOX_EINVOICE_SELLER_LOCATION",
     "SANDBOX_EINVOICE_SELLER_PIN",
 ] as const;
+
+const EWAYBILL_REQUIRED = ["SANDBOX_EWAYBILL_GSTIN", "SANDBOX_EWAYBILL_USERNAME", "SANDBOX_EWAYBILL_PASSWORD"] as const;
 
 const REQUIRED_WHEN_ENABLED: Record<SandboxEnvironment, readonly [string, string]> = {
     test: ["SANDBOX_TEST_API_KEY", "SANDBOX_TEST_API_SECRET"],
@@ -178,6 +206,12 @@ export function parseSandboxEnv(env: Record<string, unknown>): SandboxConfig {
             credentials: null,
             seller: null,
         },
+        ewaybill: {
+            enabled: data.SANDBOX_EWAYBILL_ENABLED,
+            credentials: null,
+            seller: null,
+            threshold: data.SANDBOX_EWAYBILL_THRESHOLD,
+        },
     };
 
     if (!data.SANDBOX_ENABLED) {
@@ -212,53 +246,110 @@ export function parseSandboxEnv(env: Record<string, unknown>): SandboxConfig {
         base.webhook = { enabled: true, secret: webhookSecret };
     }
 
-    if (!data.SANDBOX_EINVOICE_ENABLED) {
-        return base;
+    if (data.SANDBOX_EINVOICE_ENABLED) {
+        const missingEInvoice = EINVOICE_REQUIRED.filter(key => !isPresent(env[key]));
+
+        if (missingEInvoice.length > 0) {
+            throw new Error(`Sandbox e-Invoice is enabled but missing required environment variable(s): ${missingEInvoice.join(", ")}`);
+        }
+
+        const gstin = data.SANDBOX_EINVOICE_GSTIN!.toUpperCase();
+
+        if (!isValidGstin(gstin)) {
+            throw new Error("SANDBOX_EINVOICE_GSTIN must be a valid 15-character GSTIN");
+        }
+
+        const stateCode = data.SANDBOX_EINVOICE_SELLER_STATE_CODE?.trim() || gstin.slice(0, 2);
+
+        if (!/^[0-9]{2}$/.test(stateCode) || stateCode !== gstin.slice(0, 2)) {
+            throw new Error("SANDBOX_EINVOICE_SELLER_STATE_CODE must be the two-digit state code in SANDBOX_EINVOICE_GSTIN");
+        }
+
+        const pin = data.SANDBOX_EINVOICE_SELLER_PIN!.trim();
+
+        if (!PIN_PATTERN.test(pin)) {
+            throw new Error("SANDBOX_EINVOICE_SELLER_PIN must be a valid six-digit PIN code");
+        }
+
+        base.einvoice = {
+            enabled: true,
+            autoGenerate: data.SANDBOX_EINVOICE_AUTO_GENERATE,
+            credentials: {
+                gstin,
+                username: data.SANDBOX_EINVOICE_USERNAME!,
+                password: data.SANDBOX_EINVOICE_PASSWORD!,
+            },
+            seller: {
+                gstin,
+                legalName: data.SANDBOX_EINVOICE_SELLER_LEGAL_NAME!,
+                tradeName: data.SANDBOX_EINVOICE_SELLER_TRADE_NAME?.trim() || data.SANDBOX_EINVOICE_SELLER_LEGAL_NAME!,
+                address1: data.SANDBOX_EINVOICE_SELLER_ADDRESS1!,
+                address2: data.SANDBOX_EINVOICE_SELLER_ADDRESS2?.trim() || null,
+                location: data.SANDBOX_EINVOICE_SELLER_LOCATION!,
+                pin,
+                stateCode,
+            },
+        };
     }
 
-    const missingEInvoice = EINVOICE_REQUIRED.filter(key => !isPresent(env[key]));
+    if (data.SANDBOX_EWAYBILL_ENABLED) {
+        const missingEway = EWAYBILL_REQUIRED.filter(key => !isPresent(env[key]));
 
-    if (missingEInvoice.length > 0) {
-        throw new Error(`Sandbox e-Invoice is enabled but missing required environment variable(s): ${missingEInvoice.join(", ")}`);
+        if (missingEway.length > 0) {
+            throw new Error(`Sandbox e-Way Bill is enabled but missing required environment variable(s): ${missingEway.join(", ")}`);
+        }
+
+        const gstin = data.SANDBOX_EWAYBILL_GSTIN!.toUpperCase();
+
+        if (!isValidGstin(gstin)) {
+            throw new Error("SANDBOX_EWAYBILL_GSTIN must be a valid 15-character GSTIN");
+        }
+
+        const stateCode = data.SANDBOX_EWAYBILL_SELLER_STATE_CODE?.trim() || gstin.slice(0, 2);
+
+        if (!/^[0-9]{2}$/.test(stateCode) || stateCode !== gstin.slice(0, 2)) {
+            throw new Error("SANDBOX_EWAYBILL_SELLER_STATE_CODE must be the two-digit state code in SANDBOX_EWAYBILL_GSTIN");
+        }
+
+        const pick = (specific: string | undefined, fallback: string | undefined, label: string): string => {
+            const value = (specific ?? fallback ?? "").trim();
+
+            if (!value) {
+                throw new Error(`Sandbox e-Way Bill is enabled but missing ${label}`);
+            }
+
+            return value;
+        };
+
+        const legalName = pick(data.SANDBOX_EWAYBILL_SELLER_LEGAL_NAME, data.SANDBOX_EINVOICE_SELLER_LEGAL_NAME, "SANDBOX_EWAYBILL_SELLER_LEGAL_NAME");
+        const address1 = pick(data.SANDBOX_EWAYBILL_SELLER_ADDRESS1, data.SANDBOX_EINVOICE_SELLER_ADDRESS1, "SANDBOX_EWAYBILL_SELLER_ADDRESS1");
+        const location = pick(data.SANDBOX_EWAYBILL_SELLER_LOCATION, data.SANDBOX_EINVOICE_SELLER_LOCATION, "SANDBOX_EWAYBILL_SELLER_LOCATION");
+        const pin = pick(data.SANDBOX_EWAYBILL_SELLER_PIN, data.SANDBOX_EINVOICE_SELLER_PIN, "SANDBOX_EWAYBILL_SELLER_PIN");
+
+        if (!PIN_PATTERN.test(pin)) {
+            throw new Error("SANDBOX_EWAYBILL_SELLER_PIN must be a valid six-digit PIN code");
+        }
+
+        base.ewaybill = {
+            enabled: true,
+            credentials: {
+                gstin,
+                username: data.SANDBOX_EWAYBILL_USERNAME!,
+                password: data.SANDBOX_EWAYBILL_PASSWORD!,
+            },
+            seller: {
+                gstin,
+                legalName,
+                tradeName: data.SANDBOX_EWAYBILL_SELLER_TRADE_NAME?.trim() || data.SANDBOX_EINVOICE_SELLER_TRADE_NAME?.trim() || legalName,
+                address1,
+                address2: data.SANDBOX_EWAYBILL_SELLER_ADDRESS2?.trim() || data.SANDBOX_EINVOICE_SELLER_ADDRESS2?.trim() || null,
+                location,
+                pin,
+                stateCode,
+            },
+            threshold: data.SANDBOX_EWAYBILL_THRESHOLD,
+        };
     }
-
-    const gstin = data.SANDBOX_EINVOICE_GSTIN!.toUpperCase();
-
-    if (!isValidGstin(gstin)) {
-        throw new Error("SANDBOX_EINVOICE_GSTIN must be a valid 15-character GSTIN");
-    }
-
-    const stateCode = data.SANDBOX_EINVOICE_SELLER_STATE_CODE?.trim() || gstin.slice(0, 2);
-
-    if (!/^[0-9]{2}$/.test(stateCode) || stateCode !== gstin.slice(0, 2)) {
-        throw new Error("SANDBOX_EINVOICE_SELLER_STATE_CODE must be the two-digit state code in SANDBOX_EINVOICE_GSTIN");
-    }
-
-    const pin = data.SANDBOX_EINVOICE_SELLER_PIN!.trim();
-
-    if (!PIN_PATTERN.test(pin)) {
-        throw new Error("SANDBOX_EINVOICE_SELLER_PIN must be a valid six-digit PIN code");
-    }
-
-    base.einvoice = {
-        enabled: true,
-        autoGenerate: data.SANDBOX_EINVOICE_AUTO_GENERATE,
-        credentials: {
-            gstin,
-            username: data.SANDBOX_EINVOICE_USERNAME!,
-            password: data.SANDBOX_EINVOICE_PASSWORD!,
-        },
-        seller: {
-            gstin,
-            legalName: data.SANDBOX_EINVOICE_SELLER_LEGAL_NAME!,
-            tradeName: data.SANDBOX_EINVOICE_SELLER_TRADE_NAME?.trim() || data.SANDBOX_EINVOICE_SELLER_LEGAL_NAME!,
-            address1: data.SANDBOX_EINVOICE_SELLER_ADDRESS1!,
-            address2: data.SANDBOX_EINVOICE_SELLER_ADDRESS2?.trim() || null,
-            location: data.SANDBOX_EINVOICE_SELLER_LOCATION!,
-            pin,
-            stateCode,
-        },
-    };
 
     return base;
 }

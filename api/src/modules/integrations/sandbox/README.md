@@ -51,6 +51,23 @@ live credentials are billed. Prefix validation prevents swapping them.
 | `SANDBOX_EINVOICE_SELLER_STATE_CODE` | Optional; must match the GSTIN prefix. |
 | `SANDBOX_EINVOICE_AUTO_GENERATE` | Reserved; generation is currently manual. |
 
+### GST e-Way Bill
+
+| Variable | Notes |
+|---|---|
+| `SANDBOX_EWAYBILL_ENABLED` | Enables e-Way Bill generation for sale invoices and delivery challans. |
+| `SANDBOX_EWAYBILL_GSTIN` | Seller GSTIN (same taxpayer as e-Invoice). |
+| `SANDBOX_EWAYBILL_USERNAME` | E-Way Bill portal API username (separate from e-Invoice credentials). |
+| `SANDBOX_EWAYBILL_PASSWORD` | E-Way Bill portal API password. |
+| `SANDBOX_EWAYBILL_SELLER_LEGAL_NAME` | Falls back to `SANDBOX_EINVOICE_SELLER_LEGAL_NAME`. |
+| `SANDBOX_EWAYBILL_SELLER_TRADE_NAME` | Falls back to e-Invoice trade name / legal name. |
+| `SANDBOX_EWAYBILL_SELLER_ADDRESS1` | Falls back to `SANDBOX_EINVOICE_SELLER_ADDRESS1`. |
+| `SANDBOX_EWAYBILL_SELLER_ADDRESS2` | Optional; falls back to e-Invoice address line 2. |
+| `SANDBOX_EWAYBILL_SELLER_LOCATION` | Falls back to `SANDBOX_EINVOICE_SELLER_LOCATION`. |
+| `SANDBOX_EWAYBILL_SELLER_PIN` | Falls back to `SANDBOX_EINVOICE_SELLER_PIN`. |
+| `SANDBOX_EWAYBILL_SELLER_STATE_CODE` | Optional; must match the GSTIN prefix. |
+| `SANDBOX_EWAYBILL_THRESHOLD` | Consignment threshold in ₹ (default `50000`). Below-threshold generation requires explicit confirmation. |
+
 ## Authentication
 
 Two tokens are cached independently:
@@ -71,6 +88,13 @@ retries once; an e-invoice 401 refreshes the IRP token and retries once.
 | `POST` | `/api/v1/sale-invoices/:id/einvoice` | `ops.sale-invoices:update` or `accounts.sale-invoices:update` |
 | `POST` | `/api/v1/sale-invoices/:id/einvoice/cancel` | same as generate |
 | `GET` | `/api/v1/sale-invoices/:id/einvoice/pdf` | read permission |
+| `GET` | `/api/v1/sale-invoices/:id/eway-bill` | `ops.sale-invoices:read` or `accounts.sale-invoices:read` |
+| `POST` | `/api/v1/sale-invoices/:id/eway-bill` | same update permission |
+| `POST` | `/api/v1/sale-invoices/:id/eway-bill/cancel` | same update permission |
+| `GET` | `/api/v1/delivery-challans/:id/eway-bill` | `ops.delivery-challans:read` or `accounts.delivery-challans:read` |
+| `POST` | `/api/v1/delivery-challans/:id/eway-bill` | same update permission |
+| `POST` | `/api/v1/delivery-challans/:id/eway-bill/cancel` | same update permission |
+| `GET` | `/api/v1/eway-bills?projectId=` | source read permission |
 | `POST` | `/api/v1/webhook/sandbox` | public; HMAC signature verified |
 
 Generation is allowed only after a sale invoice is finalized (`status =
@@ -100,6 +124,10 @@ introduced.
   transaction id, error code). Payloads and credentials are never stored.
 - `sandbox_e_invoices` stores one row per sale invoice: IRN, acknowledgement,
   signed invoice, signed QR, status and error details.
+- `sandbox_eway_bills` stores one active row per sale invoice / delivery
+  challan plus cancelled history: EWB number, validity, transport details,
+  status and error details. Generation syncs `eway_bill_no` onto the source
+  document and re-prints its PDF; cancellation clears it.
 - `sandbox_webhook_events` stores minimal webhook metadata for idempotency and
   audit; no full payload.
 

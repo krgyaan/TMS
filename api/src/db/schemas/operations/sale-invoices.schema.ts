@@ -51,6 +51,7 @@ export const saleInvoices = pgTable("sale_invoices", {
     dispatchFromGst: varchar("dispatch_from_gst", { length: 15 }),
     dispatchVehicleNo: varchar("dispatch_vehicle_no", { length: 50 }),
     dispatchLrNo: varchar("dispatch_lr_no", { length: 100 }),
+    ewayBillNo: varchar("eway_bill_no", { length: 100 }),
 
     totalPreGst: numeric("total_pre_gst", { precision: 20, scale: 2 }),
     totalGst: numeric("total_gst", { precision: 20, scale: 2 }),

@@ -99,6 +99,12 @@ export function SandboxStatusCard({ status, isLoading, isFetching, error }: Sand
                             </dd>
                         </div>
                         <div className="flex justify-between gap-3">
+                            <dt className="text-muted-foreground">E-Way Bill session</dt>
+                            <dd className={connection.ewaybillAuthOk == null ? "text-muted-foreground" : connection.ewaybillAuthOk ? "font-medium text-emerald-600" : "font-medium text-red-600"}>
+                                {connection.ewaybillAuthOk == null ? "Not configured" : connection.ewaybillAuthOk ? "Active" : "Rejected"}
+                            </dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
                             <dt className="text-muted-foreground">Latency</dt>
                             <dd>{connection.latencyMs != null ? `${connection.latencyMs} ms` : "—"}</dd>
                         </div>
@@ -116,6 +122,10 @@ export function SandboxStatusCard({ status, isLoading, isFetching, error }: Sand
                         <div className="flex justify-between gap-3">
                             <dt className="text-muted-foreground">IRP expiry</dt>
                             <dd>{formatTime(connection.irpTokenExpiresAt)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-muted-foreground">E-Way Bill expiry</dt>
+                            <dd>{formatTime(connection.ewaybillTokenExpiresAt ?? null)}</dd>
                         </div>
                         <div className="flex justify-between gap-3">
                             <dt className="text-muted-foreground">Last OK</dt>
