@@ -4225,8 +4225,8 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  serialize-javascript@7.1.1:
-    resolution: {integrity: sha512-k3CMsaIvvdSwm8oLB4MXSl0wH2/cwlH7xGcnRd2DaeRmBkbzYmyT8j0tsX60DwD1eRwHTpNpH8ljKu9oUT1MeQ==}
+  serialize-javascript@7.1.7:
+    resolution: {integrity: sha512-1UgUFZEUwMlyfcBUsxdfjTLgmoOP0WRIdmcMUbolVmy/SuL85kt1KUaz2TepFLrG+May/bOCEae8Cm8zq4RtAQ==}
     engines: {node: '>=20.0.0'}
 
   set-cookie-parser@2.7.1:
@@ -6469,7 +6469,7 @@ snapshots:
 
   '@rollup/plugin-terser@1.0.0(rollup@4.63.1)':
     dependencies:
-      serialize-javascript: 7.1.1
+      serialize-javascript: 7.1.7
       smob: 1.6.2
       terser: 5.51.2
     optionalDependencies:
@@ -8890,7 +8890,7 @@ snapshots:
 
   semver@7.7.2: {}
 
-  serialize-javascript@7.1.1: {}
+  serialize-javascript@7.1.7: {}
 
   set-cookie-parser@2.7.1: {}
 
