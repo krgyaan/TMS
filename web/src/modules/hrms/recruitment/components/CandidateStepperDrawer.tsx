@@ -407,30 +407,14 @@ export function CandidateStepperDrawer({
         setCvParseInfo(null);
         try {
             const parsed = await parseResume(file);
-            if (parsed.candidateName) {
-                step1Form.setValue("candidateName", parsed.candidateName, { shouldValidate: true });
-            }
-            if (parsed.email) {
-                step1Form.setValue("email", parsed.email, { shouldValidate: true });
-            }
-            if (parsed.contactNo) {
-                step1Form.setValue("contactNo", parsed.contactNo, { shouldValidate: true });
-            }
-            if (parsed.currentLocation) {
-                step1Form.setValue("currentLocation", parsed.currentLocation, { shouldValidate: true });
-            }
-            if (parsed.employer) {
-                step1Form.setValue("employer", parsed.employer, { shouldValidate: true });
-            }
-            if (parsed.designation) {
-                step1Form.setValue("designation", parsed.designation, { shouldValidate: true });
-            }
-            if (parsed.experience > 0) {
-                step1Form.setValue("experience", parsed.experience, { shouldValidate: true });
-            }
-            if (parsed.education) {
-                step1Form.setValue("education", parsed.education, { shouldValidate: true });
-            }
+            step1Form.setValue("candidateName", parsed.candidateName || "", { shouldValidate: Boolean(parsed.candidateName) });
+            step1Form.setValue("email", parsed.email || "", { shouldValidate: Boolean(parsed.email) });
+            step1Form.setValue("contactNo", parsed.contactNo || "", { shouldValidate: Boolean(parsed.contactNo) });
+            step1Form.setValue("currentLocation", parsed.currentLocation || "", { shouldValidate: Boolean(parsed.currentLocation) });
+            step1Form.setValue("employer", parsed.employer || "", { shouldValidate: Boolean(parsed.employer) });
+            step1Form.setValue("designation", parsed.designation || "", { shouldValidate: Boolean(parsed.designation) });
+            step1Form.setValue("experience", parsed.experience > 0 ? parsed.experience : 0, { shouldValidate: parsed.experience > 0 });
+            step1Form.setValue("education", parsed.education || "", { shouldValidate: Boolean(parsed.education) });
 
             setAutoFilledFields(parsed.autoFilledFields);
             setCvParseInfo({

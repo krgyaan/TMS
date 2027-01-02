@@ -797,6 +797,7 @@ export class WoBasicDetailsService {
                     sapPoUpload: this.parseUploadArray(order.sapPoUpload),
                     tenderId: data.tenderId ?? null,
                     woBasicDetailId: basic.id,
+                    dashboardStatus: 'pending_acceptance',
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 } as typeof projects.$inferInsert).returning();
@@ -1024,6 +1025,7 @@ export class WoBasicDetailsService {
                     tenderId: data.tenderId ?? null,
                     enquiryId: data.enquiryId ?? null,
                     woBasicDetailId: woBasicDetailId ?? null,
+                    dashboardStatus: 'pending_acceptance',
                     createdAt: now,
                     updatedAt: now,
                 } as typeof projects.$inferInsert).returning();

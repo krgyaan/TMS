@@ -1,15 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { DbInstance } from "@/db";
 import { DRIZZLE } from "@/db/database.module";
-import { inventory } from "@/db/schemas/operations/inventory.schema";
-import { inventoryMovements } from "@/db/schemas/operations/inventory-movements.schema";
-import { warehouses } from "@/db/schemas/operations/warehouses.schema";
+import { hoInOut, hoItem } from "@/db/schemas/shared/ho-item.schema";
 import type { WarehouseType } from "./inventory.warehouses";
 import { users } from "@/db/schemas";
-import { and, countDistinct, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, countDistinct, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { projects } from "@/db/schemas/master/projects.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
-import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 import { vendorWorkOrders } from "@/db/schemas/operations/vendor-work-orders.schema";
 import { WINSTON_MODULE_PROVIDER } from "nest-winston";
@@ -25,112 +22,118 @@ export class InventoryService {
         @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
     ) {}
 
+    private qtyAggSubquery() {
+        return this.db
+            .select({
+                hoItemId: hoInOut.hoItemId,
+                qty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE -${hoInOut.qty} END), 0)`.as("qty"),
+                totalInQty: sql<string>`COALESCE(SUM(CASE WHEN ${hoInOut.movementType} = 'IN' THEN ${hoInOut.qty} ELSE 0 END), 0)`.as("total_in_qty"),
+                latestUnit: sql<string | null>`(ARRAY_AGG(${hoInOut.unit} ORDER BY ${hoInOut.createdAt} DESC, ${hoInOut.id} DESC) FILTER (WHERE ${hoInOut.unit} IS NOT NULL AND BTRIM(${hoInOut.unit}) <> ''))[1]`.as("latest_unit"),
+                latestHsn: sql<string | null>`(ARRAY_AGG(${hoInOut.hsnSac} ORDER BY ${hoInOut.createdAt} DESC, ${hoInOut.id} DESC) FILTER (WHERE ${hoInOut.hsnSac} IS NOT NULL AND BTRIM(${hoInOut.hsnSac}) <> ''))[1]`.as("latest_hsn"),
+            })
+            .from(hoInOut)
+            .groupBy(hoInOut.hoItemId)
+            .as("ho_qty_agg");
+    }
+
     async getProjectInventory(projectId: number, opts: { includeZero?: boolean; warehouseType?: InventoryWarehouseFilter } = {}) {
-        const conditions: SQL[] = [eq(inventory.projectId, projectId)];
-        if (!opts.includeZero) conditions.push(sql`${inventory.remainingQty}::numeric > 0`);
-        if (opts.warehouseType && opts.warehouseType !== "all") {
-            if (opts.warehouseType === "ho_depot") {
-                const depotFilter = or(eq(warehouses.type, "ho_sub"), eq(warehouses.type, "ho_main"));
-                if (depotFilter) conditions.push(depotFilter);
-            } else {
-                conditions.push(eq(warehouses.type, opts.warehouseType));
-            }
-        }
+        const qtyAgg = this.qtyAggSubquery();
+        const conditions: SQL[] = [eq(hoItem.projectId, projectId)];
+        if (!opts.includeZero) conditions.push(sql`COALESCE(${qtyAgg.qty}, 0)::numeric > 0`);
 
         const rows = await this.db
             .select({
-                id: inventory.id,
-                projectId: inventory.projectId,
-                warehouseId: inventory.warehouseId,
-                warehouseType: warehouses.type,
-                warehouseName: warehouses.name,
-                inventoryItemId: sql<number | null>`COALESCE(${inventory.inventoryItemId}, ${purchaseOrderProducts.inventoryItemId}, ${inventoryItems.id})`,
-                itemCode: sql<string | null>`COALESCE(NULLIF(${inventory.itemCode}, ''), NULLIF(${purchaseOrderProducts.itemCode}, ''), NULLIF(${inventoryItems.itemCode}, ''))`,
-                itemName: inventory.itemName,
-                hsn: sql<string | null>`COALESCE(NULLIF(${inventory.hsn}, ''), ${inventoryItems.hsnCode})`,
-                unit: sql<string | null>`COALESCE(NULLIF(${inventory.unit}, ''), NULLIF(${purchaseOrderProducts.unit}, ''), NULLIF(${inventoryItems.unit}, ''))`,
-                price: inventory.price,
-                gstRate: inventory.gstRate,
-                qty: inventory.qty,
-                remainingQty: inventory.remainingQty,
-                reservedQty: inventory.reservedQty,
-                sourcePoId: inventory.sourcePoId,
-                sourcePoProductId: sql<number | null>`COALESCE(${inventory.sourcePoProductId}, ${inventory.lineItem})`,
-                sourcePurchaseInvoiceId: inventory.sourcePurchaseInvoiceId,
-                sourcePoNumber: sql<string | null>`(
-                    SELECT po.po_number
-                    FROM ${inventoryMovements} im
-                    JOIN ${purchaseOrders} po ON po.id = im.po_id
-                    WHERE im.inventory_id = ${inventory.id}
-                      AND im.movement_type = 'po_approval'
-                    ORDER BY im.id
-                    LIMIT 1
-                )`,
+                id: hoItem.id,
+                projectId: hoItem.projectId,
+                warehouse: hoItem.warehouse,
+                inventoryItemId: hoItem.itemCode,
+                itemCode: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                legacyItemName: hoItem.legacyItemName,
+                legacyHsn: hoItem.legacyHsn,
+                itemDescription: hoItem.itemDescription,
+                hsn: sql<string | null>`COALESCE(NULLIF(${hoItem.legacyHsn}, ''), NULLIF(${qtyAgg.latestHsn}, ''), ${inventoryItems.hsnCode})`,
+                unit: sql<string | null>`COALESCE(NULLIF(${qtyAgg.latestUnit}, ''), NULLIF(${inventoryItems.unit}, ''))`,
+                price: hoItem.price,
+                reservedQty: hoItem.reservedQty,
+                qty: sql<string>`COALESCE(${qtyAgg.totalInQty}, 0)`,
+                remainingQty: sql<string>`COALESCE(${qtyAgg.qty}, 0)`,
             })
-            .from(inventory)
-            .leftJoin(warehouses, eq(warehouses.id, inventory.warehouseId))
-            .leftJoin(purchaseOrderProducts, eq(purchaseOrderProducts.id, inventory.lineItem))
-            .leftJoin(
-                inventoryItems,
-                or(
-                    eq(inventory.inventoryItemId, inventoryItems.id),
-                    and(isNull(inventory.inventoryItemId), eq(purchaseOrderProducts.inventoryItemId, inventoryItems.id)),
-                ),
-            )
+            .from(hoItem)
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(qtyAgg, eq(qtyAgg.hoItemId, hoItem.id))
             .where(and(...conditions))
-            .orderBy(inventory.itemName, inventory.id);
+            .orderBy(hoItem.itemDescription, hoItem.id);
 
         return {
-            items: rows.map(r => ({
-                ...r,
-                inventoryItemId: r.inventoryItemId == null ? null : Number(r.inventoryItemId),
-                sourcePoId: r.sourcePoId == null ? null : Number(r.sourcePoId),
-                sourcePoProductId: r.sourcePoProductId == null ? null : Number(r.sourcePoProductId),
-                sourcePurchaseInvoiceId: r.sourcePurchaseInvoiceId == null ? null : Number(r.sourcePurchaseInvoiceId),
-                price: Number(r.price),
-                gstRate: Number(r.gstRate),
-                qty: Number(r.qty),
-                remainingQty: Number(r.remainingQty),
-                reservedQty: Number(r.reservedQty),
-                availableQty: Math.max(0, Number(r.remainingQty) - Number(r.reservedQty)),
-            })),
+            items: rows.map(r => {
+                const resolvedName = r.itemName?.trim() || r.legacyItemName?.trim() || r.itemDescription;
+                const remainingQty = Number(r.remainingQty ?? 0);
+                const reservedQty = Number(r.reservedQty ?? 0);
+                return {
+                    id: Number(r.id),
+                    projectId: r.projectId == null ? projectId : Number(r.projectId),
+                    warehouseId: r.warehouse === "Project" ? projectId : 1,
+                    warehouseType: r.warehouse === "Project" ? ("ho_sub" as const) : ("ho_main" as const),
+                    warehouseName: r.warehouse === "Project" ? "HO Project WH" : "HO Central WH",
+                    inventoryItemId: r.inventoryItemId == null ? null : Number(r.inventoryItemId),
+                    itemCode: r.itemCode ?? null,
+                    itemName: resolvedName,
+                    legacyItemName: r.legacyItemName ?? null,
+                    hsn: r.hsn ?? null,
+                    unit: r.unit ?? null,
+                    price: Number(r.price),
+                    gstRate: 0,
+                    qty: Number(r.qty ?? 0),
+                    remainingQty,
+                    reservedQty,
+                    availableQty: Math.max(0, remainingQty - reservedQty),
+                    sourcePoId: null,
+                    sourcePoProductId: null,
+                    sourcePurchaseInvoiceId: null,
+                    sourcePoNumber: null,
+                };
+            }),
         };
     }
 
     async getAllInventory(opts: { includeZero?: boolean } = {}) {
-        const whereCondition = opts.includeZero ? undefined : sql`${inventory.remainingQty}::numeric > 0`;
+        const qtyAgg = this.qtyAggSubquery();
+        const whereCondition = opts.includeZero ? undefined : sql`COALESCE(${qtyAgg.qty}, 0)::numeric > 0`;
 
         const rows = await this.db
             .select({
-                id: inventory.id,
-                projectId: inventory.projectId,
+                id: hoItem.id,
+                projectId: hoItem.projectId,
                 projectName: projects.projectName,
-                itemName: inventory.itemName,
-                hsn: inventory.hsn,
-                price: inventory.price,
-                qty: inventory.qty,
-                remainingQty: inventory.remainingQty,
-                sourcePoNumber: sql<string | null>`(
-                    SELECT po.po_number
-                    FROM ${inventoryMovements} im
-                    JOIN ${purchaseOrders} po ON po.id = im.po_id
-                    WHERE im.inventory_id = ${inventory.id}
-                      AND im.movement_type = 'po_approval'
-                    ORDER BY im.id
-                    LIMIT 1
-                )`,
+                itemName: inventoryItems.itemName,
+                legacyItemName: hoItem.legacyItemName,
+                itemDescription: hoItem.itemDescription,
+                hsn: sql<string | null>`COALESCE(NULLIF(${hoItem.legacyHsn}, ''), NULLIF(${qtyAgg.latestHsn}, ''), ${inventoryItems.hsnCode})`,
+                price: hoItem.price,
+                reservedQty: hoItem.reservedQty,
+                qty: sql<string>`COALESCE(${qtyAgg.totalInQty}, 0)`,
+                remainingQty: sql<string>`COALESCE(${qtyAgg.qty}, 0)`,
             })
-            .from(inventory)
-            .leftJoin(projects, eq(projects.id, inventory.projectId))
+            .from(hoItem)
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(projects, eq(projects.id, hoItem.projectId))
+            .leftJoin(qtyAgg, eq(qtyAgg.hoItemId, hoItem.id))
             .where(whereCondition)
-            .orderBy(projects.projectName, inventory.itemName, inventory.id);
+            .orderBy(projects.projectName, hoItem.itemDescription, hoItem.id);
 
         return {
             items: rows.map(r => ({
-                ...r,
+                id: Number(r.id),
+                projectId: r.projectId == null ? null : Number(r.projectId),
+                projectName: r.projectName ?? null,
+                itemName: r.itemName?.trim() || r.legacyItemName?.trim() || r.itemDescription,
+                legacyItemName: r.legacyItemName ?? null,
+                hsn: r.hsn ?? null,
                 price: Number(r.price),
-                qty: Number(r.qty),
-                remainingQty: Number(r.remainingQty),
+                qty: Number(r.qty ?? 0),
+                remainingQty: Number(r.remainingQty ?? 0),
+                sourcePoNumber: null,
             })),
         };
     }
@@ -163,10 +166,10 @@ export class InventoryService {
                     projectCode: projects.projectCode,
                     approvedPoCount,
                     approvedVwoCount,
-                    totalItems: sql`COUNT(${inventory.id})::int`,
+                    totalItems: sql`COUNT(${hoItem.id})::int`,
                 })
                 .from(projects)
-                .innerJoin(inventory, eq(inventory.projectId, projects.id))
+                .innerJoin(hoItem, eq(hoItem.projectId, projects.id))
                 .where(projectFilter)
                 .groupBy(projects.id, projects.projectName, projects.projectCode)
                 .orderBy(projects.projectName, projects.id)
@@ -175,7 +178,7 @@ export class InventoryService {
             this.db
                 .select({ total: countDistinct(projects.id) })
                 .from(projects)
-                .innerJoin(inventory, eq(inventory.projectId, projects.id))
+                .innerJoin(hoItem, eq(hoItem.projectId, projects.id))
                 .where(projectFilter),
         ]);
 
@@ -196,48 +199,61 @@ export class InventoryService {
     }
 
     async getMovements(projectId?: number, inventoryId?: number) {
-        const conditions: any[] = [];
-        if (projectId) conditions.push(eq(inventoryMovements.projectId, projectId));
-        if (inventoryId) conditions.push(eq(inventoryMovements.inventoryId, inventoryId));
+        const conditions: SQL[] = [];
+        if (projectId) conditions.push(eq(hoItem.projectId, projectId));
+        if (inventoryId) conditions.push(eq(hoInOut.hoItemId, inventoryId));
 
         const rows = await this.db
             .select({
-                id: inventoryMovements.id,
-                inventoryId: inventoryMovements.inventoryId,
-                projectId: inventoryMovements.projectId,
-                movementType: inventoryMovements.movementType,
-                direction: inventoryMovements.direction,
-                referenceType: inventoryMovements.referenceType,
-                referenceId: inventoryMovements.referenceId,
-                referenceLineId: inventoryMovements.referenceLineId,
-                warehouseId: inventoryMovements.warehouseId,
-                fromProjectId: inventoryMovements.fromProjectId,
-                toProjectId: inventoryMovements.toProjectId,
-                fromWarehouseId: inventoryMovements.fromWarehouseId,
-                toWarehouseId: inventoryMovements.toWarehouseId,
-                poId: inventoryMovements.poId,
-                qty: inventoryMovements.qty,
-                balanceAfter: inventoryMovements.balanceAfter,
-                price: inventoryMovements.price,
-                itemCode: inventoryMovements.itemCode,
-                itemName: inventoryMovements.itemName,
-                hsn: inventoryMovements.hsn,
-                unit: inventoryMovements.unit,
-                remarks: inventoryMovements.remarks,
+                id: hoInOut.id,
+                inventoryId: hoInOut.hoItemId,
+                projectId: hoItem.projectId,
+                movementType: hoInOut.movementType,
+                qty: hoInOut.qty,
+                price: hoInOut.price,
+                itemCode: inventoryItems.itemCode,
+                itemName: inventoryItems.itemName,
+                legacyItemName: hoItem.legacyItemName,
+                itemDescription: hoItem.itemDescription,
+                hsn: hoInOut.hsnSac,
+                unit: hoInOut.unit,
+                remarks: hoInOut.remark,
                 createdBy: users.name,
-                createdAt: inventoryMovements.createdAt,
+                createdAt: hoInOut.createdAt,
             })
-            .from(inventoryMovements)
-            .leftJoin(users, eq(users.id, inventoryMovements.createdBy))
+            .from(hoInOut)
+            .innerJoin(hoItem, eq(hoItem.id, hoInOut.hoItemId))
+            .leftJoin(inventoryItems, eq(inventoryItems.id, hoItem.itemCode))
+            .leftJoin(users, eq(users.id, hoInOut.createdBy))
             .where(conditions.length ? and(...conditions) : undefined)
-            .orderBy(desc(inventoryMovements.createdAt));
+            .orderBy(desc(hoInOut.createdAt));
 
         return {
             items: rows.map(r => ({
-                ...r,
+                id: Number(r.id),
+                inventoryId: Number(r.inventoryId),
+                projectId: r.projectId == null ? null : Number(r.projectId),
+                movementType: r.movementType === "OUT" ? "dc_transfer" : "po_approval",
+                direction: r.movementType === "OUT" ? "out" : "in",
+                referenceType: "ho_in_out",
+                referenceId: Number(r.id),
+                referenceLineId: null,
+                warehouseId: null,
+                fromProjectId: null,
+                toProjectId: null,
+                fromWarehouseId: null,
+                toWarehouseId: null,
+                poId: null,
                 qty: Number(r.qty),
-                balanceAfter: r.balanceAfter == null ? null : Number(r.balanceAfter),
+                balanceAfter: null,
                 price: Number(r.price),
+                itemCode: r.itemCode ?? null,
+                itemName: r.itemName?.trim() || r.legacyItemName?.trim() || r.itemDescription,
+                hsn: r.hsn ?? null,
+                unit: r.unit ?? null,
+                remarks: r.remarks ?? null,
+                createdBy: r.createdBy ?? null,
+                createdAt: r.createdAt,
             })),
         };
     }

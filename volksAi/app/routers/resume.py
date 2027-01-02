@@ -626,7 +626,7 @@ def _extract_current_role_and_company(
             role, role_conf = cleaned, "medium"
         elif role and not company and len(cleaned) <= 70 and not re.search(r"\d{5,}|@", cleaned):
             if not INDIAN_LOCATIONS_RE.fullmatch(cleaned):
-                company, comp_conf = cleaned, "low"
+                company, comp_conf = cleaned, "high" if any(DATE_RANGE_RE.search(l) for l in top_exp[:3]) else "medium"
                 break
 
     # Fallback: check headline in header (line right below name)
@@ -657,14 +657,31 @@ def _extract_skills(skills_lines: List[str], full_text: str) -> Tuple[List[str],
             found.append(s)
 
     # 1. Delimited items from dedicated Skills section
+    # Join lines inside Skills section carefully (preserving category lines like "Languages: ...")
+    merged_skill_lines: List[str] = []
+    for raw in skills_lines:
+        ln = raw.strip()
+        if not ln:
+            continue
+        is_category = bool(re.match(r"^[A-Za-z &/]{2,28}:\s*", ln))
+        if merged_skill_lines and not is_category and not merged_skill_lines[-1].rstrip().endswith((",", ";", "|", "•")):
+            merged_skill_lines[-1] = f"{merged_skill_lines[-1]} {ln}"
+        else:
+            merged_skill_lines.append(ln)
+
     from_section = 0
-    for line in skills_lines:
+    for line in merged_skill_lines:
         # Remove category prefixes like "Languages: Python, SQL"
-        line = re.sub(r"^[A-Za-z &/]{2,25}:\s*", "", line)
-        parts = re.split(r"[,|;•\u2022/]", line)
+        line = re.sub(r"^[A-Za-z &/]{2,28}:\s*", "", line)
+        # Preserve compound slash-skills like CI/CD, AI/ML, AR/VR, HTML/CSS, QA/QC, UI/UX
+        parts = re.split(r"[,|;•\u2022]|\s+/\s+", line)
         for p in parts:
+            # Also split unbalanced multi-item parens minimally, skip pure stopwords
+            cleaned_p = re.sub(r"\s+", " ", p).strip(" •*-\t:;,.()")
+            if cleaned_p.lower() in ("and", "or", "etc", "with", "using", "tools", "skills"):
+                continue
             before = len(found)
-            add_skill(p)
+            add_skill(cleaned_p)
             if len(found) > before:
                 from_section += 1
 
@@ -687,13 +704,22 @@ def _extract_education(edu_lines: List[str], full_text: str) -> Tuple[List[str],
     source = edu_lines if edu_lines else full_text.splitlines()
     for i, line in enumerate(source):
         if EDUCATION_DEGREE_RE.search(line):
-            entry = line.strip("•*-\t ")
-            # Attach next short line (institution/year) if current line has no year and next line has one
-            if edu_lines and i + 1 < len(edu_lines) and not re.search(r"\b(19|20)\d{2}\b", entry):
-                nxt = edu_lines[i + 1].strip("•*-\t ")
-                if len(nxt) <= 90 and not EDUCATION_DEGREE_RE.search(nxt):
-                    entry = f"{entry} — {nxt}"
-            entry = entry[:160]
+            parts = [line.strip("•*-\t ")]
+            if edu_lines:
+                # Look ahead up to 2 short lines for institution / university / year / CGPA
+                for offset in (1, 2):
+                    if i + offset >= len(edu_lines):
+                        break
+                    nxt = edu_lines[i + offset].strip("•*-\t ")
+                    if not nxt or EDUCATION_DEGREE_RE.search(nxt) or len(nxt) > 95:
+                        break
+                    if re.search(
+                        r"\b(university|institute|college|school|academy|iit|nit|dtu|bits|vit|srm|amity|manav|ggsipu|expected|graduated|cgpa|gpa|%|19\d{2}|20\d{2})\b",
+                        nxt,
+                        re.I,
+                    ):
+                        parts.append(nxt)
+            entry = " — ".join(parts)[:200]
             key = entry.lower()
             if key not in seen:
                 seen.add(key)

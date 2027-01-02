@@ -22,8 +22,8 @@ interface InventorySectionProps {
 
 const WAREHOUSE_TABS: { value: InventoryWarehouseFilter; label: string }[] = [
     { value: "all", label: "All Warehouses" },
-    { value: "project_location", label: "At Project Location" },
-    { value: "ho_depot", label: "In VEPL HO" },
+    { value: "project_location", label: "Project WH" },
+    { value: "ho_depot", label: "HO Project WH" },
 ];
 
 export const InventorySection: React.FC<InventorySectionProps> = ({
