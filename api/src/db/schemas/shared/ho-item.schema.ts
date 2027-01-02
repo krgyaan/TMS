@@ -10,12 +10,15 @@ export const hoItem = pgTable(
     {
         id: bigserial("id", { mode: "number" }).primaryKey(),
         itemCode: bigint("item_code", { mode: "number" })
-            .notNull()
             .references(() => inventoryItems.id, { onDelete: "restrict" }),
         itemDescription: varchar("item_description", { length: 500 }).notNull(),
+        legacyItemName: text("legacy_item_name"),
+        legacyHsn: text("legacy_hsn"),
         warehouse: varchar("warehouse", { length: 20 }).notNull(),
         projectId: bigint("project_id", { mode: "number" }).references(() => projects.id, { onDelete: "restrict" }),
         price: numeric("price", { precision: 20, scale: 2 }).notNull(),
+        reservedQty: numeric("reserved_qty", { precision: 20, scale: 2 }).notNull().default("0"),
+        dispatchedQty: numeric("dispatched_qty", { precision: 20, scale: 2 }).notNull().default("0"),
         createdBy: bigint("created_by", { mode: "number" }).references(() => users.id, { onDelete: "set null" }),
         updatedBy: bigint("updated_by", { mode: "number" }).references(() => users.id, { onDelete: "set null" }),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

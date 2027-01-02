@@ -10,6 +10,7 @@ export interface InventoryItem {
     inventoryItemId?: number | null;
     itemCode?: string | null;
     itemName: string;
+    legacyItemName?: string | null;
     hsn: string | null;
     unit?: string | null;
     price: number;

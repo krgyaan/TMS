@@ -1,12 +1,11 @@
-import { and, eq, ne, isNull, sql, inArray } from "drizzle-orm";
+import { and, eq, ne, isNull, like, sql, inArray } from "drizzle-orm";
 import { BadRequestException } from "@nestjs/common";
 import type { DbInstance } from "@/db";
-import { inventory } from "@/db/schemas/operations/inventory.schema";
-import { inventoryMovements } from "@/db/schemas/operations/inventory-movements.schema";
+import { hoInOut, hoItem } from "@/db/schemas/shared/ho-item.schema";
 import { purchaseOrders } from "@/db/schemas/operations/purchase-orders.schema";
 import { purchaseOrderProducts } from "@/db/schemas/operations/purchase-order-products.schema";
 import { purchaseInvoices } from "@/db/schemas/operations/purchase-invoices.schema";
-import { resolveEntryWarehouseId } from "@/modules/operations/inventory/inventory.warehouses";
+import { HO_PROJECT_ID, resolveEntryWarehouseId } from "@/modules/operations/inventory/inventory.warehouses";
 import { inventoryItems } from "@/db/schemas/accounts/inventory-items.schema";
 
 export type ApprovalLine = {
@@ -39,156 +38,101 @@ export type MaterializeResult = {
 };
 
 export async function hasApprovalMovements(tx: DbInstance, docType: "po" | "vwo", referenceId: number): Promise<boolean> {
+    const prefix = docType === "po" ? `po_approval:${referenceId}:%` : `vwo_approval:${referenceId}:%`;
     const existing = await tx
-        .select({ id: inventoryMovements.id })
-        .from(inventoryMovements)
-        .where(
-            docType === "po"
-                ? and(eq(inventoryMovements.movementType, "po_approval"), eq(inventoryMovements.poId, referenceId))
-                : and(eq(inventoryMovements.movementType, "vwo_approval"), eq(inventoryMovements.referenceId, referenceId), isNull(inventoryMovements.poId))
-        );
+        .select({ id: hoInOut.id })
+        .from(hoInOut)
+        .where(like(hoInOut.remark, prefix));
     return existing.length > 0;
 }
 
 export async function materializeApprovalLines(tx: DbInstance, opts: MaterializeOptions): Promise<MaterializeResult> {
-    const { docType, projectId, warehouseId, referenceId, purchaseInvoiceId = null, lines, createdBy = null } = opts;
+    const { docType, projectId, warehouseId, referenceId, lines, createdBy = null } = opts;
     if (!projectId || !warehouseId || lines.length === 0) return { skipped: false, inserted: 0, updated: 0, movements: 0 };
 
-    const movementType = docType === "po" ? "po_approval" : "vwo_approval";
-    const poId = docType === "po" ? referenceId : null;
+    const movementPrefix = docType === "po" ? "po_approval" : "vwo_approval";
 
     if (await hasApprovalMovements(tx, docType, referenceId)) {
         return { skipped: true, inserted: 0, updated: 0, movements: 0 };
     }
+
+    const isHoCentral = projectId === HO_PROJECT_ID || warehouseId === 1;
+    const targetWarehouse = isHoCentral ? "HO" : "Project";
+    const targetProjectId = isHoCentral ? null : projectId;
 
     let inserted = 0;
     let updated = 0;
     let movements = 0;
 
     for (const line of lines) {
-        const itemName = (line.description ?? "Unnamed item").slice(0, 255);
-        const itemCode = line.itemCode?.trim() || null;
-        const hsn = line.hsnSac ?? "";
+        const itemName = (line.description ?? "Unnamed item").trim().slice(0, 500) || "Unnamed item";
+        const hsn = line.hsnSac?.trim() || null;
         const unit = line.unit?.trim() || null;
-        const price = Number(line.rate);
+        const price = Number(line.rate ?? 0);
         const gstRate = Number(line.gstRate ?? 0);
-        const qty = Number(line.qty);
+        const qty = Number(line.qty ?? 0);
+        if (!Number.isFinite(qty) || qty <= 0) continue;
 
-        // Must match idx_inventory_project_wh_item_hsn_price exactly
-        // (project, warehouse, item_name, COALESCE(hsn, ''), price). Unit and
-        // inventory_item_id are not part of the stock identity.
-        const identityWhere = () =>
-            and(
-                eq(inventory.projectId, projectId),
-                eq(inventory.warehouseId, warehouseId),
-                eq(inventory.itemName, itemName),
-                sql`COALESCE(${inventory.hsn}, '') = COALESCE(${hsn}, '')`,
-                eq(inventory.price, price.toString()),
-            );
+        const priceStr = price.toFixed(2);
+        const qtyStr = qty.toFixed(2);
+        const taxable = Math.round(qty * price * 100) / 100;
+        const gstAmt = Math.round(((taxable * gstRate) / 100) * 100) / 100;
+        const total = Math.round((taxable + gstAmt) * 100) / 100;
+
+        const matchConditions = [
+            eq(hoItem.warehouse, targetWarehouse),
+            targetProjectId === null ? isNull(hoItem.projectId) : eq(hoItem.projectId, targetProjectId),
+            line.inventoryItemId != null
+                ? eq(hoItem.itemCode, line.inventoryItemId)
+                : and(isNull(hoItem.itemCode), eq(hoItem.itemDescription, itemName)),
+            eq(hoItem.price, priceStr),
+        ];
 
         const existingRows = await tx
-            .select()
-            .from(inventory)
-            .where(identityWhere())
-            .then(rows => rows[0]);
+            .select({ id: hoItem.id })
+            .from(hoItem)
+            .where(and(...matchConditions));
 
-        let inventoryId: number;
-        let balanceAfter: string;
-        if (existingRows) {
-            const nextQty = Number(existingRows.remainingQty) + qty;
-            const updatedRows = await tx
-                .update(inventory)
-                .set({
-                    qty: (Number(existingRows.qty) + qty).toString(),
-                    remainingQty: nextQty.toString(),
-                    updatedAt: new Date(),
-                })
-                .where(eq(inventory.id, existingRows.id))
-                .returning();
-            inventoryId = updatedRows[0].id;
-            balanceAfter = nextQty.toString();
+        let hoItemId: number;
+        if (existingRows.length > 0) {
+            hoItemId = Number(existingRows[0].id);
+            await tx
+                .update(hoItem)
+                .set({ updatedBy: createdBy ?? null, updatedAt: new Date() })
+                .where(eq(hoItem.id, hoItemId));
             updated++;
         } else {
-            // DO NOTHING instead of erroring: a concurrent transaction may have
-            // inserted the same stock row since our lookup.
             const insertedRows = await tx
-                .insert(inventory)
+                .insert(hoItem)
                 .values({
-                    projectId,
-                    warehouseId,
-                    inventoryItemId: line.inventoryItemId ?? null,
-                    itemCode,
-                    itemName,
-                    hsn,
-                    unit,
-                    price: price.toString(),
-                    gstRate: gstRate.toFixed(2),
-                    qty: qty.toString(),
-                    remainingQty: qty.toString(),
-                    reservedQty: "0",
-                    sourcePoId: poId,
-                    sourcePoProductId: docType === "po" ? line.id : null,
-                    sourcePurchaseInvoiceId: purchaseInvoiceId,
-                    lineItem: line.id,
+                    itemCode: line.inventoryItemId ?? null,
+                    itemDescription: itemName,
+                    legacyItemName: line.inventoryItemId != null ? null : itemName,
+                    legacyHsn: hsn,
+                    warehouse: targetWarehouse,
+                    projectId: targetProjectId,
+                    price: priceStr,
+                    createdBy: createdBy ?? null,
+                    updatedBy: createdBy ?? null,
                 })
-                .onConflictDoNothing()
-                .returning();
-
-            if (insertedRows.length > 0) {
-                inventoryId = insertedRows[0].id;
-                balanceAfter = qty.toString();
-                inserted++;
-            } else {
-                // Conflict: re-read the row that won the race and merge into it.
-                const conflictRows = await tx
-                    .select()
-                    .from(inventory)
-                    .where(identityWhere())
-                    .then(rows => rows[0]);
-                if (!conflictRows) {
-                    throw new BadRequestException(
-                        `Inventory conflict could not be resolved for ${itemName} (HSN ${hsn}, price ${price})`
-                    );
-                }
-                const nextQty = Number(conflictRows.remainingQty) + qty;
-                const updatedRows = await tx
-                    .update(inventory)
-                    .set({
-                        qty: (Number(conflictRows.qty) + qty).toString(),
-                        remainingQty: nextQty.toString(),
-                        updatedAt: new Date(),
-                    })
-                    .where(eq(inventory.id, conflictRows.id))
-                    .returning();
-                inventoryId = updatedRows[0].id;
-                balanceAfter = nextQty.toString();
-                updated++;
-            }
+                .returning({ id: hoItem.id });
+            hoItemId = Number(insertedRows[0].id);
+            inserted++;
         }
 
-        await tx.insert(inventoryMovements).values({
-            inventoryId,
-            projectId,
-            warehouseId,
-            movementType,
-            direction: "in",
-            referenceType: docType === "po" ? "po_receipt" : "vwo_receipt",
-            referenceId,
-            referenceLineId: line.id,
-            idempotencyKey: `${movementType}:${referenceId}:${line.id}`,
-            poId,
-            fromProjectId: null,
-            toProjectId: null,
-            fromWarehouseId: null,
-            toWarehouseId: null,
-            qty: qty.toString(),
-            balanceAfter,
-            price: price.toString(),
-            itemCode,
-            itemName,
-            hsn,
+        await tx.insert(hoInOut).values({
+            hoItemId,
+            movementType: "IN",
+            qty: qtyStr,
+            price: total.toFixed(2),
+            hsnSac: hsn,
             unit,
-            remarks: docType === "po" ? "PO items received on first purchase invoice" : "VWO items received",
+            rate: priceStr,
+            gstPercent: gstRate.toFixed(2),
+            taxableAmount: taxable.toFixed(2),
+            gstAmount: gstAmt.toFixed(2),
+            totalAmount: total.toFixed(2),
+            remark: `${movementPrefix}:${referenceId}:${line.id}`,
             createdBy: createdBy ?? null,
         });
         movements++;
@@ -206,10 +150,6 @@ export async function poHasPurchaseInvoice(tx: DbInstance, poId: number): Promis
     return !!existing;
 }
 
-/**
- * Removing/relinking the last invoice of a PO whose items already sit in inventory
- * would leave un-invoiced stock — block it.
- */
 export function invoiceRemovalLeavesBareStock(remainingInvoiceCount: number, hasPoApprovalMovements: boolean): boolean {
     return remainingInvoiceCount === 0 && hasPoApprovalMovements;
 }
@@ -227,10 +167,6 @@ export async function assertPoInvoiceRemovable(tx: DbInstance, poId: number, inv
     );
 }
 
-/**
- * Materialize a PO's line items into inventory, but only when the PO is approved AND no
- * approval movements exist yet (idempotent). Warehouse is derived from the PO shipping address.
- */
 export async function getFirstApprovedPoPurchaseInvoiceId(tx: DbInstance, poId: number): Promise<number | null> {
     const existing = await tx
         .select({ id: purchaseInvoices.id })
@@ -311,11 +247,6 @@ export async function tryMaterializePoInventory(
         shipToName: po.shipToName,
         shipToGst: po.shipToGst,
     });
-
-    await tx
-        .update(inventory)
-        .set({ sourcePurchaseInvoiceId: resolvedInvoiceId })
-        .where(and(eq(inventory.sourcePoId, poId), isNull(inventory.sourcePurchaseInvoiceId)));
 
     return materializeApprovalLines(tx, {
         docType: "po",

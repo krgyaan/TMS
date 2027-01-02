@@ -2,12 +2,12 @@ import { invoiceRemovalLeavesBareStock, materializeApprovalLines } from "./inven
 
 type FakeTxOptions = {
     selectResults: unknown[][];
-    insertedInventory?: unknown[][];
+    insertedHoItems?: unknown[][];
 };
 
-function makeFakeTx({ selectResults, insertedInventory = [] }: FakeTxOptions) {
+function makeFakeTx({ selectResults, insertedHoItems = [] }: FakeTxOptions) {
     const selects = [...selectResults];
-    const inserts = [...insertedInventory];
+    const inserts = [...insertedHoItems];
     const log: string[] = [];
     const tx = {
         select: () => ({
@@ -17,32 +17,23 @@ function makeFakeTx({ selectResults, insertedInventory = [] }: FakeTxOptions) {
         }),
         update: () => ({
             set: (values: unknown) => ({
-                where: () => ({
-                    returning: async () => {
-                        log.push(`update:${JSON.stringify(values)}`);
-                        return [{ id: 900 }];
-                    },
-                }),
+                where: () => {
+                    log.push(`update:${JSON.stringify(values)}`);
+                    return Promise.resolve([{ id: 900 }]);
+                },
             }),
         }),
         insert: () => ({
             values: (values: unknown) => {
-                const isInventory = values && typeof values === "object" && "sourcePoId" in (values as object);
-                if (!isInventory) {
-                    log.push("movement");
+                const isHoItem = values && typeof values === "object" && "warehouse" in (values as object);
+                if (!isHoItem) {
+                    log.push(`movement:${JSON.stringify(values)}`);
                     return Promise.resolve([]);
                 }
                 log.push(`insert:${JSON.stringify(values)}`);
                 const rows = inserts.shift() ?? [];
-                const returning = async () => rows;
-                const result = Promise.resolve(rows) as Promise<unknown[]> & {
-                    returning: () => Promise<unknown[]>;
-                };
-                result.returning = returning;
                 return {
-                    returning,
-                    onConflictDoNothing: () => ({ returning }),
-                    then: result.then.bind(result),
+                    returning: async () => rows,
                 };
             },
         }),
@@ -64,11 +55,11 @@ const baseLine = {
 };
 
 describe("materializeApprovalLines", () => {
-    it("merges into an existing row with the same index key even if unit/inventoryItemId differ", async () => {
+    it("merges into an existing ho_item row and records an IN ledger entry", async () => {
         const tx = makeFakeTx({
             selectResults: [
                 [], // no approval movements yet
-                [{ id: 123, qty: "10", remainingQty: "10", unit: "Nos", inventoryItemId: null }],
+                [{ id: 123 }], // existing ho_item match
             ],
         });
 
@@ -82,41 +73,15 @@ describe("materializeApprovalLines", () => {
         });
 
         expect(result).toEqual({ skipped: false, inserted: 0, updated: 1, movements: 1 });
-        const updateEntry = tx._log.find(entry => entry.startsWith("update:"));
-        expect(updateEntry).toContain('"qty":"32"');
-        expect(updateEntry).toContain('"remainingQty":"32"');
+        expect(tx._log.some(entry => entry.startsWith("update:"))).toBe(true);
+        expect(tx._log.some(entry => entry.startsWith("movement:") && entry.includes('"hoItemId":123'))).toBe(true);
         expect(tx._log.some(entry => entry.startsWith("insert:"))).toBe(false);
     });
 
-    it("re-reads and updates when the insert loses a race to a concurrent transaction", async () => {
-        const tx = makeFakeTx({
-            selectResults: [
-                [], // no approval movements yet
-                [], // lookup missed
-                [{ id: 124, qty: "5", remainingQty: "5", unit: "Kg", inventoryItemId: 101 }], // conflict re-read
-            ],
-            insertedInventory: [[]], // DO NOTHING -> no row
-        });
-
-        const result = await materializeApprovalLines(tx as never, {
-            docType: "po",
-            projectId: 556,
-            warehouseId: 279,
-            referenceId: 747,
-            purchaseInvoiceId: 962,
-            lines: [baseLine],
-        });
-
-        expect(result).toEqual({ skipped: false, inserted: 0, updated: 1, movements: 1 });
-        const updateEntry = tx._log.find(entry => entry.startsWith("update:"));
-        expect(updateEntry).toContain('"qty":"27"');
-        expect(updateEntry).toContain('"remainingQty":"27"');
-    });
-
-    it("inserts a new stock row when none matches the unique index key", async () => {
+    it("inserts a new ho_item row when none matches and records an IN ledger entry", async () => {
         const tx = makeFakeTx({
             selectResults: [[], []],
-            insertedInventory: [[{ id: 200 }]],
+            insertedHoItems: [[{ id: 200 }]],
         });
 
         const result = await materializeApprovalLines(tx as never, {
@@ -129,21 +94,32 @@ describe("materializeApprovalLines", () => {
         });
 
         expect(result).toEqual({ skipped: false, inserted: 1, updated: 0, movements: 1 });
-        expect(tx._log.some(entry => entry.startsWith("insert:"))).toBe(true);
-        expect(tx._log.some(entry => entry.startsWith("update:"))).toBe(false);
+        expect(tx._log.some(entry => entry.startsWith("insert:") && entry.includes('"warehouse":"Project"'))).toBe(true);
+        expect(tx._log.some(entry => entry.startsWith("movement:") && entry.includes('"hoItemId":200'))).toBe(true);
+    });
+
+    it("skips materialization when approval movements already exist", async () => {
+        const tx = makeFakeTx({
+            selectResults: [[{ id: 55 }]],
+        });
+
+        const result = await materializeApprovalLines(tx as never, {
+            docType: "po",
+            projectId: 556,
+            warehouseId: 279,
+            referenceId: 747,
+            purchaseInvoiceId: 962,
+            lines: [baseLine],
+        });
+
+        expect(result).toEqual({ skipped: true, inserted: 0, updated: 0, movements: 0 });
     });
 });
 
 describe("invoiceRemovalLeavesBareStock", () => {
-    it("is unsafe when the last invoice of a materialized PO is removed", () => {
+    it("blocks removing the last invoice when approval movements exist", () => {
         expect(invoiceRemovalLeavesBareStock(0, true)).toBe(true);
-    });
-
-    it("is safe when other invoices remain against the PO", () => {
         expect(invoiceRemovalLeavesBareStock(1, true)).toBe(false);
-    });
-
-    it("is safe when the PO never materialized stock", () => {
         expect(invoiceRemovalLeavesBareStock(0, false)).toBe(false);
     });
 });

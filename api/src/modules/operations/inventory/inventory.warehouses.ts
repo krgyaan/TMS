@@ -1,6 +1,5 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { DbInstance } from "@/db";
-import { warehouses } from "@/db/schemas/operations/warehouses.schema";
 import { projects } from "@/db/schemas/master/projects.schema";
 
 export const HO_PROJECT_ID = 151;
@@ -31,63 +30,29 @@ export async function getProjectCode(tx: DbInstance, projectId: number): Promise
     return project?.projectCode ?? `PROJECT_${projectId}`;
 }
 
-export async function ensureProjectWarehouses(tx: DbInstance, projectId: number, name?: string): Promise<{
+/**
+ * Legacy helper retained for API compatibility after HO Warehouse cutover.
+ * Warehouse classification is now stored directly on `ho_item.warehouse` ('HO' | 'Project').
+ */
+export async function ensureProjectWarehouses(_tx: DbInstance, projectId: number, _name?: string): Promise<{
     projectLocation: { id: number };
     hoSub: { id: number };
 }> {
-    const warehouseName = name ?? (await getProjectCode(tx, projectId));
-
-    const existing = await tx
-        .select({ id: warehouses.id, type: warehouses.type })
-        .from(warehouses)
-        .where(and(eq(warehouses.projectId, projectId), eq(warehouses.name, warehouseName)));
-
-    let projectLocation = existing.find(w => w.type === "project_location");
-    let hoSub = existing.find(w => w.type === "ho_sub");
-
-    if (!hoSub) {
-        const hoMain = await tx
-            .select({ id: warehouses.id })
-            .from(warehouses)
-            .where(eq(warehouses.type, "ho_main"))
-            .then(rows => rows[0]);
-        if (!hoMain) throw new Error("ho_main warehouse is not seeded — run migrations (0135) first");
-        const inserted = await tx
-            .insert(warehouses)
-            .values({ name: warehouseName, type: "ho_sub", projectId, parentId: hoMain.id })
-            .returning({ id: warehouses.id, type: warehouses.type });
-        hoSub = inserted[0];
-    }
-    if (!projectLocation) {
-        const inserted = await tx
-            .insert(warehouses)
-            .values({ name: warehouseName, type: "project_location", projectId })
-            .returning({ id: warehouses.id, type: warehouses.type });
-        projectLocation = inserted[0];
-    }
-
-    return { projectLocation: { id: projectLocation.id }, hoSub: { id: hoSub.id } };
+    return {
+        projectLocation: { id: projectId },
+        hoSub: { id: projectId },
+    };
 }
 
+/**
+ * Resolves the target warehouse bucket for incoming PO/VWO stock:
+ * - HO_PROJECT_ID (151) -> 1 (HO Central WH / 'HO')
+ * - Any other project   -> projectId (HO Project WH / 'Project')
+ */
 export async function resolveEntryWarehouseId(
-    tx: DbInstance,
+    _tx: DbInstance,
     projectId: number,
-    shipping: { shippingAddress?: string | null; shipToName?: string | null; shipToGst?: string | null }
+    _shipping: { shippingAddress?: string | null; shipToName?: string | null; shipToGst?: string | null }
 ): Promise<number> {
-    if (projectId === HO_PROJECT_ID) {
-        const hoMain = await tx
-            .select({ id: warehouses.id })
-            .from(warehouses)
-            .where(eq(warehouses.type, "ho_main"))
-            .then(rows => rows[0]);
-        if (!hoMain) throw new Error("ho_main warehouse is not seeded — run migrations (0135) first");
-        return hoMain.id;
-    }
-
-    const { projectLocation, hoSub } = await ensureProjectWarehouses(tx, projectId);
-    const shipToGst = shipping.shipToGst?.trim().toUpperCase();
-    if (shipToGst) {
-        return OWN_GSTINS.includes(shipToGst) ? hoSub.id : projectLocation.id;
-    }
-    return isOwnAddress(shipping) ? hoSub.id : projectLocation.id;
+    return projectId === HO_PROJECT_ID ? 1 : projectId;
 }
