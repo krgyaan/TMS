@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { handleQueryError } from '@/lib/react-query';
 import type { WoAcceptanceDecisionDto } from '@/modules/operations/types/wo.types';
 import { woDetailsKeys } from './useWoDetails';
+import { projectsDashboardKeys } from './projectDashboard.keys';
 
 export const woAcceptanceKeys = {
   all: ['wo-acceptance'] as const,
@@ -27,6 +28,7 @@ export const useSubmitAcceptanceDecision = () => {
     onSuccess: (_, { woDetailId }) => {
       queryClient.invalidateQueries({ queryKey: woAcceptanceKeys.details(woDetailId) });
       queryClient.invalidateQueries({ queryKey: woDetailsKeys.all });
+      queryClient.invalidateQueries({ queryKey: projectsDashboardKeys.all });
       toast.success('Decision submitted successfully');
     },
     onError: (error: any) => {

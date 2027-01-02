@@ -27,6 +27,7 @@ export const projects = pgTable("projects", {
     insuranceRequired: boolean("insurance_required").notNull().default(true),
     insuranceRequiredRemark: varchar("insurance_required_remark", { length: 500 }),
     woBasicDetailId: bigint("wo_basic_detail_id", { mode: "number" }),
+    dashboardStatus: varchar("dashboard_status", { length: 30 }).notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
   },

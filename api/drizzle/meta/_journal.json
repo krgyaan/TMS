@@ -337,6 +337,13 @@
       "when": 1798711482455,
       "tag": "0193_fuzzy_kitty_pryde",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798869560045,
+      "tag": "0194_add_project_dashboard_status",
+      "breakpoints": true
     }
   ]
 }

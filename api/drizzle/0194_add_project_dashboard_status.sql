@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "dashboard_status" varchar(30) DEFAULT 'active' NOT NULL;
