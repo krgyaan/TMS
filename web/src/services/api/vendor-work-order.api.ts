@@ -29,6 +29,7 @@ class VendorWorkOrderApiService extends BaseApiService {
         new: number;
         closed: number;
         invoicePending: number;
+        readyToClose: number;
     }> {
         const searchParams = new URLSearchParams();
         if (section) searchParams.set('section', section);
