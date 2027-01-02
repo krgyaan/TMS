@@ -24,3 +24,5 @@ volksAi/app/storage/
 
 # Vendor master workbooks - contain vendor emails, phone numbers and PANs
 *.xlsx
+# Unreviewed local release-note draft (never shipped with the frontend)
+/release-notes.draft.json
