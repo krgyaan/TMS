@@ -152,7 +152,10 @@ const ItemEntryPage = () => {
                 cellClass: "flex items-center",
                 cellRenderer: (params: CustomCellRendererProps<HoItemRow>) => (
                     <div className="py-1.5 leading-snug break-words whitespace-normal">
-                        {params.data?.itemDescription ?? "—"}
+                        <div>{params.data?.itemDescription ?? "—"}</div>
+                        {params.data?.source === "inventory" && params.data?.warehouseName && (
+                            <div className="text-[11px] text-muted-foreground mt-0.5">{params.data.warehouseName}</div>
+                        )}
                     </div>
                 ),
             },
@@ -278,7 +281,7 @@ const ItemEntryPage = () => {
                             </Badge>
                         </CardTitle>
                         <CardDescription>
-                            Add and manage stock items across {HO_WAREHOUSE_LABELS.HO} and {HO_WAREHOUSE_LABELS.Project}
+                            Manage stock items across {HO_WAREHOUSE_LABELS.HO}, {HO_WAREHOUSE_LABELS.Project}, and Project Location
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -341,6 +344,9 @@ const ItemEntryPage = () => {
                                 </TabsTrigger>
                                 <TabsTrigger value="ho_sub" className="text-xs sm:text-sm">
                                     {HO_WAREHOUSE_LABELS.Project}
+                                </TabsTrigger>
+                                <TabsTrigger value="project_location" className="text-xs sm:text-sm">
+                                    Project Location
                                 </TabsTrigger>
                             </TabsList>
                         </Tabs>

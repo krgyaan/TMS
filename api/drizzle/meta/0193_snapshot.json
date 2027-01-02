@@ -1,6 +1,6 @@
 {
-  "id": "617ce2dc-d199-4226-91f2-a9d942df827d",
-  "prevId": "f11cb066-cdaa-426e-a2cc-777c2919e319",
+  "id": "8558541d-34ca-4953-a0a0-304b1afbe708",
+  "prevId": "04326fcb-aa2c-47ba-bec0-3bb56f31d989",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -192,6 +192,585 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.credit_card_expenses": {
+      "name": "credit_card_expenses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "credit_card_id": {
+          "name": "credit_card_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expense_type": {
+          "name": "expense_type",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expense_date": {
+          "name": "expense_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoice_file": {
+          "name": "invoice_file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remarks": {
+          "name": "remarks",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_cc_expenses_card_id": {
+          "name": "idx_cc_expenses_card_id",
+          "columns": [
+            {
+              "expression": "credit_card_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_cc_expenses_type": {
+          "name": "idx_cc_expenses_type",
+          "columns": [
+            {
+              "expression": "expense_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_cc_expenses_project_id": {
+          "name": "idx_cc_expenses_project_id",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_cc_expenses_date": {
+          "name": "idx_cc_expenses_date",
+          "columns": [
+            {
+              "expression": "expense_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "credit_card_expenses_credit_card_id_credit_cards_id_fk": {
+          "name": "credit_card_expenses_credit_card_id_credit_cards_id_fk",
+          "tableFrom": "credit_card_expenses",
+          "tableTo": "credit_cards",
+          "columnsFrom": [
+            "credit_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "credit_card_expenses_project_id_projects_id_fk": {
+          "name": "credit_card_expenses_project_id_projects_id_fk",
+          "tableFrom": "credit_card_expenses",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "credit_card_expenses_created_by_users_id_fk": {
+          "name": "credit_card_expenses_created_by_users_id_fk",
+          "tableFrom": "credit_card_expenses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_cc_expenses_type": {
+          "name": "chk_cc_expenses_type",
+          "value": "\"credit_card_expenses\".\"expense_type\" IN ('PROJECT_EXPENSE', 'VOUCHER_PURCHASE')"
+        },
+        "chk_cc_expenses_amount_positive": {
+          "name": "chk_cc_expenses_amount_positive",
+          "value": "\"credit_card_expenses\".\"amount\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.credit_card_voucher_usages": {
+      "name": "credit_card_voucher_usages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "voucher_id": {
+          "name": "voucher_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usage_date": {
+          "name": "usage_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_used": {
+          "name": "amount_used",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invoice_file": {
+          "name": "invoice_file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remarks": {
+          "name": "remarks",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_cc_voucher_usages_voucher_id": {
+          "name": "idx_cc_voucher_usages_voucher_id",
+          "columns": [
+            {
+              "expression": "voucher_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_cc_voucher_usages_project_id": {
+          "name": "idx_cc_voucher_usages_project_id",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_cc_voucher_usages_date": {
+          "name": "idx_cc_voucher_usages_date",
+          "columns": [
+            {
+              "expression": "usage_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "credit_card_voucher_usages_voucher_id_credit_card_vouchers_id_fk": {
+          "name": "credit_card_voucher_usages_voucher_id_credit_card_vouchers_id_fk",
+          "tableFrom": "credit_card_voucher_usages",
+          "tableTo": "credit_card_vouchers",
+          "columnsFrom": [
+            "voucher_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "credit_card_voucher_usages_project_id_projects_id_fk": {
+          "name": "credit_card_voucher_usages_project_id_projects_id_fk",
+          "tableFrom": "credit_card_voucher_usages",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "credit_card_voucher_usages_created_by_users_id_fk": {
+          "name": "credit_card_voucher_usages_created_by_users_id_fk",
+          "tableFrom": "credit_card_voucher_usages",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_cc_voucher_usages_amount_positive": {
+          "name": "chk_cc_voucher_usages_amount_positive",
+          "value": "\"credit_card_voucher_usages\".\"amount_used\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.credit_card_vouchers": {
+      "name": "credit_card_vouchers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "source_expense_id": {
+          "name": "source_expense_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voucher_name": {
+          "name": "voucher_name",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchase_amount": {
+          "name": "purchase_amount",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remaining_balance": {
+          "name": "remaining_balance",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_cc_vouchers_source_expense_id": {
+          "name": "uq_cc_vouchers_source_expense_id",
+          "columns": [
+            {
+              "expression": "source_expense_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_cc_vouchers_remaining_balance": {
+          "name": "idx_cc_vouchers_remaining_balance",
+          "columns": [
+            {
+              "expression": "remaining_balance",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "credit_card_vouchers_source_expense_id_credit_card_expenses_id_fk": {
+          "name": "credit_card_vouchers_source_expense_id_credit_card_expenses_id_fk",
+          "tableFrom": "credit_card_vouchers",
+          "tableTo": "credit_card_expenses",
+          "columnsFrom": [
+            "source_expense_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "credit_card_vouchers_created_by_users_id_fk": {
+          "name": "credit_card_vouchers_created_by_users_id_fk",
+          "tableFrom": "credit_card_vouchers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_cc_vouchers_purchase_positive": {
+          "name": "chk_cc_vouchers_purchase_positive",
+          "value": "\"credit_card_vouchers\".\"purchase_amount\" > 0"
+        },
+        "chk_cc_vouchers_remaining_bounds": {
+          "name": "chk_cc_vouchers_remaining_bounds",
+          "value": "\"credit_card_vouchers\".\"remaining_balance\" >= 0 AND \"credit_card_vouchers\".\"remaining_balance\" <= \"credit_card_vouchers\".\"purchase_amount\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.credit_cards": {
+      "name": "credit_cards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last4": {
+          "name": "last4",
+          "type": "varchar(4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_credit_cards_name_last4": {
+          "name": "uq_credit_cards_name_last4",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last4",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "credit_cards_created_by_users_id_fk": {
+          "name": "credit_cards_created_by_users_id_fk",
+          "tableFrom": "credit_cards",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_credit_cards_last4_digits": {
+          "name": "chk_credit_cards_last4_digits",
+          "value": "\"credit_cards\".\"last4\" ~ '^[0-9]{4}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.employee_imprest_voucher_items": {
@@ -15515,6 +16094,31 @@
           "primaryKey": false,
           "notNull": false
         },
+        "approval_status": {
+          "name": "approval_status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approval_remark": {
+          "name": "approval_remark",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -15596,6 +16200,21 @@
           "columns": [
             {
               "expression": "vendor_work_order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_pi_approval_status": {
+          "name": "idx_pi_approval_status",
+          "columns": [
+            {
+              "expression": "approval_status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -19407,6 +20026,12 @@
         "pbg_bg_id": {
           "name": "pbg_bg_id",
           "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pbg_bg_details": {
+          "name": "pbg_bg_details",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -23363,7 +23988,7 @@
         },
         "chk_ho_packaging_list_party_type": {
           "name": "chk_ho_packaging_list_party_type",
-          "value": "\"ho_packaging_list\".\"party_type\" IN ('VENDOR', 'PROJECT')"
+          "value": "\"ho_packaging_list\".\"party_type\" IN ('VENDOR', 'PROJECT', 'OLD_STOCK')"
         }
       },
       "isRLSEnabled": false

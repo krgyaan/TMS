@@ -170,6 +170,32 @@ export class PurchaseOrderService {
         const effectiveAmount = sql`COALESCE(${purchaseOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0))`;
         const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id})`;
+        const closureGrossTotal = sql`ROUND((
+            CASE
+                WHEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id}) > 0
+                THEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id})
+                    + (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id})
+                ELSE COALESCE(${purchaseOrders.amountAfterTds}::numeric, 0) + COALESCE(${purchaseOrders.tdsAmount}::numeric, 0)
+            END
+        ), 2)`;
+        const readyToCloseCondition = sql`
+            ${purchaseOrders.poApproved} = true
+            AND ${purchaseOrders.closedAt} IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM project_payment_requests
+                WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status <> 'payment_done'
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM payment_instruments pi
+                JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id
+                WHERE pi.instrument_type = 'Cheque'
+                  AND pi.maker_request_id IS NULL
+                  AND icd.purchase_order_id = ${purchaseOrders.id}
+                  AND pi.status = 'PENDING'
+            )
+            AND ABS(${closureGrossTotal} - ROUND(${paymentDoneTotal}, 2)) < ${CLOSURE_TOLERANCE}
+            AND ABS(${closureGrossTotal} - ROUND(${piTotal}, 2)) < ${CLOSURE_TOLERANCE}
+        `;
 
         if (status === "pending") {
             conditions.push(isNull(purchaseOrders.poApproved));
@@ -191,6 +217,11 @@ export class PurchaseOrderService {
             conditions.push(
                 sql`${purchaseOrders.poApproved} = true AND ${purchaseOrders.closedAt} IS NULL AND ${paymentDoneTotal} >= ${effectiveAmount} AND ${piTotal} < ${effectiveAmount}`
             );
+        } else if (status === "ready-to-close") {
+            // Mirrors checkClosure() / closePurchaseOrder(): approved and not
+            // closed, all payment requests settled, no pending cheques, and
+            // gross value reconciled with both payments and invoices.
+            conditions.push(readyToCloseCondition);
         }
 
         const purchaseOrdersData = await this.db
@@ -259,8 +290,34 @@ export class PurchaseOrderService {
         const effectiveAmount = sql`COALESCE(${purchaseOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id}), 0))`;
         const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.purchase_order_id = ${purchaseOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE purchase_order_id = ${purchaseOrders.id})`;
+        const closureGrossTotal = sql`ROUND((
+            CASE
+                WHEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id}) > 0
+                THEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM purchase_order_products WHERE purchase_order_id = ${purchaseOrders.id})
+                    + (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM order_extra_charges WHERE purchase_order_id = ${purchaseOrders.id})
+                ELSE COALESCE(${purchaseOrders.amountAfterTds}::numeric, 0) + COALESCE(${purchaseOrders.tdsAmount}::numeric, 0)
+            END
+        ), 2)`;
+        const readyToCloseCondition = sql`
+            ${purchaseOrders.poApproved} = true
+            AND ${purchaseOrders.closedAt} IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM project_payment_requests
+                WHERE source = 'po' AND source_id = ${purchaseOrders.id} AND status <> 'payment_done'
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM payment_instruments pi
+                JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id
+                WHERE pi.instrument_type = 'Cheque'
+                  AND pi.maker_request_id IS NULL
+                  AND icd.purchase_order_id = ${purchaseOrders.id}
+                  AND pi.status = 'PENDING'
+            )
+            AND ABS(${closureGrossTotal} - ROUND(${paymentDoneTotal}, 2)) < ${CLOSURE_TOLERANCE}
+            AND ABS(${closureGrossTotal} - ROUND(${piTotal}, 2)) < ${CLOSURE_TOLERANCE}
+        `;
 
-        const [pending, tlPending, accountsPending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
+        const [pending, tlPending, accountsPending, approved, newCount, rejected, closedCount, invoicePendingCount, readyToCloseCount] = await Promise.all([
             buildCount(isNull(purchaseOrders.poApproved)),
             buildCount(sql`${purchaseOrders.poApproved} IS NULL AND ${purchaseOrders.tlStatus} <> 1`),
             buildCount(sql`${purchaseOrders.poApproved} IS NULL AND ${purchaseOrders.tlStatus} = 1`),
@@ -271,6 +328,7 @@ export class PurchaseOrderService {
             buildCount(
                 sql`${purchaseOrders.poApproved} = true AND ${purchaseOrders.closedAt} IS NULL AND ${paymentDoneTotal} >= ${effectiveAmount} AND ${piTotal} < ${effectiveAmount}`
             ),
+            buildCount(readyToCloseCondition),
         ]);
 
         return {
@@ -282,6 +340,7 @@ export class PurchaseOrderService {
             new: newCount,
             closed: closedCount,
             invoicePending: invoicePendingCount,
+            readyToClose: readyToCloseCount,
         };
     }
 

@@ -1,0 +1,1 @@
+ALTER TABLE "wo_details" ADD COLUMN "pbg_bg_details" jsonb;

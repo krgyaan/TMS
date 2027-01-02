@@ -452,6 +452,7 @@ export class WoBasicDetailsService {
 
         if (!project) {
             return {
+                projectId: null,
                 gemChargesAmount: null,
                 gemChargesGstAmount: null,
                 gemChargesTotalPayable: null,
@@ -472,6 +473,7 @@ export class WoBasicDetailsService {
         const breakdown = preGst != null && preGst > 0 ? computeGemChargesBreakdown(preGst) : null;
 
         return {
+            projectId: project.id,
             gemChargesAmount: breakdown?.preGst ?? null,
             gemChargesGstAmount: breakdown?.gstAmount ?? null,
             gemChargesTotalPayable: breakdown?.totalPayable ?? null,
@@ -795,6 +797,7 @@ export class WoBasicDetailsService {
                     sapPoUpload: this.parseUploadArray(order.sapPoUpload),
                     tenderId: data.tenderId ?? null,
                     woBasicDetailId: basic.id,
+                    dashboardStatus: 'pending_acceptance',
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 } as typeof projects.$inferInsert).returning();
@@ -1022,6 +1025,7 @@ export class WoBasicDetailsService {
                     tenderId: data.tenderId ?? null,
                     enquiryId: data.enquiryId ?? null,
                     woBasicDetailId: woBasicDetailId ?? null,
+                    dashboardStatus: 'pending_acceptance',
                     createdAt: now,
                     updatedAt: now,
                 } as typeof projects.$inferInsert).returning();

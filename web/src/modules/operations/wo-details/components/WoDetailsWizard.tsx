@@ -228,7 +228,17 @@ export function WoDetailsWizard({
             case 1:
                 return <Page1Handover {...commonProps} initialData={pageInitialData as any} />;
             case 2:
-                return <Page2Compliance {...commonProps} initialData={pageInitialData as any} />;
+                return (
+                    <Page2Compliance
+                        {...commonProps}
+                        initialData={pageInitialData as any}
+                        projectId={basicDetail?.projectId ?? null}
+                        isPbgLocked={
+                            existingData?.acceptance?.decision === "accepted" ||
+                            Boolean(existingData?.pbgBgId)
+                        }
+                    />
+                );
             case 3:
                 return <Page3Swot {...commonProps} initialData={pageInitialData as any} />;
             case 4:

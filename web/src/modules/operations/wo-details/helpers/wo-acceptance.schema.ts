@@ -8,7 +8,7 @@ export const WoAmendmentItemSchema = z.object({
 });
 
 export const WoAcceptanceFormSchema = z.object({
-  decision: z.enum(['accepted', 'amendment_needed']),
+  decision: z.enum(['accepted', 'amendment_needed', 'rejected']),
   remarks: z.string().optional(),
   
   // If amendment_needed
@@ -36,6 +36,16 @@ export const WoAcceptanceFormSchema = z.object({
         code: z.ZodIssueCode.custom,
         message: 'Signed WO file is required for acceptance',
         path: ['signedWoFilePath'],
+      });
+    }
+  }
+
+  if (data.decision === 'rejected') {
+    if (!data.remarks?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Rejection remarks are required',
+        path: ['remarks'],
       });
     }
   }

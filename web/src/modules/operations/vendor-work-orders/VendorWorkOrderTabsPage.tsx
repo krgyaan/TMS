@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle, CheckCircle2, Clock, FileText, Landmark, XCircle } from "lucide-react";
+import { CheckCheck, CheckCircle, CheckCircle2, Clock, FileText, Landmark, XCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { usePersistentTableState } from "@/hooks/usePersistentTableState";
@@ -7,7 +7,7 @@ import { useAllVendorWorkOrders, useVendorWorkOrderApprovalCounts } from "@/hook
 import { useLocation } from "react-router-dom";
 import VendorWorkOrderListPage from "@/modules/operations/vendor-work-orders/VendorWorkOrderListPage";
 
-type VwoTab = "tlPending" | "accountsPending" | "approved" | "rejected" | "closed" | "invoicePending";
+type VwoTab = "tlPending" | "accountsPending" | "approved" | "rejected" | "closed" | "invoicePending" | "readyToClose";
 
 interface TabConfig {
     key: VwoTab;
@@ -30,6 +30,9 @@ const VendorWorkOrderTabsPage: React.FC = () => {
         { key: "rejected", label: "Rejected", icon: <XCircle className="h-4 w-4" />, status: "rejected" },
         { key: "closed", label: "Closed", icon: <CheckCircle2 className="h-4 w-4" />, status: "closed" },
         { key: "invoicePending", label: "Invoice Pending", icon: <FileText className="h-4 w-4" />, status: "invoice-pending" },
+        ...(isAccounts
+            ? [{ key: "readyToClose" as const, label: "Ready to Close", icon: <CheckCheck className="h-4 w-4" />, status: "ready-to-close" }]
+            : []),
     ];
 
     const defaultTab: VwoTab = "tlPending";

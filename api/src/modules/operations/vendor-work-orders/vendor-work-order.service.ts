@@ -599,6 +599,32 @@ export class VendorWorkOrderService {
         const effectiveAmount = sql`COALESCE(${vendorWorkOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0))`;
         const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE vendor_work_order_id = ${vendorWorkOrders.id})`;
+        const closureGrossTotal = sql`ROUND((
+            CASE
+                WHEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}) > 0
+                THEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id})
+                    + (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id})
+                ELSE COALESCE(${vendorWorkOrders.amountAfterTds}::numeric, 0) + COALESCE(${vendorWorkOrders.tdsAmount}::numeric, 0)
+            END
+        ), 2)`;
+        const readyToCloseCondition = sql`
+            ${vendorWorkOrders.woApproved} = true
+            AND ${vendorWorkOrders.closedAt} IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM project_payment_requests
+                WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status <> 'payment_done'
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM payment_instruments pi
+                JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id
+                WHERE pi.instrument_type = 'Cheque'
+                  AND pi.maker_request_id IS NULL
+                  AND icd.vendor_work_order_id = ${vendorWorkOrders.id}
+                  AND pi.status = 'PENDING'
+            )
+            AND ABS(${closureGrossTotal} - ROUND(${paymentDoneTotal}, 2)) < ${CLOSURE_TOLERANCE}
+            AND ABS(${closureGrossTotal} - ROUND(${piTotal}, 2)) < ${CLOSURE_TOLERANCE}
+        `;
 
         if (status === "pending") {
             conditions.push(isNull(vendorWorkOrders.woApproved));
@@ -620,6 +646,11 @@ export class VendorWorkOrderService {
             conditions.push(
                 sql`${vendorWorkOrders.woApproved} = true AND ${vendorWorkOrders.closedAt} IS NULL AND ${paymentDoneTotal} >= ${effectiveAmount} AND ${piTotal} < ${effectiveAmount}`
             );
+        } else if (status === "ready-to-close") {
+            // Mirrors checkClosure() / closeVendorWorkOrder(): approved and not
+            // closed, all payment requests settled, no pending cheques, and
+            // gross value reconciled with both payments and invoices.
+            conditions.push(readyToCloseCondition);
         }
 
         const rows = await this.db
@@ -687,8 +718,34 @@ export class VendorWorkOrderService {
         const effectiveAmount = sql`COALESCE(${vendorWorkOrders.amountAfterTds}::numeric, (SELECT SUM(total_amount::numeric) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}) + COALESCE((SELECT SUM(total_amount::numeric) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id}), 0))`;
         const paymentDoneTotal = sql`(SELECT COALESCE(SUM(amount::numeric), 0) FROM project_payment_requests WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status = 'payment_done') + (SELECT COALESCE(SUM(pi.amount::numeric), 0) FROM payment_instruments pi JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id WHERE pi.instrument_type = 'Cheque' AND pi.maker_request_id IS NULL AND icd.vendor_work_order_id = ${vendorWorkOrders.id} AND pi.status NOT IN ('PENDING', 'ACCOUNTS_FORM_REJECTED', 'CANCELLED_TORN', 'CANCELLED'))`;
         const piTotal = sql`(SELECT COALESCE(SUM(value_pre_gst::numeric + gst_amount::numeric), 0) FROM project_purchase_invoices WHERE vendor_work_order_id = ${vendorWorkOrders.id})`;
+        const closureGrossTotal = sql`ROUND((
+            CASE
+                WHEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id}) > 0
+                THEN (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM vendor_work_order_items WHERE vendor_work_order_id = ${vendorWorkOrders.id})
+                    + (SELECT COALESCE(SUM(total_amount::numeric), 0) FROM order_extra_charges WHERE vendor_work_order_id = ${vendorWorkOrders.id})
+                ELSE COALESCE(${vendorWorkOrders.amountAfterTds}::numeric, 0) + COALESCE(${vendorWorkOrders.tdsAmount}::numeric, 0)
+            END
+        ), 2)`;
+        const readyToCloseCondition = sql`
+            ${vendorWorkOrders.woApproved} = true
+            AND ${vendorWorkOrders.closedAt} IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM project_payment_requests
+                WHERE source = 'vwo' AND source_id = ${vendorWorkOrders.id} AND status <> 'payment_done'
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM payment_instruments pi
+                JOIN instrument_cheque_details icd ON icd.instrument_id = pi.id
+                WHERE pi.instrument_type = 'Cheque'
+                  AND pi.maker_request_id IS NULL
+                  AND icd.vendor_work_order_id = ${vendorWorkOrders.id}
+                  AND pi.status = 'PENDING'
+            )
+            AND ABS(${closureGrossTotal} - ROUND(${paymentDoneTotal}, 2)) < ${CLOSURE_TOLERANCE}
+            AND ABS(${closureGrossTotal} - ROUND(${piTotal}, 2)) < ${CLOSURE_TOLERANCE}
+        `;
 
-        const [pending, tlPending, accountsPending, approved, newCount, rejected, closedCount, invoicePendingCount] = await Promise.all([
+        const [pending, tlPending, accountsPending, approved, newCount, rejected, closedCount, invoicePendingCount, readyToCloseCount] = await Promise.all([
             buildCount(isNull(vendorWorkOrders.woApproved)),
             buildCount(sql`${vendorWorkOrders.woApproved} IS NULL AND ${vendorWorkOrders.tlStatus} <> 1`),
             buildCount(sql`${vendorWorkOrders.woApproved} IS NULL AND ${vendorWorkOrders.tlStatus} = 1`),
@@ -699,6 +756,7 @@ export class VendorWorkOrderService {
             buildCount(
                 sql`${vendorWorkOrders.woApproved} = true AND ${vendorWorkOrders.closedAt} IS NULL AND ${paymentDoneTotal} >= ${effectiveAmount} AND ${piTotal} < ${effectiveAmount}`
             ),
+            buildCount(readyToCloseCondition),
         ]);
 
         return {
@@ -710,6 +768,7 @@ export class VendorWorkOrderService {
             new: newCount,
             closed: closedCount,
             invoicePending: invoicePendingCount,
+            readyToClose: readyToCloseCount,
         };
     }
 

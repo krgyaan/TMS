@@ -27,6 +27,7 @@ export const paths = {
 
     dashboard: "/",
     profile: "/profile",
+    changelog: "/changelog",
 
     // ==================== SYSTEM ====================
     system: {
