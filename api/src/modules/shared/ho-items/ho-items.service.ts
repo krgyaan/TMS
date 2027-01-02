@@ -895,9 +895,39 @@ export class HoItemsService {
                 .offset(offset),
         ]);
 
-        const total = Number(countRows[0]?.total ?? 0);
+        const hoTotal = Number(countRows[0]?.total ?? 0);
+        const mappedHoRows = rows.map(row => this.mapRow(row));
+
+        if (!isCombinedAll) {
+            return {
+                data: mappedHoRows,
+                meta: {
+                    total: hoTotal,
+                    page: filters.page,
+                    limit: filters.limit,
+                    totalPages: Math.max(1, Math.ceil(hoTotal / filters.limit)),
+                },
+            };
+        }
+
+        const invResult = await this.findInventoryWarehouseRows(filters, ["ho_sub", "project_location"], false);
+        const combined = [...mappedHoRows, ...invResult.rows];
+        const dir = filters.sortOrder === "asc" ? 1 : -1;
+        combined.sort((a, b) => {
+            if (filters.sortBy === "id") return (a.id - b.id) * dir;
+            if (filters.sortBy === "qty") return (a.qty - b.qty) * dir;
+            if (filters.sortBy === "price") return (a.price - b.price) * dir;
+            if (filters.sortBy === "itemCode") return a.itemCodeLabel.localeCompare(b.itemCodeLabel) * dir;
+            if (filters.sortBy === "itemDescription") return a.itemDescription.localeCompare(b.itemDescription) * dir;
+            if (filters.sortBy === "warehouse") return (a.warehouseType ?? "").localeCompare(b.warehouseType ?? "") * dir;
+            if (filters.sortBy === "projectName") return (a.projectName ?? "").localeCompare(b.projectName ?? "") * dir;
+            if (filters.sortBy === "updatedAt") return (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) * dir;
+            return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
+        });
+
+        const total = hoTotal + invResult.total;
         return {
-            data: rows.map(row => this.mapRow(row)),
+            data: combined.slice(offset, offset + filters.limit),
             meta: {
                 total,
                 page: filters.page,
