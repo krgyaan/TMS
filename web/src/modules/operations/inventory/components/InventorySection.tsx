@@ -22,7 +22,7 @@ interface InventorySectionProps {
 
 const WAREHOUSE_TABS: { value: InventoryWarehouseFilter; label: string }[] = [
     { value: "all", label: "All Warehouses" },
-    { value: "project_location", label: "Project Location" },
+    { value: "project_location", label: "Project WH" },
     { value: "ho_depot", label: "HO Project WH" },
 ];
 
