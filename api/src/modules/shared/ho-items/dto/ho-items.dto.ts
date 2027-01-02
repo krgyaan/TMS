@@ -4,6 +4,9 @@ import { z } from "zod";
 export const HO_WAREHOUSE_VALUES = ["HO", "Project"] as const;
 export type HoWarehouse = (typeof HO_WAREHOUSE_VALUES)[number];
 
+export const HO_ITEM_LIST_WAREHOUSE_FILTERS = ["HO", "Project", "ho_main", "ho_sub", "project_location"] as const;
+export type HoItemListWarehouseFilter = (typeof HO_ITEM_LIST_WAREHOUSE_FILTERS)[number];
+
 export const HO_MOVEMENT_TYPES = ["IN", "OUT"] as const;
 export type HoMovementType = (typeof HO_MOVEMENT_TYPES)[number];
 
@@ -173,7 +176,7 @@ export const HoItemListQuerySchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(200).default(50),
     search: z.string().trim().optional(),
-    warehouse: z.enum(HO_WAREHOUSE_VALUES).optional(),
+    warehouse: z.enum(HO_ITEM_LIST_WAREHOUSE_FILTERS).optional(),
     projectId: z.coerce.number().int().positive().optional(),
     sortBy: z.enum(HoItemSortFields).default("createdAt"),
     sortOrder: z.enum(["asc", "desc"]).default("desc"),

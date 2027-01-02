@@ -138,14 +138,24 @@ export const formToApi = {
   },
 
   page2(form: Page2FormValues) {
+    const isPbgApplicable = stringToBool(form.isPbgApplicable);
+    const pbgBgDetails = isPbgApplicable ? (form.pbgBgDetails ?? null) : null;
+    const pbgFormatFiles =
+      pbgBgDetails && Array.isArray((pbgBgDetails as Record<string, unknown>).bgFormatFiles)
+        ? ((pbgBgDetails as Record<string, unknown>).bgFormatFiles as unknown[]).filter(
+            (file): file is string => typeof file === "string" && file.trim() !== ""
+          )
+        : [];
+
     return {
       ldApplicable: stringToBool(form.ldApplicable),
       maxLd: emptyStringToNull(form.maxLd),
       ldStartDate: emptyStringToNull(form.ldStartDate),
       maxLdDate: emptyStringToNull(form.maxLdDate),
-      isPbgApplicable: stringToBool(form.isPbgApplicable),
-      filledBgFormat: form.filledBgFormat?.length ? form.filledBgFormat : null,
-      pbgBgId: form.pbgBgId ?? null,
+      isPbgApplicable,
+      filledBgFormat: pbgFormatFiles.length ? pbgFormatFiles : null,
+      pbgBgDetails,
+      // pbgBgId is owned by the acceptance flow; normal saves must not overwrite it.
       isContractAgreement: stringToBool(form.isContractAgreement),
       contractAgreementFormat: form.contractAgreementFormat?.length ? form.contractAgreementFormat : null,
       detailedPoApplicable: stringToBool(form.detailedPoApplicable),
@@ -269,14 +279,23 @@ export const apiToForm = {
   },
 
   page2(api: ApiResponse): Partial<Page2FormValues> {
+    const pbgBgDetails = (api.pbgBgDetails as Record<string, unknown> | null | undefined) ?? undefined;
+    const bgFormatFilesFromDetails = Array.isArray(pbgBgDetails?.bgFormatFiles)
+      ? (pbgBgDetails.bgFormatFiles as unknown[]).filter(
+          (file): file is string => typeof file === "string" && file.trim() !== ""
+        )
+      : [];
     return {
       ldApplicable: boolToString(api.ldApplicable as boolean | undefined | null) ?? "false",
       maxLd: (api.maxLd as string) ?? "",
       ldStartDate: (api.ldStartDate as string) ?? "",
       maxLdDate: (api.maxLdDate as string) ?? "",
       isPbgApplicable: boolToString(api.isPbgApplicable as boolean | undefined | null) ?? "false",
-      filledBgFormat: (api.filledBgFormat as string[]) ?? [],
-      pbgBgId: (api.pbgBgId as number | undefined) ?? undefined,
+      filledBgFormat: (api.filledBgFormat as string[])?.length
+        ? (api.filledBgFormat as string[])
+        : bgFormatFilesFromDetails,
+      pbgBgDetails,
+      pbgBgId: (api.pbgBgId as number | null | undefined) ?? undefined,
       isContractAgreement: boolToString(api.isContractAgreement as boolean | undefined | null) ?? "false",
       contractAgreementFormat: (api.contractAgreementFormat as string[]) ?? [],
       detailedPoApplicable: boolToString(api.detailedPoApplicable as boolean | undefined | null) ?? "false",

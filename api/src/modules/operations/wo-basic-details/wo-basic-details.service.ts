@@ -452,6 +452,7 @@ export class WoBasicDetailsService {
 
         if (!project) {
             return {
+                projectId: null,
                 gemChargesAmount: null,
                 gemChargesGstAmount: null,
                 gemChargesTotalPayable: null,
@@ -472,6 +473,7 @@ export class WoBasicDetailsService {
         const breakdown = preGst != null && preGst > 0 ? computeGemChargesBreakdown(preGst) : null;
 
         return {
+            projectId: project.id,
             gemChargesAmount: breakdown?.preGst ?? null,
             gemChargesGstAmount: breakdown?.gstAmount ?? null,
             gemChargesTotalPayable: breakdown?.totalPayable ?? null,

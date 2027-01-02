@@ -51,7 +51,8 @@ export class PaymentRequestsCommandService {
     async create(
         tenderId: number,
         payload: CreatePaymentRequestDto,
-        userId?: number
+        userId?: number,
+        options?: { tx?: any; skipBackground?: boolean }
     ) {
         this.logger.log(`Creating payment request for tender: ${JSON.stringify(payload)}`);
         const isNonTmsRequest = payload.type === 'Old Entries' || payload.type === 'Other Than Tender';
@@ -104,7 +105,7 @@ export class PaymentRequestsCommandService {
         const results: any[] = [];
         let emdRequested = false;
 
-        await this.db.transaction(async (tx) => {
+        const executeCreation = async (tx: any) => {
             // Create EMD request
             if (payload.EMD?.mode && payload.EMD?.details) {
                 emdRequested = true;
@@ -333,7 +334,13 @@ export class PaymentRequestsCommandService {
                     }
                 }
             }
-        });
+        };
+
+        if (options?.tx) {
+            await executeCreation(options.tx);
+        } else {
+            await this.db.transaction(executeCreation);
+        }
 
         if (createdRequests.length === 0) {
             throw new BadRequestException(
@@ -342,13 +349,26 @@ export class PaymentRequestsCommandService {
         }
 
         // Background operations
-        this.handleBackgroundOperations(results, tenderId, tender, userId, emdRequested, isNonTmsRequest)
-            .catch((error) => {
-                this.logger.error('Background operations failed:', error);
-            });
+        if (!options?.skipBackground) {
+            this.handleBackgroundOperations(results, tenderId, tender, userId, emdRequested, isNonTmsRequest)
+                .catch((error) => {
+                    this.logger.error('Background operations failed:', error);
+                });
+        }
 
         this.logger.log(`Payment request created successfully: ${JSON.stringify(results)}`);
         return results;
+    }
+
+    /**
+     * Send the BG-created notification for an instrument created inside a caller-owned transaction.
+     */
+    async notifyBgCreated(instrumentId: number) {
+        try {
+            await this.operationNotification.notifyBgCreated(instrumentId);
+        } catch (error) {
+            this.logger.error(`Failed to notify BG created for instrument ${instrumentId}:`, error);
+        }
     }
 
     /**

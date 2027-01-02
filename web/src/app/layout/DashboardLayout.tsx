@@ -8,19 +8,22 @@ import { SearchBar } from "@/components/search-bar";
 import { DocumentTitle } from "@/components/document-title";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useProfileContext } from "@/modules/profile/contexts/ProfileContext";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, CheckCircle2, XCircle, Video } from "lucide-react";
+import { AlertCircle, CheckCircle2, XCircle, Video, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AnniversaryCelebration } from "@/modules/anniversary/AnniversaryCelebration";
+import { paths } from "@/app/routes/paths";
+import { useChangelogUnread } from "@/modules/changelog/useChangelogUnread";
 
 export default function DashboardLayout() {
     const { data } = useProfileContext();
     const navigate = useNavigate();
     const location = useLocation();
     const [searchOpen, setSearchOpen] = useState(false);
+    const { hasUnread } = useChangelogUnread();
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -52,14 +55,14 @@ export default function DashboardLayout() {
                     <DocumentTitle title={"Dashboard - TMS"} />
 
                     {/* HEADER (fixed height) */}
-                    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-2 bg-accent px-4">
+                    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-2 bg-accent px-2 sm:px-4">
                         <div className="flex items-center gap-2">
                             <SidebarTrigger className="-ml-1 cursor-pointer" />
                             <Separator orientation="vertical" className="h-4" />
                             <AppBreadcrumb />
                         </div>
 
-                        <div className="flex items-center gap-4">
+                        <div className="flex shrink-0 items-center gap-1 sm:gap-4">
                             <SearchBar onClick={() => setSearchOpen(true)} />
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -75,6 +78,32 @@ export default function DashboardLayout() {
                                 </TooltipTrigger>
                                 <TooltipContent side="bottom" align="end" className="text-xs font-medium">
                                     Training Videos
+                                </TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        asChild
+                                        variant="ghost"
+                                        size="icon"
+                                        className="relative h-9 w-9 rounded-xl transition-colors"
+                                    >
+                                        <Link
+                                            to={paths.changelog}
+                                            aria-label={hasUnread ? "What's New (new updates)" : "What's New"}
+                                            aria-current={location.pathname === paths.changelog ? "page" : undefined}
+                                        >
+                                            <Sparkles className="h-5 w-5" aria-hidden="true" />
+                                            {hasUnread && (
+                                                <span className="absolute -right-1 -top-1 rounded-full border border-background bg-primary px-1 text-[9px] font-semibold leading-3 text-primary-foreground" aria-hidden="true">
+                                                    New
+                                                </span>
+                                            )}
+                                        </Link>
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom" align="end" className="text-xs font-medium">
+                                    {hasUnread ? "What's New — new updates" : "What's New"}
                                 </TooltipContent>
                             </Tooltip>
                             {isOnboarding && !isOnboardingPage && (

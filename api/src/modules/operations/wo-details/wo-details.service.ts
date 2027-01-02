@@ -16,6 +16,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm
 import { alias } from 'drizzle-orm/pg-core';
 import type { Page1ContactDto, SavePage1Dto, SubmitPage1Dto } from './dto/page1-handover.dto';
 import type { SavePage2Dto, SubmitPage2Dto } from './dto/page2-compliance.dto';
+import { PbgBgDetailsSchema } from './dto/pbg-bg-details.schema';
 import type { SavePage3Dto, SubmitPage3Dto } from './dto/page3-swot.dto';
 import type { SavePage4Dto, SubmitPage4Dto } from './dto/page4-billing.dto';
 import type { SavePage5Dto, SubmitPage5Dto } from './dto/page5-execution.dto';
@@ -104,6 +105,7 @@ export class WoDetailsService {
       maxLdDate: row.maxLdDate,
       isPbgApplicable: row.isPbgApplicable ?? false,
       filledBgFormat: row.filledBgFormat,
+      pbgBgDetails: row.pbgBgDetails ?? null,
       pbgBgId: row.pbgBgId,
       isContractAgreement: row.isContractAgreement ?? false,
       contractAgreementFormat: row.contractAgreementFormat,
@@ -674,11 +676,27 @@ export class WoDetailsService {
     if (data.ldStartDate !== undefined)
       updateValues.ldStartDate = data.ldStartDate;
     if (data.maxLdDate !== undefined) updateValues.maxLdDate = data.maxLdDate;
+    const nextPbgApplicable =
+      data.isPbgApplicable !== undefined
+        ? data.isPbgApplicable
+        : detail.isPbgApplicable;
+
     if (data.isPbgApplicable !== undefined)
       updateValues.isPbgApplicable = data.isPbgApplicable;
-    if (data.filledBgFormat !== undefined)
+
+    if (!nextPbgApplicable) {
+      updateValues.pbgBgDetails = null;
+      updateValues.filledBgFormat = null;
+      updateValues.pbgBgId = null;
+    } else if (detail.pbgBgId) {
+      // Linked BG record from WO acceptance: keep the stored PBG snapshot unchanged.
+    } else if (data.pbgBgDetails !== undefined) {
+      updateValues.pbgBgDetails = data.pbgBgDetails;
+      const bgFormatFiles = this.extractBgFormatFiles(data.pbgBgDetails);
+      updateValues.filledBgFormat = bgFormatFiles.length ? bgFormatFiles : null;
+    } else if (data.filledBgFormat !== undefined) {
       updateValues.filledBgFormat = data.filledBgFormat;
-    if (data.pbgBgId !== undefined) updateValues.pbgBgId = data.pbgBgId;
+    }
     if (data.isContractAgreement !== undefined)
       updateValues.isContractAgreement = data.isContractAgreement;
     if (data.contractAgreementFormat !== undefined)
@@ -836,8 +854,8 @@ export class WoDetailsService {
 
       if (
         detail.isPbgApplicable &&
-        !(detail.filledBgFormat as string[] | null)?.length &&
-        !detail.pbgBgId
+        !detail.pbgBgId &&
+        !PbgBgDetailsSchema.safeParse(detail.pbgBgDetails ?? {}).success
       ) {
         page2Errors.push('PBG details are incomplete');
       }
@@ -973,6 +991,14 @@ export class WoDetailsService {
       blockers.push('WO Amendment is pending');
     }
 
+    if (
+      detail.isPbgApplicable &&
+      !detail.pbgBgId &&
+      !PbgBgDetailsSchema.safeParse(detail.pbgBgDetails ?? {}).success
+    ) {
+      blockers.push('PBG BG details are incomplete');
+    }
+
     const boqItems = [
       ...(Array.isArray(detail.billingBoq) ? detail.billingBoq : []),
       ...(Array.isArray(detail.buybackBoq) ? detail.buybackBoq : []),
@@ -1007,7 +1033,7 @@ export class WoDetailsService {
     };
 
     // Map page-specific data to update values
-    this.mapPageDataToUpdate(pageNum, data, updateValues);
+    this.mapPageDataToUpdate(pageNum, data, updateValues, detail);
 
     const [row] = await this.db
       .update(woDetails)
@@ -1058,7 +1084,7 @@ export class WoDetailsService {
     }
 
     // Map page-specific data
-    this.mapPageDataToUpdate(pageNum, data, updateValues);
+    this.mapPageDataToUpdate(pageNum, data, updateValues, detail);
 
     const [row] = await this.db
       .update(woDetails)
@@ -1110,7 +1136,7 @@ export class WoDetailsService {
     }
 
     // Map page-specific data
-    this.mapPageDataToUpdate(pageNum, data, updateValues);
+    this.mapPageDataToUpdate(pageNum, data, updateValues, detail);
 
     // Mark page as completed
     const completedPages = [...((detail.completedPages as number[]) || [])];
@@ -1241,7 +1267,9 @@ export class WoDetailsService {
     if (!existing) return;
     if (
       existing.decision !== 'amendment_needed' &&
-      existing.status !== 'awaiting_amendment'
+      existing.status !== 'awaiting_amendment' &&
+      existing.decision !== 'rejected' &&
+      existing.status !== 'rejected'
     ) {
       return;
     }
@@ -1501,6 +1529,7 @@ export class WoDetailsService {
           maxLdDate: detail.maxLdDate,
           isPbgApplicable: detail.isPbgApplicable,
           filledBgFormat: detail.filledBgFormat,
+          pbgBgDetails: detail.pbgBgDetails,
           pbgBgId: detail.pbgBgId,
           isContractAgreement: detail.isContractAgreement,
           contractAgreementFormat: detail.contractAgreementFormat,
@@ -1644,10 +1673,20 @@ export class WoDetailsService {
     };
   }
   // PRIVATE HELPER METHODS
+  private extractBgFormatFiles(details: unknown): string[] {
+    if (!details || typeof details !== "object") return [];
+    const files = (details as Record<string, unknown>).bgFormatFiles;
+    if (!Array.isArray(files)) return [];
+    return files.filter(
+      (file): file is string => typeof file === "string" && file.trim() !== "",
+    );
+  }
+
   private mapPageDataToUpdate(
     pageNum: number,
     data: any,
     updateValues: Record<string, unknown>,
+    existingDetail?: { isPbgApplicable?: boolean | null; pbgBgId?: number | null } | null,
   ) {
     switch (pageNum) {
       case 1:
@@ -1665,11 +1704,29 @@ export class WoDetailsService {
           updateValues.ldStartDate = data.ldStartDate;
         if (data.maxLdDate !== undefined)
           updateValues.maxLdDate = data.maxLdDate;
+        const nextPbgApplicable =
+          data.isPbgApplicable !== undefined
+            ? data.isPbgApplicable
+            : (existingDetail?.isPbgApplicable ?? false);
+
         if (data.isPbgApplicable !== undefined)
           updateValues.isPbgApplicable = data.isPbgApplicable;
-        if (data.filledBgFormat !== undefined)
+
+        if (!nextPbgApplicable) {
+          updateValues.pbgBgDetails = null;
+          updateValues.filledBgFormat = null;
+          updateValues.pbgBgId = null;
+        } else if (existingDetail?.pbgBgId) {
+          // Linked BG record from WO acceptance: keep the stored PBG snapshot unchanged.
+        } else if (data.pbgBgDetails !== undefined) {
+          updateValues.pbgBgDetails = data.pbgBgDetails;
+          const bgFormatFiles = this.extractBgFormatFiles(data.pbgBgDetails);
+          updateValues.filledBgFormat = bgFormatFiles.length
+            ? bgFormatFiles
+            : null;
+        } else if (data.filledBgFormat !== undefined) {
           updateValues.filledBgFormat = data.filledBgFormat;
-        if (data.pbgBgId !== undefined) updateValues.pbgBgId = data.pbgBgId;
+        }
         if (data.isContractAgreement !== undefined)
           updateValues.isContractAgreement = data.isContractAgreement;
         if (data.contractAgreementFormat !== undefined)
@@ -2118,7 +2175,6 @@ export class WoDetailsService {
   async getTenderConsolidatedData(tenderId: number) {
     const { rows } = await this.db.execute(sql`
       SELECT
-        ti.documents,
         (SELECT tcs.google_sheet_url
          FROM ${tenderCostingSheets} tcs
          WHERE tcs.tender_id = ti.id
@@ -2137,16 +2193,6 @@ export class WoDetailsService {
       throw new NotFoundException(`Tender with ID ${tenderId} not found`);
     }
 
-    let tenderDocuments: string[] = [];
-    if (row.documents) {
-      try {
-        const parsed = JSON.parse(row.documents as string);
-        tenderDocuments = Array.isArray(parsed) ? parsed.filter(Boolean).map(String) : [];
-      } catch {
-        tenderDocuments = [];
-      }
-    }
-
     let rfqDocs: { path: string }[] = [];
     if (row.rfq_response_documents) {
       try {
@@ -2160,7 +2206,6 @@ export class WoDetailsService {
     }
 
     return {
-      tenderDocuments,
       costingSheetUrl: (row.costing_sheet_url as string) ?? null,
       rfqResponseDocuments: rfqDocs,
     };
